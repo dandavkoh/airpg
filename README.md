@@ -54,7 +54,8 @@ Details: [docs/architecture.md](docs/architecture.md).
     └── roadmap/
         ├── backend.md
         ├── frontend.md
-        └── sessions.md     S01–S51, eine Claude-Sitzung pro Session
+        ├── sessions.md     S01–S51, eine Claude-Sitzung pro Session
+        └── prompts.md      Loop-Prompts pro Phase (B0–B8, F0–F8, I1–I2)
 ```
 
 ## Voraussetzungen
@@ -181,6 +182,7 @@ Das Ergebnis und die Fehlerursachen stehen in [feature-parity.md §0.3](docs/fea
 - [Backend-Roadmap](docs/roadmap/backend.md)
 - [Frontend-Roadmap](docs/roadmap/frontend.md)
 - [Session-Plan](docs/roadmap/sessions.md): eine Claude-Sitzung pro Session, S01–S51
+- [Loop-Prompts pro Phase](docs/roadmap/prompts.md): Startprompts für neue Claude-Sitzungen
 - [Fortschritt](docs/progress.md): Übergabeprotokoll zwischen den Sitzungen
 - Projektregeln: [AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md), [frontend/AGENTS.md](frontend/AGENTS.md)
 

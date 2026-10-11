@@ -9,6 +9,8 @@
 1. **Start.** Der Nutzer startet eine neue Sitzung mit diesem Prompt:
    > Lies `AGENTS.md` und `docs/progress.md`. Führe Session **Sxx** gemäß `docs/roadmap/sessions.md` aus.
 
+   Alternativ gibt es pro Phase einen ausführlichen Loop-Prompt (Mission, Lektüre, Prüfungen, Abschlusskriterium) in [prompts.md](prompts.md).
+
    Dieser Prompt ist die **ausdrückliche Freigabe** für genau diese Session (`AGENTS.md` §2). S10 braucht zusätzlich die Freigabe für externe KI-Aufrufe im Prompt.
 2. **Einlesen.** Die Sitzung liest:
    - den Eintrag der Session in diesem Dokument;
