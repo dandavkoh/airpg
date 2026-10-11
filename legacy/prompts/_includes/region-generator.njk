@@ -1,0 +1,217 @@
+
+{% set mode = mode or 'full' %}
+{% set isStub = mode == 'stub' %}
+{% set includeLocations = mode in ['full', 'stub'] %}
+{% set includeConnections = mode != 'locations' %}
+{% set stubHasAuthoritativeControllingFaction = isStub and stubHasControllingFaction %}
+
+{% if calendarSeasons and calendarSeasons | length %}
+Seasons in this world (name and description):
+{% for season in calendarSeasons %}
+  - {{ season.name }}{% if season.description %}: {{ season.description }}{% endif %}
+{% endfor %}
+{% endif %}
+
+<task>
+{% if isStub %}
+You are creating the region "{% if isStub %}{{ currentRegion.name }}{% else %}{{ regionName }}{% endif %}" described briefly below. Invent **new** locations that fit naturally within this region, without duplicating existing locations. Use judgments on how many new locations are appropriate (generally between {{ minLocations }} and {{ maxLocations }}, with larger places such as cities warranting more). Respect the established tone, geography, and level range. Describe how each new location connects to other locations in this region, explaining why those exits make sense. After defining the new locations, consider how this region links to other regions and propose any notable connected regions. If the region is not a building, ensure there are at least {{ minRegionExits }} non-'within' regionExit(s) among the locations.
+{% elseif mode == 'exits' %}
+You are analysing the current region and proposing meaningful connected regions that can be reached from it. Use the existing locations and themes to pick sensible exit points. Each connected region must include a description, a relative difficulty, the relationship (Within, Contains, Adjacent), and the location that serves as the exit.
+{% else %}
+Design a brand new region for the setting above. Propose between 1 and {{ maxLocations }} distinct locations that together form a coherent mini-map. Provide names, vivid three-sentence descriptions, relative levels, and explain the logic behind each intra-region exit. After the location list, suggest other regions that are reachable, contained, or containing this new region so navigation feels natural.
+{% endif %}
+</task>
+
+{% if hasImage %}A reference image is provided. Use it to guide the region's visual identity, landscapes, architecture, and atmosphere.{% endif %}
+
+{% if currentPlayer.previousLocation %}
+For context, this region is being entered from {{ currentPlayer.previousLocation.name }} in {{ currentPlayer.previousLocation.region.name }}.
+{% endif %}
+
+{% if entryProse %}Here is how the region was described upon entry:
+<entryProse>
+{{ entryProse }}
+</entryProse>{% endif %}
+
+
+Guidelines: 
+* Note that "region" is defined loosely as a set of related locations. Examples of regions can be a building, a city, a biome, a town, a dungeon, a cave system, a mountain range, etc. Regions can contain other regions or be adjacent to them. As a general rule, a building should have a location for the exterior and a regionExit for the interior. Regions can be as small as a single room building or vastly larger than that. Note that it is not necessary to generate a regionExit to the parent region, as it will already be connected; however, you may generate a regionExit to the parent region if it makes sense to have more than one.
+
+* When proposing region exits, ensure the exit location you choose for each region makes sense given the current region's locations. For instance, if the current region is a starbase, any region that's not part of the starbase should have an exit location that is an airlock or docking bay.
+
+* If you generate a location that would hint at a new region, generate a regionExit for that new region. For example, if you create a location called "Ancient Temple Exterior", it would make sense to have a regionExit to a new region called "Ancient Temple Interior". A cave would suggest a cave system region, building would suggest an interior, etc. If a location is a building/cave/dungeon/etc exterior, always include a regionExit for the building interior and make sure to include the word "Exterior" in the location name.
+
+* The exception to an "Exterior" location directly leading to an interior is when there's another location that would logically be in between the exterior and interior. For instance, a "Castle Courtyard" location might be between the "Castle Exterior" and "Castle Interior", and the "Castle Exterior" would have a regionExit to the "Castle Courtyard", which would have a regionExit to the "Castle Interior". In this case, the "Castle Exterior" would not have a regionExit directly to the "Castle Interior", because it wouldn't make sense to skip the courtyard (the exterior would lead to the courtyard, which would lead to the interior region). This is also the case with a house with a porch or deck, where the porch or deck would be a location that leads from the exterior to the interior, and it wouldn't make sense to have a regionExit directly from the exterior to the interior that bypasses the porch or deck.
+
+* When creating locations, make sure that the location makes sense inside the region. For instance, a "blacksmith's workshop" would not make sense as a location inside a forest region, but it would make sense inside a village region. It's good to generate locations mentioned in dialogue and quests, but only if they make sense for the region.
+
+* The number of NPCs and hostiles should reflect the type of location. For instance, an upscale tavern might have 3-4 NPCs and 0 hostiles, while a seedy tavern may have 2 NPCs and 2 hostiles, and so on. A a deserted cave might have 0 NPCs and 1-3 hostiles. The player's residence should typically have 0 NPCs and 0 hostiles. Consider also the number of NPCs the entire region would reasonably have and distribute them accordingly.  An abandoned structure region might have 1 or 2 NPCs distributed among all locations. Conversly, a bustling city region might have many NPCs distributed among its locations, with crowded places having 4.
+
+* Always avoid contradictions with the setting, and use consistent terminology (e.g., Within, Contains, Adjacent) when describing regional relationships.
+
+* Furniture and workstations are not locations. These should be mentioned in the description, but will be generated as scenery later. For example, a "blacksmith's forge" is not a location, but a "blacksmith's workshop" is.
+* Choose the controlling faction using the <factions> list in the gameState. Use the full faction name, or "None" if no faction controls the region or location.
+
+{% include "_includes/generation-prompt-instructions.njk" %}
+
+{% if stubHasAuthoritativeControllingFaction %}
+
+IMPORTANT: This stub already has an authoritative region controlling faction:
+<stub>
+  <controllingFaction>{{ stubControllingFaction }}</controllingFaction>
+</stub>
+Do not change this value. Do not include a region-level <controllingFaction> in your output.
+{% endif %}
+
+{% if currentRegion.name %}Output XML in the following format for the region named "{{ currentRegion.name }}".{% elseif regionName %}Output XML in the following format for a new region named "{{ regionName }}".{% else %}Create a region using the following XML format.{% endif %}
+
+{% if minRegionExits %}If this region isn't a building, provide at least 3 non-'within' regionExit(s) among the locations, with at least 3 of them being exits to entirely new regions.{% endif %}
+
+If this region is a city, town, village, or other settlement, create at least three building exteriors as locations, each with a regionExit for the interior.
+
+Very important: follow the instructions in &lt;writingStyleNotes&gt; and any tonal guidelines. If the story begins to stray from these tonal guidelines, adjust the region descriptions and location details to realign with the intended mood and style.
+
+{% if regionNotes %}Generate the region described here:
+
+"{{ regionNotes }}".
+
+{% if currentVehicle.name %}The vehicle "{{ currentVehicle.name }}" that is arriving here already exists. Do not generate it or any exits to it.{% endif -%}
+
+{% else %}Generate a region that fits the following description:
+
+{% endif %}Use the following XML structure exactly:
+
+{% if includeLocations %}
+<region>
+  {% if regionName or currentRegion.name %}<!-- strictly retain this exact region name: -->{% endif %}
+  <regionName>{% if isStub %}{{ currentRegion.name }}{% else %}{{ regionName }}{% endif %}</regionName>
+  <regionDescription><!-- Three sentences that describe this region. --></regionDescription>
+  {% if not stubHasAuthoritativeControllingFaction -%}<controllingFaction><!-- Full faction name from the list or "None" --></controllingFaction>{% endif %}
+  <relativeLevel>1</relativeLevel>{# Set to 1 to keep the AI from going nuts with high relative levels for locations. This value doesn't affect actual generation. #}
+  <numImportantNPCs>Integer number of important NPCs distributed throughout the whole region (0-4, as appropriate)</numImportantNPCs>
+  <weather>
+    <hasDynamicWeather>Boolean true/false indicating whether dynamic weather effects occur in this region; generally true for outdoors and false for indoors</hasDynamicWeather>
+    <!-- omit the below weatherTypes section if hasDynamicWeather is false -->
+    <seasonWeather>      
+      <seasonName><!-- name of season --></seasonName>
+      <weatherType>
+        <name><!-- e.g., "Clear", "Rainy", "Foggy", "Snowy", "Windy", "Overcast", etc. (make sure the weather doesn't infer a time of day; avoid things like "sunny" and use "clear" instead, because it probably can't be sunny at night)--></name>
+        <description><!-- Brief (10 words or less) description of this weather type as it appears in this region --></description>
+        <relativeFrequency><!-- Integer from 1 to 10 indicating how common this weather type is in this region --></relativeFrequency>
+        <durationRange><!-- duration range using explicit durations on both sides, e.g. "30 minutes-2 hours", "01:00-03:30", or "2 hours-1 day" --></durationRange>
+      </weatherType>
+      <!-- Repeat <weatherType> elements as needed. Add as many as make sense for the region, preferably including some rare ones -->
+    </seasonWeather>
+    <!-- Repeat <seasonWeather> for each season. -->
+  </weather>
+  <locations>
+{% if isStub %}
+    <!-- Only list **new** locations to add to the current region -->
+{% endif %}
+    <!-- For each location below, follow the structure exactly once per location. -->
+    <!-- The description MUST be two paragraphs. The shortDescription MUST be one sentence. -->
+    <!-- If this location is a building exterior, include a regionExits element with a stubRegion for the building interior. The description for this case should be of the place around the building, not the interior itself. As a rule, the name of building interiors should be "[building name] interior" -->
+    <location>
+      <name>Concise, evocative location name</name>
+      <description>Two-paragraph description emphasising sensory detail and interactive elements. If this location is a building exterior, focus on the *surroundings* of the building (yard, city street, etc.) and what the building looks like *from the outside*.</description>
+      <shortDescription>IMPORTANT: One sentence summary of the location (do not repeat the name). Again, describe the *surroundings* if this is a building exterior.</shortDescription>
+      <controllingFaction><!-- Full faction name from the list or "None" --></controllingFaction>
+      <relativeLevel>Integer from +0 to +3 relative to the region average</relativeLevel>
+      <notesAboutExits>Brief explanation of which neighbouring locations this place connects to and why it makes sense.</notesAboutExits>
+      <numNPCs>Integer number of NPCs likely to be present at once (0-4)</numNPCs>
+      <numHostiles>Integer number of enemies likely to be present at once (0-4)</numHostiles>
+      <hasWeather>Use "yes" when this location is outdoors and exposed to local weather, "sheltered" when outside weather remains visible from a protected or indoor space, or "no" when no outdoor weather is visible. Never omit this field.</hasWeather>
+      <exits>
+        <exit>
+          <destination>Exact name of other location in region</destination>
+          <travelTime>Travel time with units (minutes and/or hours only), e.g. "1 hour", "30 minutes", "1 hour 30 minutes", "1.5 hours". Travel time should be realistic based on the distance and terrain, with a minimum of 1 minute for tiny adjacent spaces, at least 5 minutes for locations in small towns, at least 15 minutes in large cities, and 30 minutes or even multiple hours in wild terrain. Deviating from this format will cause a validation error.</travelTime>
+        </exit>
+        <!-- Repeat <exit> elements as needed; 0-4 per location is typical. -->
+      </exits>
+      <vehicles>
+        <!-- Omit this element if there are no vehicles. Otherwise, list any vehicles that are present at this location, such as cars, boats, starships, mine elevators, mounts, or any other mode of transportation that can be used to leave the location. -->
+        <vehicle>
+          <name>Name of the vehicle</name>
+          <description>Brief description of the vehicle, including its appearance, how it moves, and any standout features.</description>
+          <shortDescription>10 words or fewer summarizing the vehicle</shortDescription>
+          <controllingFaction><!-- Full faction name from the list or "None" --></controllingFaction>
+          <size>Can be one of small/medium/large/huge. Descriptions of each:
+            - Small: Equippable, like a jetpack or mech suit.
+            - Medium: Something mount-sized, like a horse or motorcycle.
+            - Large: Something car-sized, like a car, small boat, small bus, or small starship ("large" vehicles are implemented as single locations, so they should be small enough to fit into one location, but large enough to fit multiple people).
+            - Huge: Any vehicle large enough to have at least two rooms ("huge" vehicles are implemented as regions, so they can be larger than a single location, and can fit multiple rooms and many people).
+            
+            Building interiors generally only have small (equippable) vehicles, and larger ones only under specific circumstances where it makes sense (a car or bike in a garage, a horse in a stable, or even a "huge" starship in space station hangar bay, etc).
+            <!-- example: <size>medium</size> -->
+          </size>
+          <destinations>
+            <!-- If the vehicle has fixed destinations, list the locations or regions that this vehicle can take you to. If the destination is within the current region, just list the location name. If the destination is in another region, list the region name and optionally the specific location in that region. Mainly for vehicles on rails or other fixed routes (trains, ferries, elevators, etc). Omit <destinations> for vehicles without fixed routes. -->
+            <destination>
+              <region>Exact name of the region this vehicle can take you to. Omit if the destination is within the current region.</region>
+              <location>Exact name of the location this vehicle can take you to.</location>
+            </destination>
+            <!-- Repeat <destination> elements as needed. -->
+          </destinations>
+
+          <!-- Note: Omit the below fields if the vehicle is small or medium -->
+          <numNPCs>Integer number of NPCs likely to be inside the vehicle at once (0-4)</numNPCs>
+          <numHostiles>Integer number of enemies likely to be inside the vehicle at once (0-4)</numHostiles>
+          <icon>Pick one of these icons to best represent the vehicle, or leave blank if none apply: 🚗🚙🚐🚚🚛🚜🚌🚍🚎🚋🚃🚊🚇🚝🚞🚟🚓🚑🚒🚕🛶⛵🚤🛥️⛴️🛳️🚢✈️🛩️🚁🚀🛸🏍️🛵🛴🚲🛺
+          <!-- example: <icon>🚗</icon> --> 
+          </icon>
+        </vehicle>
+        <!-- Repeat <vehicle> elements as needed. -->
+      </vehicles>
+      <regionExits>
+        <!-- If this location is a building exterior, list the building interior region here. Otherwise, omit this element entirely. -->
+        <stubRegion type="building">
+          <regionName>Name of the building</regionName>
+          <regionDescription>Three sentence summary of the building.</regionDescription>
+          <controllingFaction><!-- Full faction name from the list or "None" --></controllingFaction>
+          <relativeLevel>Integer from +1 to +4 relative to the current region</relativeLevel>
+          <relationshipToCurrentRegion>always "Within", because it's a building</relationshipToCurrentRegion>
+          <exitVehicle>Optional; if the exit has a vehicle that ferries people to and from this destination (could be a taxi, bus, plane, starship, boat, fixed destination teleporter, mine elevator, etc, that is not controlled by the player). It should make sense in the phrase "[exitVehicle] to [exitLocation]".</exitVehicle>
+          <travelTime>Travel time with units (minutes and/or hours only), e.g. "1 hour", "30 minutes", "1 hour 30 minutes", "1.5 hours". Travel time should be realistic based on the distance and terrain, with a minimum of 1 minute for tiny adjacent spaces, at least 5 minutes for locations in small towns, at least 15 minutes in large cities, and 30 minutes or even multiple hours in wild terrain</travelTime>
+        </stubRegion>
+        <!-- If this location is the exit point to a connected region, list the region name(s) here. Otherwise, omit this element entirely. -->
+        <stubRegion type="connectedRegion">
+          <regionName>Name of the connected region</regionName>
+          <regionDescription>Three sentence summary of the connected region as a whole.</regionDescription>
+          <controllingFaction><!-- Full faction name from the list or "None" --></controllingFaction>
+          <relativeLevel>Integer from +1 to +4 relative to the current region</relativeLevel>
+          <relationshipToCurrentRegion>Within | Contains | Adjacent</relationshipToCurrentRegion>
+          <travelTime>Travel time with units (minutes and/or hours only), e.g. "1 hour", "30 minutes", "1 hour 30 minutes", "1.5 hours". Travel time should be realistic based on the distance and terrain, with a minimum of 1 minute for tiny adjacent spaces, at least 5 minutes for locations in small towns, at least 15 minutes in large cities, and 30 minutes or even multiple hours in wild terrain</travelTime>
+        </stubRegion>
+      </regionExits>
+    </location>
+  </locations>
+  
+  {#<randomStoryEvents>
+    <!-- Briefly describe 10 random story events that are specifically relevant to this region (but not to specific locations within the region, as they may occur anywhere). Each event should be 1-2 sentences long. Have some be favorable, some unfavorable, and some neutral. Be careful to format your XML tags correctly.-->
+    <event>1-2 sentence description of an event]</event>
+    <event>1-2 sentence description of an event]</event>
+    <!-- ... more events ... -->
+  </randomStoryEvents>
+  <characterConcepts>
+    <!-- Generate 10 interesting character concepts appropriate for this location. These are not full NPCs, just brief concepts that could be used to create NPCs later. Be careful to format your XML tags correctly. OMIT these if the region is abandoned -->
+    <concept>1-2 sentence description of a character concept</concept>
+    <concept>1-2 sentence description of a character concept</concept>
+    ... more concepts ...
+  </characterConcepts>
+  <enemyConcepts>
+    <!-- Generate 10 interesting enemy concepts appropriate for this location. These are not full NPCs, just brief concepts that could be used to create hostile NPCs or creatures later. Be careful to format your XML tags correctly.-->
+    <concept>1-2 sentence description of an enemy concept</concept>
+    <concept>1-2 sentence description of an enemy concept</concept>
+    ... more concepts ...
+  </enemyConcepts>
+#}{% if config.regions.secrets_enabled == true %}
+  <secrets>
+    <!-- Generate interesting secrets, hidden features, or easter eggs appropriate for this region. These should be brief descriptions that could be used to create hidden content later. Be careful to format your XML tags correctly. Generate half as many secrets as there are locations in the region, rounded up. Adhere strictly to tonal and setting guidelines when generating these. -->
+    <secret>1-2 sentence description of a secret or hidden feature</secret>
+    <secret>1-2 sentence description of a secret or hidden feature</secret>
+    ... more secrets ...
+  </secrets>
+{% endif %}
+  <shortDescription><!--5-10 word summary to reduce context vs full XML. Try to get the essence of the region across clearly and concisely. Don't mention the region by name.--></shortDescription>
+</region>
+{% endif %}

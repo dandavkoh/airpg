@@ -1,0 +1,23 @@
+Information about the setting of the game:
+<setting>
+  <name>{{ setting.name }}</name>
+  <description>{{ setting.description }}</description>
+  <theme>{{ setting.theme }}</theme>
+  <genre>{{ setting.genre }}</genre>
+  <startingLocationType>{{ setting.startingLocationType }}</startingLocationType>
+  <magicLevel>{{ setting.magicLevel }}</magicLevel>
+  <techLevel>{{ setting.techLevel }}</techLevel>
+  <tone>{{ setting.tone }}</tone>
+  <difficulty>{{ setting.difficulty }}</difficulty>
+  <currencyName>{{ setting.currencyName }}</currencyName>
+  <currencyNamePlural>{{ setting.currencyNamePlural }}</currencyNamePlural>
+  <currencyValueNotes>{{ setting.currencyValueNotes }}</currencyValueNotes>
+  <writingStyleNotes>{{ setting.writingStyleNotes }}</writingStyleNotes>
+  <hidingAttribute>{{ setting.hidingAttribute | default('', true) }}</hidingAttribute>
+  <hidingSkill>{{ setting.hidingSkill | default('', true) }}</hidingSkill>
+  <perceptionAttribute>{{ setting.perceptionAttribute | default('', true) }}</perceptionAttribute>
+  <perceptionSkill>{{ setting.perceptionSkill | default('', true) }}</perceptionSkill>
+  <races>{{ (setting.races or []) | join(', ') }}</races>
+  <attributes>{{ setting.attributes | join(', ') }}</attributes>
+  <skills>{{ setting.skills | join(', ') }}</skills>
+</setting>

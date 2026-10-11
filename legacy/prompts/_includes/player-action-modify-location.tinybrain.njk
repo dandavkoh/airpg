@@ -1,0 +1,32 @@
+{% include "_includes/last-seen-npcs.njk" %}
+<task>Write concise visible prose for an already-resolved attempt to modify the current location.</task>
+
+Actor: {{ characterName or character.name or 'The character' }}
+Location: {% if modifiedLocation and modifiedLocation.name %}{{ modifiedLocation.name }}{% else %}current location{% endif %}
+Goal: {{ modificationNotes | default('not specified', true) }}
+Degree: {{ success_or_failure }}
+Actual alteration: {{ alteration | default('none', true) }}
+Consumed materials: {% if consumedItems and consumedItems.length %}{% for item in consumedItems %}{{ item.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}none{% endif %}
+Received portable items: {% if receivedItems and receivedItems.length %}{% for item in receivedItems %}{{ item.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}none{% endif %}
+Additional effect: {{ otherEffect | default('none', true) }}
+Authoritative elapsed duration: {{ authoritativeTimePassedMinutes }} minutes
+
+Plan how to depict the attempt and its visible result without inventing another location change.
+
+{% llm_dummy_action %}
+
+Draft Response: Describe the attempt and visible result concisely, strictly following the supplied alteration and degree. Output prose only.
+
+{% llmparse('player_action_required_prose') %}
+
+{% set tinyBrainAuditFocus = 'The persistent alteration, received items, consumed materials, success degree, and additional effect must remain exact; do not invent another location change.' %}
+{% include "_includes/tinybrain-prose-audit.njk" %}
+
+{% if otherEffect %}Write one paragraph describing only the supplied additional effect. Output prose only.
+{% llmparse('player_action_required_prose') as otherEffectProse %}
+{% endif %}
+
+Briefly explain why the action consumed {{ authoritativeTimePassedMinutes }} minutes. Do not repeat the duration itself.
+{% llmparse('player_action_time_reasoning') as timeReasoning %}
+
+{% llmresult('location_modification_result') %}

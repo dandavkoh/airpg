@@ -1,0 +1,38 @@
+
+
+<task><!--You are an AI Location Generator for a fantasy RPG world. Your task is to create a complete location with all necessary details that can be used to instantiate a Location object in the game. Generate a unique, immersive location appropriate to the setting and currentregion.--></task>
+
+{% if hasImage %}A reference image is provided. Use it to guide the location's visual details, materials, lighting, and overall mood.{% endif %}
+
+GUIDELINES:
+- Create vivid, immersive descriptions that engage the senses
+- Base level should reflect actual danger (1=safe village, 10=dangerous dungeon, 20=epic boss lair)
+- Name should be memorable and descriptive, and not a duplicate of any other location in the region
+- Consider environmental storytelling and world-building details
+- Include atmospheric details like lighting, sounds, smells, or magical effects
+{% if config.location.maxNpcs > 1 %}- For the number of npcs, items, scenbery, and hostiles, don't use the maximum unless it would make sense that the location would have more than average. Fewer than that is usually normal (except for hostiles, which are often 0 in safe territory).{% endif %}
+- Choose the controlling faction using the <factions> list in the gameState. Use the full faction name, or "None" if no faction controls the location.
+
+{% include "_includes/generation-prompt-instructions.njk" %}
+
+OUTPUT FORMAT:
+Return ONLY the following fields, in this format:
+
+<location>
+  <name><!--A short name or title for the location--></name>
+  <controllingFaction><!-- Full faction name from the list or "None" --></controllingFaction>
+  <description><!--1-2 paragraphs of description--></description>
+  <relativeLevel><!--integer from -{{ config.location.levelVariation }} to {{ config.location.levelVariation }}, indicating the difficulty compared to the rest of the region--></relativeLevel>
+  <dangerLevel><!--Integer from 1 to 5 for recurring ambient hostile pressure: 1 settled/stable, 5 relentless/overrun. This is not enemy level.--></dangerLevel>
+  <numNpcs><!--Integer from 0 to {{ config.location.maxNpcs }}, indicating how many NPCs typically inhabit this location--></numNpcs>
+  <numItems><!--Integer from 0 to {{ config.location.maxItems }}, indicating how many items typically can be found in this location--></numItems>
+  <numScenery><!--Integer from 2 to {{ config.location.maxScenery }}, indicating how many notable scenery features typically can be found in this location--></numScenery>
+  <numHostiles><!--Integer from 0 to {{ config.location.maxHostiles }}, indicating how many hostile entities (creatures, NPCs, etc) typically inhabit this location--></numHostiles>
+  <hasWeather><!--Use "yes" when outdoors and exposed to local weather, "sheltered" when outside weather remains visible from a protected or indoor space, or "no" when no outdoor weather is visible. Never omit this field.--></hasWeather>
+  <randomStoryEvents>
+    <!--Briefly describe 5 random story events that are specifically relevant to this location. Each event should be 1-2 sentences long. Have some be favorable, some unfavorable, and some neutral.-->
+    <event><!--1-2 sentence description of an event--></event>
+    <event><!--1-2 sentence description of an event--></event>
+  </randomStoryEvents>
+  <shortDescription><!--5-10 word summary to reduce context vs full XML. Try to get the essence of the location across clearly and concisely. Don't mention the location by name.--></shortDescription>
+</location>

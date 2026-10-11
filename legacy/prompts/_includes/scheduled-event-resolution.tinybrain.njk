@@ -1,0 +1,46 @@
+<task>Resolve the due scheduled event against current game state.</task>
+Event ID: {{ scheduledEvent.id }}
+Event: {{ scheduledEvent.event }}
+Scheduled location: {{ scheduledEvent.locationName }}
+Player present: {{ scheduledEventPlayerPresent }}
+Current world time: {{ scheduledEventCurrentWorldTime.dateLabel }} {{ scheduledEventCurrentWorldTime.timeLabel }}
+
+The base context above describes the scheduled location, even when the player is somewhere else. Player presence controls only whether player-facing prose is returned; it does not determine whether an event can occur. Judge applicability from the current state at the scheduled location. Do not answer no merely because the player is absent, the scheduled location differs from the player's location, or the affected entity is not in the player's inventory. Resolve feasible offscreen events with the available tools: when the required actors/objects and action still exist, answer yes and update that offscreen state. Answer no only when current scheduled-location state makes the event impossible, obsolete, contradicted, or already satisfied.
+
+Does this event still make sense now? Return exactly one XML block in this form, with no text outside it: <applicability><decision>yes or no</decision><reason>one brief reason</reason></applicability>
+
+{% llmparse('scheduled_event_applicability') as scheduledEventApplies %}
+{% if scheduledEventApplies %}
+Plan the state changes needed for the event. You may make read-only lookup calls now when current context is insufficient, but do not call state-changing tools during planning. After any lookup results, return exactly one XML block in this form:
+<toolPlan>
+  <directUpdates>
+    <update>
+      <objectType>canonical updateObjectFields object type</objectType>
+      <object>exact id from game state when available, otherwise exact name</object>
+      <field>allowlisted field name</field>
+      <valueJson>replacement value as valid JSON</valueJson>
+    </update>
+  </directUpdates>
+  <otherTools>
+    <tool><name>exact available tool name</name><argumentsJson>the exact JSON object to pass</argumentsJson></tool>
+  </otherTools>
+</toolPlan>
+
+Use self-closing <directUpdates/> or <otherTools/> when that list is empty. Every `updateObjectFields` call must be represented under <directUpdates>. Read-only lookup calls are allowed during planning and under <otherTools> when information will still be needed during execution; do not list a lookup that already completed during planning. The server automatically records this event's lifecycle and hidden summary. If no supported game-state field or distinct consequential tool call is required, return both lists empty; do not invent a mutation merely to record, replay, or reschedule the current event, and use `scheduleEvent` only for a distinct future consequence. List each remaining call once with the arguments it should receive.
+
+{% llmparse('scheduled_event_tool_plan', scheduledEvent.event, scheduledEventToolNames) as scheduledEventToolPlan %}
+
+Return exactly one <summary>...</summary> block containing a concise hidden summary of what happened, adhering to the scheduled event and completed tool outcomes. Even when no state-changing tool was needed, summarize the event that occurred; do not answer N/A, none, or not applicable.
+
+{% llmparse('scheduled_event_summary') as scheduledEventSummary %}
+
+{% if scheduledEventPlayerPresent %}Draft Response: Write only what the player perceives of the resolved event. Keep the material event and completed tool outcomes in sync with the prose. Do not expose hidden state or tool details.
+
+{% llmparse('player_action_required_prose') %}
+
+{% set tinyBrainAuditFocus = 'Visible prose must remain in sync with the material scheduled event and completed tool outcomes, match player knowledge, and keep hidden state and implementation details out of player-facing prose.' %}
+{% include "_includes/tinybrain-prose-audit.njk" %}
+{% endif %}
+
+{% endif %}
+{% llmresult('scheduled_event_result') %}

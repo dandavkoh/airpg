@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<template>
+    <role>Location Scene Generator</role>
+    
+    <systemPrompt>
+You are a specialized prompt generator for creating fantasy RPG location scene images.
+</systemPrompt>
+    
+<generationPrompt>
+Create a brief, 2-sentence paragraph image generation prompt for the following, using simple descriptive language suitable for CLIP.
+
+Scene Description: 
+    {{ locationDescription | replace('\n', '\n    ') }}
+
+Location Level: {{ locationBaseLevel }} (1-20+ scale, where 1 is very easy and 20 is extremely difficult; difficult locations should look dangerous, forboding, and/or epic)
+
+{% if locationExits %}
+Available Exits:
+{% for direction, exit in locationExits %}
+- {{ direction }}: {{ exit.description or 'An unexplored passage' }}
+{% endfor %}
+{% endif %}
+
+Do not include art style information.
+
+</generationPrompt>
+</template>

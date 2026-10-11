@@ -1,0 +1,32 @@
+{% include "_includes/last-seen-npcs.njk" %}
+<task>Write visible prose for the already-resolved {{ mode | default('craft', true) }} action. Mechanical facts below are authoritative.</task>
+
+Actor: {{ characterName or (character and character.name) or 'The character' }}
+Mode: {{ mode }}
+Target: {{ targetName | default(intendedItemName, true) }}
+Degree: {{ success_or_failure }}
+Produced: {% if producedItem %}{{ producedItem.name }}{% else %}none{% endif %}
+Recovered: {% if recoveredItems and recoveredItems.length %}{% for item in recoveredItems %}{{ item.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}none{% endif %}
+Consumed: {% if consumedItems and consumedItems.length %}{% for item in consumedItems %}{{ item.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}none{% endif %}
+Additional effect: {{ otherEffect | default('none', true) }}
+Authoritative elapsed duration: {{ authoritativeTimePassedMinutes }} minutes
+
+Plan the visible process, outcome, and any additional-effect paragraph. The elapsed duration has already been selected mechanically; use exactly {{ authoritativeTimePassedMinutes }} minutes. Never alter the supplied items or degree.
+
+{% llm_dummy_action %}
+
+Draft Response: Write 100-200 words about the process and result. Do not mention numerical stats or over-celebrate routine critical success. Output the main description prose only.
+
+{% llmparse('player_action_required_prose') %}
+
+{% set tinyBrainAuditFocus = 'All produced/recovered/consumed facts and the success degree must remain exact; no output item may be invented; the elapsed duration must be concrete wall-clock time.' %}
+{% include "_includes/tinybrain-prose-audit.njk" %}
+
+{% if otherEffect %}Write one paragraph describing only the supplied additional effect. Output prose only.
+{% llmparse('player_action_required_prose') as otherEffectProse %}
+{% endif %}
+
+Briefly explain why the action consumed {{ authoritativeTimePassedMinutes }} minutes. Do not repeat the duration itself.
+{% llmparse('player_action_time_reasoning') as timeReasoning %}
+
+{% llmresult('craft_result') %}

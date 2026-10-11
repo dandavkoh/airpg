@@ -1,0 +1,39 @@
+<task>Resolve the player's attempt to open a container that requires a check before its inventory can be shown.</task>
+
+Character acting:
+{{ characterName | default('The player', true) }}
+
+Container:
+<container>
+  <id>{{ container.id }}</id>
+  <name>{{ container.name }}</name>
+  <description>{{ container.description }}</description>
+  <shortDescription>{{ container.shortDescription | default('', true) }}</shortDescription>
+  <thingType>{{ container.thingType | default('', true) }}</thingType>
+  <isContainer>{{ container.isContainer | default(true) }}</isContainer>
+  <requiresCheckToOpen>{{ container.requiresCheckToOpen | default(true) }}</requiresCheckToOpen>
+</container>
+
+The player describes their opening attempt as:
+<playerAction>
+{{ containerOpenAction }}
+</playerAction>
+
+STRICTLY REQUIRED: Use the `resolveSkillCheck` tool to resolve the concrete attempt to open the container. Pick the attribute and skill that best match the described method. If another character is directly and actively opposing the opening attempt, use `resolveOpposedSkillCheck` instead.
+
+Strictly adhere to the check result. Do not show or describe the container's contents unless the attempt succeeds. A failed attempt may still produce visible consequences in the prose, but it must not open the container.
+
+First call the tool, then respond with this XML:
+
+<containerOpenResult>
+  <toolUsed><!--the name of the tool used to resolve the check. If unable to call the tool, explain why here--></toolUsed>
+  <checkResult><!--the result of the check, plus any relevant details such as degree of success or failure, and any opposed check results if applicable--></checkResult>
+  <success><!--true if the attempt opens the container now; false otherwise--></success>
+  <permanentlyOpened><!--true if the container is now permanently open and can be opened freely in the future without checks, false otherwise--></permanentlyOpened>
+  <prose><!--Brief visible prose describing the attempt and outcome. Do not mention numerical stats. Do not reveal contents on failure.--></prose>
+  <timePassed>
+    <!-- Required. Use reasoning and duration to report how much elapsed in-world wall-clock time the concrete non-travel action consumed. Estimate elapsed wall-clock time, not reading time and not the sum of each participant's labor when characters work in parallel. -->
+    <reasoning><!-- Brief breakdown of time-consuming actions --></reasoning>
+    <duration><!-- Exact duration rounded to the nearest minute, 1 minute minimum. No time ranges, unknowns, or other nonspecific answers. Format with one of: "HH:MM", "[INTEGER] [minutes/hours]", or "[INTEGER] hours, [INTEGER] minutes". --></duration>
+  </timePassed>
+</containerOpenResult>

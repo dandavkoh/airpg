@@ -1,0 +1,118 @@
+{% set _vehiclePrefix = vehicleFormPrefix %}
+{% set _vehicleHeading = vehicleSectionTitle or 'Vehicle Information' %}
+<div class="location-edit-section vehicle-edit-section" id="{{ _vehiclePrefix }}VehicleSection">
+    <div class="npc-edit-section-header">
+        <h3>{{ _vehicleHeading }}</h3>
+    </div>
+    <div class="location-edit-field">
+        <label>
+            <input type="checkbox" id="{{ _vehiclePrefix }}IsVehicle" name="{{ _vehiclePrefix }}IsVehicle">
+            Is Vehicle
+        </label>
+    </div>
+    <fieldset id="{{ _vehiclePrefix }}VehicleFieldset" class="vehicle-edit-fieldset">
+        <div class="location-edit-field">
+            <label for="{{ _vehiclePrefix }}VehicleIcon">Vehicle Icon</label>
+            <select id="{{ _vehiclePrefix }}VehicleIcon">
+                <option value="">None</option>
+                <option value="🚗">🚗 Car</option>
+                <option value="🚙">🚙 SUV</option>
+                <option value="🚐">🚐 Van</option>
+                <option value="🚚">🚚 Delivery Truck</option>
+                <option value="🚛">🚛 Articulated Truck</option>
+                <option value="🚜">🚜 Tractor</option>
+                <option value="🚌">🚌 Bus</option>
+                <option value="🚍">🚍 Oncoming Bus</option>
+                <option value="🚎">🚎 Trolleybus</option>
+                <option value="🚋">🚋 Tram</option>
+                <option value="🚃">🚃 Railway Car</option>
+                <option value="🚊">🚊 Tram Car</option>
+                <option value="🚇">🚇 Metro</option>
+                <option value="🚝">🚝 Monorail</option>
+                <option value="🚞">🚞 Mountain Railway</option>
+                <option value="🚟">🚟 Suspension Railway</option>
+                <option value="🚓">🚓 Police Car</option>
+                <option value="🚑">🚑 Ambulance</option>
+                <option value="🚒">🚒 Fire Engine</option>
+                <option value="🚕">🚕 Taxi</option>
+                <option value="🛶">🛶 Canoe</option>
+                <option value="⛵">⛵ Sailboat</option>
+                <option value="🚤">🚤 Speedboat</option>
+                <option value="🛥️">🛥️ Motor Boat</option>
+                <option value="⛴️">⛴️ Ferry</option>
+                <option value="🛳️">🛳️ Passenger Ship</option>
+                <option value="🚢">🚢 Ship</option>
+                <option value="✈️">✈️ Airplane</option>
+                <option value="🛩️">🛩️ Small Airplane</option>
+                <option value="🚁">🚁 Helicopter</option>
+                <option value="🚀">🚀 Rocket</option>
+                <option value="🛸">🛸 Flying Saucer</option>
+            </select>
+        </div>
+        <div class="location-edit-field">
+            <label for="{{ _vehiclePrefix }}VehicleCurrentDestinationSearch">Destination</label>
+            <div class="vehicle-current-destination-editor" id="{{ _vehiclePrefix }}VehicleCurrentDestinationEditor">
+                <div
+                    id="{{ _vehiclePrefix }}VehicleCurrentDestinationSelection"
+                    class="vehicle-destination-list vehicle-current-destination-selection"
+                    role="list"></div>
+                <div class="vehicle-destination-add">
+                    <input
+                        type="search"
+                        id="{{ _vehiclePrefix }}VehicleCurrentDestinationSearch"
+                        placeholder="Type a location name to set destination"
+                        autocomplete="off">
+                    <button
+                        type="button"
+                        id="{{ _vehiclePrefix }}VehicleCurrentDestinationNewRegionBtn"
+                        class="npc-edit-add-btn">
+                        New Region
+                    </button>
+                    <div
+                        id="{{ _vehiclePrefix }}VehicleCurrentDestinationSuggestions"
+                        class="vehicle-destination-suggestions"
+                        role="listbox"
+                        hidden></div>
+                </div>
+                <input type="hidden" id="{{ _vehiclePrefix }}VehicleCurrentDestination">
+            </div>
+        </div>
+        <div class="location-edit-field">
+            <label for="{{ _vehiclePrefix }}VehicleDestinationsSearch">Destinations (Fixed Route)</label>
+            <div class="vehicle-destination-editor" id="{{ _vehiclePrefix }}VehicleDestinationsEditor">
+                <div id="{{ _vehiclePrefix }}VehicleDestinationsList" class="vehicle-destination-list" role="list"></div>
+                <div class="vehicle-destination-add">
+                    <input
+                        type="search"
+                        id="{{ _vehiclePrefix }}VehicleDestinationsSearch"
+                        placeholder="Type a location name to add"
+                        autocomplete="off">
+                    <button
+                        type="button"
+                        id="{{ _vehiclePrefix }}VehicleDestinationsNewRegionBtn"
+                        class="npc-edit-add-btn">
+                        New Region
+                    </button>
+                    <div
+                        id="{{ _vehiclePrefix }}VehicleDestinationsSuggestions"
+                        class="vehicle-destination-suggestions"
+                        role="listbox"
+                        hidden></div>
+                </div>
+                <input type="hidden" id="{{ _vehiclePrefix }}VehicleDestinations">
+            </div>
+            <p class="region-edit-secrets-help">Leave empty for vehicles without fixed routes.</p>
+        </div>
+        <div class="location-edit-field">
+            <label for="{{ _vehiclePrefix }}VehicleETA">ETA (minutes since game start)</label>
+            <input type="number" id="{{ _vehiclePrefix }}VehicleETA" min="0" step="1" inputmode="numeric">
+        </div>
+        <div class="location-edit-field">
+            <label for="{{ _vehiclePrefix }}VehicleExitId">Vehicle Exit</label>
+            <select id="{{ _vehiclePrefix }}VehicleExitId">
+                <option value="">None</option>
+            </select>
+            <p class="region-edit-secrets-help">Exits are listed as inside -> outside.</p>
+        </div>
+    </fieldset>
+</div>

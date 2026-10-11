@@ -1,0 +1,48 @@
+{% if changeDescription %}<originalItem>{% else %}<item>{% endif %}
+  <name>{{ item.name }}</name>
+  <description>{{ item.description }}</description>
+  <count>{{ item.count }}</count>
+  <itemOrScenery>{{ item.itemOrScenery }}</itemOrScenery>
+  <type>{{ item.type }}</type>
+  <slot>{% if item.slot %}{{ item.slot | join(", ") }}{% else %}N/A{% endif %}</slot>
+  {% if item.extensionXmlFields %}{% for field in item.extensionXmlFields %}{% if field.collection %}<{{ field.tagName }}>{% for entry in field.value %}
+    <{{ field.collection.itemTagName }}>{% for child in field.collection.fields %}{% if entry[child.fieldName] is defined and entry[child.fieldName] != null %}
+      <{{ child.tagName }}>{{ entry[child.fieldName] }}</{{ child.tagName }}>{% endif %}{% endfor %}
+    </{{ field.collection.itemTagName }}>{% endfor %}
+  </{{ field.tagName }}>{% else %}<{{ field.tagName }}>{{ field.renderedValue }}</{{ field.tagName }}>{% endif %}
+  {% endfor %}{% endif %}
+  <rarity>{{ item.rarity }}</rarity>
+  <value>{{ item.value }}</value>
+  <weight>{{ item.weight }}</weight>
+  <relativeLevel>{{ item.relativeLevel }}</relativeLevel>
+  <isVehicle>{{ item.isVehicle }}</isVehicle>
+  <isCraftingStation>{{ item.isCraftingStation }}</isCraftingStation>
+  <isProcessingStation>{{ item.isProcessingStation }}</isProcessingStation>
+  <isHarvestable>{{ item.isHarvestable }}</isHarvestable>
+  <isSalvageable>{{ item.isSalvageable }}</isSalvageable>
+  <isContainer>{{ item.isContainer }}</isContainer>
+  <requiresCheckToOpen>{{ item.requiresCheckToOpen }}</requiresCheckToOpen>
+  {% if item.isContainer %}<containerContents>
+    {% for content in item.containerContents %}<containedItem>
+      <name>{{ content.name }}</name>
+      <count>{{ content.count }}</count>
+    </containedItem>{% endfor %}
+  </containerContents>{% endif %}
+  <attributeBonuses>
+    {% if item.attributeBonuses %}{% for bonus in item.attributeBonuses %}<attributeBonus>
+      <attribute>{{ bonus.attribute }}</attribute>
+      <bonus>{{ bonus.bonus }}</bonus>
+    </attributeBonus>{% endfor %}{% endif %}
+  </attributeBonuses>
+{% if item.causeStatusEffectOnTarget %}<causeStatusEffectOnTarget>
+    <name>{{ item.causeStatusEffectOnTarget.name }}</name>
+    <description>{{ item.causeStatusEffectOnTarget.description }}</description>
+    <duration>{{ item.causeStatusEffectOnTarget.duration }}</duration>
+  </causeStatusEffectOnTarget>{% endif %}
+{% if item.causeStatusEffectOnEquipper %}<causeStatusEffectOnEquipper>
+    <name>{{ item.causeStatusEffectOnEquipper.name }}</name>
+    <description>{{ item.causeStatusEffectOnEquipper.description }}</description>
+    <duration>{{ item.causeStatusEffectOnEquipper.duration }}</duration>
+  </causeStatusEffectOnEquipper>{% endif %}
+  <properties>{{ item.properties }}</properties>
+{% if changeDescription %}</originalItem>{% else %}</item>{% endif %}

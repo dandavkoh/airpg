@@ -1,0 +1,310 @@
+# Frontend-Roadmap
+
+> Status: **Planung, Stand 2026-10-11. Keine Phase begonnen.** Die Umsetzung beginnt erst nach ausdrücklicher Freigabe (siehe `/AGENTS.md` §2).
+> Grundlagen: [Architektur §6, §9](../architecture.md), [Feature-Parität §9](../feature-parity.md), [Backend-Roadmap](backend.md).
+
+## Reihenfolge und Abhängigkeiten zum Backend
+
+```mermaid
+flowchart LR
+  F0[F0 Gerüst] --> F1[F1 Designsystem]
+  F1 --> F2[F2 App-Shell, Kampagnen,<br/>Zustände, Diagnose]
+  F2 --> F3[F3 Neues Spiel & Weltprofil]
+  F3 --> F4[F4 Abenteuer-Ansicht<br/>Zug + SSE]
+  F4 --> F5[F5 Charakter, Inventar, Quests]
+  F5 --> F6[F6 Systeme P1]
+  F6 --> F7[F7 Systeme P2 & Spielleitung]
+  F7 --> F8[F8 Qualität & Paritätsabnahme]
+  B0((B0)) -.-> F0
+  B5((B5 API P0)) -.-> F3
+  B6((B6)) -.-> F6
+  B7((B7)) -.-> F7
+```
+
+Abhängigkeiten zum Backend:
+
+- **F0–F2 parallel zu B1–B4:** Diese Phasen brauchen nur `/health`, `/ai/health` und die Kampagnenliste aus B2/B5. Wo der Endpunkt noch fehlt, wird gegen das OpenAPI-Dokument mit MSW **nur in Tests** gearbeitet.
+- **Ab F3 echte Endpunkte:** Jede Phase beginnt erst, wenn die zugehörigen Backend-Endpunkte im OpenAPI-Dokument stehen und getestet sind.
+- **Keine Mock-Daten im Produktcode:** Mock-Daten gibt es ausschließlich in Tests und Storybook-ähnlichen Demos. Storybook ist nicht geplant.
+
+## Gemeinsame Definition of Done (jede Phase)
+
+1. `npm run typecheck`, `npm run lint` und `npm test` (Vitest) sind grün. Playwright-Specs der Phase laufen grün gegen das echte Backend mit Fake-KI.
+2. Jede Oberfläche hat einen definierten Lade-, Fehler-, Leer- und Erfolgszustand, und jeder davon ist getestet.
+3. Barrierefreiheit:
+   - Tastaturbedienung aller Interaktionen;
+   - sichtbarer Fokus;
+   - axe-Prüfung (`@axe-core/playwright`) ohne `serious`/`critical`-Funde;
+   - Kontrast ≥ 4.5:1 für Text.
+4. Responsiv geprüft bei 375 px, 768 px und 1280 px (Playwright-Screenshots pro Phase).
+5. Tests tragen die FP-ID im Titel. Erst dann wird das UI-Feature in `feature-parity.md` auf `MIGRATED` gesetzt.
+6. Keine Secrets oder Provider-Variablen im Frontend. `VITE_*` enthält nur öffentliche Werte, ein Prüfskript läuft in der CI.
+7. Am Ende jeder Phase ein Kurzbericht mit erledigten Punkten, Testergebnissen und offenen Punkten.
+
+---
+
+## F0 – Projektgerüst
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Lauffähiges Vite-, React- und TS-Projekt mit Test- und Lint-Infrastruktur und generiertem API-Client. |
+| **Umfang** | `frontend/` mit `package.json` (inkl. Lockfile), `vite.config.ts` (Proxy `/api` auf das Backend), TS strict, ESLint, Tailwind, Vitest mit Testing Library, MSW (nur Tests), Playwright, Skript `generate:api` (`openapi-typescript` gegen `/api/v1/openapi.json`), i18n-Gerüst (i18next, `en` als Quelle, `de`-Katalog angelegt; Lint gegen fest eingebaute JSX-Texte). |
+| **Komponenten** | `app/`, `api/client.ts`, `api/schema.d.ts` |
+| **Voraussetzungen** | Freigabe. B0 (OpenAPI erreichbar). Node-Version wird festgelegt (`.nvmrc`). |
+
+**Schritte**
+
+1. Projekt anlegen.
+2. `client.ts`: `fetch`-Wrapper mit dem Fehlerformat (Problem Details → typisierter `ApiError`), `request_id` im Fehlerobjekt, Abbruch per `AbortSignal`.
+3. `sse.ts`: `EventSource`-Wrapper mit Reconnect. Endet ein Stream, holt er den Endstand per GET.
+4. i18n-Setup: Sprache aus `localStorage`, sonst aus `navigator.language` (Unterstützt: en, de; sonst en). Test für die Gleichheit der Schlüssel zwischen `en` und `de`.
+5. CI-Skripte.
+
+**Tests**
+
+- `client.ts` mit allen Fehlerformen (422 mit Feldfehlern, 409 `pending_choice`, 503 `ai_unavailable`, Netzwerkfehler).
+- `sse.ts` bei Abbruch und Reconnect.
+
+**Akzeptanzkriterien**
+
+- `npm run dev` zeigt die leere Shell.
+- `npm run build` ist erfolgreich.
+- Die generierten Typen kompilieren.
+
+**Risiken**
+
+- Drift zwischen OpenAPI und Typen. Gegenmaßnahme: Das Generieren gehört zum CI-Check (`git diff --exit-code`).
+
+---
+
+## F1 – Designsystem
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Ein atmosphärisches, konsistentes und zugängliches Fundament, bevor die ersten Feature-Screens entstehen. |
+| **Umfang** | Design-Tokens, Tailwind-Preset, selbst gehostete Schriften, Primitives und Zustandskomponenten. Dokumentation in `frontend/AGENTS.md` §Designsystem. |
+| **Komponenten** | `design/tokens.css`, `design/primitives/*` |
+| **Voraussetzungen** | F0. |
+
+**Schritte**
+
+1. Tokens als CSS-Variablen:
+   - Flächen (Nacht, Pergament, Tinte);
+   - Akzente (Glut/Gold für Aktionen, Arkan für KI-Status);
+   - Semantik (Erfolg, Gefahr, Warnung, Info);
+   - Ergebnisgrad-Farben (kritischer Erfolg bis kritischer Fehlschlag);
+   - Abstände, Radien, Schatten;
+   - Bewegungsdauern mit `prefers-reduced-motion`.
+2. Typografie:
+   - Serif für Erzähltext (lesbar, z. B. „Literata“);
+   - Display-Schrift nur für Überschriften;
+   - Sans für UI und Zahlen (tabellarische Ziffern).
+   - Die Auswahl wird in F1 begründet, die Schriften kommen über `@fontsource`.
+3. Primitives:
+   - Button-Varianten, Panel/Card;
+   - Dialog (Radix), Tabs (Radix), Tooltip/Popover (Radix);
+   - Badge, Meter (für HP und Bedürfnisse, mit Text-Alternative), Toast.
+4. Zustandskomponenten: Skeleton, EmptyState, ErrorState (mit `request_id` und Retry), InlineFieldError.
+5. Eine Demo-Seite `/_design`, die nur im Dev-Build erreichbar ist, mit allen Primitives in allen Zuständen.
+
+**Tests**
+
+- Komponenten-Tests für Tastaturbedienung (Dialog: Fokusfalle, Escape, Fokus-Rückgabe; Tabs: Pfeiltasten).
+- axe-Prüfung der Demo-Seite.
+- Kontrastprüfung der Token-Paare (Skript).
+
+**Akzeptanzkriterien**
+
+- Alle Primitives sind dokumentiert und getestet.
+- Kein Token-Paar für Text liegt unter 4.5:1.
+
+**Risiken**
+
+- „Atmosphärisch“ gegen „lesbar“. Gegenmaßnahme: Lesbarkeit hat Vorrang; Texturen nur in Hintergründen, nie hinter Fließtext.
+
+---
+
+## F2 – App-Shell, Kampagnenverwaltung, Diagnose
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Navigation, Kampagnenliste (laden, anlegen, löschen in den Papierkorb, Snapshots wiederherstellen), globale Fehlerbehandlung, KI-Status. |
+| **Umfang** | FP-100 (UI), FP-101 (Snapshots-UI), NF-06, FP-152 (als Diagnose-Ansicht: Version, Datenverzeichnis, KI-Status, ohne Secrets). |
+| **Komponenten** | `app/AppShell`, `features/campaigns/*`, `features/diagnostics/*` |
+| **Voraussetzungen** | F1; Backend B2/B5 (Kampagnen-Endpunkte). |
+
+**Schritte**
+
+1. Routing.
+2. ErrorBoundary.
+3. Toasts für Mutationen.
+4. Kampagnenliste mit Leerzustand („Noch kein Abenteuer“) und Bestätigungsdialog beim Löschen.
+5. Snapshot-Liste mit Wiederherstellen.
+6. Banner „KI nicht konfiguriert“ bei `ai != configured`.
+7. UI-Sprachumschalter (en/de) in den Einstellungen. Datumsangaben wie „zuletzt gespielt“ über `Intl`.
+
+**Tests**
+
+- Liste in allen Zuständen.
+- Löschen mit Bestätigung.
+- Wiederherstellen.
+- Banner.
+- E2E: Kampagne anlegen und erscheint nach Reload.
+
+**Akzeptanzkriterien:** Jeder Pfad ist auch ohne Maus bedienbar; die Fehlerzustände zeigen die `request_id`.
+
+---
+
+## F3 – Neues Spiel und Weltprofil (Basis)
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Ein Spiel starten können. |
+| **Umfang** | FP-149 (FP-047), FP-076 (Grundfelder), FP-048 (Profile laden und speichern), NF-12 (Kampagnensprache), NF-13 (Startprofile). |
+| **Komponenten** | `features/new-game/*`, `features/world-profiles/*` (Basis) |
+| **Voraussetzungen** | B5 (Neues-Spiel-Endpunkte). |
+
+**Schritte**
+
+1. Mehrstufiges Formular: Welt → Charakter → Attribute und Skills verteilen → Zusammenfassung.
+2. Punkteanzeige. Die Validierung und die Grenzen kommen vom Backend, der Client zeigt sie nur an.
+2a. Kampagnensprache wählen (Liste gängiger BCP-47-Codes plus freie Eingabe), Standard ist die UI-Sprache. Mitgelieferte Startprofile (NF-13) zur Auswahl.
+3. Generierungsfortschritt per SSE, Abbrechen möglich, verständliche Fehlertexte.
+
+**Tests**
+
+- Formularvalidierung mit Backend-Fehlern (422 → Feldfehler).
+- Fortschrittsanzeige.
+- Abbruch.
+- E2E: komplettes neues Spiel mit Fake-KI.
+
+**Akzeptanzkriterien:** Die Legacy-E2E `new-game.smoke` ist sinngemäß nachgebaut und grün.
+
+**Risiken**
+
+- Lange Generierungsdauer. Gegenmaßnahme: Fortschrittsphasen benennen und Hinweis auf Dauer geben.
+
+---
+
+## F4 – Abenteuer-Ansicht (Zug)
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Das Herzstück: lesen, handeln, Ergebnis verstehen. |
+| **Umfang** | FP-140, FP-001, FP-002, FP-003 (Wurfanzeige), FP-016, FP-026, FP-027, FP-064 (Ausgänge als Aktionen), FP-020 (Sperren-Dialog). |
+| **Komponenten** | `features/adventure/{StoryLog,ActionInput,TurnProgress,RollCard,ChangeSummary,ScenePanel,ExitList}` |
+| **Voraussetzungen** | B5 (Züge, SSE, Szene, Bewegung). |
+
+**Schritte**
+
+1. **Verlauf:** virtualisiert ab einer gemessenen Grenze. Typografie für Erzähltext; Spieleraktionen optisch abgesetzt. Erzählcontainer mit `lang` der Kampagnensprache. Die Spielzeit wird aus `{day_index, minute}` und den Kalenderdaten formatiert.
+2. **Eingabe:** mehrzeilig, Enter zum Senden, Shift+Enter für Zeilenumbruch, Präfixhilfe.
+3. **Laufender Zug:** Phasenanzeige und Erzähltext als Stream (`aria-live="polite"`, höchstens ein Update pro Absatz).
+4. **Wurfkarte:** Würfel, Summe, DC, Ergebnisgrad, farbcodiert und mit Text. Kurze Animation, die bei `prefers-reduced-motion` entfällt.
+5. **Änderungszusammenfassung:** gruppiert (Items, Gesundheit, Bedürfnisse, Quests …). Verworfene Vorschläge nur im Debug-Modus.
+6. **Szenen-Panel:** Ort, NPCs, Dinge, Ausgänge.
+7. **Fehler:** `ai_unavailable` oder `ai_rate_limited` mit Retry. Ein Abbruch erhält den eingegebenen Text.
+
+**Tests**
+
+- Komponenten-Tests der Zustände.
+- SSE-Sequenz mit Abbruch und Reconnect.
+- E2E: 3 Züge, Bewegung, Neuladen der Seite während eines Zuges zeigt den korrekten Endstand.
+
+**Akzeptanzkriterien**
+
+- Kein Zustand wird clientseitig berechnet. Ein Test prüft, dass die Wurfwerte unverändert aus der Antwort stammen.
+- Mobile 375 px: Eingabe und letzter Absatz sind ohne Scrollen sichtbar.
+
+**Risiken**
+
+- Performance bei langen Verläufen. Gegenmaßnahme: messen und erst dann virtualisieren.
+
+---
+
+## F5 – Charakterbogen, Inventar, Ausrüstung, Quests
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Den eigenen Zustand verstehen und verwalten. |
+| **Umfang** | FP-141, FP-143, FP-042, FP-043, FP-033 (Skill steigern), FP-090 (Angebot annehmen oder ablehnen, Liste, Ziele). |
+| **Komponenten** | `features/character/*`, `features/quests/*` |
+| **Voraussetzungen** | B5. |
+
+**Schritte**
+
+1. Charakterbogen: Attribute mit Aufschlüsselung der Modifikatoren (Tooltip), Skills, Gesundheit, Bedürfnisse, Status.
+2. Inventar mit Ausrüstungsslots. Ausrüsten per Klick und per Tastatur; Drag-and-drop nur als Zusatz.
+3. Questangebot als Dialog (blockiert Züge gemäß FP-020).
+
+**Tests**
+
+- Darstellung der Modifikatoren.
+- Ausrüsten mit Fehlerfall (ungültiger Slot).
+- Quest annehmen und ablehnen.
+- E2E: ein gefundenes Item ausrüsten.
+
+**Akzeptanzkriterien:** Alle Aktionen sind ohne Drag-and-drop möglich.
+
+---
+
+## F6 – Systeme P1
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | UI-Parität für die P1-Systeme. |
+| **Umfang** | FP-142 (Party), FP-144 (Fraktionen), FP-146 (Karten mit Schnellreise), FP-148 (Favoriten), FP-150 (Weltprofil-Editor vollständig inkl. Kalender), FP-151 (Regeln & Darstellung, ohne Secrets), FP-155 (Crafting-, Handels- und Behälterdialoge), FP-156 (mobile Navigation), FP-034 (Fähigkeitsauswahl), FP-015 (Aktionsvorschläge), FP-006/007/009 (Präfixe in der Eingabe), Kalender- und Wetteranzeige (FP-070/071), FP-180 (Modul-Werkbank: Slots, kompatible Module hervorgehoben, Einbau per Klick, Tastatur und optional Drag-and-drop), FP-181 (Implantat-Slots im Charakterbogen), FP-182 (Zauberliste mit Manakosten, Wirken als Aktion, deaktiviert bei zu wenig Mana – Prüfung im Backend). |
+| **Komponenten** | `features/{party,factions,map,world-profiles,settings,world-news}/*`, Dialoge in `features/adventure`; dazu Lebendige Welt (NF-14): Gerüchte und Neuigkeiten, bekannte NPC-Aufenthaltsorte (S42) |
+| **Voraussetzungen** | B6. |
+
+**Schritte**
+
+1. Karte mit Cytoscape: Regions- und Weltansicht, nur besuchte Orte sind reisbar, Vorschau der Schnellreise mit Reisezeit.
+2. Alternative Listenansicht für die Barrierefreiheit (Graphen sind für Screenreader ungeeignet).
+3. Danach die Dialoge.
+4. Danach die Editoren.
+
+**Tests**
+
+- Pro Dialog: alle Zustände, Validierungsfehler aus dem Backend.
+- Karte: Listen-Alternative per Tastatur.
+- E2E: Crafting, Handel, Schnellreise.
+
+**Akzeptanzkriterien:** jede Oberfläche mit Backend-Anbindung und FP-Test; axe ohne kritische Funde.
+
+**Risiken**
+
+- Barrierefreiheit der Karte. Gegenmaßnahme: Die Listenansicht ist gleichwertig.
+
+---
+
+## F7 – Systeme P2 und Spielleitung
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Restliche UI-Parität. |
+| **Umfang** | FP-145 (Beziehungsgraph mit Listen-Alternative), FP-147 (Story-Tools), FP-050 (NPC-Bearbeitung), FP-154 (Lorebooks), FP-157 (Tooltips), FP-160/161 (Slash-Befehle mit Autovervollständigung, sie bilden auf API-Aufrufe ab), FP-162 (Spielleitermodus, deutlich gekennzeichnet), FP-130–133 (Bilder: Anzeige, Anforderung, Upload, Jobstatus; fehlende Bilder als gestaltete Platzhalter), FP-158 (optionaler Ton, standardmäßig aus), FP-159 (Statistikseite), FP-166 (Export). |
+| **Voraussetzungen** | B7. |
+
+**Tests:** wie F6; zusätzlich Upload-Fehlerfälle und Spielleitermodus-Gating in der UI. Das Backend erzwingt das Gating ohnehin, die UI blendet die Funktionen nur aus.
+
+**Akzeptanzkriterien:** wie F6.
+
+---
+
+## F8 – Qualität und Paritätsabnahme (Frontend)
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Nachweis von Qualität, Barrierefreiheit, Responsivität und Parität. |
+| **Umfang** | Vollständiger axe-Durchlauf aller Routen; Tastatur-Durchlauf; Screenshots bei 3 Breiten; Performance (Lighthouse lokal; LCP der Abenteuer-Ansicht < 2,5 s bei leerem Cache, Bundle-Größe dokumentiert); Abgleich aller UI-FP-Einträge. |
+| **Voraussetzungen** | F7, B8. |
+
+**Akzeptanzkriterien**
+
+- Keine `serious`/`critical` axe-Funde.
+- Alle UI-FP sind `MIGRATED`, `DEFERRED` oder `EXCLUDED`.
+- Keine Mock-Daten im Produktions-Bundle: Prüfung auf MSW-Importe in `dist/`.
+- Deutsche Übersetzung vollständig (Schlüsselgleichheit grün). Ein E2E-Durchlauf mit UI auf `de` und Kampagnensprache `en` sowie umgekehrt.
+
+**DoD:** Abschlussbericht. Danach folgt Phase **I** (siehe [Backend-Roadmap](backend.md#i--integration-und-auslieferung-gemeinsam-mit-dem-frontend-auftrag-phase-6)).

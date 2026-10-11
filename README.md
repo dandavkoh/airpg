@@ -1,0 +1,223 @@
+# AI RPG – Migration zu FastAPI + React
+
+Ein Solo-Tabletop-Rollenspiel mit KI-Spielleitung. Es spielt in beliebigen Welten, löst Aktionen mit echten Regeln und Würfeln auf und hält einen dauerhaften Weltzustand. Dieses Repository überführt das bestehende Node.js-Projekt (`legacy/`) in eine modulare Architektur: **Python/FastAPI-Backend**, **React/TypeScript-Frontend** und **Docker**.
+
+Produktvision: [docs/vision.md](docs/vision.md)
+
+## Status
+
+> **Stand 2026-10-11: Phase 0 (Bestandsaufnahme) und Phase 1 (Planung) sind abgeschlossen. Die Planung wartet auf Freigabe.**
+> **Die neue Anwendung existiert noch nicht.** `backend/` und `frontend/` enthalten nur Regeldateien. Alle Befehle unten, die `backend/`, `frontend/` oder Docker betreffen, sind **geplant** und **noch nicht getestet**.
+
+| Bereich | Stand |
+|---|---|
+| Altprojekt `legacy/` | vorhanden und unverändert; Legacy-Tests: 2235 von 2290 grün (Lauf in einer Scratch-Kopie) |
+| Feature-Inventar | erstellt: 149 Funktionen (FP-001 bis FP-182, nicht lückenlos nummeriert; FP-180 bis FP-182 nach Legacy-Doku rekonstruiert), dazu EX, TI, NF und BUG ([feature-parity.md](docs/feature-parity.md)) |
+| Architektur und Roadmaps | erstellt, Entscheidungen eingearbeitet, Freigabe ausstehend |
+| Backend | nicht begonnen |
+| Frontend | nicht begonnen |
+| Docker | nicht begonnen |
+
+## Architekturüberblick
+
+```
+Browser ──► frontend (nginx: React-Build, Proxy /api) ──► backend (FastAPI)
+                                                           ├─ domain/       Regeln & Zustand (autoritativ)
+                                                           ├─ ai/           LiteLLM-Gateway, Prompts, Validierung
+                                                           └─ persistence/  JSON-Dateien atomar → Volume /data
+```
+
+- Das **Backend** ist die einzige Quelle für Spielzustand, Regeln und Würfe.
+- Die **KI** schlägt nur vor; das Backend validiert und wendet atomar an.
+- **Provider** werden über LiteLLM angebunden (extern oder selbstgehostet) und ausschließlich per Umgebungsvariable konfiguriert.
+- **Sprache:** UI auf Englisch und Deutsch (i18n), Erzählung in der Sprache der Kampagne, Spieldaten sprachneutral.
+
+Details: [docs/architecture.md](docs/architecture.md).
+
+## Verzeichnisstruktur
+
+```
+.
+├── AGENTS.md               Projektregeln (Phasen, Freigabe, Sicherheit, Tests)
+├── README.md               dieses Dokument
+├── .env.example            Vorlage für lokale Konfiguration (keine echten Werte)
+├── .env                    lokale Konfiguration inkl. OpenRouter-Dev-Key (gitignored)
+├── .gitignore
+├── legacy/                 Altprojekt (Node.js, Upstream: envy-ai/ai_rpg) – Vorlage, wird NICHT verändert
+├── backend/                geplant: FastAPI-Backend   (aktuell nur AGENTS.md)
+├── frontend/               geplant: React-Frontend    (aktuell nur AGENTS.md)
+└── docs/
+    ├── vision.md
+    ├── architecture.md
+    ├── feature-parity.md
+    ├── progress.md         Übergabeprotokoll zwischen Sessions
+    └── roadmap/
+        ├── backend.md
+        ├── frontend.md
+        └── sessions.md     S01–S51, eine Claude-Sitzung pro Session
+```
+
+## Voraussetzungen
+
+Auf dem Entwicklungsrechner am 2026-10-11 gefunden:
+
+| Werkzeug | Gefundene Version | Bedarf |
+|---|---|---|
+| Python | 3.14.7 | Das Projekt zielt auf **3.12**; `uv python install 3.12` stellt es bereit (geplant, ungetestet). |
+| uv | 0.10.10 | |
+| Node.js | 24.13.0 | |
+| npm | 11.6.2 | |
+| Docker | 28.3.2 | |
+| Docker Compose | 2.38.2 | |
+
+Die Versionen wurden nur ausgelesen. Ein Build wurde nicht durchgeführt.
+
+## Lokale Entwicklung (geplant)
+
+```bash
+cp .env.example .env
+```
+
+Danach in `.env` den Wert `OPENROUTER_API_KEY` eintragen.
+
+Backend (ab Phase B0):
+
+```bash
+cd backend && uv sync && uv run uvicorn app.main:app --reload --port 8000
+```
+
+Frontend (ab Phase F0):
+
+```bash
+cd frontend && npm ci && npm run dev
+```
+
+Das Frontend läuft dann unter http://localhost:5173 und leitet `/api` an das Backend weiter.
+
+## Docker (geplant)
+
+Ab Phase I, noch nicht vorhanden:
+
+| Zweck | Befehl |
+|---|---|
+| Bauen und starten | `docker compose up -d --build` |
+| App im Browser | `http://127.0.0.1:8080` |
+| Logs | `docker compose logs -f backend` |
+| Stoppen | `docker compose down` (Daten bleiben im Volume `ai_rpg_data`) |
+| Tests im Container | `docker compose run --rm backend uv run pytest` |
+| Entwicklung mit Hot-Reload | `docker compose -f compose.yaml -f compose.dev.yaml up` |
+
+Backup und Wiederherstellung:
+
+| Zweck | Befehl |
+|---|---|
+| Backup | `docker run --rm -v ai_rpg_data:/data -v "$PWD":/backup alpine tar czf /backup/ai_rpg_data-$(date +%F).tgz /data` |
+| Wiederherstellung | `docker run --rm -v ai_rpg_data:/data -v "$PWD":/backup alpine sh -c "cd / && tar xzf /backup/<datei>.tgz"` |
+
+Eine einzelne Kampagne lässt sich auch über die API aus einem Snapshot wiederherstellen (Architektur §8.6).
+
+Hinweise zum Container-Betrieb:
+
+- Ohne API-Key startet die Anwendung trotzdem. Die UI zeigt dann „KI nicht konfiguriert“, bestehende Kampagnen lassen sich ansehen.
+- Der Port ist standardmäßig nur an `127.0.0.1` gebunden. Es gibt noch keine Authentifizierung, die Anwendung ist für lokale Einzelnutzung gedacht.
+
+## Umgebungsvariablen
+
+Alle Variablen gelten nur für das Backend. Das Frontend erhält keine Secrets.
+
+| Variable | Bedeutung | Standard |
+|---|---|---|
+| `APP_ENV` | `development` \| `test` \| `production` | `development` |
+| `DATA_DIR` | Datenverzeichnis für Kampagnen, Snapshots, Bilder | `./data` (Container: `/data`) |
+| `ALLOWED_ORIGINS` | erlaubte Origins für SSE und Mutationen | `http://localhost:5173,http://127.0.0.1:8080` |
+| `AI_PROVIDERS` | JSON-Liste der Provider (siehe unten) | – |
+| `OPENROUTER_API_KEY` | Key, referenziert über `api_key_env` | – |
+| `AI_ROUTES` | optionale Zuordnung von Zweck zu Provider | erster Provider |
+| `AI_TIMEOUT_SECONDS` / `AI_MAX_RETRIES` | Timeout und Transport-Retries | 120 / 2 |
+| `AI_MAX_CALLS_PER_TURN` | Kostenbremse pro Zug | 6 |
+| `AI_BACKGROUND_ENABLED` | Hintergrundprompts (Zusammenfassungen, Plot) | `true` |
+| `AI_DEBUG_LOG_PROMPTS` | Volltext-Prompts in `DATA_DIR/debug/`, nur lokal | `false` |
+| `RUN_EXTERNAL_AI_TESTS` | aktiviert die externen Smoke-Tests | `0` |
+
+## OpenRouter-Konfiguration
+
+Gegenüber dem Format aus dem Auftrag ist ein Punkt verbessert: Der Schlüssel steht **nicht** in der JSON-Liste, sondern in einer eigenen Variable. So bleibt `AI_PROVIDERS` frei von Geheimnissen.
+
+```dotenv
+AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:free","api_base":"https://openrouter.ai/api/v1","api_key_env":"OPENROUTER_API_KEY"}]
+OPENROUTER_API_KEY=<dein-key>
+```
+
+- **Weitere Provider:** zusätzliche Einträge in der Liste. Die Reihenfolge ist zugleich die Fallback-Reihenfolge. Jeder von LiteLLM unterstützte Anbieter ist möglich.
+- **Selbstgehostet** (z. B. Ollama auf dem Host, Zugriff aus Docker): `{"name":"local","model":"ollama/qwen2.5:14b","api_base":"http://host.docker.internal:11434"}`. Ein Key ist nicht nötig. Der Modellserver muss separat laufen.
+- **Kompatibilität:** Ein Eintrag mit `"api_key"` direkt im JSON wird akzeptiert, ist aber nicht empfohlen.
+- **Unbestätigte Annahmen:** Existenz, Kontextgröße, JSON-Treue und Rate-Limits des Testmodells sind **unbestätigt**. Sie werden in Phase B4 per Smoke-Test geprüft, und B4 braucht eine eigene Freigabe.
+
+> ℹ️ **Lokaler Dev-Key:** Der OpenRouter-Dev-Key ist bereits in der lokalen `.env` eingetragen (Entscheidung des Nutzers, 2026-10-11). `.env` ist durch `.gitignore` ausgeschlossen. Der Key steht in keiner anderen Datei und darf auch künftig nur in `.env` stehen.
+
+## Tests
+
+| Was | Befehl | Netz? | Stand |
+|---|---|---|---|
+| Backend, alles offline | `cd backend && uv run pytest` | nein | geplant |
+| Backend, Lint und Typen | `uv run ruff check . && uv run mypy app` | nein | geplant |
+| Externe KI-Smoke-Tests | `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai` | **ja**, OpenRouter, ggf. Kosten | geplant, nur nach Freigabe |
+| Frontend | `cd frontend && npm test && npm run typecheck && npm run lint` | nein | geplant |
+| End-to-End | `cd frontend && npm run test:e2e` (gegen Docker mit Fake-KI) | nein | geplant |
+
+Altprojekt, nur Referenz: Die Legacy-Suite wurde am 2026-10-11 in einer **Kopie** ausgeführt.
+
+```bash
+node --test tests/*.test.js
+```
+
+Das Ergebnis und die Fehlerursachen stehen in [feature-parity.md §0.3](docs/feature-parity.md).
+
+## Dokumentation
+
+- [Vision](docs/vision.md)
+- [Architektur](docs/architecture.md)
+- [Feature-Parität](docs/feature-parity.md)
+- [Backend-Roadmap](docs/roadmap/backend.md)
+- [Frontend-Roadmap](docs/roadmap/frontend.md)
+- [Session-Plan](docs/roadmap/sessions.md): eine Claude-Sitzung pro Session, S01–S51
+- [Fortschritt](docs/progress.md): Übergabeprotokoll zwischen den Sitzungen
+- Projektregeln: [AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md), [frontend/AGENTS.md](frontend/AGENTS.md)
+
+## Bekannte Einschränkungen
+
+**Projektstand**
+
+- Es gibt noch keine lauffähige neue Anwendung, alles außer dem Altprojekt ist Planung.
+- Das Git-Repository im Projektroot hat noch keine Commits. Den ersten Commit legt der Nutzer an (F-03).
+
+**Lücken in der Analysegrundlage**
+
+- Es gibt keine Nutzer-Spielstände (F-01). Das Datenmodell wird aus dem Code und 28 Test-Spielständen abgeleitet.
+- Der Code der Mods für Module, Implantate und Zauber fehlt in dieser Kopie. Die Funktionen werden nach Doku, Spezifikationen und den zwei vorhandenen Hilfsklassen neu gebaut (FP-180 bis FP-182); Details können vom Original abweichen.
+
+**Altprojekt**
+
+- Das Altprojekt hat belegte Sicherheitslücken: Prozessausführung über die API, Anzeige des API-Keys, Betrieb ohne Authentifizierung auf `0.0.0.0`. Es sollte bis zur Ablösung **nicht** in einem fremden Netzwerk laufen. Details: [Architektur §12](docs/architecture.md#12-sicherheitskonzept).
+
+**Zielanwendung**
+
+- Die Zielanwendung ist für **eine** lokale Person und **einen** Backend-Prozess ausgelegt. Konten und SQL sind nur vorbereitet.
+
+## Entscheidungen
+
+Stand 2026-10-11. Die getroffenen Entscheidungen sind in alle Dokumente eingearbeitet.
+
+| ID | Thema | Entscheidung | Folgen |
+|---|---|---|---|
+| E-02 | KI-Anbieter | **Entschieden (Nutzer):** Alle Anbieter sind erlaubt, auch selbstgehostete. Das „Verbot lokaler Inferenz“ war ein Versehen. | Ollama, vLLM, llama.cpp-Server, LM Studio usw. per `AI_PROVIDERS`. Die App startet oder verwaltet aber keine Modellserver (Sicherheit). CLI-Bridges bleiben ausgeschlossen. TinyBrain und LiveDeslop sind von „ausgeschlossen“ bzw. „zurückgestellt ohne Perspektive“ zu „später neu bewerten“ geworden. |
+| E-04 | Legacy-Regelfehler | **Entschieden (Nutzer):** korrigieren. | BUG-01 bis BUG-14 werden behoben, z. B. DC „hard“ = `floor(20 + level * 1.2)` wie im Code-Default `utils/dc-formulas.js`. Dokumentation in `docs/rules.md` (B1). |
+| F-01 | Bestehende Spielstände | **Entschieden (Nutzer):** Es gibt keine. Das Datenmodell wird abgeleitet und verbessert. | Kein produktiver Import. Die 28 Legacy-Spielstände dienen als Testkorpus (TI-12). Mitgelieferte Startprofile und eine Demo-Kampagne (NF-13). |
+| F-02 | Module, Implantate, Zauber | **Entschieden (Nutzer):** gehören zum Spiel. | Werden als Kernfunktionen FP-180 bis FP-182 nach der Legacy-Doku gebaut, ohne Plugin-API (ADR-15). |
+| F-03 | Git und Altprojekt | **Entschieden (Nutzer):** Das Altprojekt wird als Vorlage mit eingecheckt und heißt jetzt `legacy/` (vorher `ai_rpg/`). Den ersten Commit legt der Nutzer an. | `legacy/` ist nicht ignoriert (ca. 137 MB, davon 107 MB Test-Fixtures). Achtung: `legacy/.gitignore` gilt weiter und schließt darin u. a. `mods/*` und `new-game-settings/*` aus. Diese Teile landen also nicht im Repo, bleiben aber lokal erhalten. |
+| F-04 | Sprache | **Entschieden (Nutzer):** UI auf Englisch, Deutsch per i18n. Die Erzählung ist mehrsprachig, dabei werden sprachspezifische Formate beachtet. | NF-12, TI-15, ADR-14, Architektur §7.6: Strukturierte Daten bleiben sprachneutral (Minuten, Indizes, ISO 8601, Enums), kein Parsen lokalisierter Texte. Sprachlisten (Slopwords usw.) gibt es pro Sprache. |
+| E-01 | Neubau nach Verhalten statt Code-Portierung | Default (keine Einwände): ja | ADR-01 |
+| E-03 | Bildgenerierung | Default: P2 über API- oder selbstgehostete Provider via LiteLLM; ComfyUI zurückgestellt | FP-130 bis FP-134 |
+| E-05 | TinyBrain | Default: zurückgestellt; Neubewertung nach B4/B6 mit Messdaten kleiner Modelle | FP-122 |
+| E-06 | JSON statt XML für KI-Ausgaben | Default: ja | ADR-04 |
+| F-05 | Spielleiter-Werkzeuge | Default: Schalter „Spielleitermodus“ pro Kampagne, standardmäßig aus | FP-007, FP-010, FP-162 |

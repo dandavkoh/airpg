@@ -1,0 +1,46 @@
+# --- Secrets (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# --- Node / frontend ---
+node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
+.vite/
+playwright-report/
+test-results/
+
+# --- Runtime data of the new app (user data lives in a Docker volume / data dir, not in git) ---
+/data/
+backend/data/
+*.log
+logs/
+
+# --- AI / provider debug dumps ---
+llm-debug/
+*.llm-trace.json
+
+# --- Misc ---
+.DS_Store
+tmp/
+*.tmp
+*.swp
+
+# NOTE: legacy/ is the original Node.js project (upstream: github.com/envy-ai/ai_rpg), committed as read-only reference
+# (decision F-03). Its own legacy/.gitignore still applies inside it (saves/, config.yaml, logs/, mods/*, new-game-settings/* …).

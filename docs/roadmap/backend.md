@@ -1,0 +1,464 @@
+# Backend-Roadmap
+
+> Status: **Planung, Stand 2026-10-11. Keine Phase ist begonnen.** Die Umsetzung beginnt erst nach ausdrücklicher Freigabe von Phase 1 (siehe `/AGENTS.md` §2).
+> Grundlagen: [Architektur](../architecture.md) und [Feature-Parität](../feature-parity.md). Die Feature-IDs (FP/TI/NF) verweisen auf das Inventar.
+
+## Reihenfolge und Begründung
+
+```mermaid
+flowchart LR
+  B0[B0 Gerüst] --> B1[B1 Domänenkern<br/>Regeln & Charaktere]
+  B1 --> B2[B2 Zustand, Persistenz,<br/>Legacy-Testkorpus]
+  B0 --> B3[B3 KI-Gateway offline]
+  B3 --> B4[B4 Externer KI-Smoke<br/>freigabepflichtig]
+  B2 --> B5[B5 Kernschleife P0 + API v1]
+  B4 --> B5
+  B5 --> B6[B6 Systeme P1]
+  B6 --> B7[B7 Systeme P2]
+  B7 --> B8[B8 Härtung & Paritätsabnahme]
+  B8 --> I[I Integration & Docker<br/>gemeinsam mit Frontend]
+```
+
+Warum diese Reihenfolge:
+
+- **Regeln zuerst (B1):** Sie sind deterministisch, ohne I/O und am besten testbar, und auf ihnen baut alles andere auf.
+- **Der Legacy-Testkorpus liegt früh (B2):** Es gibt keine Nutzer-Spielstände (F-01). Die 28 realistischen Legacy-Spielstände aus den Testdaten zeigen aber, ob unser abgeleitetes Datenmodell echte Welten abbilden kann, bevor Endpunkte darauf aufbauen.
+- **Der Externe Smoke-Test (B4) kommt vor dem Zugablauf (B5):** Die tatsächlichen Fähigkeiten des Testmodells (JSON-Treue, Kontextgröße, Rate-Limits) beeinflussen das Prompt-Design. B4 braucht eine eigene Freigabe, weil es externe Aufrufe auslöst.
+- **Phasen zusammengelegt:** Die im Auftrag vorgesehenen Phasen 2 und 3 (Backend-Grundlagen und Backend-Parität) entsprechen hier B0–B4 und B5–B8. Docker und Integration (Auftrag Phase 6) sind Phase **I** am Ende. Ein minimales Dockerfile entsteht aber schon in B0, damit Build-Probleme früh auffallen.
+
+## Gemeinsame Definition of Done (gilt für jede Phase)
+
+1. Alle Akzeptanzkriterien der Phase sind durch Tests oder reproduzierbare Befehle nachgewiesen.
+2. `uv run pytest` ist grün. `ruff check` und `mypy` (strict für `app/domain`) sind fehlerfrei.
+3. Kein Test braucht Netzwerk, außer Tests mit dem Marker `external_ai`.
+4. Jedes betroffene Feature hat einen Test mit `@pytest.mark.feature("FP-xxx")`. Erst dann wird `feature-parity.md` auf `MIGRATED` gesetzt.
+5. Die Dokumentation ist aktualisiert: Architektur bei Abweichungen, README-Status, Paritätsstatus.
+6. Es gibt keine bekannte schwere Regression, und keine Secrets in Code, Logs, Fixtures oder Commits.
+7. Am Ende jeder Phase steht ein Kurzbericht mit erledigten Punkten, Testergebnissen (Zahlen) und offenen Punkten.
+
+---
+
+## B0 – Projektgerüst und Qualitätsbasis
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Lauffähiges, leeres FastAPI-Projekt mit Konfiguration, Logging, Fehlerformat und Testinfrastruktur. |
+| **Umfang** | TI-01 (Schichtenstruktur), TI-06 (sichere Defaults: Bind, Origin-Prüfung), TI-13 (Verhaltenstests statt Quelltext-Slices). `backend/pyproject.toml` (uv), `app/main.py`, `core/settings.py`, `core/errors.py`, `core/logging.py`, `api/v1/health.py`, Testgerüst, `backend/Dockerfile` (minimal), `.env.example`-Abgleich. |
+| **Module** | `core`, `api/v1/health` |
+| **Voraussetzungen** | Freigabe von Phase 1. Python 3.12 und uv sind lokal verfügbar (wird in B0 geprüft und dokumentiert). |
+| **Abhängigkeiten** | – |
+
+**Schritte**
+
+1. Projektstruktur gemäß Architektur §5 anlegen.
+2. `Settings` aus der Umgebung lesen (`DATA_DIR`, `APP_ENV`, `ALLOWED_ORIGINS`, KI-Variablen). Unbekannte Werte werden mit einer klaren Meldung abgelehnt.
+3. Problem-Details-Handler und Fehlercode-Enum anlegen.
+4. JSON-Logging mit `request_id`-Middleware und Redaktionsfilter.
+5. `GET /api/v1/health` liefert `{status, version, data_dir_writable, ai}`.
+6. Skripte für `pytest`, `ruff` und `mypy` einrichten und in der README dokumentieren.
+
+**Tests**
+
+- Health-Endpunkt.
+- Fehlerformat bei 404 und 422.
+- Redaktionsfilter: Ein Kanarienwert in `OPENROUTER_API_KEY` erscheint nicht im Log-Output.
+- Settings-Validierung.
+
+**Akzeptanzkriterien**
+
+- `uv run uvicorn app.main:app` startet.
+- `/api/v1/health` liefert 200.
+- `/api/v1/openapi.json` ist erreichbar.
+- Alle Tests sind grün.
+- `docker build backend` ist erfolgreich.
+
+**Risiken**
+
+- Python- oder uv-Version auf dem Host. Gegenmaßnahme: Versionen in der README festhalten.
+
+**DoD:** wie oben; zusätzlich ist der Start ohne `.env` möglich (`ai: "unconfigured"`).
+
+---
+
+## B1 – Domänenkern: Regeln und Charaktere
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Reine, deterministische Spielregeln mit vollständiger Testabdeckung, ohne I/O. |
+| **Umfang** | FP-003, FP-004, FP-031, FP-032 (Registry), FP-033, FP-035, FP-036, FP-037, FP-038, FP-039, FP-042 (Mengenlogik), FP-043 (Slots), FP-095 (Treffer und Schaden), TI-04, TI-08 (BUG-01 bis 07). |
+| **Module** | `domain/rules/*`, `domain/characters/*`, `domain/defs` |
+| **Voraussetzungen** | B0. Entscheidung E-04 (Regelkorrekturen) ist bestätigt oder es gilt der Default. |
+| **Abhängigkeiten** | Definitionsdateien werden aus `legacy/defs/*.yaml` **kopiert**, das Original bleibt unverändert. Die Herkunft wird im Dateikopf vermerkt. |
+
+**Schritte**
+
+1. `rng.py`: Seed-RNG mit serialisierbarem Zustand.
+2. Formel-Auswertung: sicherer Ausdrucksparser ohne `eval`, mit den Funktionen und Variablen aus `utils/formula-utils.js`.
+3. Proben, Ergebnisgrade und kritische Schwellen.
+4. `Actor`-Modell; Attribute und Skills mit Modifikatorquellen.
+5. Gesundheit, XP und Level.
+6. Statuseffekte mit Tick und Ablauf.
+7. Bedürfnisleisten (datengetrieben).
+8. Inventar- und Ausrüstungsregeln.
+9. Kampfformeln.
+
+**Tests**
+
+- Unit-Tests pro Regel, mit Tabellen aus den Legacy-Tests übernommen, wo diese grün waren.
+- Regressionstests gegen BUG-01 bis BUG-07.
+- Property-Tests: Inventarmengen bleiben erhalten; Zeit läuft monoton.
+
+**Akzeptanzkriterien**
+
+- Jedes Feature des Umfangs hat mindestens einen Test mit seiner FP-ID.
+- Abdeckung von `app/domain/rules` und `app/domain/characters` ≥ 90 % (Zeilen).
+- `mypy --strict` ist fehlerfrei.
+
+**Risiken**
+
+- Ungeklärte Legacy-Semantik, z. B. Statuseffekte und maximale Gesundheit, wo 4 Legacy-Tests rot sind. Gegenmaßnahme: dokumentierte Entscheidung in `docs/rules.md` (wird in B1 angelegt), nicht raten.
+
+**DoD:** wie oben; `docs/rules.md` beschreibt alle Formeln.
+
+---
+
+## B2 – Spielzustand, Persistenz, Legacy-Testkorpus
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Vollständiges, aus dem Altprojekt abgeleitetes und verbessertes `GameState`-Modell, sichere Dateipersistenz, Snapshots, Migrationen; Validierung des Modells gegen 28 Legacy-Spielstände. |
+| **Umfang** | Domänenmodelle für Welt, Items und Story (Datenteil von FP-060–097), `domain/state.py`, `domain/commands.py` (Grundgerüst), Datenteil von FP-180 bis FP-182 (Modul-Slots, Implantat-Slots, gelernte Zauber), FP-100, FP-101, FP-102, FP-104, TI-02, TI-11, TI-12 (Testkorpus), TI-15 (Sprachfeld und sprachneutrale Typen), NF-06. |
+| **Module** | `domain/*` (Modelle), `persistence/*` |
+| **Voraussetzungen** | B1. |
+| **Abhängigkeiten** | Fixtures aus `legacy/tests/followup_api_playtest/fixtures/*/save` (27 Stück) und `legacy/tests/e2e/fixtures/playthrough_save_start`, **nur lesend**. |
+
+**Schritte**
+
+1. Pydantic-Modelle für alle persistierten Entitäten anlegen (Feldlisten: Paritätsdokument §15).
+2. `GameState` mit Invarianten-Prüfung:
+   - Referenzen existieren;
+   - Ausgänge sind konsistent;
+   - jeder Ort gehört zu genau einer Region.
+3. `json_store`:
+   - atomares Schreiben (temp, fsync, replace, fsync des Verzeichnisses);
+   - Pfadvalidierung;
+   - Fehler `campaign_corrupt`.
+4. `CampaignRepository`: list, load, save, snapshot, restore, delete. `delete` verschiebt in `trash`.
+5. Migrationskette mit `schema_version = 1`.
+6. `legacy_fixtures` (nur Tests):
+   - liest die Formate 1.0–1.2 und überführt sie ins neue Modell;
+   - zeigt damit Lücken im Modell auf. Jede Lücke wird entschieden: ins Modell aufnehmen oder begründet weglassen (Liste in `docs/data-model.md`, wird in B2 angelegt);
+   - Mod-Felder (`modState`, Extension-Felder) werden auf die neuen Kernfelder für Module, Implantate und Zauber abgebildet, soweit vorhanden;
+   - `gameConfigOverride.yaml` wird ignoriert (SEC-03).
+7. `language` (BCP-47) an Kampagne und Weltprofil anlegen. Spielzeit als `{day_index, minute}`.
+
+**Tests**
+
+- Roundtrip `state → JSON → state` ist identisch.
+- Atomarität: Abbruch zwischen Schreiben und `replace` (gemockt) hinterlässt den alten Stand intakt.
+- Pfade wie `../`, absolut, Unicode-Tricks werden abgewiesen.
+- Rotation der Snapshots.
+- Restore.
+- **Laden aller 28 Legacy-Fixtures:** Es gelingt, die Invarianten gelten, die Zahlen für Akteure, Dinge und Orte stimmen mit `metadata.json` überein. Danach läuft ein Roundtrip über den neuen Store.
+- Der Loader verändert die Quelldateien nicht (Hash-Vergleich vorher und nachher).
+
+**Akzeptanzkriterien**
+
+- 28 von 28 Fixtures werden geladen. Bewusste Abweichungen des neuen Modells stehen in `docs/data-model.md`.
+- Kein Test schreibt außerhalb von `tmp_path`.
+
+**Risiken**
+
+- Legacy-Daten können Inkonsistenzen enthalten (doppelte Exit-Speicherung, Mod-Felder). Gegenmaßnahme: Der Loader repariert nur dokumentierte Fälle und meldet den Rest, statt still zu verwerfen.
+- Größe der Spielstände: maximal 4,3 MB in den Fixtures. Ist das Schreiben pro Zug zu langsam (> 100 ms), wird der Verlauf ausgelagert (A-03).
+
+**DoD:** wie oben; die README beschreibt Backup und Wiederherstellung.
+
+---
+
+## B3 – KI-Gateway (offline vollständig getestet)
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Austauschbare, sichere KI-Schicht über LiteLLM. Fehlerbehandlung, Retries, Budget, strukturierte Ausgaben, Prompt-Rendering. |
+| **Umfang** | FP-110, FP-111, FP-112, FP-113, FP-114, FP-115, FP-116, FP-117, FP-119, FP-125, TI-05, TI-09, TI-10. |
+| **Module** | `ai/*`, `core/settings` |
+| **Voraussetzungen** | B0. B1 und B2 sind nicht nötig, diese Phase läuft parallel. |
+| **Abhängigkeiten** | Paket `litellm` (Version gepinnt). Prompt-Quellen in `legacy/prompts/`. |
+
+**Schritte**
+
+1. `providers.py`: `AI_PROVIDERS` und `AI_ROUTES` parsen und validieren (Architektur §7.1). Daraus die Router-Konfiguration bauen. Selbstgehostete Einträge ohne Key (z. B. `ollama/...`, `openai/...` mit `api_base`) werden unterstützt.
+2. `LiteLLMGateway`:
+   - `complete_text`, `stream_text`, `complete_structured`;
+   - Mapping der LiteLLM-Exceptions auf die `AIError`-Hierarchie;
+   - Erfassung von Usage und Kosten;
+   - Timeouts.
+3. `FakeGateway`:
+   - Skriptdatei mit Antworten und Fehlern pro `purpose`;
+   - prüft, ob das Skript vollständig verbraucht wurde (wie die Legacy-Kassette).
+4. Strukturierte Ausgabe:
+   - `response_format` nur, wenn das Modell es unterstützt;
+   - sonst Schema im Prompt plus toleranter JSON-Extraktor;
+   - ein Reparatur-Retry mit Fehlerfeedback.
+5. `budget.py`: Grenzen pro Zug und pro Provider, Hintergrund-Lane.
+6. Jinja2-Umgebung mit den ersten Basis-Templates (Basiskontext, Intent, Erzählung, Änderungsextraktion). Weitere Prompts folgen in B5 bis B7.
+7. `GET /api/v1/ai/health`: Provider-Namen, Modell, Status `configured | misconfigured | unconfigured`. **Keine** Keys, **keine** `api_base` mit Credentials, kein externer Aufruf.
+
+**Tests**
+
+- Für jeden Fehlertyp (Timeout, 429 mit `Retry-After`, 5xx, Verbindungsfehler, Modell nicht gefunden, leer, ungültiges JSON, Schemafehler, Stream-Abbruch) mit gemocktem LiteLLM-Transport:
+  - richtige `AIError`-Unterklasse;
+  - Anzahl der Versuche;
+  - keine Endlosschleife.
+- Fallback auf den zweiten Provider.
+- Budgetüberschreitung.
+- Redaktion: Kanarien-Key erscheint weder in Logs noch in Exceptions noch in `ai/health`.
+- Snapshot-Tests der Prompts.
+- Konfiguration selbstgehosteter Provider wird geparst (Ollama, OpenAI-kompatibel ohne Key) – nur Konfiguration, ohne Netzwerk.
+- Sprachneutralität: Schemas lehnen lokalisierte Werte ab (`"2 Stunden"`, `"1.000"`, Datumstext).
+
+**Akzeptanzkriterien**
+
+- 100 % der genannten Fehlerpfade sind getestet.
+- Keine Netzwerkverbindung in der Suite (z. B. `pytest-socket` oder ein Monkeypatch auf `socket.connect`).
+
+**Risiken**
+
+- Verhalten und Versionssprünge von LiteLLM. Gegenmaßnahme: Version pinnen und einen dünnen Adapter nutzen. Nur `acompletion`, `Router` und die `supports_*`-Funktionen werden verwendet.
+
+**DoD:** wie oben; die Architektur ist aktualisiert, falls sich LiteLLM-Details anders verhalten als geplant.
+
+---
+
+## B4 – Externer KI-Smoke-Test (freigabepflichtig)
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Mit echten Aufrufen nachweisen, dass die KI-Funktionen funktionieren, und die Fähigkeiten des Testmodells dokumentieren. |
+| **Umfang** | `tests/smoke/` mit Marker `external_ai`; `docs/ai-provider-notes.md`. |
+| **Voraussetzungen** | B3. **Ausdrückliche Freigabe durch den Nutzer**, weil externe und möglicherweise kostenpflichtige Aufrufe stattfinden. Ein gültiger Schlüssel in `OPENROUTER_API_KEY` in der lokalen `.env`. |
+| **Abhängigkeiten** | Verfügbarkeit von OpenRouter und des Modells. |
+
+**Schritte**
+
+1. Smoke 1: Textantwort.
+2. Smoke 2: strukturierte Antwort gegen ein kleines Schema, mit und ohne `response_format`.
+3. Smoke 3: Streaming.
+4. Kontext-Test mit wachsendem Prompt (8k, 16k, 32k Token, Abbruch beim ersten Fehler).
+5. Mehrsprachigkeit: ein Zug mit Kampagnensprache `de`. Prüfung, dass die Erzählung deutsch ist und die strukturierten Felder trotzdem kanonisch bleiben (Minuten als Zahl, englische Enums).
+6. Ergebnisse dokumentieren: Latenz, JSON-Treue in 10 Versuchen, beobachtete Rate-Limits. Höchstens etwa 35 Aufrufe insgesamt.
+7. Optional, falls der Nutzer einen selbstgehosteten Server bereitstellt: dieselben Smoke-Tests gegen diesen Provider.
+
+**Tests:** Die Smoke-Tests selbst. Sie laufen nur mit `RUN_EXTERNAL_AI_TESTS=1`, sonst `skip` mit Begründung.
+
+**Akzeptanzkriterien**
+
+- Smoke 1 bis 3 sind grün, oder die Fehlschläge sind mit Ursache dokumentiert.
+- Die Notizen enthalten keine Secrets.
+
+**Risiken**
+
+- Das kostenlose Modell ist nicht verfügbar oder stark limitiert. Gegenmaßnahme: Ein Ersatzmodell nur nach Rücksprache.
+- Geringe JSON-Treue. Gegenmaßnahme: Prompt- oder Schema-Vereinfachung in B5 einplanen.
+
+**DoD:** Die Notizen sind abgelegt. Die Annahme A-04 ist in der Architektur auf „bestätigt“ oder „widerlegt“ aktualisiert.
+
+---
+
+## B5 – Kernschleife (P0) und API v1
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Vollständig spielbarer Kern über die API mit Fake-KI, zusätzlich verifiziert mit echter KI. |
+| **Umfang** | FP-001, FP-002, FP-012 (P0-Änderungstypen), FP-013 (abgelöst), FP-027, FP-030, FP-047, FP-060, FP-061, FP-062, FP-063, FP-064, FP-069, FP-076, FP-080, FP-090 (Basis), FP-100, FP-101, TI-03, TI-07, TI-15, NF-06, NF-12 (Kampagnensprache), NF-13. |
+| **Module** | `application/turn_service.py`, `campaign_service.py`, `generation_service.py`; `ai/proposals.py`, `ai/schemas/*`; `api/v1/{campaigns,turns,world,characters,quests,world_profiles}` |
+| **Voraussetzungen** | B2 und B3; B4 ist empfohlen. |
+| **Abhängigkeiten** | Portierte Prompts: base-context, player-action, events-xml (als JSON), region-, location-, npc- und thing-Generatoren, game-intro, quest-generate. |
+
+**Schritte**
+
+1. Command-Katalog für P0-Änderungen:
+   - Item erscheint, aufnehmen, ablegen, übertragen, verbrauchen;
+   - Gesundheit; Status; Bedürfnis;
+   - Währung; XP;
+   - NPC erscheint oder geht;
+   - Ort bzw. Ausgang neu;
+   - Zeit; Quest erhalten bzw. Ziel erfüllt.
+2. `ProposedChange`-Schemas und Validierung (Architektur §7.4) einschließlich Grenzwerten in `CampaignRules`.
+3. `TurnService`:
+   - Lock;
+   - Deuten, Probe, Erzählen, Extrahieren, Validieren, Anwenden auf eine Kopie, Commit;
+   - Idempotenz per `client_turn_id`;
+   - Zugprotokoll.
+4. SSE-Endpunkt (Architektur §9.3).
+5. Generierungsdienst für Setting, Startregion, Orte, NPCs, Items und Stubs. Expansion genau einmal; bei KI-Fehler bleibt der Stub erhalten.
+6. Neues Spiel: Charakter validieren, Kampagnensprache festlegen, Start generieren, Intro.
+6a. Mitgelieferte Startinhalte (NF-13): 2–3 Weltprofile und Vorlagen, abgeleitet aus Legacy-`defs/` und `new-game-settings/`. Die deterministische Demo-Kampagne wird mit dem Fake-Provider erzeugt.
+7. Bewegung über Ausgänge.
+8. API v1 für P0. OpenAPI-Beschreibungen vollständig.
+
+**Tests**
+
+- Integrationstests mit `FakeGateway` für einen kompletten Spielfluss: neues Spiel, 3 Züge (davon einer mit Probe und einer abgelehnt), Bewegung zu einem Stub, Speichern, Neuladen, Weiterspielen.
+- Für jede Ablehnungsregel ein Test, dass der Zustand unverändert bleibt.
+- Doppeltes `POST` mit gleicher `client_turn_id` erzeugt nur einen Zug.
+- Abbruch des Streams → Zug ist `failed`, Zustand unverändert.
+- Nachbau der Legacy-Szenarien REG-1 bis REG-6 (Bewegung und Regionen) und ALT-8/9 (Ablehnung, unmögliche Aktion), soweit P0.
+- Mit Freigabe: ein kompletter Zug gegen OpenRouter (Smoke).
+
+**Akzeptanzkriterien**
+
+- Alle P0-Features des Umfangs haben grüne Tests mit FP-ID und den Status `MIGRATED`.
+- Ein Spielfluss ist per `curl` gemäß README reproduzierbar.
+- ≤ 3 KI-Aufrufe pro normalem Zug, gemessen im Zugprotokoll.
+
+**Risiken**
+
+- Prompt-Qualität beim Wechsel von XML auf JSON. Gegenmaßnahme: Die Prompt-Texte bleiben inhaltlich nah am Legacy-Stand, verglichen wird mit einem Smoke-Lauf.
+- Lange Generierungszeit einer Region. Gegenmaßnahme: Fortschritt per SSE (TI-14).
+
+**DoD:** wie oben; die README enthält den Abschnitt „Spielen über die API“.
+
+---
+
+## B6 – Spielsysteme P1
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Funktionsparität für die großen Systeme. |
+| **Umfang** | FP-006, FP-007, FP-009, FP-014, FP-015, FP-016, FP-018, FP-020, FP-021, FP-022, FP-023, FP-025, FP-026, FP-034, FP-040, FP-041, FP-044, FP-045, FP-046, FP-048, FP-053, FP-054, FP-065, FP-066 (Karten-Endpunkte), FP-067, FP-070, FP-071, FP-072, FP-079, FP-081, FP-082, FP-083, FP-084, FP-089, FP-090 (vollständig), FP-091, FP-092, FP-095, FP-096, FP-097, FP-104, FP-180, FP-181, FP-182, NF-14, TI-14, EX-03 (Daten), NF-12 (Sprachlisten). |
+| **Module** | `domain/*` (fachlich), `application/{crafting_service,barter_service,background_jobs}.py`, weitere Router |
+| **Voraussetzungen** | B5. |
+| **Abhängigkeiten** | Prompts für Kampf, Crafting, Handel, Zusammenfassungen, Quest-Check, Housekeeping, Erinnerungen, Zufallsereignisse, Slop-Remover. |
+
+**Schritte** (in Teilpaketen, jedes mit eigenem Testlauf)
+
+1. **(a)** Präfixe und Zug-Sperren; Aktionsvorschläge.
+2. **(b)** Kampf und NPC-Züge (BUG-14).
+3. **(c)** Party, Dispositionen, Beziehungen, Fraktionen und Ansehen.
+4. **(d)** Zeit, Kalender, Wetter, geplante Ereignisse und Zufallsereignisse (BUG-09).
+5. **(e)** Behälter, Stapel, Crafting, Handel (BUG-12).
+6. **(f)** Quests vollständig (BUG-13), Quest-Checks, Housekeeping, Tracker.
+7. **(g)** Kontextkompression, Erinnerungen, Slop-Reduktion, verbotene Tropen; Hintergrundjobs mit Budget.
+8. **(h)** Fähigkeitsauswahl.
+9. **(i)** Schnellreise mit Serverprüfung (BUG-08); Favoriten.
+10. **(j)** Item-Module, Implantate, Zauber (FP-180 bis FP-182), gebaut nach `legacy/docs/mods/modules.md`, `docs/classes/ActorAttachmentSystem.md` und `modding/ActorActivatableSystem.js`. Die Mechanik läuft über die normale Command- und Proposal-Validierung, ohne Hook-Registry.
+11. **(k)** Sprachlisten pro Sprache (`defs/lang/en` aus dem Altprojekt, `defs/lang/de` neu erstellt): Slopwords, N-Gramme, verbotene Namen und Tropen (NF-12).
+12. **(l)** Lebendige Welt (NF-14), siehe [sessions.md](sessions.md) S40/S41:
+    - Tagesabläufe als Daten am NPC (Ort je Tagesabschnitt), deterministische Bewegung über Ausgänge mit Reisezeit; ein Welt-Tick beim Zeitfortschritt.
+    - Ziele und Agenden; Offscreen-Aktionen wichtiger NPCs als `ProposedChange` mit Budget, dieselbe Validierung wie beim Spieler.
+    - Ersetzt und erweitert FP-029.
+
+**Tests**
+
+- Pro Teilpaket Unit- und Integrationstests.
+- Nachbau der Legacy-Szenarien COMBAT-*, FAST-*, TIME-*, NEED-*, PROG-*, EVENT-*, REL-*, soweit sie Features dieses Umfangs betreffen. Abweichungen werden begründet.
+- Module: alle Validierungs- und Ein-/Ausbauregeln aus `modules.md` als Tabellentests. Implantate: Slot, Duplikat, Inventar-Sync. Zauber: Kostenformel, Manaprüfung, kein Wirken bei zu wenig Mana.
+
+**Akzeptanzkriterien**
+
+- Jedes Feature des Umfangs ist `MIGRATED` oder mit akzeptierter Einschränkung dokumentiert.
+- Hintergrundjobs überschreiten das Budget nie (Test).
+
+**Risiken**
+
+- Umfang. Gegenmaßnahme: Teilpakete einzeln abschließen. Kein Paket beginnen, solange Tests des vorherigen rot sind.
+
+**DoD:** wie oben.
+
+---
+
+## B7 – Spielsysteme P2 und Spielleiterwerkzeuge
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Restliche paritätsrelevante Systeme. |
+| **Umfang** | FP-005, FP-008, FP-010, FP-017, FP-019, FP-024, FP-028, FP-029, FP-049, FP-050, FP-052, FP-068, FP-073, FP-074, FP-075, FP-086, FP-093, FP-094, FP-105, FP-130, FP-131, FP-133, FP-160, FP-161, FP-162, FP-166, FP-167. |
+| **Module** | `api/v1/{admin,images,story}`, `application/*` |
+| **Voraussetzungen** | B6. Entscheidung E-03 (Bild-Provider). |
+| **Abhängigkeiten** | Für FP-130: ein Bild-Provider in `AI_ROUTES.image`. Ohne Provider ist das Feature deaktiviert, nicht kaputt. |
+
+**Schritte**
+
+1. Spielleitermodus (`CampaignRules.game_master_mode`) als Voraussetzung aller Mutations-Werkzeuge.
+2. Admin-Commands über dieselbe Command-Validierung.
+3. Bildjobs: Warteschlange, Upload-Validierung, Speicherung im Volume.
+4. Lorebooks: Import, Matching mit Wortgrenzen, Budget.
+5. Fahrzeuge, Gefahr und feindliche Ankünfte (BUG-10).
+6. Story-Tools-Endpunkte.
+
+**Tests**
+
+- Ohne Spielleitermodus liefern alle Admin-Endpunkte 403.
+- Upload: zu groß, falscher MIME-Typ, Polyglot-Datei werden abgewiesen.
+- Lorebook-Matching und Budget.
+- Szenarien HIDE-*, TIME-5 (Fahrzeuge), EVENT-* (geplante Ereignisse) als Nachbau.
+
+**Akzeptanzkriterien:** wie B6.
+
+**Risiken**
+
+- Kosten der Bildgenerierung. Gegenmaßnahme: ausschließlich auf ausdrückliche Anforderung, nie automatisch im Hintergrund.
+
+**DoD:** wie oben.
+
+---
+
+## B8 – Härtung und Paritätsabnahme (Backend)
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Nachweis, dass das Backend vollständig, sicher und dokumentiert ist. |
+| **Umfang** | Sicherheitsreview SEC-01 bis SEC-06; Paritätsabgleich aller FP-Einträge; Performance-Messung pro Zug; Dokumentationsabgleich. |
+| **Voraussetzungen** | B7. |
+
+**Schritte**
+
+1. Sicherheitsreview (optional mit Subagent, Ergebnisse werden geprüft):
+   - Secrets-Scan (`gitleaks` oder `trufflehog` über das Repository);
+   - Antworten auf Kanarien-Key durchsuchen;
+   - Pfad-Fuzzing;
+   - Upload-Tests.
+2. Paritätsabgleich: Jede FP-Zeile ist `MIGRATED`, `DEFERRED` oder `EXCLUDED`, jeweils mit Test bzw. Begründung.
+3. Messung: Latenz pro Zug mit Fake-KI unter 200 ms ohne KI-Zeit; Schreiben eines Spielstands mit 4 MB unter 100 ms.
+
+**Akzeptanzkriterien**
+
+- Keine offenen High- oder Critical-Funde.
+- Paritätsdokument ohne `PLANNED` für P0 bis P2.
+
+**DoD:** Abschlussbericht mit Zahlen.
+
+---
+
+## I – Integration und Auslieferung (gemeinsam mit dem Frontend, Auftrag Phase 6)
+
+| Feld | Inhalt |
+|---|---|
+| **Ziel** | Start der gesamten Anwendung per `docker compose up`, Persistenz über Neustarts, vollständige E2E-Prüfung. Laut [Session-Plan](sessions.md) aufgeteilt: **I1 (S21)** sorgt früh für Basis-Compose, nginx, Volume und Healthchecks, sobald das Spiel im Browser spielbar ist. **I2 (S51)** ist die finale Abnahme. |
+| **Umfang** | `compose.yaml`, `compose.dev.yaml`, `frontend/Dockerfile` + nginx-Konfiguration, Healthchecks, Volume, Backup- und Restore-Anleitung, E2E-Suite. |
+| **Voraussetzungen** | B8 und F8. Docker ist auf dem Host verfügbar (in Phase 0 nicht geprüft, siehe README). |
+
+**Schritte**
+
+1. Compose-Dateien gemäß Architektur §13.
+2. nginx für SSE (`proxy_buffering off`, `proxy_read_timeout`).
+3. Nicht-root-Nutzer, schreibgeschütztes Dateisystem.
+4. E2E mit `AI_FAKE_SCRIPT`: neues Spiel → Züge → `docker compose restart` → Kampagne ist noch da.
+5. Ohne `.env`: Die UI zeigt den Status „KI nicht konfiguriert“, und es gibt keinen Absturz.
+6. Prüfung, dass das Frontend-Bundle keine Secrets enthält: `grep` nach dem Kanarien-Key und nach `OPENROUTER` im `dist/`-Verzeichnis.
+7. Backup und Restore einmal real durchspielen.
+
+**Akzeptanzkriterien**
+
+- Alle Befehle der README funktionieren wortgetreu.
+- Die E2E-Suite ist grün.
+- Der Smoke mit echter KI ist grün (mit Freigabe).
+- Alle Abnahmekriterien aus §15 des Auftrags sind abgehakt und in der README dokumentiert.
+
+**Risiken**
+
+- Plattformunterschiede (macOS/Linux, ARM/x86). Gegenmaßnahme: Multi-Arch-Basisimages, Test auf dem Host.
+
+**DoD:** README-Status „lauffähig (Docker)“ mit Datum und Testergebnissen.

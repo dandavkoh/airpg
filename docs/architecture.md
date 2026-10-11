@@ -1,0 +1,618 @@
+# Architektur
+
+> Status: **Planung (Phase 1), Stand 2026-10-11, aktualisiert mit den Entscheidungen E-02, E-04, F-01 bis F-04.** Nichts in diesem Dokument ist implementiert. Aussagen über das Altprojekt sind belegt und mit Quelle versehen. Aussagen über die Zielarchitektur sind Planung.
+> Funktionsumfang, IDs und Status: [feature-parity.md](feature-parity.md). Reihenfolge: [roadmap/backend.md](roadmap/backend.md), [roadmap/frontend.md](roadmap/frontend.md).
+
+---
+
+## 1. Ist-Architektur (Altprojekt `legacy/`)
+
+### 1.1 Überblick
+
+Das Altprojekt ist ein Node.js-Monolith auf Basis von Express 4, Nunjucks, `ws` und Cytoscape. Es gibt keinen Build-Schritt außer SCSS.
+
+| Bereich | Umfang |
+|---|---|
+| Backend-JS im Root | ~182k LOC |
+| Davon die drei größten Dateien | `api.js` 56k, `server.js` 36k, `Events.js` 19k |
+| UI | `views/index.njk` 43,8k Zeilen mit Inline-JS, `public/js/chat.js` 11,6k |
+| HTTP-Routen | ~214, ohne Authentifizierung |
+| Prompt-Templates | 155 Nunjucks-Templates mit XML-Ausgabeformat |
+| Slash-Befehle | 56 |
+| Tests | 438 Dateien `node:test` mit 2290 Tests, dazu 20 Playwright-Specs |
+
+```mermaid
+flowchart LR
+  B[Browser<br/>index.njk + chat.js] -- fetch /api/* --> S
+  B <-- WebSocket /ws --> RH[RealtimeHub]
+  subgraph S[server.js + api.js  ·  ein Prozess, globaler In-Memory-Zustand]
+    G[Globals<br/>currentPlayer, Config, Zeit]
+    P[Player / Location / Region / Thing / Quest …<br/>statische Registries]
+    E[Events.js<br/>XML-Event-Checks → Mutationen]
+    T[chat_tool_calls.js<br/>47 Tools, mutieren direkt]
+    L[LLMClient.js<br/>OpenAI-kompatibel, CLI-Bridges, llama.cpp]
+    M[ModLoader / ModExtensionRegistry]
+  end
+  L --> AI[(LLM-Provider)]
+  S --> FS[(saves/ autosaves/<br/>21 JSON-Dateien je Spielstand)]
+  S --> IMG[(ComfyUI / NanoGPT / OpenAI Images)]
+```
+
+### 1.2 Kernbefunde (BELEGT)
+
+1. **Implizite Kopplung.**
+   - `api.js` läuft in `with (scope)` über ein Scope-Objekt mit rund 140 Einträgen aus `server.js` (Sloppy Mode).
+   - Fachlogik, HTTP, Prompt-Orchestrierung und Persistenz stehen in denselben Handlern, zum Beispiel `/api/craft` mit rund 1490 Zeilen.
+2. **Globaler Zustand.**
+   - Es gibt genau eine aktive Welt pro Prozess.
+   - Entitäten liegen in statischen Registries der Klassen.
+3. **Die KI mutiert direkt.**
+   - Tool-Calls im Fließtext-Prompt (`deleteThing`, `updateCharacterFields` usw.) ändern den Zustand sofort.
+   - Event-Handler werden sequenziell angewendet, ein Teilfehler hinterlässt einen teilweise mutierten Zustand.
+   - Fachliche Grenzen fehlen teilweise (siehe BUG-03, BUG-05, BUG-06).
+4. **Deterministischer Kern vorhanden.**
+   - Proben, Kampf, Zeit, Wetter, Bedürfnisse, Reisezeiten und Belohnungen sind Code.
+   - Die KI wählt Skill, Schwierigkeit und Modifikatoren, rechnet aber nicht.
+   - **Dieses Muster wird übernommen und gehärtet.**
+5. **Persistenz.**
+   - Ein Verzeichnis pro Spielstand mit 21 Dateien, geschrieben mit `Promise.all(writeFile)`. Das ist nicht atomar.
+   - Die Versionierung beruht auf Ad-hoc-Migrationen (Version 1.2).
+6. **Sicherheit.**
+   - Keine Authentifizierung, Standard-Bind auf `0.0.0.0`.
+   - `POST /api/test-config` startet beliebige Executables, weil der Bridge-Command aus dem Request-Body kommt (`api.js:55225` → `spawn` in `CodexBridgeClient.js:716`).
+   - `GET /config` rendert den API-Key (`views/config.njk:213`).
+   - `/config`, `/api/game-config-override` und `/set` können Endpoint und Key umbiegen.
+   - Details in §12.
+7. **Kosten.**
+   - Ein normaler Zug braucht 4–7 LLM-Aufrufe, dazu Hintergrundprompts.
+   - Mit TinyBrain sind es 25–50 Aufrufe. Diese Zahl ist VERMUTET und aus Template-Tags hochgerechnet.
+
+---
+
+## 2. Zielarchitektur – Überblick
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React + TS + Vite<br/>TanStack Query · Tailwind]
+  end
+  subgraph frontend-Container
+    NG[nginx<br/>statisches Build + Reverse Proxy]
+  end
+  subgraph backend-Container
+    API[FastAPI-Router /api/v1]
+    APP[Anwendungsdienste<br/>TurnService, CampaignService …]
+    DOM[Domäne<br/>reine Python-Regeln, Pydantic-Modelle]
+    AIG[AI-Gateway<br/>LiteLLM Router · Prompts · Schemas]
+    REP[Repository<br/>JSON-Dateien, atomar]
+  end
+  UI -- HTTPS/HTTP JSON + SSE --> NG --> API
+  API --> APP --> DOM
+  APP --> AIG --> EXT[(Externe KI-APIs<br/>OpenRouter u. a.)]
+  APP --> REP --> VOL[(Docker-Volume /data)]
+```
+
+Leitregeln:
+
+- **Backend ist autoritativ.** Das Frontend zeigt an und erfasst Eingaben. Es berechnet keine Würfe, Werte oder Zustandsübergänge.
+- **Die KI schlägt vor, die Domäne entscheidet.** Siehe §7.4.
+- **Ein Zug wirkt atomar.** Entweder werden alle validierten Änderungen eines Zuges committet und persistiert oder keine.
+- **Abhängigkeiten zeigen nach innen:** `api → application → domain`. `domain` importiert weder FastAPI noch LiteLLM noch das Dateisystem.
+
+---
+
+## 3. Architekturentscheidungen (ADR-Kurzform)
+
+| # | Entscheidung | Begründung | Alternativen |
+|---|---|---|---|
+| ADR-01 | **Neubau nach Verhalten statt 1:1-Portierung.** Legacy-Code ist Spezifikation, nicht Vorlage. | 180k LOC Gott-Dateien; Tests prüfen Quelltext-Slices; Portierung würde die Kopplung konservieren. | Zeilenweise Übersetzung: abgelehnt. |
+| ADR-02 | **FastAPI + Pydantic v2.** | Vorgabe; OpenAPI-Vertrag; Pydantic validiert sowohl API-Eingaben als auch KI-Ausgaben mit demselben Werkzeug. | Kein Grund für eine Abweichung gefunden. |
+| ADR-03 | **LiteLLM als einzige Provider-Schicht** (Python-SDK, `litellm.Router`), kein separater Proxy-Container. | Vorgabe; Router bringt Retries, Fallbacks, Timeouts und Cooldown mit; kein zusätzlicher Dienst nötig. | LiteLLM-Proxy: zusätzlicher Container ohne Mehrwert für eine Einzelinstanz. |
+| ADR-04 | **JSON statt XML als KI-Ausgabeformat** für strukturierte Teile; Prosa bleibt Freitext. | Pydantic-Validierung, `response_format`/JSON-Schema, wo der Provider es kann; einheitliche Reparatur-Retries. | XML wie im Legacy-Code: eigener Parser nötig, Schema doppelt gepflegt. |
+| ADR-05 | **Prompt-Templates mit Jinja2.** Die Nunjucks-Templates werden inhaltlich übernommen und syntaktisch angepasst. | Nunjucks ist Jinja2-nah; das bewahrt die Prompt-Qualität des Altprojekts. | Prompts neu schreiben: Qualitätsverlust. |
+| ADR-06 | **Dateibasierte Persistenz:** eine atomar geschriebene `state.json` pro Kampagne plus rotierende Snapshots. | Atomarität ohne Mehrdatei-Koordination; Spielstände bis ca. 4 MB (größte Legacy-Fixture: 4,3 MB) sind in Millisekunden geschrieben; Undo (NF-02) wird trivial. | 21 Dateien wie Legacy: nicht atomar. SQLite: vom Auftrag zurückgestellt. |
+| ADR-07 | **Repository-Protokoll** (`CampaignRepository`) mit genau einer Implementierung (JSON). | Vorgabe zur SQL-Austauschbarkeit; das Protokoll ist die einzige Abstraktion dafür. | ORM jetzt: verfrüht. |
+| ADR-08 | **SSE statt WebSocket** für Zugfortschritt und Erzähl-Streaming. | Datenfluss ist einseitig; Rückfragen (`awaiting_roll` / `awaiting_input`) werden als Zugzustand plus REST modelliert. SSE läuft durch nginx und braucht keine eigene Session-Logik. | WebSocket wie Legacy: bidirektional nicht nötig, Origin- und Auth-Fragen aufwendiger. |
+| ADR-09 | **TanStack Query** für Serverzustand; React-State für UI-Zustand; kein globaler Store. | Verhindert eine zweite Kopie des autoritativen Zustands; Invalidierung nach Mutationen. | Redux/Zustand: würde Serverzustand duplizieren. |
+| ADR-10 | **TS-Typen aus OpenAPI generieren** (`openapi-typescript`). | Ein Vertrag, keine divergierenden Modelle (Auftrag §5.3). | Handgeschriebene Typen: Drift. |
+| ADR-11 | **Zwei Container:** `backend` (uvicorn) und `frontend` (nginx mit statischem Build und Proxy). | Klare Trennung; Secrets nur im Backend-Container; ein Port nach außen. | Ein Container: einfacher, aber mischt Laufzeiten. |
+| ADR-12 | **Keine Plugin-API.** | Auftrag: Plugins und Mods ausgeschlossen (EX-01). | – |
+| ADR-13 | **Seed-RNG pro Kampagne.** Jeder Wurf wird im Zugprotokoll gespeichert. | Reproduzierbare Tests und nachvollziehbare Ergebnisse (TI-04). | `random` ohne Seed: nicht testbar. |
+| ADR-14 | **Sprachneutraler Kern, mehrsprachige Oberfläche.** Code und strukturierte Daten nutzen kanonische Formate (§7.6). Die UI ist über i18n übersetzt (en, de). Die Erzählung folgt der Kampagnensprache. | Entscheidung F-04; Legacy-Parser für englische Freitext-Formate brechen in anderen Sprachen. | Freitext parsen: sprachabhängig und fehleranfällig. |
+| ADR-15 | **Module, Implantate und Zauber sind Domänenmodule**, keine Erweiterungspunkte. | Entscheidung F-02; Plugins bleiben ausgeschlossen (ADR-12). | Generische Hook-Registry wie im Legacy-Code: wäre eine Plugin-API durch die Hintertür. |
+
+---
+
+## 4. Begründung der Technologieauswahl
+
+### Backend
+
+- **Python 3.12** und **FastAPI**.
+- **Pydantic v2** und **pydantic-settings** für die Konfiguration aus der Umgebung.
+- **LiteLLM** als Provider-Schicht.
+- **Jinja2** für Prompts.
+- **PyYAML** für die Übernahme von `defs/*.yaml`.
+- **structlog** oder stdlib `logging` mit JSON-Formatter. Die Entscheidung fällt in Phase B1: stdlib, wenn ausreichend.
+- **pytest**, `pytest-asyncio` und `httpx` (`ASGITransport`) für API-Tests.
+- **ruff** und **mypy** (strict für `domain/`).
+- Paketverwaltung mit **uv**. Ein Lockfile ist Pflicht.
+
+### Frontend
+
+- **React 18**, **TypeScript** (strict), **Vite** und **Tailwind CSS**.
+- **TanStack Query** und **React Router**.
+- **Radix UI Primitives** für Dialog, Tabs, Popover, Tooltip und DropdownMenu. Begründung: 43 Legacy-Modals und die Barrierefreiheitspflicht. Fokusfallen und Tastaturbedienung nicht selbst bauen.
+- **Cytoscape** für Karten und Graphen. Das ist bereits Legacy-Abhängigkeit, ihr Verhalten ist bekannt.
+- **Vitest**, **Testing Library**, **MSW** und **Playwright**.
+- Schriften selbst gehostet über `@fontsource`. Keine CDN-Abhängigkeit.
+- **i18next** mit **react-i18next** für UI-Texte: Interpolation, Plural, Namespaces, Lazy-Loading pro Sprache. Datum, Zahl und relative Zeit formatiert der Browser mit `Intl`, keine Zusatzbibliothek.
+
+### Bewusst nicht eingeplant (YAGNI)
+
+- ORM, Message-Broker, Celery oder Redis. Hintergrundjobs laufen als `asyncio`-Tasks im Prozess, siehe §9.3.
+- Formular-Bibliothek. Wird erst eingeführt, wenn ein Formular sie nachweislich braucht; Kandidat ist der Weltprofil-Editor.
+- State-Manager.
+- Markdown-Renderer. Wird erst eingeführt, wenn KI-Prosa nachweislich Markdown enthält.
+
+---
+
+## 5. Backend-Modulstruktur
+
+Die Module sind aus den fachlichen Grenzen des Inventars abgeleitet (TURN, CHR, WLD, ITM, STY, PER, AI). Das Verzeichnis existiert noch nicht.
+
+```
+backend/
+  pyproject.toml, uv.lock
+  app/
+    main.py                 # App-Factory, Router-Registrierung, Lifespan
+    core/                   # settings.py (pydantic-settings), errors.py, logging.py, ids.py, rng.py, clock.py
+    api/v1/                 # Router je Bereich; nur HTTP <-> Anwendungsdienst, keine Regeln
+      campaigns.py turns.py characters.py world.py items.py quests.py factions.py
+      story.py settings_profiles.py images.py admin.py health.py
+    application/            # Use-Cases, Transaktionsgrenze (Lock → load → domain → AI → validate → apply → save)
+      turn_service.py campaign_service.py generation_service.py crafting_service.py barter_service.py
+      background_jobs.py      # Hintergrundprompts mit Budget
+    domain/                 # REINE Fachlogik, keine I/O
+      state.py              # GameState-Aggregat (Pydantic), Invarianten
+      commands.py           # Command-Union (alle erlaubten Zustandsänderungen) + apply()
+      rules/                # dice.py checks.py formulas.py combat.py progression.py
+      characters/           # actor.py attributes.py skills.py needs.py status_effects.py dispositions.py party.py inventory.py gear.py implants.py spells.py
+      world/                # location.py region.py exits.py travel.py time.py calendar.py weather.py danger.py vehicles.py scheduled_events.py random_events.py
+      items/                # thing.py containers.py crafting.py barter.py rarity.py modules.py
+      story/                # quests.py factions.py trackers.py mysteries.py relationships.py memories.py summaries.py
+      defs/                 # Loader für YAML-Definitionen (übernommen aus legacy/defs) + optional/ + lang/<bcp47>/ (Slopwords, Namenssperrlisten)
+      content/              # mitgelieferte Startprofile und Demo-Kampagne (NF-13)
+    ai/
+      gateway.py            # AIGateway: complete_text / complete_structured / stream_text (LiteLLM Router)
+      providers.py          # Parsing AI_PROVIDERS / AI_ROUTES → Router-Konfiguration
+      fake.py               # FakeGateway für Tests (skriptbare Antworten)
+      prompts/              # Jinja2-Templates (aus legacy/prompts portiert)
+      schemas/              # Pydantic-Schemas für KI-Ausgaben (Intent, ProposedChange, Generatoren)
+      proposals.py          # ProposedChange → Validierung → Command(s)
+      budget.py             # Aufrufbudget pro Zug/Kampagne, Rate-Limit-Schutz
+    persistence/
+      repository.py         # Protocol CampaignRepository, SettingsRepository
+      json_store.py         # atomare Dateioperationen, Pfadvalidierung
+      migrations.py         # schema_version-Kette
+      legacy_fixtures.py    # NUR für Tests: lädt Legacy-Spielstände 1.0–1.2 als Testkorpus (TI-12)
+  tests/
+    unit/ integration/ api/ legacy_fixtures/ smoke/   # smoke = echte KI, nur explizit aktiviert
+```
+
+### Verantwortlichkeiten und Grenzen
+
+| Schicht | Darf | Darf nicht |
+|---|---|---|
+| `api` | Validiert das Request-Schema, ruft genau einen Anwendungsdienst auf, mappt Fehler auf HTTP. | Regeln ausführen, Dateien lesen, KI aufrufen. |
+| `application` | Orchestriert die Abläufe, hält die Transaktionsgrenze und den Lock, ruft KI und Repository auf. | Regeln duplizieren. |
+| `domain` | Berechnet und validiert, wendet Commands auf `GameState` an. | I/O jeder Art, Zufall ohne übergebenen RNG, Uhrzeit ohne übergebene Clock. |
+| `ai` | Rendert Prompts, ruft Modelle auf, parst und validiert das **Format**. | Den Zustand ändern. Fachliche Validierung liegt in `ai/proposals.py` mit Domänenregeln. |
+| `persistence` | Liest und schreibt atomar, migriert, importiert. | Fachentscheidungen treffen. |
+
+---
+
+## 6. Frontend-Modulstruktur
+
+```
+frontend/
+  src/
+    app/          # Router, Providers (QueryClient), AppShell, ErrorBoundary
+    api/          # client.ts (fetch-Wrapper, Fehlerformat), schema.d.ts (generiert), sse.ts, queries/<bereich>.ts
+    design/       # tokens.css (CSS-Variablen), tailwind preset, primitives/ (Button, Panel, Dialog, Tabs, Tooltip, Meter, Badge, Toast, EmptyState, ErrorState, Skeleton)
+    features/
+      campaigns/  new-game/  adventure/  character/  party/  quests/  factions/
+      map/  story-tools/  world-profiles/  settings/  diagnostics/
+    lib/          # reine Helfer (Formatierung, Zeitlabels)
+  e2e/            # Playwright gegen echten Backend-Container mit Fake-KI
+```
+
+Zustandsarten:
+
+| Art | Werkzeug | Beispiel |
+|---|---|---|
+| Serverzustand (autoritativ) | TanStack Query; Invalidierung nach Zug und Mutation | Charakter, Ort, Quests |
+| Laufender Zug | SSE-Stream; endet mit `turn_completed` und löst die Invalidierung aus | Erzählung als Teiltext, Fortschritt |
+| UI-Zustand | `useState`/`useReducer` lokal | offener Dialog, aktiver Tab |
+| Formulare | kontrollierte Komponenten; Fehler kommen aus dem Backend-Fehlerformat | Neues Spiel |
+| Präferenzen | `localStorage` | Schriftgröße, reduzierte Bewegung, UI-Sprache |
+
+---
+
+## 7. KI-Provider-Architektur
+
+### 7.1 Konfiguration
+
+Provider-Konfiguration kommt **nur** aus Umgebungsvariablen des Backends. Sie wird nie über die API geschrieben und nie gespeichert.
+
+Gegenüber dem Beispiel im Auftrag ist das Format verbessert: Die JSON-Liste enthält **keinen Schlüssel**, nur den Namen der Variable, in der er steht. So kann die Liste geteilt und geloggt werden, ohne ein Geheimnis preiszugeben.
+
+```dotenv
+# Liste der Provider (Reihenfolge = Fallback-Reihenfolge)
+AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:free","api_base":"https://openrouter.ai/api/v1","api_key_env":"OPENROUTER_API_KEY"}]
+OPENROUTER_API_KEY=            # nur in .env, nie in Git
+# Optional: Zweck → Provider (Default: erster Provider)
+AI_ROUTES={"narration":"openrouter","structured":"openrouter","background":"openrouter","image":null}
+AI_TIMEOUT_SECONDS=120
+AI_MAX_RETRIES=2
+AI_MAX_CALLS_PER_TURN=6
+AI_BACKGROUND_ENABLED=true
+AI_DEBUG_LOG_PROMPTS=false     # Volltext-Prompts nur lokal ins Volume
+```
+
+Regeln:
+
+- Pro Provider gibt es entweder `api_key_env` oder, aus Kompatibilität mit dem Format aus dem Auftrag, `api_key`. **Empfohlen ist `api_key_env`.**
+- Erlaubte Felder pro Eintrag: `name` (eindeutig), `model` (LiteLLM-Modellstring), `api_base` (optional), `api_key_env`/`api_key` (optional bei keyless-Endpoints), `timeout`, `max_concurrency`, `extra` (z. B. `temperature`).
+- Ein Fehler in `AI_PROVIDERS` beendet den Start **nicht**. Das Backend startet, `GET /api/v1/health` meldet `ai: "misconfigured"` mit Feldpfad, aber ohne Werte. KI-abhängige Endpunkte antworten mit 503 `ai_unavailable`.
+- **Selbstgehostete Anbieter sind vollwertig unterstützt** (Entscheidung E-02). Erlaubt ist alles, was LiteLLM ansprechen kann, zum Beispiel Ollama (`ollama/<modell>`), vLLM, llama.cpp-Server und LM Studio (`openai/<modell>` mit `api_base`). Ein Key ist optional. Beispiel:
+  `AI_PROVIDERS=[{"name":"local","model":"ollama/qwen2.5:14b","api_base":"http://host.docker.internal:11434"}]`
+- Aus dem Docker-Container heraus erreicht man Dienste auf dem Host über `host.docker.internal`. Unter Linux ist dafür `extra_hosts: ["host.docker.internal:host-gateway"]` in Compose nötig; das wird in Phase I mitgeliefert.
+- Die Anwendung **startet und verwaltet** keine Modellserver oder Prozesse. Selbstgehostete Server laufen separat. Grund: Sicherheit (SEC-01) und Container-Grenzen, nicht ein Verbot bestimmter Anbieter.
+- Unterschiedliche Fähigkeiten selbstgehosteter Modelle (Kontext, JSON-Treue) fängt die Architektur ab: kein vorausgesetzter JSON-Mode, Reparatur-Retry, kleine Schemas. Für sehr kleine Modelle bleibt TinyBrain (FP-122) als spätere Option.
+
+### 7.2 Interne Schnittstelle
+
+Die Schnittstelle ist bewusst klein:
+
+```python
+class AIGateway(Protocol):
+    async def complete_text(self, req: TextRequest) -> TextResult: ...
+    async def stream_text(self, req: TextRequest) -> AsyncIterator[TextDelta | TextResult]: ...
+    async def complete_structured(self, req: StructuredRequest[T]) -> StructuredResult[T]: ...
+```
+
+- **`TextRequest`** enthält: `purpose` (narration | structured | background | …), `messages` (Rolle und Inhalt), `system`, `max_tokens`, `temperature`, `timeout`, `turn_id`.
+- **`StructuredRequest[T]`** enthält zusätzlich: `schema: type[T]` (ein Pydantic-Modell) und `repair_attempts` (Standard 1).
+- **Ergebnisse** enthalten: Text oder Modell, `usage` (Tokens und Kosten, soweit LiteLLM sie liefert, sonst `None`), `provider`, `model`, `latency_ms`, `attempts`.
+- **Fehler** sind eine einzige Hierarchie `AIError`: `AITimeout`, `AIRateLimited(retry_after)`, `AIUnavailable`, `AIModelNotFound`, `AIEmptyResponse`, `AIInvalidOutput(schema_errors)`, `AICancelled`.
+
+Es gibt genau **zwei Implementierungen**: `LiteLLMGateway` (Produktion) und `FakeGateway` (Tests mit skriptbaren Antworten und Fehlern).
+
+### 7.3 Fehler, Retries, Kosten
+
+- **Transport-Retries** (Verbindung, 429, 5xx, Timeout): über `litellm.Router` mit `num_retries` = `AI_MAX_RETRIES` und exponentiellem Backoff. `Retry-After` wird beachtet. Danach folgt der nächste Provider der Liste.
+- **Format-Retries** (leer, kein JSON, Schemafehler): genau `repair_attempts` Mal. Die Wiederholung bekommt die Validierungsfehler als Feedback, wie `PromptRetryPolicy` im Altprojekt. Danach wird `AIInvalidOutput` geworfen.
+- **Kein Retry nach dem Commit.** KI-Aufrufe liegen vor dem Commit, Retries ändern also nie den Zustand doppelt. Zug-IDs sind idempotent: Ein erneutes `POST` mit derselben `client_turn_id` liefert das gespeicherte Ergebnis.
+- **Budget** (`ai/budget.py`):
+  - höchstens `AI_MAX_CALLS_PER_TURN` Aufrufe pro Zug (Standard 6);
+  - Hintergrundprompts nur, wenn `AI_BACKGROUND_ENABLED` gesetzt ist, und nur bei freier Kapazität;
+  - pro Provider ein Nebenläufigkeitslimit.
+  - Bei überschrittenem Budget wird der optionale Schritt übersprungen und protokolliert, der Zug läuft weiter.
+- **Streaming:** Erzähl-Deltas gehen als SSE an den Client. Bricht der Stream ab, wird der Zug **nicht** committet und als `failed` mit Fehlercode gemeldet. Ein Retry ist möglich.
+- **Modellfähigkeiten werden nicht vorausgesetzt.**
+  - `response_format` mit JSON-Schema wird nur gesetzt, wenn `litellm.supports_response_schema(model)` zutrifft. Andernfalls steht das Schema im Prompt, und der Parser ist tolerant (JSON-Block extrahieren).
+  - Native Tool-Calls werden **nicht** benötigt.
+
+### 7.4 Zugablauf: Vorschlag → Validierung → Anwendung
+
+Ein Zug braucht im Normalfall **3 Aufrufe**: deuten, erzählen, Änderungen extrahieren. Legacy brauchte 4–7. Die Plausibilitätsprüfung ist Teil der Deutung.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API /turns
+  participant T as TurnService
+  participant D as Domäne
+  participant G as AIGateway
+  participant R as Repository
+  C->>A: POST turns {client_turn_id, text}
+  A->>T: run_turn (Lock je Kampagne)
+  T->>R: load(state)
+  T->>G: complete_structured(Intent)
+  G-->>T: Intent (validiert)
+  T->>D: resolve_check(intent, rng)
+  T->>G: stream_text(Narration mit Ergebnis)
+  T->>G: complete_structured(ProposedChanges)
+  T->>D: validate(proposals) → Commands
+  D-->>T: angewandte Änderungen + verworfene (mit Grund)
+  T->>R: save(state) atomar
+  T-->>C: turn_completed {narration, applied_changes, rejected_changes, rolls}
+```
+
+Validierung jedes `ProposedChange`, der Reihe nach:
+
+1. **Parsen:** gegen eine diskriminierte Pydantic-Union, also Typ plus Felder.
+2. **Referenzen prüfen:** Die genannten IDs müssen existieren und sichtbar oder erreichbar sein.
+3. **Fachregeln prüfen**, zum Beispiel:
+   - XP höchstens `rules.max_xp_per_event`;
+   - Umstandsmodifikatoren pro Eintrag ±5, Summe ±10;
+   - Zeit höchstens `rules.max_minutes_per_turn`;
+   - Bedürfnisänderung nur über die Stufen klein/mittel/groß;
+   - Disposition nur um `typical_step`;
+   - Inventarmengen bleiben erhalten.
+4. **In Commands übersetzen.**
+5. **Auf eine Kopie des Zustands anwenden.** Erst wenn alles erfolgreich ist, wird die Kopie übernommen.
+6. **Persistieren.**
+7. **Verworfene Vorschläge** landen im Zugprotokoll und, als Debuginformation, in der Antwort.
+
+Die Grenzwerte sind Startwerte und gehören zu den `CampaignRules`. Mit dem Präfix `!` (Kreativmodus, FP-007) entfällt die Plausibilitäts- und Probenpflicht, **nicht** die Schema- und Referenzvalidierung.
+
+### 7.5 Prompts
+
+- Die Templates aus `legacy/prompts/` werden nach Jinja2 portiert. Das XML-Ausgabeformat wird dabei durch JSON-Schemas ersetzt.
+- Jeder Prompt hat einen **Zweck** (`purpose`) für das Routing und das Budget.
+- Jeder Prompt hat einen **Snapshot-Test**: Rendern mit fester Fixture. Der Test erkennt unbeabsichtigte Änderungen.
+- Banned Tropes, Setting, Prompt-Guidance des Spielers und Lorebook-Einträge sind Bausteine des Basiskontexts.
+
+### 7.6 Sprache und sprachneutrale Daten (ADR-14, TI-15, NF-12)
+
+- **Kampagnensprache:** Jede Kampagne und jedes Weltprofil hat `language` als BCP-47-Code, z. B. `en`, `de`, `fr-CA`. Der Prompt weist das Modell an, **Erzählung, Namen und Beschreibungen** in dieser Sprache zu schreiben.
+- **Strukturierte Felder sind sprachneutral.** Die JSON-Schemas der KI-Ausgaben erlauben nur:
+  - Zahlen als JSON-Zahlen, keine Strings wie `"1.000"` oder `"3,5"`;
+  - Dauern als ganzzahlige Minuten (`minutes: int`), nie als „zwei Stunden“, „until 5pm“ oder „bis Mittag“;
+  - Spielzeit als `{day_index, minute}` (Kalenderindex), nie als Datumstext;
+  - echte Zeitstempel als ISO 8601 in UTC;
+  - Kategorien als englische Enum-Schlüssel (`"difficulty": "hard"`, `"magnitude": "medium"`), unabhängig von der Erzählsprache;
+  - Verweise auf Entitäten per ID, nicht per Name. Wo das Modell nur Namen kennt, löst die Domäne sie über Namen und Aliase in der Kampagnensprache auf (FP-054), bei Mehrdeutigkeit wird abgelehnt.
+- **Validierung:** Pydantic lehnt lokalisierte Formate ab, z. B. einen String statt `int`. Das löst den normalen Reparatur-Retry aus. Ein Test pro Schema prüft genau das (z. B. `"minutes": "2 Stunden"` → `AIInvalidOutput`).
+- **Spielerseitige Eingaben wie „ich warte bis Mittag“** übersetzt der Deutungsschritt in `minutes`. Der Code parst keinen Freitext. Die Legacy-Parser für englische Dauern werden **nicht** portiert.
+- **Kalender:** Monats-, Wochentags- und Jahreszeitennamen sind Weltdaten in der Kampagnensprache. Die Rechnung läuft über Indizes. Das Frontend formatiert die Spielzeit aus Indizes und Weltdaten. Echte Datumsangaben (z. B. „zuletzt gespielt“) formatiert `Intl` in der UI-Sprache.
+- **Sprachabhängige Listen** (Slopwords, N-Gramme, verbotene Namen, verbotene Tropen) liegen pro Sprache unter `defs/lang/<code>/`. Für Englisch kommen sie aus dem Altprojekt. Fehlt eine Liste für eine Sprache, bleibt der zugehörige Detektor aus und das wird protokolliert. Es wird nicht stillschweigend die englische Liste verwendet.
+- **UI-Sprache und Erzählsprache sind unabhängig.** Die UI kann z. B. deutsch sein und die Kampagne englisch.
+
+### 7.7 Prüfung der Modellfähigkeiten
+
+Die Eigenschaften des Testmodells `google/gemma-4-31b-it:free` über OpenRouter sind **unbestätigt**: Existenz, Kontextgröße, JSON-Treue, Rate-Limits und Verfügbarkeit.
+
+- Die Prüfung erfolgt ausschließlich über opt-in Smoke-Tests (`backend/tests/smoke`, Marker `external_ai`, nur mit `RUN_EXTERNAL_AI_TESTS=1` und gesetztem `OPENROUTER_API_KEY`).
+- Diese Tests laufen erst nach ausdrücklicher Freigabe, siehe Backend-Roadmap B4.
+- Ergebnisse werden in `docs/ai-provider-notes.md` dokumentiert (wird in B4 angelegt).
+
+---
+
+## 8. Persistenz
+
+### 8.1 Layout im Datenverzeichnis
+
+`DATA_DIR`, im Container `/data`, ist ein benanntes Volume.
+
+```
+/data
+  campaigns/<campaign_id>/
+    campaign.json          # Metadaten: id, name, owner_id, created_at, updated_at, schema_version, last_turn
+    state.json             # GameState inkl. Verlauf – atomar geschrieben
+    snapshots/<seq>_<turn>_<reason>.json   # Autosave/Vor-Import/Vor-Migration; rotierend (Default 20)
+    turns/<turn_id>.json   # Zugprotokoll (Würfe, angewandte/verworfene Änderungen, KI-Metadaten ohne Prompts)
+  world-profiles/<id>.json # Settings/Weltprofile
+  new-game-profiles/<id>.json
+  images/<id>.<ext>
+```
+
+### 8.2 Schreiben
+
+- **Atomar:** temporäre Datei im selben Verzeichnis schreiben → `flush` + `os.fsync` → `os.replace` → `fsync` des Verzeichnisses.
+- **Ein Schreiber pro Kampagne** über einen `asyncio.Lock` im Prozess. Annahme: genau ein Backend-Prozess. Diese Annahme wird im Code mit einem `ponytail:`-Kommentar markiert. Bei mehreren Workern ist ein Datei-Lock oder SQL nötig.
+- **Snapshots:** Vor jedem Zug wird der alte `state.json` per Kopie in `snapshots/` rotiert, wenn das Autosave-Intervall erreicht ist. Vor einer Migration wird **immer** ein Snapshot angelegt.
+- **Pfade:** IDs müssen `^[a-z0-9][a-z0-9-]{0,63}$` erfüllen (ULID in Kleinbuchstaben). Alle Pfade werden aus `DATA_DIR` und der validierten ID zusammengesetzt und mit `resolve().is_relative_to(DATA_DIR)` geprüft. Benutzerdefinierte Pfade gibt es nicht.
+- **Lesen:**
+  - Ein ungültiges JSON oder ein Schemafehler führt zur Fehlermeldung `campaign_corrupt`, mit Angebot, den letzten Snapshot zu laden.
+  - Es gibt **keine** automatische Reparatur und **kein** Löschen.
+
+### 8.3 Versionierung und Migration
+
+- `schema_version` ist eine Ganzzahl.
+- `migrations.py` enthält eine lineare Liste `(von, nach, funktion)`.
+- Eine Migration läuft beim Laden auf einer Kopie, vorher wird ein Snapshot geschrieben.
+- Zu jeder Migration gehört ein Test mit Fixture.
+
+### 8.4 Bestehende Daten und Startinhalte (TI-12, NF-13)
+
+- **Befund und Entscheidung F-01:** Es gibt keine Nutzer-Spielstände, die übernommen werden müssen. Ein produktiver Legacy-Import entfällt vorerst (DEFERRED).
+- **Testkorpus:** Die 28 Legacy-Spielstände (27 unter `legacy/tests/followup_api_playtest/fixtures/*/save`, dazu `legacy/tests/e2e/fixtures/playthrough_save_start`) werden **nur lesend** von `persistence/legacy_fixtures.py` in Tests geladen. Zweck: Das neue Datenmodell muss realistische Welten mit Hunderten Entitäten abbilden können. Die Felder werden abgeleitet und verbessert, nicht blind übernommen.
+- **Startinhalte (NF-13):** 2–3 mitgelieferte Weltprofile und Neues-Spiel-Vorlagen unter `app/domain/content/`. Abgeleitet aus `legacy/defs/`, dem Standardkalender und `legacy/new-game-settings/`, verbessert und in Englisch. Dazu eine deterministische Demo-Kampagne als Fixture für Entwicklung, Tests und E2E. Sie wird mit dem Fake-Provider erzeugt, nicht von Hand geschrieben.
+
+### 8.5 Spätere SQL-Implementierung
+
+`CampaignRepository` hat folgende Methoden:
+
+- `list(owner_id)`, `load(id)`, `save(state, expected_version)`
+- `snapshot(id, reason)`, `list_snapshots(id)`, `restore(id, snapshot_id)`
+- `delete(id)`. Diese Methode verschiebt nach `/data/trash`, sie löscht nicht.
+
+Eine SQL-Variante speichert `GameState` zunächst als JSON-Spalte und kann später normalisieren, ohne dass sich die Domäne ändert. `expected_version` ist die optimistische Sperre für Mehrbenutzer-Szenarien.
+
+### 8.6 Backup und Wiederherstellung
+
+- **Backup:** Das Volume `/data` sichern. Der Befehl steht in der README:
+  `docker run --rm -v ai_rpg_data:/data -v $PWD:/backup alpine tar czf /backup/data-<ts>.tgz /data`
+- **Wiederherstellen** einer Kampagne:
+  - über die API: `POST /api/v1/campaigns/{id}/snapshots/{sid}/restore`;
+  - vollständig: Volume aus dem Archiv zurückspielen.
+
+---
+
+## 9. API-Verträge
+
+### 9.1 Grundsätze
+
+- **Präfix und Vertrag:** `/api/v1`. Das OpenAPI-Dokument unter `/api/v1/openapi.json` ist die Quelle der Wahrheit. Frontend-Typen werden daraus generiert. Eine Prüfung in der CI erkennt Drift (`openapi-typescript` plus `git diff --exit-code`).
+- **Versionierung:** Additive Änderungen sind innerhalb von v1 erlaubt. Ein Breaking Change erzeugt `/api/v2` parallel, v1 bleibt mindestens eine Release-Version erhalten.
+- **Fehlerformat** (RFC 9457 Problem Details, erweitert):
+  `{"type":"about:blank","title":"…","status":422,"code":"invalid_action","detail":"…","errors":[{"loc":["body","text"],"msg":"…"}],"request_id":"…"}`
+  - **Nie** in der Antwort: Stacktraces, Secrets, Provider-URLs mit Key.
+  - Feste `code`-Werte: `validation_error`, `not_found`, `conflict`, `pending_choice`, `invalid_action`, `ai_unavailable`, `ai_invalid_output`, `ai_rate_limited`, `campaign_corrupt`, `budget_exceeded`, `internal_error`.
+- **Statuscodes:**
+
+  | Code | Bedeutung |
+  |---|---|
+  | 200 / 201 | Erfolg |
+  | 202 | Zug angenommen, Ergebnis per SSE |
+  | 404 | nicht gefunden |
+  | 409 | Konflikt, ausstehende Auswahl, Zug läuft |
+  | 422 | Validierung |
+  | 429 | lokales Budget |
+  | 503 | KI nicht verfügbar |
+  | 500 | unerwarteter Fehler |
+
+### 9.2 Endpunktgruppen (Plan)
+
+Die Felder werden in Phase B5 festgelegt.
+
+| Gruppe | Endpunkte | Features |
+|---|---|---|
+| System | `GET /health`, `GET /ai/health` (Provider-Namen und Status, **ohne** Keys oder URLs mit Key) | TI-06 |
+| Kampagnen | `GET/POST /campaigns`, `GET/PATCH/DELETE /campaigns/{id}`, `GET /campaigns/{id}/snapshots`, `POST …/snapshots`, `POST …/snapshots/{sid}/restore` | FP-100–102, NF-06 |
+| Neues Spiel | `POST /campaigns/{id}/new-game` (Charakter, Setting, Start), `GET/POST /new-game-profiles` | FP-047, FP-048 |
+| Zug | `POST /campaigns/{id}/turns` (`client_turn_id`, `text`), `GET …/turns/{tid}`, `GET …/turns/{tid}/events` (SSE), `POST …/turns/{tid}/input` (Antwort auf `awaiting_roll`/`awaiting_input`), `POST …/turns/{tid}/cancel`, `POST …/action-suggestions` | FP-001–029 |
+| Szene und Welt | `GET …/scene`, `GET …/locations/{lid}`, `GET …/regions/{rid}`, `GET …/map/region`, `GET …/map/world`, `POST …/move`, `GET …/fast-travel/preview`, `POST …/fast-travel` | FP-060–074 |
+| Charaktere | `GET …/player`, `GET …/actors/{aid}`, `POST …/player/skills/{s}/increase`, `GET/POST …/player/ability-selection`, `POST …/player/equip`, `GET/POST/DELETE …/party`, `PUT …/player/prompt-guidance` | FP-030–053 |
+| Gegenstände | `GET …/things/{tid}`, `POST …/things/{tid}/{give\|drop\|split\|merge}`, `GET/POST …/things/{tid}/container…`, `POST …/craft`, `POST …/npcs/{aid}/trade/{session\|haggle\|commit\|conclude}` | FP-080–086 |
+| Story | `GET/POST …/quests…` (bestätigen, bearbeiten, abschließen), `GET …/factions`, `GET …/trackers`, `GET …/story/{mysteries\|scheduled\|summaries}` | FP-090–097 |
+| Weltprofile | `GET/POST/PUT/DELETE /world-profiles…`, `POST /world-profiles/{id}/fill` (KI), Kalender | FP-076, FP-070 |
+| Regeln | `GET/PUT …/rules` (CampaignRules ohne Secrets) | FP-105, FP-151, FP-167 |
+| Spielleitung | `POST …/admin/{commands}`, nur bei `game_master_mode=true` | FP-162 |
+| Bilder | `POST …/images/requests`, `GET …/images/jobs/{id}`, `POST …/images/upload`, `GET /images/{id}` | FP-130–133 |
+
+### 9.3 SSE-Protokoll (Zug)
+
+`GET /api/v1/campaigns/{id}/turns/{tid}/events` liefert `text/event-stream` mit diesen Ereignissen:
+
+| Ereignis | Inhalt |
+|---|---|
+| `status` | `{phase: "interpreting" \| "rolling" \| "narrating" \| "applying" \| "background"}` |
+| `roll` | `{check, die, total, dc, outcome}` |
+| `narration_delta` | `{text}` |
+| `awaiting_input` | `{kind: "roll" \| "question", prompt}` |
+| `turn_completed` | `{turn}`, entspricht der Antwort von `GET …/turns/{tid}` |
+| `turn_failed` | `{code, title}` |
+
+Weitere Regeln:
+
+- Ein Heartbeat geht alle 15 Sekunden.
+- Bei einem Reconnect liefert `GET …/turns/{tid}` den Endstand. Der Stream ist **nicht** die Wahrheit.
+- Hintergrundjobs wie Zusammenfassungen und Plotprompts haben kein eigenes Push-Protokoll. Die UI pollt `GET …/jobs` nur, solange Jobs laufen.
+
+---
+
+## 10. Datenflüsse
+
+- **Neues Spiel:** Formular → `POST /campaigns` → `POST …/new-game` → Generierungsdienst (Setting, Fraktionen, Startregion und Start-Ort, Inventar, Fähigkeitsoptionen; jeweils strukturierte KI-Ausgaben mit Validierung) → `state.json` → Intro-Zug (FP-027).
+  - Langlaufende Generierung meldet ihren Fortschritt per SSE über denselben Mechanismus wie Züge.
+  - Abgebrochene Generierung hinterlässt **keine** halb angelegte Kampagne: Sie bleibt im Status `draft` und kann fortgesetzt oder gelöscht werden.
+- **Bewegung:** `POST …/move` → Domäne prüft den Ausgang → ein Stub wird ggf. per Generierung expandiert (KI) → Zeit, Begleiter, fällige Ereignisse (deterministisch) → Commit.
+- **Welt-Tick (NF-14, geplant für S40/S41):**
+  - Bei jedem Zeitfortschritt rechnet die Domäne deterministisch weiter: Tagesabläufe, NPC-Bewegung, fällige Ereignisse, Bedürfnisse.
+  - Die KI kommt nur für ausgewählte wichtige NPCs ins Spiel, und zwar als Vorschlag. Das läuft über die Hintergrund-Lane, mit Budget und derselben Validierung wie beim Spieler.
+  - Ohne KI bleibt die Welt trotzdem lebendig, nur weniger erzählerisch.
+- **Hintergrundjobs:** nach dem Commit eines Zuges als `asyncio`-Task mit eigenem Lock-Durchlauf (Laden → Vorschlag → Validierung → Commit). Sie sind **nie** zeitgleich mit einem Zug derselben Kampagne aktiv.
+
+---
+
+## 11. Fehlerbehandlung und Beobachtbarkeit
+
+- **Domänenfehler** sind eigene Exceptions mit `code`. Ein zentraler Handler mappt sie auf Problem Details. Unerwartete Fehler werden mit Stacktrace geloggt, nach außen geht nur `internal_error` mit `request_id`.
+- **Logging** in JSON auf stdout mit den Feldern `request_id`, `campaign_id`, `turn_id`, `event`, `duration_ms`.
+  - KI-Aufrufe loggen `purpose`, `provider`, `model`, Tokens, Kosten, Latenz, Versuche und Ergebnisstatus.
+  - **Kein** Prompt-Volltext, außer bei `AI_DEBUG_LOG_PROMPTS=true`. Dann wird in eine Datei im Volume geschrieben, nie auf stdout.
+- **Redaktion:** Ein Logging-Filter ersetzt Werte aller Variablen, deren Name auf `_KEY`, `_TOKEN` oder `_SECRET` endet, sowie `Authorization`-Header durch `***`. Ein Test prüft das mit einem Kanarienwert.
+- **Das Zugprotokoll** (`turns/<id>.json`) dient zum Debuggen von Spielentscheidungen: Würfe, DCs, Vorschläge und Ablehnungsgründe.
+
+---
+
+## 12. Sicherheitskonzept
+
+Belegte Legacy-Risiken und ihre Behandlung:
+
+| ID | Legacy-Risiko (BELEGT) | Ziel |
+|---|---|---|
+| SEC-01 | `POST /api/test-config` startet beliebige Executables über den Bridge-Command aus dem Request-Body. | Es gibt keine Prozessausführung. CLI-Bridges sind ausgeschlossen (FP-120). Der Gesundheitscheck nutzt nur die konfigurierten Provider. |
+| SEC-02 | `/config`, `/api/game-config-override` und `/set` können `ai.endpoint`/`apiKey` ändern. Das ermöglicht Key-Exfiltration und SSRF. | Provider kommen nur aus der Umgebung. Keine API schreibt Provider-Konfiguration. `CampaignRules` enthalten keine URL- oder Key-Felder. |
+| SEC-03 | Ein Spielstand kann über `gameConfigOverride.yaml` Konfiguration einschleusen. | Der Import ignoriert diese Datei und protokolliert das. Regeln werden nur typisiert übernommen. |
+| SEC-04 | Der API-Key wird in `views/config.njk:213` gerendert. | Secrets erscheinen nie in Antworten. Ein Test durchsucht alle Antworten der Integrationssuite nach einem Kanarien-Key. |
+| SEC-05 | Log-Viewer und WebSocket sind ohne Authentifizierung, Bind auf `0.0.0.0`. | Port-Bind standardmäßig auf `127.0.0.1`. SSE-Endpunkte prüfen den `Origin` gegen `ALLOWED_ORIGINS`. Kein Prompt-Volltext über HTTP. |
+| SEC-06 | Mods laden beliebigen Code per `require`. | Kein Plugin-Mechanismus (EX-01). |
+
+Weitere Maßnahmen:
+
+- Container laufen als Nicht-root.
+- Das Dateisystem des Backend-Containers ist bis auf `/data` und `/tmp` schreibgeschützt.
+- Uploads: Die Größe ist begrenzt, MIME-Sniffing per Magic Bytes, die Speicherung erfolgt unter einer generierten ID.
+- Abhängigkeiten sind gepinnt (`uv.lock`, `package-lock.json`).
+- Vorbereitet für später: CSRF-Schutz und Authentifizierung. Bis dahin gilt die Annahme: lokale Einzelnutzung. Das steht in der README.
+
+---
+
+## 13. Docker-Topologie
+
+```mermaid
+flowchart LR
+  user((Browser)) -- 127.0.0.1:8080 --> fe[frontend<br/>nginx:alpine<br/>/ → dist · /api → backend:8000]
+  fe --> be[backend<br/>python:3.12-slim · uvicorn<br/>non-root · healthcheck]
+  be --- vol[(volume ai_rpg_data → /data)]
+  be -. HTTPS .-> or[(OpenRouter / andere Provider)]
+```
+
+- **`compose.yaml` (Produktion):**
+  - `backend` mit `env_file: .env`, Volume `ai_rpg_data:/data` und Healthcheck `GET /api/v1/health`.
+  - `frontend` mit `depends_on: backend (service_healthy)` und Port `127.0.0.1:8080:80`.
+  - Für SSE setzt nginx `proxy_buffering off`.
+- **`compose.dev.yaml`:**
+  - Backend mit `uvicorn --reload` und eingebundenem Quellcode.
+  - Frontend als Vite-Dev-Server mit Proxy auf `/api`.
+- **Ohne API-Key:** Alles startet. Die UI zeigt einen Hinweis „KI nicht konfiguriert“. Laden und Ansehen bestehender Kampagnen funktioniert.
+- **Secrets:** nur in `.env` zur Laufzeit. Nie im Image, nie als Build-Argument.
+- **Befehle:** stehen in der [README](../README.md#docker-geplant).
+
+---
+
+## 14. Teststrategie
+
+| Ebene | Werkzeug | Läuft offline? | Inhalt |
+|---|---|---|---|
+| Domäne (Unit) | pytest | ja | Regeln, Formeln, Commands, Invarianten. Seed-RNG. Property-Tests für Erhaltungsgrößen (`hypothesis`, nur falls Mengen-Tests es brauchen). |
+| KI-Format | pytest + FakeGateway | ja | Parser, Schemafehler, Reparatur-Retry, alle `AIError`-Pfade. |
+| Proposal-Validierung | pytest | ja | Jede Grenze aus §7.4 und jede Ablehnung. |
+| Persistenz | pytest + `tmp_path` | ja | Atomarität (Abbruch-Simulation), Roundtrip, Migrationen, Pfadvalidierung, Laden aller 28 Legacy-Fixtures als Testkorpus. |
+| API | pytest + httpx | ja | Verträge, Statuscodes, Fehlerformat, SSE-Sequenz, Redaktion (Kanarien-Key). |
+| Szenarien | pytest + FakeGateway | ja | Nachbau der 112 Legacy-Szenarien (`followup_api_playtest/scenarios`) als Paritäts-Akzeptanztests, soweit sie auf übernommene Features zielen. |
+| Frontend | Vitest + Testing Library + MSW | ja | Komponenten, Zustände (Laden, Fehler, leer), Formulare. |
+| E2E | Playwright gegen `docker compose` mit `AI_FAKE_SCRIPT` | ja | Neues Spiel → Zug → Speichern → Neustart → Laden. |
+| Smoke (extern) | pytest `-m external_ai` | **nein**, OpenRouter | Nur bei `RUN_EXTERNAL_AI_TESTS=1`: 1 Text-, 1 Strukturaufruf, 1 vollständiger Zug. Kosten- und Rate-Limit-Hinweis im Testkopf. |
+
+Der Fake-Provider ist nur aktiv, wenn `APP_ENV=test` gesetzt ist **und** `AI_FAKE_SCRIPT` auf eine Datei zeigt. In Produktion ist er nicht aktivierbar.
+
+---
+
+## 15. Zukünftige Erweiterbarkeit
+
+| Erweiterung | Jetzt | Später |
+|---|---|---|
+| Benutzer/Auth | `owner_id="local"` an jeder Kampagne. FastAPI-Dependency `current_user()` liefert einen festen lokalen Nutzer. Alle Repository-Methoden nehmen `owner_id`. | `current_user()` liest die Session bzw. das Token, die Router bleiben unverändert. |
+| SQL | Protokoll `CampaignRepository` mit `expected_version`. | `SqlCampaignRepository`. Ein Migrationstool exportiert JSON und importiert es in SQL. |
+| Mehrere Kampagnen | Ja, schon jetzt (NF-06). | – |
+| Mehrspieler in einer Kampagne | Nicht vorbereitet über `owner_id` hinaus. Fachlich unklar. | Eigenes Konzept nötig. |
+| Weitere KI-Provider | Ein Eintrag in `AI_PROVIDERS`, ohne Codeänderung. | – |
+
+Nicht vorgebaut: Rollen und Rechte, Mandanten, Event-Sourcing.
+
+---
+
+## 16. Offene Fragen und Annahmen
+
+Die vollständige Liste mit Empfehlungen steht in der [README](../README.md#entscheidungen). Kurzfassung:
+
+- **A-01** Einzelnutzer, lokal, ein Backend-Prozess.
+- **A-02** Die Parität bezieht sich auf das **Verhalten**, nicht auf die API-Form oder das Prompt-Format.
+- **A-03** Saves sind höchstens etwa 10 MB groß. Darüber wird der Verlauf in JSONL ausgelagert, das ist ein `ponytail:`-Kommentar im Store.
+- **A-04** Fähigkeiten des Testmodells sind unbestätigt (§7.7).
+- **Entschieden am 2026-10-11:** E-02 (alle Anbieter inklusive selbstgehosteter), E-04 (Regelfehler korrigieren), F-01 (keine Altdaten; Startinhalte ableiten), F-02 (Module, Implantate, Zauber als Kern), F-04 (Englisch, i18n für Deutsch, mehrsprachige Erzählung). Offen sind nur noch die Defaults zu E-01, E-03, E-05, E-06 und F-05, siehe README.
