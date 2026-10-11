@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from app import VERSION
 
 CANARY = "sk-or-v1-canary-0123456789abcdef"
+PLAIN_CANARY = "selfhosted-canary-7f3a9c"  # no sk- prefix: only registration masks it
 
 pytestmark = [pytest.mark.feature("TI-06"), pytest.mark.anyio]
 
@@ -125,11 +126,12 @@ async def test_mutation_from_foreign_origin_is_rejected(make_app: Callable[..., 
 
 async def test_canary_key_never_appears_in_logs_or_responses(
     make_app: Callable[..., FastAPI],
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setenv("OPENROUTER_API_KEY", CANARY)
-    bad_providers = f'[{{"name":"x","api_key":"{CANARY}","bogus":1}}]'
+    bad_providers = (
+        f'[{{"name":"x","api_key":"{CANARY}","bogus":1}},'
+        f'{{"name":"y","model":"m","api_key":"{PLAIN_CANARY}"}}]'
+    )
     http = client(_with_test_routes(make_app(ai_providers=bad_providers)))
     responses = [
         await http.get("/api/v1/health"),
@@ -140,10 +142,12 @@ async def test_canary_key_never_appears_in_logs_or_responses(
     log = logging.getLogger("test")
     log.info("calling provider", extra={"headers": {"Authorization": f"Bearer {CANARY}"}})
     log.info("Authorization: Bearer abcdefgh12345678 and api_key=plain-value-123")
+    log.info(f"provider echoed the raw key {PLAIN_CANARY}")  # no key=value context
 
     out = capsys.readouterr()
     logs = out.out + out.err
     assert CANARY not in logs
+    assert PLAIN_CANARY not in logs
     assert "abcdefgh12345678" not in logs
     assert "plain-value-123" not in logs
     assert "***" in logs

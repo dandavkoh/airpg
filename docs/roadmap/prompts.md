@@ -151,7 +151,7 @@ PHASENSPEZIFISCHE PRÜFUNGEN
 - uv run uvicorn app.main:app startet; GET /api/v1/health → 200 mit {status, version, data_dir_writable, ai}
 - Start ohne .env möglich (ai: "unconfigured")
 - 404/422 im Problem-Details-Format mit code und request_id
-- Kanarien-Test: gesetzter OPENROUTER_API_KEY-Testwert erscheint in keinem Log-Output
+- Kanarien-Test: ein Test-Key in AI_PROVIDERS erscheint in keinem Log-Output
 - Import-Regel-Test: app.domain importiert weder fastapi, litellm noch os/time/random
 - docker build backend erfolgreich
 

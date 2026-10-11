@@ -62,7 +62,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 - Tests laufen **offline**: Für die KI gibt es nur den Fake-Provider und gemockten Transport.
 - Externe Smoke-Tests:
   - Marker `external_ai`;
-  - laufen nur mit `RUN_EXTERNAL_AI_TESTS=1` und `OPENROUTER_API_KEY`;
+  - laufen nur mit `RUN_EXTERNAL_AI_TESTS=1` und einem in `AI_PROVIDERS` konfigurierten Provider;
   - nur nach Freigabe.
 - Fehlgeschlagene oder übersprungene Tests werden mit Grund dokumentiert, nicht verschwiegen.
 - Keine Tests, die Quelltext per String-Suche ausschneiden (Legacy-Antimuster, TI-13).
@@ -79,7 +79,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 - **Keine Prozessausführung** aus Anfragen oder Konfiguration. Keine Plugin- oder Code-Ladefunktion.
 - **Dateipfade** werden nur aus `DATA_DIR` und validierten IDs gebildet. Path Traversal wird getestet abgewehrt.
 - **Netzwerk:** Der Standard-Bind ist `127.0.0.1`. Die Anwendung ist für lokale Einzelnutzung gedacht, bis Authentifizierung existiert.
-- **API-Keys** stehen ausschließlich in der lokalen `.env`. Der aktuelle OpenRouter-Key ist ein Dev-Key und dort bewusst eingetragen (Entscheidung des Nutzers, 2026-10-11). Keys, die außerhalb von `.env` auftauchen (Code, Doku, Logs, Commits), werden sofort entfernt.
+- **API-Keys** stehen ausschließlich in der lokalen `.env`, und zwar im Feld `api_key` des jeweiligen Eintrags in `AI_PROVIDERS` (keine Key-Variablen pro Anbieter, keine Sonderregeln für Provider). Der aktuelle OpenRouter-Key ist ein Dev-Key und dort bewusst eingetragen (Entscheidung des Nutzers, 2026-10-11). Keys, die außerhalb von `.env` auftauchen (Code, Doku, Logs, Commits), werden sofort entfernt.
 
 ## 8. Umgang mit bestehenden Daten
 

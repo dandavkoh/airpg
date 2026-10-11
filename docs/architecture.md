@@ -135,7 +135,9 @@ Leitregeln:
 - stdlib `logging` mit eigenem JSON-Formatter (entschieden in B0; structlog nicht nötig).
 - **uvicorn** als ASGI-Server (Laufzeitabhängigkeit seit B0).
 - **pytest** und `httpx` (`ASGITransport`) für API-Tests. Async-Tests laufen über das pytest-Plugin von `anyio` (kommt mit Starlette), `pytest-asyncio` entfällt (B0). Starlettes `TestClient` ist mit `httpx` als veraltet markiert und wird nicht genutzt.
-- **ruff** und **mypy** (strict für das ganze Paket `app`, seit B0).
+- **ruff** und **mypy** (strict für das ganze Paket `app`, seit B0). `types-pyyaml` liefert die Typen für PyYAML (B1).
+- **pytest-cov** für die Abdeckungsprüfung von `domain/rules` und `domain/characters` (≥ 90 %, B1).
+- Property-Tests laufen mit dem eigenen Seed-RNG (`app/domain/rules/dice.py`); `hypothesis` wird nicht benötigt (B1).
 - Paketverwaltung mit **uv**. Ein Lockfile ist Pflicht.
 
 ### Frontend
@@ -200,6 +202,8 @@ backend/
     unit/ integration/ api/ legacy_fixtures/ smoke/   # smoke = echte KI, nur explizit aktiviert
 ```
 
+**Abweichungen seit B1:** Seed-RNG (`domain/rules/dice.py`) und ID-Typ (`domain/ids.py`) liegen in der Domäne statt in `core/`, damit `domain` von keiner anderen Schicht abhängt. `domain/defs/` liest die mitgelieferten YAML-Dateien über `importlib.resources`; das ist statischer Programminhalt, kein Kampagnen-I/O.
+
 ### Verantwortlichkeiten und Grenzen
 
 | Schicht | Darf | Darf nicht |
@@ -245,12 +249,11 @@ Zustandsarten:
 
 Provider-Konfiguration kommt **nur** aus Umgebungsvariablen des Backends. Sie wird nie über die API geschrieben und nie gespeichert.
 
-Gegenüber dem Beispiel im Auftrag ist das Format verbessert: Die JSON-Liste enthält **keinen Schlüssel**, nur den Namen der Variable, in der er steht. So kann die Liste geteilt und geloggt werden, ohne ein Geheimnis preiszugeben.
+Jeder Eintrag trägt seinen Key selbst im Feld `api_key` (wie im Format aus dem Auftrag). Es gibt **keine** Key-Variablen pro Anbieter und **keine** Sonderregeln für einzelne Provider (Entscheidung des Nutzers nach B1, ersetzt das frühere `api_key_env`). `AI_PROVIDERS` ist damit selbst ein Geheimnis: Es steht nur in der lokalen `.env`, wird nie geloggt, und die Log-Redaktion registriert beim Start jeden `api_key` daraus.
 
 ```dotenv
 # Liste der Provider (Reihenfolge = Fallback-Reihenfolge)
-AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:free","api_base":"https://openrouter.ai/api/v1","api_key_env":"OPENROUTER_API_KEY"}]
-OPENROUTER_API_KEY=            # nur in .env, nie in Git
+AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:free","api_base":"https://openrouter.ai/api/v1","api_key":"<dein-key>"}]   # nur in .env, nie in Git
 # Optional: Zweck → Provider (Default: erster Provider)
 AI_ROUTES={"narration":"openrouter","structured":"openrouter","background":"openrouter","image":null}
 AI_TIMEOUT_SECONDS=120
@@ -262,8 +265,8 @@ AI_DEBUG_LOG_PROMPTS=false     # Volltext-Prompts nur lokal ins Volume
 
 Regeln:
 
-- Pro Provider gibt es entweder `api_key_env` oder, aus Kompatibilität mit dem Format aus dem Auftrag, `api_key`. **Empfohlen ist `api_key_env`.**
-- Erlaubte Felder pro Eintrag: `name` (eindeutig), `model` (LiteLLM-Modellstring), `api_base` (optional), `api_key_env`/`api_key` (optional bei keyless-Endpoints), `timeout`, `max_concurrency`, `extra` (z. B. `temperature`).
+- Der Key steht im Eintrag selbst (`api_key`, `SecretStr`, optional bei keyless-Endpoints). Unbekannte Felder wie das frühere `api_key_env` sind ein Konfigurationsfehler.
+- Erlaubte Felder pro Eintrag: `name` (eindeutig), `model` (LiteLLM-Modellstring), `api_base` (optional), `api_key` (optional), `timeout`, `max_concurrency`, `extra` (z. B. `temperature`).
 - Ein Fehler in `AI_PROVIDERS` beendet den Start **nicht**. Das Backend startet, `GET /api/v1/health` meldet `ai: "misconfigured"` mit Feldpfad, aber ohne Werte. KI-abhängige Endpunkte antworten mit 503 `ai_unavailable`.
 - **Selbstgehostete Anbieter sind vollwertig unterstützt** (Entscheidung E-02). Erlaubt ist alles, was LiteLLM ansprechen kann, zum Beispiel Ollama (`ollama/<modell>`), vLLM, llama.cpp-Server und LM Studio (`openai/<modell>` mit `api_base`). Ein Key ist optional. Beispiel:
   `AI_PROVIDERS=[{"name":"local","model":"ollama/qwen2.5:14b","api_base":"http://host.docker.internal:11434"}]`
@@ -375,7 +378,7 @@ Die Grenzwerte sind Startwerte und gehören zu den `CampaignRules`. Mit dem Prä
 
 Die Eigenschaften des Testmodells `google/gemma-4-31b-it:free` über OpenRouter sind **unbestätigt**: Existenz, Kontextgröße, JSON-Treue, Rate-Limits und Verfügbarkeit.
 
-- Die Prüfung erfolgt ausschließlich über opt-in Smoke-Tests (`backend/tests/smoke`, Marker `external_ai`, nur mit `RUN_EXTERNAL_AI_TESTS=1` und gesetztem `OPENROUTER_API_KEY`).
+- Die Prüfung erfolgt ausschließlich über opt-in Smoke-Tests (`backend/tests/smoke`, Marker `external_ai`, nur mit `RUN_EXTERNAL_AI_TESTS=1` und einem in `AI_PROVIDERS` konfigurierten Provider).
 - Diese Tests laufen erst nach ausdrücklicher Freigabe, siehe Backend-Roadmap B4.
 - Ergebnisse werden in `docs/ai-provider-notes.md` dokumentiert (wird in B4 angelegt).
 
@@ -588,7 +591,7 @@ flowchart LR
 | Szenarien | pytest + FakeGateway | ja | Nachbau der 112 Legacy-Szenarien (`followup_api_playtest/scenarios`) als Paritäts-Akzeptanztests, soweit sie auf übernommene Features zielen. |
 | Frontend | Vitest + Testing Library + MSW | ja | Komponenten, Zustände (Laden, Fehler, leer), Formulare. |
 | E2E | Playwright gegen `docker compose` mit `AI_FAKE_SCRIPT` | ja | Neues Spiel → Zug → Speichern → Neustart → Laden. |
-| Smoke (extern) | pytest `-m external_ai` | **nein**, OpenRouter | Nur bei `RUN_EXTERNAL_AI_TESTS=1`: 1 Text-, 1 Strukturaufruf, 1 vollständiger Zug. Kosten- und Rate-Limit-Hinweis im Testkopf. |
+| Smoke (extern) | pytest `-m external_ai` | **nein**, konfigurierter Provider | Nur bei `RUN_EXTERNAL_AI_TESTS=1`: 1 Text-, 1 Strukturaufruf, 1 vollständiger Zug. Kosten- und Rate-Limit-Hinweis im Testkopf. |
 
 Der Fake-Provider ist nur aktiv, wenn `APP_ENV=test` gesetzt ist **und** `AI_FAKE_SCRIPT` auf eine Datei zeigt. In Produktion ist er nicht aktivierbar.
 

@@ -1,0 +1,290 @@
+# Copied unchanged from legacy/defs/need_bars.yaml on 2026-10-11 (B1/S03). Edit here, not in legacy/.
+need_values:
+  increase:
+    small: 100
+    medium: 500
+    large: 1000
+  decrease:
+    small: 100
+    medium: 250
+    large: 700
+need_bars:
+  food:
+    name: Food
+    aliases:
+      - hunger
+      - nutrition
+    description: Represents how well-fed the character is. If this reaches 0, the character may suffer penalties to health and attributes. Normal travel does not reduce this need.
+    player: true
+    party: false
+    non_party: false
+    icon: 🍖
+    color: "#FFA500"
+    related_attribute: constitution
+    min: 0
+    max: 1000
+    initial: 1000
+    need_values:
+      increase:
+        small: 100
+        medium: 250
+        large: 700
+      decrease:
+        small: 10
+        medium: 20
+        large: 50
+    change_per_minute: -0.7
+    relative_to_level: false
+    small_increase:
+      - light snack
+    medium_increase:
+      - hearty snack, light meal, small meal
+    large_increase:
+      - a normal meal
+      - eating an uncommon or better snack or light meal
+    fill_completely:
+      - feast, large meal, hearty meal
+      - eating a rare or better food item of any size
+      - eating until fully satisfied
+    small_decrease:
+      - strenuous activity
+    large_decrease:
+      - vomiting
+    while_you_were_away_prompt_notes: If food is available, this need bar should be at least 50%. If it's just after a meal time, it should be close to 100%.
+    effect_thresholds:
+      0:
+        name: Starving
+        sentence: "%CHARACTER% is starving and in danger of fainting. They are completely focused on finding food and will struggle to do anything else until they eat something."
+        effect: decreased constitution and other attributes, chance of fainting
+      25:
+        name: Extremely hungry
+        sentence: "%CHARACTER% is feeling etremely hungry. They are very distracted by their hunger."
+        effect: No effect
+      250:
+        name: Hungry
+        sentence: "%CHARACTER% is feeling hungry. They are distracted by their hunger and will be more likely to seek out food if it is available."
+        effect: No effect
+      500:
+        name: Kind of hungry
+        sentence: "%CHARACTER% is feeling kind of hungry. They will eat if food is available."
+        effect: No effect
+      800:
+        name: Not Hungry
+        sentence: "%CHARACTER% is not feeling hungry."
+        effect: No effect
+      900:
+        name: Satisfied
+        sentence: "%CHARACTER% is feeling satisfied in terms of hunger."
+        effect: Good mood
+      950:
+        name: Full
+        sentence: "%CHARACTER% is feeling full in terms of hunger."
+        effect: Good mood, slight attribute bonuses
+      1000:
+        name: Stuffed
+        sentence: "%CHARACTER% is feeling stuffed in terms of hunger."
+        effect: Good mood, slight attribute bonuses, contsitution bonus
+  stamina:
+    name: Stamina
+    aliases:
+      - energy
+    description: Represents the character's minute-to-minute energy levels. If this reaches 0, it will be difficult for them to swing weapons or do other strenuous acts. Regenerates very quickly.
+    related_attribute: strength
+    player: true
+    party: true
+    non_party: true
+    color: "#33CC66"
+    icon: ⚡
+    min: 0
+    max: 1000
+    initial: 1000
+    change_per_minute: 50
+    relative_to_level: false
+    # This value is specifically here because fill completely is such a common thing that it's pure noise.
+    hide_increase_to_max: true
+    large_increase:
+      - non-strenuous activity (such as walking)
+      - light exercise
+      - being outside of battle
+      - any activity with non-strenuous movement (cooking, sweeping the floor, playing golf, etc)
+    fill_completely:
+      - sitting down for a moment
+      - standing still for a moment
+      - sitting, standing, or lying down for any length of time
+      - any activity that that requires minimal or no movement (talking, using a computer, playing chess, sewing, etc)
+    small_decrease:
+      - moderately strenuous activity
+      - swinging a weapon
+    large_decrease:
+      - strenuous activity
+      - swinging a heavy weapon
+    while_you_were_away_prompt_notes: This need bar should be between 90% and 100% unless the character is actively engaged in strenuous activity or combat when the player arrives, in which case it should be between 10% and 50% depending on how long the activity or combat has been going on for.
+    effect_thresholds:
+      0:
+        name: Breathless
+        sentence: "%CHARACTER% is breathless and struggling to perform physical actions."
+        effect: Slow, -4 circumstance penalty to physical actions
+      10:
+        name: Winded
+        sentence: "%CHARACTER% is winded and finding it difficult to perform physical actions."
+        effect: -2 circumstance penalty to physical actions
+      150:
+        name: Slightly winded
+        sentence: "%CHARACTER% is slightly winded."
+        effect: No effect
+      250:
+        name: Fine
+        sentence: "%CHARACTER% is feeling fine in terms of stamina."
+        effect: No effect
+      700:
+        name: Energized
+        sentence: "%CHARACTER% is feeling energized."
+        effect: Good mood, slight bonuses
+      1000:
+        name: Fully Energized
+        sentence: "%CHARACTER% is feeling fully energized."
+        effect: Good mood, slight bonuses
+  rest:
+    name: Rest
+    aliases:
+      - sleep
+      - fatigue
+    description: Represents how well-rested the character is. If this reaches 0, the character may suffer penalties to health and attributes. Normal travel does not reduce this need.
+    related_attribute: constitution
+    player: true
+    party: false
+    non_party: false
+    color: "#00BFFF"
+    icon: 🛌
+    min: 0
+    max: 1000
+    initial: 1000
+    need_values:
+      increase:
+        small: 100
+        medium: 250
+        large: 700
+      decrease:
+        small: 10
+        medium: 100
+        large: 500
+    change_per_minute: -0.6
+    relative_to_level: false
+    small_increase:
+      - short rest
+      - 2 or fewer hours of sleep
+      - 1-3 hours of low activity or rest
+      - took minor stimulant
+      - light meditation
+    large_increase:
+      - 2-5 hours of sleep
+      - 4+ hours of low activity or rest
+      - took strong stimulant
+    fill_completely:
+      - 6+ hours of sleep
+      - resting or sleeping until fully recovered
+      - took a powerful stimulant
+    small_decrease:
+      - strenuous activity
+    large_decrease:
+      - an all-nighter
+      - extreme magically or chemically induced tiredness
+    while_you_were_away_prompt_notes: This should be 100% in the early morning, or proportionally less as the day goes on, down to 15% at 10 PM. If the arriving at the location after that, most likely any characters will have left for their sleeping quarters, or, if already there or unable, will be asleep with their rest bar partially charged.
+    effect_thresholds:
+      0:
+        name: Exhausted
+        sentence: "%CHARACTER% is exhausted and in danger of passing out. They will struggle to stay awake and be intent on seeking rest if at all possible."
+        effect: -10% to health and attributes, chance of passing out
+      10:
+        name: Very Tired
+        sentence: "%CHARACTER% is very tired and wants to go to sleep. If reasonable, they'll seek out a place to sleep or nap."
+        effect: -5% to health and attributes
+      150:
+        name: Tired
+        sentence: "%CHARACTER% is feeling tired."
+        effect: Reduced focus and minor penalties
+      250:
+        name: Weary
+        sentence: "%CHARACTER% is feeling weary."
+        effect: No effect
+      400:
+        name: Rested
+        sentence: "%CHARACTER% is feeling rested."
+        effect: No effect
+      700:
+        name: Well Rested
+        sentence: "%CHARACTER% is feeling well rested."
+        effect: Good mood, slight bonuses
+      1000:
+        name: Fully Rested
+        sentence: "%CHARACTER% is feeling fully rested."
+        effect: Good mood, slight bonuses
+  mana:
+    name: Mana
+    aliases:
+      - magic
+    description: Represents the character's magical energy. Used for casting spells and magical abilities.
+    related_attribute: intelligence
+    player: true
+    party: true
+    non_party: true
+    color: "#8A2BE2"
+    icon: ✨
+    min: 0
+    max: 1000
+    initial: 1000
+    change_per_minute: 10
+    relative_to_level: false
+    small_increase:
+      - minor magical recharge
+      - used a small mana potion
+      - light rest
+      - meditated briefly
+      - nap
+    large_increase:
+      - major magical recharge
+      - used a large mana potion
+      - meditated in a magical area
+      - napped in a magical area
+      - restless night's sleep
+    fill_completely:
+      - full magical recharge
+      - used a powerful mana potion
+      - restful night's sleep
+      - resting, sleeping, or meditating until fully recovered
+    small_decrease:
+      - cast minor spell
+      - used a minor ability that would require some kind of magical energy (like alchemy, mana, psi powers, etc)
+    large_decrease:
+      - cast major spell
+      - used a major ability that would require some kind of magical energy (like alchemy, mana, psi powers, etc)
+    while_you_were_away_prompt_notes: This need bar should be between 90% and 100% unless the character is actively engaged in magic use or magical combat when the player arrives, in which case it should be between 10% and 50% depending on how long the activity or combat has been going on for.
+    effect_thresholds:
+      0:
+        name: Depleted
+        sentence: "%CHARACTER% is completely out of mana and is unable to use any magical abilities and causing them to be lethargic and weak."
+        effect: Cannot cast spells or use magical abilities, -10% to health and attributes
+      10:
+        name: Weak
+        sentence: "%CHARACTER%'s mana is so low that it is weakening their magic and slowing them, down a bit."
+        effect: Limited spellcasting, -5% to health and attributes
+      250:
+        name: Low
+        sentence: "%CHARACTER% is low on mana. Their magic is slightly less effective than normal."
+        effect: Reduced effectiveness of spells and abilities
+      400:
+        name: Moderate
+        sentence: "%CHARACTER% has a moderate amount of mana."
+        effect: No effect
+      600:
+        name: High
+        sentence: "%CHARACTER% has a high amount of mana."
+        effect: No effect
+      800:
+        name: Very High
+        sentence: "%CHARACTER% has a very high amount of mana. Their magic is slightly stronger."
+        effect: Slight bonuses to spell effectiveness
+      1000:
+        name: Full Power
+        sentence: "%CHARACTER% is at full mana. Their magic is at its stronger than normal."
+        effect: Slight bonuses to spell effectiveness and health

@@ -1,0 +1,23 @@
+# Copied unchanged from legacy/defs/gear_slots.yaml on 2026-10-11 (B1/S03). Edit here, not in legacy/.
+gear_slots:
+  head: Head
+  body: Body
+  legs: Legs
+  feet: Feet
+  hands:
+    - Right hand
+    - Left hand
+  gloves:
+    - Right glove
+    - Left glove
+  accessory:
+    - Accessory 1
+    - Accessory 2
+  eyewear: Eyewear
+  shoulders: Shoulders
+  back: Back
+  neck: Neck
+  ring:
+    - Ring 1
+    - Ring 2
+  waist: Waist

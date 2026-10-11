@@ -6,15 +6,15 @@ Produktvision: [docs/vision.md](docs/vision.md)
 
 ## Status
 
-> **Stand 2026-10-11: Planung freigegeben, Backend-Phase B0 (Session S01) abgeschlossen.**
-> Das Backend-Gerüst läuft (Health-Endpunkt, Fehlerformat, JSON-Logging, Tests, Dockerfile), enthält aber **noch keine Spiellogik**. `frontend/` enthält nur Regeldateien. Befehle für Frontend und Docker Compose sind **geplant** und **noch nicht getestet**.
+> **Stand 2026-10-11: Planung freigegeben, Backend-Phase B0 (S01) abgeschlossen, B1 (Domänenkern: Regeln und Charaktere, S02–S04) abgeschlossen.**
+> Das Backend-Gerüst läuft (Health-Endpunkt, Fehlerformat, JSON-Logging, Tests, Dockerfile), enthält an Spiellogik bisher nur die reinen Regeln für Würfel, Formeln, Proben, Attribute, Skills, Punktepools, Gesundheit, XP, Statuseffekte, Bedürfnisse, Tod, Inventar, Ausrüstung und Kampfformeln (`app/domain`, ohne API und ohne Persistenz). `frontend/` enthält nur Regeldateien. Befehle für Frontend und Docker Compose sind **geplant** und **noch nicht getestet**.
 
 | Bereich | Stand |
 |---|---|
 | Altprojekt `legacy/` | vorhanden und unverändert; Legacy-Tests: 2235 von 2290 grün (Lauf in einer Scratch-Kopie) |
 | Feature-Inventar | erstellt: 149 Funktionen (FP-001 bis FP-182, nicht lückenlos nummeriert; FP-180 bis FP-182 nach Legacy-Doku rekonstruiert), dazu EX, TI, NF und BUG ([feature-parity.md](docs/feature-parity.md)) |
 | Architektur und Roadmaps | erstellt, Entscheidungen eingearbeitet, freigegeben |
-| Backend | B0 (Gerüst) fertig: `uv run pytest` 15 grün; noch keine Spiellogik |
+| Backend | B0 (Gerüst) fertig; B1 (Domänenkern) fertig. `uv run pytest` 236 grün |
 | Frontend | nicht begonnen |
 | Docker | nur `backend/Dockerfile` (baut, `/health` im Container 200); Compose folgt in Phase I |
 
@@ -79,7 +79,7 @@ Mit diesen Versionen wurden in S01 `uv sync`, die Backend-Tests und `docker buil
 cp .env.example .env
 ```
 
-Danach in `.env` den Wert `OPENROUTER_API_KEY` eintragen.
+Danach in `.env` im Eintrag von `AI_PROVIDERS` den Wert von `api_key` eintragen (selbstgehostete Server brauchen keinen).
 
 Backend (getestet in S01). Es liest `.env` aus dem Projektroot, startet aber auch ohne:
 
@@ -134,7 +134,6 @@ Alle Variablen gelten nur für das Backend. Das Frontend erhält keine Secrets.
 | `DATA_DIR` | Datenverzeichnis für Kampagnen, Snapshots, Bilder | `./data` (Container: `/data`) |
 | `ALLOWED_ORIGINS` | erlaubte Origins für SSE und Mutationen | `http://localhost:5173,http://127.0.0.1:8080` |
 | `AI_PROVIDERS` | JSON-Liste der Provider (siehe unten) | – |
-| `OPENROUTER_API_KEY` | Key, referenziert über `api_key_env` | – |
 | `AI_ROUTES` | optionale Zuordnung von Zweck zu Provider | erster Provider |
 | `AI_TIMEOUT_SECONDS` / `AI_MAX_RETRIES` | Timeout und Transport-Retries | 120 / 2 |
 | `AI_MAX_CALLS_PER_TURN` | Kostenbremse pro Zug | 6 |
@@ -142,13 +141,12 @@ Alle Variablen gelten nur für das Backend. Das Frontend erhält keine Secrets.
 | `AI_DEBUG_LOG_PROMPTS` | Volltext-Prompts in `DATA_DIR/debug/`, nur lokal | `false` |
 | `RUN_EXTERNAL_AI_TESTS` | aktiviert die externen Smoke-Tests | `0` |
 
-## OpenRouter-Konfiguration
+## Provider-Konfiguration (Beispiel OpenRouter)
 
-Gegenüber dem Format aus dem Auftrag ist ein Punkt verbessert: Der Schlüssel steht **nicht** in der JSON-Liste, sondern in einer eigenen Variable. So bleibt `AI_PROVIDERS` frei von Geheimnissen.
+Jeder Eintrag in `AI_PROVIDERS` trägt seinen Key selbst im Feld `api_key` (optional). Es gibt keine Key-Variablen pro Anbieter und keine Sonderregeln für einzelne Provider. Die Log-Redaktion kennt die Keys aus `AI_PROVIDERS` und maskiert sie überall.
 
 ```dotenv
-AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:free","api_base":"https://openrouter.ai/api/v1","api_key_env":"OPENROUTER_API_KEY"}]
-OPENROUTER_API_KEY=<dein-key>
+AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:free","api_base":"https://openrouter.ai/api/v1","api_key":"<dein-key>"}]
 ```
 
 - **Weitere Provider:** zusätzliche Einträge in der Liste. Die Reihenfolge ist zugleich die Fallback-Reihenfolge. Jeder von LiteLLM unterstützte Anbieter ist möglich.
@@ -162,9 +160,9 @@ OPENROUTER_API_KEY=<dein-key>
 
 | Was | Befehl | Netz? | Stand |
 |---|---|---|---|
-| Backend, alles offline | `cd backend && uv run pytest` | nein | 15 grün (S01) |
-| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (S01) |
-| Externe KI-Smoke-Tests | `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai` | **ja**, OpenRouter, ggf. Kosten | geplant, nur nach Freigabe |
+| Backend, alles offline | `cd backend && uv run pytest` | nein | 236 grün (S04) |
+| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (S04) |
+| Externe KI-Smoke-Tests | `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai` | **ja**, konfigurierter Provider, ggf. Kosten | geplant, nur nach Freigabe |
 | Frontend | `cd frontend && npm test && npm run typecheck && npm run lint` | nein | geplant |
 | End-to-End | `cd frontend && npm run test:e2e` (gegen Docker mit Fake-KI) | nein | geplant |
 
@@ -192,7 +190,7 @@ Das Ergebnis und die Fehlerursachen stehen in [feature-parity.md §0.3](docs/fea
 
 **Projektstand**
 
-- Die neue Anwendung ist noch nicht spielbar. Es existiert nur das Backend-Gerüst (B0).
+- Die neue Anwendung ist noch nicht spielbar. Es existieren das Backend-Gerüst (B0) und der reine Domänenkern aus B1 (Regeln und Charaktere; Beschreibung in [docs/rules.md](docs/rules.md)).
 - Die Redaktion von Secrets in Logs erkennt Keys über Umgebungsvariablen (`*_KEY`, `*_TOKEN`, `*_SECRET`) und Muster (`sk-…`, `Authorization`, `x_key=…`). Ein Key, der nur in `.env` steht, ist nicht in `os.environ`. Er wird bis B4 nur über das `sk-`-Muster erkannt (Übertrag nach B4).
 - Das Git-Repository im Projektroot hat noch keine Commits. Den ersten Commit legt der Nutzer an (F-03).
 
@@ -217,6 +215,7 @@ Stand 2026-10-11. Die getroffenen Entscheidungen sind in alle Dokumente eingearb
 |---|---|---|---|
 | E-02 | KI-Anbieter | **Entschieden (Nutzer):** Alle Anbieter sind erlaubt, auch selbstgehostete. Das „Verbot lokaler Inferenz“ war ein Versehen. | Ollama, vLLM, llama.cpp-Server, LM Studio usw. per `AI_PROVIDERS`. Die App startet oder verwaltet aber keine Modellserver (Sicherheit). CLI-Bridges bleiben ausgeschlossen. TinyBrain und LiveDeslop sind von „ausgeschlossen“ bzw. „zurückgestellt ohne Perspektive“ zu „später neu bewerten“ geworden. |
 | E-04 | Legacy-Regelfehler | **Entschieden (Nutzer):** korrigieren. | BUG-01 bis BUG-14 werden behoben, z. B. DC „hard“ = `floor(20 + level * 1.2)` wie im Code-Default `utils/dc-formulas.js`. Dokumentation in `docs/rules.md` (B1). |
+| E-04a | Eine Attributbonus-Formel (BUG-02) | **Entschieden (Nutzer, 2026-10-11):** `floor((value - 10) / 2)` für Proben, Kampf und Punktepools. | Bei Attribut 10 gibt es in Proben +0 statt +5 wie in Legacy; Proben werden schwerer. Konfigurierbar über `CharacterRules.attribute_modifier`. `docs/rules.md` §6. |
 | F-01 | Bestehende Spielstände | **Entschieden (Nutzer):** Es gibt keine. Das Datenmodell wird abgeleitet und verbessert. | Kein produktiver Import. Die 28 Legacy-Spielstände dienen als Testkorpus (TI-12). Mitgelieferte Startprofile und eine Demo-Kampagne (NF-13). |
 | F-02 | Module, Implantate, Zauber | **Entschieden (Nutzer):** gehören zum Spiel. | Werden als Kernfunktionen FP-180 bis FP-182 nach der Legacy-Doku gebaut, ohne Plugin-API (ADR-15). |
 | F-03 | Git und Altprojekt | **Entschieden (Nutzer):** Das Altprojekt wird als Vorlage mit eingecheckt und heißt jetzt `legacy/` (vorher `ai_rpg/`). Den ersten Commit legt der Nutzer an. | `legacy/` ist nicht ignoriert (ca. 137 MB, davon 107 MB Test-Fixtures). Achtung: `legacy/.gitignore` gilt weiter und schließt darin u. a. `mods/*` und `new-game-settings/*` aus. Diese Teile landen also nicht im Repo, bleiben aber lokal erhalten. |

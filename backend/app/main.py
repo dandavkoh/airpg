@@ -8,10 +8,10 @@ from uuid import uuid4
 from fastapi import FastAPI, Request, Response
 
 from app import VERSION
-from app.ai.providers import ai_status
+from app.ai.providers import ai_status, secret_keys
 from app.api.v1 import health
 from app.core.errors import ErrorCode, install_error_handlers, problem
-from app.core.logging import configure_logging, request_id_var
+from app.core.logging import configure_logging, register_secret, request_id_var
 from app.core.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -28,6 +28,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     except OSError as exc:
         extra = {"data_dir": str(settings.data_dir), "error": str(exc)}
         log.warning("data_dir_unavailable", extra=extra)
+    for key in secret_keys(settings.ai_providers):
+        register_secret(key)
     status, paths = ai_status(settings.ai_providers)
     if status == "misconfigured":
         log.warning("ai_providers_invalid", extra={"fields": paths})

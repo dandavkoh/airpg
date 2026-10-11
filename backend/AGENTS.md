@@ -86,7 +86,7 @@ app/core/        Settings, Fehler, Logging, IDs, RNG, Clock.
 ## 8. Logging
 
 - JSON auf stdout mit den Feldern `ts`, `level`, `event`, `request_id`, `campaign_id`, `turn_id`.
-- Ein Redaktionsfilter maskiert Werte von `*_KEY`, `*_TOKEN`, `*_SECRET`, `Authorization` sowie bekannte Key-Präfixe.
+- Ein Redaktionsfilter maskiert alle `api_key`-Werte aus `AI_PROVIDERS` (beim Start registriert, auch bei ungültiger Liste), Werte von Umgebungsvariablen `*_KEY`, `*_TOKEN`, `*_SECRET`, `Authorization` sowie bekannte Key-Präfixe.
 - KI-Aufrufe loggen nur Metadaten (`purpose`, `provider`, `model`, `tokens`, `cost`, `latency_ms`, `attempts`, `outcome`). Volltext gibt es nur mit `AI_DEBUG_LOG_PROMPTS=true` und nur in eine Datei unter `DATA_DIR/debug/`.
 
 ## 9. Sicherheitsanforderungen
@@ -100,7 +100,7 @@ app/core/        Settings, Fehler, Logging, IDs, RNG, Clock.
 ## 10. KI-Adapter
 
 - Schnittstelle `AIGateway` mit `complete_text`, `stream_text` und `complete_structured`. Implementierungen: `LiteLLMGateway` und `FakeGateway`.
-- Provider kommen aus `AI_PROVIDERS` und `AI_ROUTES` (Architektur §7.1). Keys werden über `api_key_env` aufgelöst und sind optional (selbstgehostete Server ohne Key sind erlaubt).
+- Provider kommen aus `AI_PROVIDERS` und `AI_ROUTES` (Architektur §7.1). Jeder Eintrag trägt seinen Key selbst im Feld `api_key` (`SecretStr`, optional; selbstgehostete Server ohne Key sind erlaubt). Keine Key-Variablen pro Anbieter, keine Sonderregeln für einzelne Provider.
 - Alle LiteLLM-Anbieter sind zulässig, auch selbstgehostete. Das Backend startet oder verwaltet aber nie Modellserver.
 - Fehler laufen über die `AIError`-Hierarchie. LiteLLM-Exceptions verlassen `app/ai` nie.
 - Transport-Retries erledigt der LiteLLM-Router, begrenzt und mit Backoff. Ein Format-Retry wird höchstens einmal mit Fehlerfeedback wiederholt.

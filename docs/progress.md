@@ -7,12 +7,109 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S01** – Backend-Gerüst (B0), 2026-10-11 |
-| Nächste Session | **S02** (siehe `roadmap/sessions.md`) |
-| Tests | Backend: 15 bestanden, 0 übersprungen; ruff, format und mypy grün. Legacy: 2235 von 2290 grün (Referenzlauf vom 2026-10-11) |
-| Offene Überträge | B4: Secrets aus `.env` in die Log-Redaktion aufnehmen; Skip-Logik für `external_ai`. B5: Origin-Prüfung für SSE. |
+| Letzte abgeschlossene Session | **S04** – Statuseffekte, Bedürfnisse, Tod, Inventar, Ausrüstung, Kampf; **Phase B1 abgeschlossen**, 2026-10-11 |
+| Nächste Session | **S05** – B2: Weltmodell und `GameState` (siehe `roadmap/sessions.md`) |
+| Tests | Backend: 236 bestanden, 0 übersprungen; ruff, format und mypy (strict) grün; Abdeckung `app/domain/rules` + `app/domain/characters` 99,5 %. Legacy: 2235 von 2290 grün (Referenzlauf vom 2026-10-11) |
+| Offene Überträge | B2: vollständiges `Actor`-Modell (§A.1) mit Fixture-Roundtrip; Modifikatoren aus Gegenständen und Orten; Gegenstandsmodelle für Inventar und Ausrüstung. B5/B6: Szenarien NEED-1–8 und COMBAT-1–3, Flächenangriffe, Auto-Ausrüstung der NPCs, Leichenentfernung im Zug. B4/B5: KI-Vorschlag für neue Skills; Defeat-XP aus `Events.js` ohne Doppelskalierung neu ableiten. B5: Wurfprotokoll im Zug, Prüfung „Gegner ≠ Handelnder“, GM-Freigabe für `<N>`. B4: Skip-Logik für `external_ai`. B5: Origin-Prüfung für SSE. |
 
 ## Einträge
+
+### 2026-10-11 – Nachtrag zu B1: Provider-Key direkt in `AI_PROVIDERS`
+
+**Erledigt** (Auftrag des Nutzers: keine Extra-Variablen, keine Sonderregeln für Provider)
+- `ProviderConfig`: `api_key_env` entfernt; der Key steht optional im Eintrag (`api_key`, `SecretStr`). Ein altes `api_key_env` ist jetzt ein Konfigurationsfehler (`misconfigured`).
+- Log-Redaktion: `register_secret`; `create_app` registriert jeden `api_key` aus `AI_PROVIDERS` (`secret_keys`, auch bei ungültiger Liste). Damit ist der Übertrag aus S01 erledigt (Keys aus `.env` standen nicht in `os.environ`).
+- `.env.example`, README, `AGENTS.md`, `backend/AGENTS.md`, Architektur §7.1/§7.7/§14, Roadmap B0/B4, `prompts.md` angepasst.
+- Lokale `.env` im Hauptcheckout umgestellt (Key aus der alten Variable in den Provider-Eintrag übernommen, alte Variable entfernt; Werte wurden nicht ausgegeben). Sicherung: `.env.bak` (gitignored, Rechte 600).
+
+**Tests**
+- Backend: ruff, format, mypy grün; `uv run pytest -q` → 242 bestanden. Neuer Kanarien-Fall mit einem Key ohne `sk-`-Präfix, der nur durch die Registrierung maskiert wird; Gegenprobe: ohne Registrierung wird der Test rot.
+
+**Nächste Session:** S05
+
+---
+
+### 2026-10-11 – S04: Statuseffekte, Bedürfnisse, Tod, Inventar, Ausrüstung, Kampf (B1, Teil 3 – Phase abgeschlossen)
+
+**Erledigt**
+- `characters/status_effects.py`: `StatusEffect` mit Modifikatoren, Bedürfnis-Deltas pro Minute und Restdauer; Effekte wirken automatisch auf alle effektiven Werte.
+- `characters/actor.py`: Lebenszustand (`kill`, `incapacitate`, `revive`, `finalize_turn`), `add_status_effect`/`remove_status_effect`, `preserve_health_ratio`, Felder für Effekte, Bedürfnisse, Inventar, Ausrüstung, Währung.
+- `characters/needs.py`: datengetriebene Leisten, Zielgruppen, Stufenänderungen, Schwellen, Ticks.
+- `characters/ticks.py`: `advance_time` in Legacy-Reihenfolge.
+- `characters/inventory.py`: atomares Übertragen, Teilen, Zusammenführen, Währung.
+- `characters/gear.py`: 17 Slots aus YAML, `equip`/`unequip` mit typisierten Fehlern.
+- `rules/combat.py`: Treffer- und Schadensformeln; `checks.py` teilt dafür `bounded_circumstance` und `roll_d20`.
+- `docs/rules.md` §10–14; Bericht `docs/reports/2026-10-11-S04-effekte-beduerfnisse-inventar-kampf.md`.
+
+**Tests**
+- Backend: ruff, format, mypy (strict, 32 Dateien; zusätzlich `mypy --strict app/domain`) grün; `uv run pytest -q --cov=app/domain/rules --cov=app/domain/characters --cov-fail-under=90` → 236 bestanden, 0 übersprungen, Abdeckung 99,5 %.
+- Property-Tests: Inventarmengen bleiben über 2000 Zufallsoperationen erhalten, fehlgeschlagene Operationen ändern nichts; Zeit läuft monoton (Regeneration, `advance_time`).
+
+**Paritätsstatus geändert:** FP-037, FP-038 → MIGRATED. FP-039, FP-042, FP-043, FP-095: Basis, bleiben PLANNED. BUG-11 auf Domänenebene behoben. TI-08: BUG-01–07 erledigt.
+
+**Abweichungen von der Planung** (dokumentiert in `roadmap/backend.md` B1 und `docs/rules.md`): Tod und Kampfunfähigkeit als Flags; Inventar als ID → Menge; Währung lehnt Überziehen ab; unbekannte Wirksamkeit ist ein Fehler.
+
+**Offen / Übertrag:** siehe „Offene Überträge“ oben.
+
+**Commit:** ein Commit für Phase B1 (Amend), Nachricht: `feat(domain): B1 rules core – dice, formulas, checks, actors, effects, needs, inventory, combat`
+
+**Nächste Session:** S05
+
+---
+
+### 2026-10-11 – S03: Akteur, Attribute, Skills, Punktepools, Gesundheit, XP (B1, Teil 2)
+
+**Erledigt**
+- `app/domain/defs/`: alle 15 `legacy/defs/*.yaml` kopiert (Herkunftszeile im Kopf, Inhalt unverändert), Loader `defs.load()`.
+- `app/domain/ids.py`: `Id`-Typ (`^[a-z0-9][a-z0-9-]{0,63}$`), `slugify`.
+- `app/domain/characters/attributes.py`: Attributdefinitionen aus YAML, `Modifier` mit den vier Legacy-Quellen.
+- `app/domain/characters/skills.py`: `SkillRegistry` (21 Default-Skills, Suche ohne Groß-/Kleinschreibung, keine Auto-Registrierung).
+- `app/domain/characters/actor.py`: `CharacterRules`, `Actor`-Kernmodell, effektive Werte, eine Bonusformel, `check_side` (Brücke zu den Proben), Gesundheit (Maximum, Schaden/Heilung, Regeneration, Abgleich bei Maximum-Änderung, `set_level`), Punktepools und geprüfte Schreibwege.
+- `app/domain/rules/progression.py`: XP mit Deckel und einfacher Skalierung, Überlauf, Level-up mit Vollheilung, Party-Verteilung, Levelmaximum.
+- `docs/rules.md` §6–9; README-Entscheidung E-04a (Bonusformel, vom Nutzer bestätigt).
+
+**Tests**
+- Backend: ruff, format, mypy (strict, 26 Dateien) grün; `uv run pytest -q` → 177 bestanden, 0 übersprungen. Abdeckung `rules` + `characters` 99 %.
+- Property-Test: Regeneration ist monoton, bleibt ≤ Maximum und hängt nicht von der Aufteilung der Zeit ab.
+
+**Paritätsstatus geändert:** FP-031, FP-033, FP-035, FP-036 → MIGRATED. FP-030 und FP-032: Basis, bleiben PLANNED (Gründe in der Paritätstabelle). BUG-02, BUG-03, BUG-06, BUG-07 behoben (Regressionstests).
+
+**Abweichungen von der Planung** (dokumentiert in `roadmap/backend.md` B1 und `docs/rules.md`): `Actor` nur mit Regelfeldern; externe Modifikatoren als Liste; `Id` in `domain/ids.py`; Party-XP mit Originalbetrag pro Empfänger.
+
+**Offen / Übertrag:** siehe „Offene Überträge“ oben.
+
+**Commit-Vorschlag:** ein Commit für die Phase B1 (Amend), Nachricht siehe Phasenende.
+
+**Nächste Session:** S04
+
+---
+
+### 2026-10-11 – S02: Würfel, Formeln, Proben (B1, Teil 1)
+
+**Erledigt**
+- Branch auf den S01-Commit `c9df836` vorgespult (fast-forward; der Worktree stand noch auf `58dbcf5`).
+- `app/domain/rules/dice.py`: `Rng` (SplitMix64, Zustand = eine Ganzzahl, JSON-serialisierbar), `roll()` für `[N]dS[kh|kl|dh|dl K][±M]`.
+- `app/domain/rules/formulas.py`: Formelauswertung über `ast`-Whitelist (kein `eval`), Funktionen und Variablen wie `formula-evaluator.js`.
+- `app/domain/rules/checks.py`: `CheckRules` (DC, Margins, kritische Schwellen; Validierung für Level 1–20), `resolve_check`, `resolve_opposed_check`, `classify`, `parse_difficulty`, `automatic_degree`.
+- `app/domain/errors.py`: `RuleViolation(code, message)`.
+- `docs/rules.md` angelegt (§1–5); Bericht `docs/reports/2026-10-11-S02-wuerfel-formeln-proben.md`.
+- README, Roadmap B1 und Architektur §4 nachgezogen.
+- Abhängigkeiten: `pyyaml` (laut Architektur), dev `pytest-cov` (für die Abdeckungsprüfung der Phase) und `types-pyyaml` (mypy strict).
+
+**Tests**
+- Backend: ruff, format, mypy (strict, 19 Dateien) grün; `uv run pytest -q` → 123 bestanden, 0 übersprungen. Abdeckung `app/domain/rules` 99 %.
+
+**Paritätsstatus geändert:** FP-003, FP-004 → MIGRATED. BUG-01, BUG-04, BUG-05 behoben (Regressionstests). TI-04 Basis.
+
+**Abweichungen von der Planung:** keine Architekturabweichung. Statt `hypothesis` werden Property-Tests mit dem eigenen Seed-RNG geschrieben (keine zusätzliche Abhängigkeit). DC wird aufgerundet (gleichwertig zur Legacy-Logik, `docs/rules.md` §4.1).
+
+**Offen / Übertrag:** B5: Wurfprotokoll im Zug (TI-04), Prüfung „Gegner ≠ Handelnder“ bei der Akteursauflösung, GM-Freigabe für `<N>` (FP-005).
+
+**Commit-Vorschlag:** `feat(domain): seeded RNG, safe formula evaluator, skill and opposed checks (S02)`
+
+**Nächste Session:** S03
+
+---
 
 ### 2026-10-11 – S01: Backend-Gerüst (B0)
 

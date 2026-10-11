@@ -1,6 +1,6 @@
 # Backend-Roadmap
 
-> Status: **B0 abgeschlossen (S01, 2026-10-11).** Alle weiteren Phasen sind noch nicht begonnen.
+> Status: **B0 abgeschlossen (S01, 2026-10-11). B1 abgeschlossen (S02–S04).** Alle weiteren Phasen sind noch nicht begonnen.
 > Grundlagen: [Architektur](../architecture.md) und [Feature-Parität](../feature-parity.md). Die Feature-IDs (FP/TI/NF) verweisen auf das Inventar.
 
 ## Reihenfolge und Begründung
@@ -61,7 +61,7 @@ Warum diese Reihenfolge:
 
 - Health-Endpunkt.
 - Fehlerformat bei 404 und 422.
-- Redaktionsfilter: Ein Kanarienwert in `OPENROUTER_API_KEY` erscheint nicht im Log-Output.
+- Redaktionsfilter: Ein Kanarien-Key in `AI_PROVIDERS` erscheint nicht im Log-Output (seit der Umstellung nach B1: `api_key` im Provider-Eintrag).
 - Settings-Validierung.
 
 **Akzeptanzkriterien**
@@ -127,6 +127,26 @@ Warum diese Reihenfolge:
 - Ungeklärte Legacy-Semantik, z. B. Statuseffekte und maximale Gesundheit, wo 4 Legacy-Tests rot sind. Gegenmaßnahme: dokumentierte Entscheidung in `docs/rules.md` (wird in B1 angelegt), nicht raten.
 
 **DoD:** wie oben; `docs/rules.md` beschreibt alle Formeln.
+
+**Stand S02 (2026-10-11):** Schritte 1–3 umgesetzt (`rules/dice.py`, `rules/formulas.py`, `rules/checks.py`), Abdeckung `app/domain/rules` 99 %. Abweichungen:
+
+- Der Seed-RNG liegt in `domain/rules/dice.py` statt in `core/rng.py`: Die Domäne darf `random` nicht importieren, und SplitMix64 braucht kein `random`.
+- Der DC wird aufgerundet (`ceil`). Bei ganzzahligen Werten ist das gleichwertig zur Legacy-Logik (`docs/rules.md` §4.1).
+- Property-Tests ohne `hypothesis`, mit dem eigenen Seed-RNG.
+
+**Stand S03 (2026-10-11):** Schritte 4–5 umgesetzt (`characters/actor.py`, `attributes.py`, `skills.py`, `rules/progression.py`, `domain/defs/`), Abdeckung `rules` + `characters` 99 %. Abweichungen:
+
+- `Actor` enthält in B1 nur die regelrelevanten Felder; das vollständige Modell mit allen Feldern aus §A.1 und der Roundtrip gegen Legacy-Fixtures folgen in B2 (dort wird der Fixture-Loader gebaut). FP-030 bleibt deshalb `PLANNED`.
+- Modifikatoren aus Ausrüstung und Ort werden als Liste übergeben; die Gegenstands- und Ortsmodelle entstehen in B2.
+- Der ID-Typ liegt in `domain/ids.py` statt `core/ids.py`, damit die Domäne nicht von `core` abhängt.
+- Party-XP: jedes Mitglied bekommt den Originalbetrag, skaliert mit dem eigenen Level (`docs/rules.md` §9).
+
+**Stand S04 (2026-10-11), Phase B1 abgeschlossen:** Schritte 6–9 umgesetzt (`characters/status_effects.py`, `needs.py`, `ticks.py`, `inventory.py`, `gear.py`, Tod/Kampfunfähigkeit in `actor.py`, `rules/combat.py`). Abdeckung `rules` + `characters` 99,5 %, `mypy --strict` für `app/domain` grün. Alle Akzeptanzkriterien erfüllt (Nachweise im Bericht `docs/reports/2026-10-11-S04-effekte-beduerfnisse-inventar-kampf.md`). Abweichungen:
+
+- Tod und Kampfunfähigkeit als Flags statt als Statuseffekte mit englischem Text (F-04).
+- Inventar als Zuordnung Gegenstands-ID → Stapelgröße; die Gegenstandsmodelle selbst entstehen in B2.
+- Währung lehnt Überziehen ab statt auf 0 zu kappen; unbekannte Kampfwirksamkeit ist ein Fehler statt Faktor 1.
+- FP-039, FP-042, FP-043, FP-095 bleiben `PLANNED` mit nachgewiesener Basis: Ihre Akzeptanzkriterien verlangen auch Szenarien, KI-Pfade oder Modelle aus späteren Phasen.
 
 ---
 
@@ -245,7 +265,7 @@ Warum diese Reihenfolge:
 |---|---|
 | **Ziel** | Mit echten Aufrufen nachweisen, dass die KI-Funktionen funktionieren, und die Fähigkeiten des Testmodells dokumentieren. |
 | **Umfang** | `tests/smoke/` mit Marker `external_ai`; `docs/ai-provider-notes.md`. |
-| **Voraussetzungen** | B3. **Ausdrückliche Freigabe durch den Nutzer**, weil externe und möglicherweise kostenpflichtige Aufrufe stattfinden. Ein gültiger Schlüssel in `OPENROUTER_API_KEY` in der lokalen `.env`. |
+| **Voraussetzungen** | B3. **Ausdrückliche Freigabe durch den Nutzer**, weil externe und möglicherweise kostenpflichtige Aufrufe stattfinden. Ein gültiger `api_key` im Provider-Eintrag von `AI_PROVIDERS` in der lokalen `.env`. |
 | **Abhängigkeiten** | Verfügbarkeit von OpenRouter und des Modells. |
 
 **Schritte**

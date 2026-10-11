@@ -17,11 +17,19 @@ _SECRET_PATTERNS = [
     re.compile(r"()\bsk-[A-Za-z0-9_-]{16,}"),  # OpenAI/OpenRouter/Anthropic style keys
 ]
 _RESERVED = set(vars(logging.makeLogRecord({}))) | {"message", "asctime", "color_message"}
+_registered: set[str] = set()
+
+
+def register_secret(value: str) -> None:
+    """Mask this exact value in every log line (e.g. provider keys from AI_PROVIDERS)."""
+    if len(value) >= 8:
+        _registered.add(value)
 
 
 def _secret_values() -> list[str]:
     # ponytail: scans os.environ per record; cache if logging volume ever matters.
-    return [v for k, v in os.environ.items() if _SECRET_ENV_NAME.search(k) and len(v) >= 8]
+    env = [v for k, v in os.environ.items() if _SECRET_ENV_NAME.search(k) and len(v) >= 8]
+    return [*_registered, *env]
 
 
 def redact(text: str) -> str:
