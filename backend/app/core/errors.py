@@ -1,0 +1,91 @@
+"""Error codes and RFC 9457 Problem Details responses (architecture §9.1)."""
+
+import logging
+from enum import StrEnum
+from http import HTTPStatus
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+log = logging.getLogger(__name__)
+
+
+class ErrorCode(StrEnum):
+    """Stable error codes. Add new ones, never rename."""
+
+    VALIDATION_ERROR = "validation_error"
+    NOT_FOUND = "not_found"
+    METHOD_NOT_ALLOWED = "method_not_allowed"
+    ORIGIN_NOT_ALLOWED = "origin_not_allowed"
+    HTTP_ERROR = "http_error"
+    CONFLICT = "conflict"
+    PENDING_CHOICE = "pending_choice"
+    INVALID_ACTION = "invalid_action"
+    AI_UNAVAILABLE = "ai_unavailable"
+    AI_INVALID_OUTPUT = "ai_invalid_output"
+    AI_RATE_LIMITED = "ai_rate_limited"
+    CAMPAIGN_CORRUPT = "campaign_corrupt"
+    BUDGET_EXCEEDED = "budget_exceeded"
+    INTERNAL_ERROR = "internal_error"
+
+
+_HTTP_CODES = {404: ErrorCode.NOT_FOUND, 405: ErrorCode.METHOD_NOT_ALLOWED}
+
+
+class AppError(Exception):
+    """Base for domain and application errors; mapped to Problem Details."""
+
+    def __init__(self, code: ErrorCode, status: int, title: str, detail: str | None = None):
+        super().__init__(title)
+        self.code, self.status, self.title, self.detail = code, status, title, detail
+
+
+def problem(
+    request: Request,
+    status: int,
+    code: ErrorCode,
+    title: str,
+    detail: str | None = None,
+    errors: list[dict[str, object]] | None = None,
+) -> JSONResponse:
+    body: dict[str, object] = {
+        "type": "about:blank",
+        "title": title,
+        "status": status,
+        "code": code,
+    }
+    if detail:
+        body["detail"] = detail
+    if errors is not None:
+        body["errors"] = errors
+    body["request_id"] = getattr(request.state, "request_id", None)
+    return JSONResponse(body, status_code=status, media_type="application/problem+json")
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(AppError)
+    async def _app_error(request: Request, exc: AppError) -> JSONResponse:
+        return problem(request, exc.status, exc.code, exc.title, exc.detail)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        title = HTTPStatus(exc.status_code).phrase
+        code = _HTTP_CODES.get(exc.status_code, ErrorCode.HTTP_ERROR)
+        detail = exc.detail if isinstance(exc.detail, str) and exc.detail != title else None
+        return problem(request, exc.status_code, code, title, detail)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Only loc and msg: echoing the input could leak secrets.
+        errors: list[dict[str, object]] = [
+            {"loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()
+        ]
+        return problem(request, 422, ErrorCode.VALIDATION_ERROR, "Validation failed", errors=errors)
+
+    @app.exception_handler(Exception)
+    async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", None)
+        log.error("unhandled_error", exc_info=exc, extra={"request_id": request_id})
+        return problem(request, 500, ErrorCode.INTERNAL_ERROR, "Internal Server Error")

@@ -6,17 +6,17 @@ Produktvision: [docs/vision.md](docs/vision.md)
 
 ## Status
 
-> **Stand 2026-10-11: Phase 0 (Bestandsaufnahme) und Phase 1 (Planung) sind abgeschlossen. Die Planung wartet auf Freigabe.**
-> **Die neue Anwendung existiert noch nicht.** `backend/` und `frontend/` enthalten nur Regeldateien. Alle Befehle unten, die `backend/`, `frontend/` oder Docker betreffen, sind **geplant** und **noch nicht getestet**.
+> **Stand 2026-10-11: Planung freigegeben, Backend-Phase B0 (Session S01) abgeschlossen.**
+> Das Backend-Gerüst läuft (Health-Endpunkt, Fehlerformat, JSON-Logging, Tests, Dockerfile), enthält aber **noch keine Spiellogik**. `frontend/` enthält nur Regeldateien. Befehle für Frontend und Docker Compose sind **geplant** und **noch nicht getestet**.
 
 | Bereich | Stand |
 |---|---|
 | Altprojekt `legacy/` | vorhanden und unverändert; Legacy-Tests: 2235 von 2290 grün (Lauf in einer Scratch-Kopie) |
 | Feature-Inventar | erstellt: 149 Funktionen (FP-001 bis FP-182, nicht lückenlos nummeriert; FP-180 bis FP-182 nach Legacy-Doku rekonstruiert), dazu EX, TI, NF und BUG ([feature-parity.md](docs/feature-parity.md)) |
-| Architektur und Roadmaps | erstellt, Entscheidungen eingearbeitet, Freigabe ausstehend |
-| Backend | nicht begonnen |
+| Architektur und Roadmaps | erstellt, Entscheidungen eingearbeitet, freigegeben |
+| Backend | B0 (Gerüst) fertig: `uv run pytest` 15 grün; noch keine Spiellogik |
 | Frontend | nicht begonnen |
-| Docker | nicht begonnen |
+| Docker | nur `backend/Dockerfile` (baut, `/health` im Container 200); Compose folgt in Phase I |
 
 ## Architekturüberblick
 
@@ -64,14 +64,14 @@ Auf dem Entwicklungsrechner am 2026-10-11 gefunden:
 
 | Werkzeug | Gefundene Version | Bedarf |
 |---|---|---|
-| Python | 3.14.7 | Das Projekt zielt auf **3.12**; `uv python install 3.12` stellt es bereit (geplant, ungetestet). |
+| Python | 3.14.7 (System) | Das Backend nutzt **3.12** (`backend/.python-version`); uv lädt 3.12.13 beim ersten `uv sync` selbst. |
 | uv | 0.10.10 | |
 | Node.js | 24.13.0 | |
 | npm | 11.6.2 | |
 | Docker | 28.3.2 | |
 | Docker Compose | 2.38.2 | |
 
-Die Versionen wurden nur ausgelesen. Ein Build wurde nicht durchgeführt.
+Mit diesen Versionen wurden in S01 `uv sync`, die Backend-Tests und `docker build backend` erfolgreich ausgeführt.
 
 ## Lokale Entwicklung (geplant)
 
@@ -81,11 +81,13 @@ cp .env.example .env
 
 Danach in `.env` den Wert `OPENROUTER_API_KEY` eintragen.
 
-Backend (ab Phase B0):
+Backend (getestet in S01). Es liest `.env` aus dem Projektroot, startet aber auch ohne:
 
 ```bash
 cd backend && uv sync && uv run uvicorn app.main:app --reload --port 8000
 ```
+
+Prüfen: `curl http://127.0.0.1:8000/api/v1/health`. Die API-Doku liegt unter `/api/v1/docs`.
 
 Frontend (ab Phase F0):
 
@@ -160,8 +162,8 @@ OPENROUTER_API_KEY=<dein-key>
 
 | Was | Befehl | Netz? | Stand |
 |---|---|---|---|
-| Backend, alles offline | `cd backend && uv run pytest` | nein | geplant |
-| Backend, Lint und Typen | `uv run ruff check . && uv run mypy app` | nein | geplant |
+| Backend, alles offline | `cd backend && uv run pytest` | nein | 15 grün (S01) |
+| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (S01) |
 | Externe KI-Smoke-Tests | `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai` | **ja**, OpenRouter, ggf. Kosten | geplant, nur nach Freigabe |
 | Frontend | `cd frontend && npm test && npm run typecheck && npm run lint` | nein | geplant |
 | End-to-End | `cd frontend && npm run test:e2e` (gegen Docker mit Fake-KI) | nein | geplant |
@@ -190,7 +192,8 @@ Das Ergebnis und die Fehlerursachen stehen in [feature-parity.md §0.3](docs/fea
 
 **Projektstand**
 
-- Es gibt noch keine lauffähige neue Anwendung, alles außer dem Altprojekt ist Planung.
+- Die neue Anwendung ist noch nicht spielbar. Es existiert nur das Backend-Gerüst (B0).
+- Die Redaktion von Secrets in Logs erkennt Keys über Umgebungsvariablen (`*_KEY`, `*_TOKEN`, `*_SECRET`) und Muster (`sk-…`, `Authorization`, `x_key=…`). Ein Key, der nur in `.env` steht, ist nicht in `os.environ`. Er wird bis B4 nur über das `sk-`-Muster erkannt (Übertrag nach B4).
 - Das Git-Repository im Projektroot hat noch keine Commits. Den ersten Commit legt der Nutzer an (F-03).
 
 **Lücken in der Analysegrundlage**

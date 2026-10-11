@@ -1,12 +1,12 @@
 # backend/AGENTS.md – Regeln für das Backend
 
-> **Stand:** Das Backend ist **noch nicht implementiert**. Dieses Verzeichnis enthält nur diese Datei. Die Regeln gelten ab Phase B0 (siehe [Roadmap](../docs/roadmap/backend.md)).
+> **Stand 2026-10-11:** Gerüst aus Phase B0 (S01) vorhanden: Settings, Fehlerformat, JSON-Logging, `/api/v1/health`. Noch keine Spiellogik (siehe [Roadmap](../docs/roadmap/backend.md)).
 > Übergeordnete Regeln stehen in [/AGENTS.md](../AGENTS.md), die Architektur in [docs/architecture.md](../docs/architecture.md) §5, §7, §8 und §9.
 
 ## 1. Python-Konventionen
 
 - Python 3.12, Paketverwaltung mit **uv** (`pyproject.toml` und `uv.lock` werden committet).
-- `ruff` übernimmt Lint und Formatierung. `mypy` läuft für `app/domain` und `app/ai/schemas` im Modus `--strict`, für den Rest im Standardmodus.
+- `ruff` übernimmt Lint und Formatierung. `mypy` läuft für das ganze Paket `app` im Modus `--strict` (seit S01; strenger als ursprünglich geplant, untypisierte Drittbibliotheken bekommen gezielte Overrides).
 - Typannotationen überall, kein `Any` in der Domäne.
 - Englische Bezeichner und Docstrings. Fehlertexte der API sind auf Englisch und haben einen stabilen `code`. Die UI übersetzt über den `code` und zeigt `title` nur als Fallback.
 - Kampagnentexte (Erzählung, Namen, Beschreibungen) haben die Kampagnensprache. Backend-Code erzeugt keine eigenen Spieltexte in einer festen Sprache. Vorlagen für deterministische Texte (z. B. Ergebnisgrade) liefert das Frontend per i18n.
@@ -72,7 +72,7 @@ app/core/        Settings, Fehler, Logging, IDs, RNG, Clock.
 |---|---|
 | `tests/unit/` | Domäne und Helfer. Pro Regel: Normalfall, Grenzen, Fehlerfall. |
 | `tests/integration/` | Anwendungsdienste mit `FakeGateway` und `tmp_path`-Repository; Szenario-Nachbauten. |
-| `tests/api/` | HTTP über `httpx.ASGITransport`; Statuscodes, Fehlerformat, SSE, Redaktion. |
+| `tests/api/` | HTTP über `httpx.ASGITransport` (async, `@pytest.mark.anyio`); Statuscodes, Fehlerformat, SSE, Redaktion. |
 | `tests/legacy_fixtures/` | Alle 28 Legacy-Spielstände als Testkorpus für das Datenmodell (nur lesend aus `../legacy/tests/...`). |
 | `tests/smoke/` | Marker `external_ai`; `skip`, außer `RUN_EXTERNAL_AI_TESTS=1`. Nur nach Freigabe ausführen. |
 

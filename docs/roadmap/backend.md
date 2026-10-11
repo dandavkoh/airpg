@@ -1,6 +1,6 @@
 # Backend-Roadmap
 
-> Status: **Planung, Stand 2026-10-11. Keine Phase ist begonnen.** Die Umsetzung beginnt erst nach ausdrücklicher Freigabe von Phase 1 (siehe `/AGENTS.md` §2).
+> Status: **B0 abgeschlossen (S01, 2026-10-11).** Alle weiteren Phasen sind noch nicht begonnen.
 > Grundlagen: [Architektur](../architecture.md) und [Feature-Parität](../feature-parity.md). Die Feature-IDs (FP/TI/NF) verweisen auf das Inventar.
 
 ## Reihenfolge und Begründung
@@ -77,6 +77,14 @@ Warum diese Reihenfolge:
 - Python- oder uv-Version auf dem Host. Gegenmaßnahme: Versionen in der README festhalten.
 
 **DoD:** wie oben; zusätzlich ist der Start ohne `.env` möglich (`ai: "unconfigured"`).
+
+**Ergebnis (S01, 2026-10-11):** alle Akzeptanzkriterien erfüllt, Nachweise in `docs/progress.md`. Abweichungen:
+
+- `uvicorn` als Laufzeitabhängigkeit ergänzt (für `uv run uvicorn` zwingend).
+- API-Tests über `httpx.ASGITransport` mit dem `anyio`-Plugin statt `pytest-asyncio`.
+- `mypy --strict` für das ganze Paket statt nur für `domain/`.
+- `app/ai/providers.py` (nur `ProviderConfig` und Status) entsteht schon hier, weil `/health` zwischen `unconfigured`, `configured` und `misconfigured` unterscheiden muss.
+- Zusätzliche Fehlercodes `method_not_allowed`, `origin_not_allowed`, `http_error` (Architektur §9.1).
 
 ---
 

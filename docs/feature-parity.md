@@ -1,7 +1,7 @@
 # Feature-Parität – Inventar und Migrationsstatus
 
 > Zentrales Dokument zur Funktionsparität zwischen dem Altprojekt `legacy/` (Node.js) und der Zielanwendung (`backend/` Python/FastAPI, `frontend/` React/TS).
-> Stand: **Phase 1 (Planung) – 2026-10-11, aktualisiert mit den Entscheidungen E-02, E-04, F-01 bis F-04.** Noch nichts ist migriert, deshalb ist der Migrationsstatus überall `PLANNED`, `DEFERRED` oder `EXCLUDED`.
+> Stand: **Phase 1 (Planung) – 2026-10-11, aktualisiert mit den Entscheidungen E-02, E-04, F-01 bis F-04.** Noch nichts ist migriert, deshalb ist der Migrationsstatus überall `PLANNED`, `DEFERRED` oder `EXCLUDED`. S01 (2026-10-11) hat die Basis für TI-01, TI-06 und TI-13 gelegt (§12).
 
 ## 0. Wie dieses Dokument zu lesen ist
 
@@ -320,23 +320,23 @@ Die Quelle ist **Dokumentation und Teilcode**, nicht lauffähiger Mod-Code. Der 
 
 Diese Einträge sind keine Original-Features.
 
-| ID | Verbesserung | Anlass (belegt) | Ziel |
-|---|---|---|---|
-| TI-01 | Modulare Domäne statt Gott-Dateien | `api.js` hat 56k LOC und läuft in `with(scope)` mit rund 140 impliziten Abhängigkeiten. Dazu `server.js` 36k, `Events.js` 19k, `Player.js` 7,6k. | P0 |
-| TI-02 | Atomares Speichern (temp + fsync + `os.replace`), eine Datei pro Kampagnenzustand | `Utils.js:1352`: 19 parallele `writeFile` ohne Atomarität | P0 |
-| TI-03 | KI-Vorschläge werden typisiert, validiert, begrenzt und atomar pro Zug angewendet | Tool-Loop mutiert direkt; unbegrenzte Modifikatoren (`chat_tool_calls.js:9402`); `postProcessingErrors` nach Teilanwendung | P0 |
-| TI-04 | Seed-RNG pro Kampagne; jeder Wurf wird protokolliert | `nunjucks_dice.js` nutzt `Math.random`; der vorhandene Seed wird nie genutzt | P0 |
-| TI-05 | Secrets nur aus der Umgebung; nie in API, UI, Logs oder Spielständen | `views/config.njk:213` rendert den API-Key | P0 |
-| TI-06 | Sichere Standardkonfiguration: Bindung an `127.0.0.1`, Origin-Prüfung, keine Prozessausführung, kein SSRF über Konfiguration | SEC-01 bis SEC-06 | P0 |
-| TI-07 | OpenAPI-Vertrag; TS-Typen werden daraus generiert | Bisher keine formalen Verträge | P0 |
-| TI-08 | Korrektur belegter Regelfehler | BUG-01 bis BUG-14 | P0/P1 |
-| TI-09 | Strukturierte Logs mit Request- und Turn-ID; KI-Aufrufprotokoll mit Tokens, Kosten und Latenz (redigiert) | Bisher Textlogs mit Volltext | P1 |
-| TI-10 | Kostenkontrolle: Aufrufbudget pro Zug, Hintergrundprompts abschaltbar, Rate-Limit-Schutz | Legacy: 4–7 Aufrufe pro Zug plus Hintergrund; TinyBrain 25–50 | P0 |
-| TI-11 | Ein Schreiber pro Kampagne (Lock), idempotente Zug-IDs | Bisher globaler In-Memory-Zustand | P0 |
-| TI-12 | Legacy-Spielstände (Format 1.0–1.2) als **Testkorpus**: Ein Loader nur für Tests validiert das neue Datenmodell gegen 28 realistische Spielstände. Ein produktiver Import ist zurückgestellt, weil laut F-01 keine Nutzer-Spielstände existieren. | 27 Fixtures unter `tests/followup_api_playtest/fixtures/*/save` plus `tests/e2e/fixtures/playthrough_save_start` | P0 (Testkorpus) / DEFERRED (Produktimport) |
-| TI-13 | Tests ohne Quelltext-Ausschnitte (Verhalten statt `indexOf`-Slices) | Legacy-Tests brechen bei Refactoring | P0 |
-| TI-14 | Lazy-Weltgenerierung im Hintergrund mit Fortschritt und Wiederaufnahme | Generierung einer neuen Region ist laut README „takes a long time“ | P1 |
-| TI-15 | **Sprachneutrale strukturierte Daten.** KI-Ausgaben, die der Code auswertet, enthalten nie sprachabhängige Formate. Zahlen sind JSON-Zahlen, Dauern ganzzahlige Minuten, Spielzeit `{day_index, minute}`, echte Zeitpunkte ISO 8601 UTC, Kategorien englische Enum-Schlüssel. Nur Erzähltexte, Namen und Beschreibungen sind in der Kampagnensprache. | Legacy parst englische Freitext-Formate, z. B. Dauern und Uhrzeiten wie „until 5pm“ in `Utils.js` und `TinyBrainPromptParsers.js` (laut `docs/classes/Utils.md`); das bricht in anderen Sprachen | P0 |
+| ID | Verbesserung | Anlass (belegt) | Ziel | Migration |
+|---|---|---|---|---|
+| TI-01 | Modulare Domäne statt Gott-Dateien | `api.js` hat 56k LOC und läuft in `with(scope)` mit rund 140 impliziten Abhängigkeiten. Dazu `server.js` 36k, `Events.js` 19k, `Player.js` 7,6k. | P0 | PLANNED (Basis S01: Schichtenverzeichnisse, Import-Regel-Test `tests/unit/test_core.py::test_domain_does_not_import_io_or_frameworks`) |
+| TI-02 | Atomares Speichern (temp + fsync + `os.replace`), eine Datei pro Kampagnenzustand | `Utils.js:1352`: 19 parallele `writeFile` ohne Atomarität | P0 | PLANNED |
+| TI-03 | KI-Vorschläge werden typisiert, validiert, begrenzt und atomar pro Zug angewendet | Tool-Loop mutiert direkt; unbegrenzte Modifikatoren (`chat_tool_calls.js:9402`); `postProcessingErrors` nach Teilanwendung | P0 | PLANNED |
+| TI-04 | Seed-RNG pro Kampagne; jeder Wurf wird protokolliert | `nunjucks_dice.js` nutzt `Math.random`; der vorhandene Seed wird nie genutzt | P0 | PLANNED |
+| TI-05 | Secrets nur aus der Umgebung; nie in API, UI, Logs oder Spielständen | `views/config.njk:213` rendert den API-Key | P0 | PLANNED |
+| TI-06 | Sichere Standardkonfiguration: Bindung an `127.0.0.1`, Origin-Prüfung, keine Prozessausführung, kein SSRF über Konfiguration | SEC-01 bis SEC-06 | P0 | PLANNED (Basis S01: Bind `127.0.0.1` per uvicorn-Default, Origin-Prüfung für Mutationen, keine Prozessausführung; `tests/api/test_app.py`. Offen: Origin-Prüfung für SSE in B5) |
+| TI-07 | OpenAPI-Vertrag; TS-Typen werden daraus generiert | Bisher keine formalen Verträge | P0 | PLANNED |
+| TI-08 | Korrektur belegter Regelfehler | BUG-01 bis BUG-14 | P0/P1 | PLANNED |
+| TI-09 | Strukturierte Logs mit Request- und Turn-ID; KI-Aufrufprotokoll mit Tokens, Kosten und Latenz (redigiert) | Bisher Textlogs mit Volltext | P1 | PLANNED |
+| TI-10 | Kostenkontrolle: Aufrufbudget pro Zug, Hintergrundprompts abschaltbar, Rate-Limit-Schutz | Legacy: 4–7 Aufrufe pro Zug plus Hintergrund; TinyBrain 25–50 | P0 | PLANNED |
+| TI-11 | Ein Schreiber pro Kampagne (Lock), idempotente Zug-IDs | Bisher globaler In-Memory-Zustand | P0 | PLANNED |
+| TI-12 | Legacy-Spielstände (Format 1.0–1.2) als **Testkorpus**: Ein Loader nur für Tests validiert das neue Datenmodell gegen 28 realistische Spielstände. Ein produktiver Import ist zurückgestellt, weil laut F-01 keine Nutzer-Spielstände existieren. | 27 Fixtures unter `tests/followup_api_playtest/fixtures/*/save` plus `tests/e2e/fixtures/playthrough_save_start` | P0 (Testkorpus) / DEFERRED (Produktimport) | PLANNED |
+| TI-13 | Tests ohne Quelltext-Ausschnitte (Verhalten statt `indexOf`-Slices) | Legacy-Tests brechen bei Refactoring | P0 | PLANNED (gilt laufend; S01-Tests prüfen nur Verhalten bzw. AST, keine Quelltext-Slices) |
+| TI-14 | Lazy-Weltgenerierung im Hintergrund mit Fortschritt und Wiederaufnahme | Generierung einer neuen Region ist laut README „takes a long time“ | P1 | PLANNED |
+| TI-15 | **Sprachneutrale strukturierte Daten.** KI-Ausgaben, die der Code auswertet, enthalten nie sprachabhängige Formate. Zahlen sind JSON-Zahlen, Dauern ganzzahlige Minuten, Spielzeit `{day_index, minute}`, echte Zeitpunkte ISO 8601 UTC, Kategorien englische Enum-Schlüssel. Nur Erzähltexte, Namen und Beschreibungen sind in der Kampagnensprache. | Legacy parst englische Freitext-Formate, z. B. Dauern und Uhrzeiten wie „until 5pm“ in `Utils.js` und `TinyBrainPromptParsers.js` (laut `docs/classes/Utils.md`); das bricht in anderen Sprachen | P0 | PLANNED |
 
 ## 13. Neue Produktfunktionen (NF)
 

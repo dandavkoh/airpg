@@ -132,9 +132,10 @@ Leitregeln:
 - **LiteLLM** als Provider-Schicht.
 - **Jinja2** für Prompts.
 - **PyYAML** für die Übernahme von `defs/*.yaml`.
-- **structlog** oder stdlib `logging` mit JSON-Formatter. Die Entscheidung fällt in Phase B1: stdlib, wenn ausreichend.
-- **pytest**, `pytest-asyncio` und `httpx` (`ASGITransport`) für API-Tests.
-- **ruff** und **mypy** (strict für `domain/`).
+- stdlib `logging` mit eigenem JSON-Formatter (entschieden in B0; structlog nicht nötig).
+- **uvicorn** als ASGI-Server (Laufzeitabhängigkeit seit B0).
+- **pytest** und `httpx` (`ASGITransport`) für API-Tests. Async-Tests laufen über das pytest-Plugin von `anyio` (kommt mit Starlette), `pytest-asyncio` entfällt (B0). Starlettes `TestClient` ist mit `httpx` als veraltet markiert und wird nicht genutzt.
+- **ruff** und **mypy** (strict für das ganze Paket `app`, seit B0).
 - Paketverwaltung mit **uv**. Ein Lockfile ist Pflicht.
 
 ### Frontend
@@ -450,7 +451,7 @@ Eine SQL-Variante speichert `GameState` zunächst als JSON-Spalte und kann spät
 - **Fehlerformat** (RFC 9457 Problem Details, erweitert):
   `{"type":"about:blank","title":"…","status":422,"code":"invalid_action","detail":"…","errors":[{"loc":["body","text"],"msg":"…"}],"request_id":"…"}`
   - **Nie** in der Antwort: Stacktraces, Secrets, Provider-URLs mit Key.
-  - Feste `code`-Werte: `validation_error`, `not_found`, `conflict`, `pending_choice`, `invalid_action`, `ai_unavailable`, `ai_invalid_output`, `ai_rate_limited`, `campaign_corrupt`, `budget_exceeded`, `internal_error`.
+  - Feste `code`-Werte: `validation_error`, `not_found`, `conflict`, `pending_choice`, `invalid_action`, `ai_unavailable`, `ai_invalid_output`, `ai_rate_limited`, `campaign_corrupt`, `budget_exceeded`, `internal_error`. Seit B0 zusätzlich: `method_not_allowed` (405), `origin_not_allowed` (403, Origin-Prüfung bei Mutationen), `http_error` (sonstige HTTP-Fehler des Frameworks).
 - **Statuscodes:**
 
   | Code | Bedeutung |
