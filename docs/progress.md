@@ -7,12 +7,79 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S04** – Statuseffekte, Bedürfnisse, Tod, Inventar, Ausrüstung, Kampf; **Phase B1 abgeschlossen**, 2026-10-11 |
-| Nächste Session | **S05** – B2: Weltmodell und `GameState` (siehe `roadmap/sessions.md`) |
-| Tests | Backend: 236 bestanden, 0 übersprungen; ruff, format und mypy (strict) grün; Abdeckung `app/domain/rules` + `app/domain/characters` 99,5 %. Legacy: 2235 von 2290 grün (Referenzlauf vom 2026-10-11) |
-| Offene Überträge | B2: vollständiges `Actor`-Modell (§A.1) mit Fixture-Roundtrip; Modifikatoren aus Gegenständen und Orten; Gegenstandsmodelle für Inventar und Ausrüstung. B5/B6: Szenarien NEED-1–8 und COMBAT-1–3, Flächenangriffe, Auto-Ausrüstung der NPCs, Leichenentfernung im Zug. B4/B5: KI-Vorschlag für neue Skills; Defeat-XP aus `Events.js` ohne Doppelskalierung neu ableiten. B5: Wurfprotokoll im Zug, Prüfung „Gegner ≠ Handelnder“, GM-Freigabe für `<N>`. B4: Skip-Logik für `external_ai`. B5: Origin-Prüfung für SSE. |
+| Letzte abgeschlossene Session | **S07** – Legacy-Testkorpus; **Phase B2 abgeschlossen** (S05–S07), 2026-10-12 |
+| Nächste Session | **S08** – B3: KI-Gateway (siehe `roadmap/sessions.md`) |
+| Tests | Backend: 375 bestanden, 0 übersprungen (davon 59 Legacy-Korpus); ruff, format und mypy (strict) grün; Abdeckung `app/domain` + `app/persistence` 99 %. Legacy: 2235 von 2290 grün (Referenzlauf vom 2026-10-11) |
+| Offene Überträge | **B5:** `domain/commands.py` mit den ersten Commands; Lock pro Kampagne und idempotente Zug-IDs (TI-11); Autosave-Auslöser nach Zügen (FP-101); Kampagnen- und Snapshot-API (FP-100, NF-06); Zugzähler `campaign.json.last_turn` pflegen; Diagnosedaten des Zuges nach `turns/`; Wurfprotokoll (TI-04); Prüfung „Gegner ≠ Handelnder“; GM-Freigabe für `<N>`; Origin-Prüfung für SSE; Modifikatoren aus ausgerüsteten Dingen, Modulen, Implantaten und Ortseffekten in die Regelaufrufe einspeisen. **B5/B6:** Szenarien NEED-1–8 und COMBAT-1–3, Flächenangriffe, Auto-Ausrüstung der NPCs, Leichenentfernung im Zug. **B6:** FP-104 `SettingsRepository`; Quest-Bestätigungen (`pendingQuestConfirmations`) und Belohnungs-Benefits; Handelsfelder (FP-084); Party-Gedächtnis; Logik für Module, Implantate, Zauber (FP-180–182); Expansion `RegionStub` → `Region` mit gleicher ID; Zustand feindlicher Ankünfte (BUG-10). **B3/B4:** Skip-Logik für `external_ai`; pro KI-Schema ein Test gegen lokalisierte Werte (TI-15); KI-Vorschlag für neue Skills; Defeat-XP ohne Doppelskalierung. **Später:** Werkzeug zum Leeren des Papierkorbs. |
 
 ## Einträge
+
+### 2026-10-12 – S07: Legacy-Testkorpus (B2, Teil 3 – Phase abgeschlossen)
+
+**Erledigt**
+- `backend/tests/legacy_fixtures/loader.py`: liest die Formate 1.0–1.2 nur lesend und bildet sie auf `GameState` ab. Jedes Legacy-Feld ist abgebildet oder ausdrücklich verworfen; unbekannte Felder sind Lücken und lassen den Test scheitern. Die Ausgabe geht strikt durch `GameState.model_validate_json`.
+- `test_legacy_corpus.py`: 28/28 laden, Zahlen = `metadata.json`, Store-Roundtrip pro Spielstand, Hash-Vergleich der Quelldateien, Skalierung der Bedürfniswerte im 1.0-Format.
+- Modell-Lücken geschlossen (`docs/data-model.md` §6): Eingangs-Stubs dürfen zu einem `RegionStub` gehören (G-01, Invariante angepasst); Diagnosefelder im Verlauf begründet verworfen (G-02); Format 1.0 → 1.1 (G-03).
+- Dokumentierte Reparaturen mit Zählern: 1438 Platzhalter-Effekte, 21 ungültige Modul-Slots, 15 verwaiste Stub-Herkünfte, 1 nachregistrierter Skill, 2 nicht-numerische Item-Werte.
+- Gemessen: größter `state.json` 1,4 MB, Speichern ca. 33 ms, Laden ca. 36 ms.
+
+**Tests**
+- Backend: ruff, format, mypy (strict, 55 Dateien) grün; `uv run pytest -q` → 375 bestanden, 0 übersprungen (59 davon Korpus, ca. 8 s).
+
+**Paritätsstatus geändert:** TI-12 → MIGRATED (`tests/legacy_fixtures/test_legacy_corpus.py`). FP-102 → MIGRATED (mit S06).
+
+**Abweichungen von der Planung:** Loader unter `tests/` statt `app/persistence/` (Roadmap B2, Architektur §5).
+
+**Offen / Übertrag:** siehe „Offene Überträge“ oben.
+
+**Commit-Vorschlag:** ein Commit für Phase B2: `feat(backend): B2 game state model, atomic campaign store with snapshots and migrations, legacy save corpus`
+
+**Nächste Session:** S08
+
+---
+
+### 2026-10-12 – S06: Persistenz (B2, Teil 2)
+
+**Erledigt**
+- `app/persistence/json_store.py`: `atomic_write` (Temp-Datei → fsync → `os.replace` → fsync des Verzeichnisses), `safe_path`/`check_id` (nur ASCII-IDs, `is_relative_to` nach `resolve`), `move`.
+- `app/persistence/repository.py`: Protokoll `CampaignRepository` und `JsonCampaignRepository` mit `list_campaigns` (nach „zuletzt gespielt“), `create`, `load`, `save` (optimistische Sperre `expected_version`), `snapshot` (Rotation in den Papierkorb), `list_snapshots`, `restore` (vorher Snapshot `pre-restore`), `delete` (in den Papierkorb). Fehler `not_found`, `conflict`, `campaign_corrupt` (500), `validation_error`.
+- Strenges Lesen und Schreiben: Jeder Zustand wird vor dem Speichern strikt zurückgelesen, inklusive Invarianten.
+- `app/persistence/migrations.py`: lineare Kette `MIGRATIONS[n]: n → n+1`, beim Laden Snapshot `pre-migration` und atomares Zurückschreiben.
+- `tests/conftest.py`: Session-Prüfung, dass kein Test eine Datei im Repository anlegt oder ändert (Gegenprobe mit einem schreibenden Test: schlägt an).
+
+**Tests**
+- Backend: ruff, format, mypy grün; `uv run pytest -q` → 316 bestanden, 0 übersprungen.
+- Abbruch-Simulation (`os.replace` bzw. `os.fsync` wirft): alter Stand intakt, keine Temp-Datei (`test_a_crash_before_replace_leaves_the_old_file_intact`).
+- Pfadangriffe (`../`, absolut, Backslash, Unicode-Lookalikes, Vollbreiten-Ziffern, Zeilenumbruch, NUL, Symlink aus dem Datenverzeichnis) abgewiesen.
+
+**Paritätsstatus geändert:** FP-100 → MIGRATED (Persistenz; API in B5). TI-02 → MIGRATED. FP-101, TI-11, NF-06: Basis, bleiben PLANNED.
+
+**Abweichungen von der Planung** (Roadmap B2, Architektur §8): `list_campaigns` statt `list`, `create` zusätzlich; Snapshot-IDs mit Bindestrich; rotierte Snapshots in den Papierkorb; `campaign_corrupt` = 500; Lock pro Kampagne erst in B5.
+
+**Nächste Session:** S07
+
+---
+
+### 2026-10-12 – S05: Weltmodell und `GameState` (B2, Teil 1)
+
+**Erledigt**
+- Eingangsprüfung: 242 Tests grün, ruff/format/mypy grün.
+- Analyse aller 28 Legacy-Spielstände (Feldstruktur, Zahlen, Inkonsistenzen) als Grundlage.
+- `app/domain/fields.py` (Name, Text, LongText, Language, …), `world/time.py` (`GameTime{day_index, minute}`), `world/calendar.py` (Indizes statt Namen), `world/location.py`, `world/exits.py`, `world/region.py` (inkl. `RegionStub`, Wetter, Blueprints), `world/profile.py` (Weltprofil mit Sprache und Modul-Slottypen), `world/scheduled_events.py`, `items/thing.py` (ohne Stapelmenge; Module, Implantat-Slot, Behälter), `story/{quests,factions,trackers,mysteries,history}.py`, `characters/spells.py`; `Actor` um alle persistierten Felder aus §15 A.1 erweitert (inkl. `implants`, `spells`).
+- `app/domain/state.py`: `GameState` mit `invariant_violations` (Verweise, genau ein Halter pro Ding, Ausrüstung, Implantate, Module, Regionen, Ausgänge, Zyklen).
+- `docs/data-model.md`: Modell, Invarianten, alle Abweichungen vom Legacy-Modell.
+- Befund TI-15: Pydantic liest im laxen Modus `"1.000"` als 1. Deshalb wird gespeicherter Zustand immer strikt gelesen.
+
+**Tests**
+- Backend: ruff, format, mypy grün; `uv run pytest -q` → 279 bestanden, 0 übersprungen.
+
+**Paritätsstatus geändert:** keiner auf MIGRATED. Datenmodell-Basis in der Migrationsspalte vermerkt für FP-060–063, FP-069, FP-070, FP-080, FP-090, FP-092, FP-180–182, TI-15.
+
+**Abweichungen von der Planung:** `domain/commands.py` entfällt bis B5 (keine ungenutzte Abstraktion).
+
+**Nächste Session:** S06
+
+---
 
 ### 2026-10-11 – Nachtrag zu B1: Provider-Key direkt in `AI_PROVIDERS`
 

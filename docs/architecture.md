@@ -197,10 +197,12 @@ backend/
       repository.py         # Protocol CampaignRepository, SettingsRepository
       json_store.py         # atomare Dateioperationen, Pfadvalidierung
       migrations.py         # schema_version-Kette
-      legacy_fixtures.py    # NUR für Tests: lädt Legacy-Spielstände 1.0–1.2 als Testkorpus (TI-12)
+      # Legacy-Loader (TI-12) liegt seit B2 unter tests/legacy_fixtures/, nicht im Paket
   tests/
     unit/ integration/ api/ legacy_fixtures/ smoke/   # smoke = echte KI, nur explizit aktiviert
 ```
+
+**Abweichungen seit B2:** `domain/state.py`, `domain/fields.py` (gemeinsame Feldtypen mit Längengrenzen), `domain/world/{time,calendar,location,region,exits,profile,scheduled_events}.py`, `domain/items/thing.py`, `domain/story/{quests,factions,trackers,mysteries,history}.py`, `domain/characters/spells.py`. `domain/commands.py` folgt in B5 mit den ersten Commands. Der Legacy-Loader liegt unter `tests/legacy_fixtures/` (nur Tests). Datenmodell: [data-model.md](data-model.md).
 
 **Abweichungen seit B1:** Seed-RNG (`domain/rules/dice.py`) und ID-Typ (`domain/ids.py`) liegen in der Domäne statt in `core/`, damit `domain` von keiner anderen Schicht abhängt. `domain/defs/` liest die mitgelieferten YAML-Dateien über `importlib.resources`; das ist statischer Programminhalt, kein Kampagnen-I/O.
 
@@ -395,9 +397,11 @@ Die Eigenschaften des Testmodells `google/gemma-4-31b-it:free` über OpenRouter 
   campaigns/<campaign_id>/
     campaign.json          # Metadaten: id, name, owner_id, created_at, updated_at, schema_version, last_turn
     state.json             # GameState inkl. Verlauf – atomar geschrieben
-    snapshots/<seq>_<turn>_<reason>.json   # Autosave/Vor-Import/Vor-Migration; rotierend (Default 20)
+    snapshots/<seq>-t<turn>-<reason>.json  # Autosave/Vor-Migration/Vor-Wiederherstellung; rotierend (Default 20)
     turns/<turn_id>.json   # Zugprotokoll (Würfe, angewandte/verworfene Änderungen, KI-Metadaten ohne Prompts)
-  world-profiles/<id>.json # Settings/Weltprofile
+  world-profiles/<id>.json # Settings/Weltprofile (ab B6, FP-104)
+  trash/campaigns/<id>-<ts>/            # gelöschte Kampagnen (seit B2)
+  trash/snapshots/<id>/                 # aus der Rotation gefallene Snapshots (seit B2)
   new-game-profiles/<id>.json
   images/<id>.<ext>
 ```
@@ -406,10 +410,12 @@ Die Eigenschaften des Testmodells `google/gemma-4-31b-it:free` über OpenRouter 
 
 - **Atomar:** temporäre Datei im selben Verzeichnis schreiben → `flush` + `os.fsync` → `os.replace` → `fsync` des Verzeichnisses.
 - **Ein Schreiber pro Kampagne** über einen `asyncio.Lock` im Prozess. Annahme: genau ein Backend-Prozess. Diese Annahme wird im Code mit einem `ponytail:`-Kommentar markiert. Bei mehreren Workern ist ein Datei-Lock oder SQL nötig.
-- **Snapshots:** Vor jedem Zug wird der alte `state.json` per Kopie in `snapshots/` rotiert, wenn das Autosave-Intervall erreicht ist. Vor einer Migration wird **immer** ein Snapshot angelegt.
+- **Snapshots:** Vor jedem Zug wird der alte `state.json` per Kopie in `snapshots/` rotiert, wenn das Autosave-Intervall erreicht ist. Vor einer Migration wird **immer** ein Snapshot angelegt. Vor einer Wiederherstellung ebenfalls (`pre-restore`), damit sie umkehrbar ist. Ältere Snapshots über der Grenze wandern nach `trash/snapshots/` (nichts wird hart gelöscht).
 - **Pfade:** IDs müssen `^[a-z0-9][a-z0-9-]{0,63}$` erfüllen (ULID in Kleinbuchstaben). Alle Pfade werden aus `DATA_DIR` und der validierten ID zusammengesetzt und mit `resolve().is_relative_to(DATA_DIR)` geprüft. Benutzerdefinierte Pfade gibt es nicht.
 - **Lesen:**
-  - Ein ungültiges JSON oder ein Schemafehler führt zur Fehlermeldung `campaign_corrupt`, mit Angebot, den letzten Snapshot zu laden.
+  - Gespeicherte Dateien werden immer **strikt** validiert (`model_validate_json(..., strict=True)`). Im laxen Modus würde Pydantic `"1.000"` als 1 lesen (TI-15).
+  - Vor jedem Schreiben wird der Zustand ebenso strikt zurückgelesen, inklusive Invarianten. Es wird nie etwas gespeichert, das sich nicht wieder laden ließe.
+  - Ein ungültiges JSON oder ein Schemafehler führt zur Fehlermeldung `campaign_corrupt` (HTTP 500), mit Angebot, den letzten Snapshot zu laden.
   - Es gibt **keine** automatische Reparatur und **kein** Löschen.
 
 ### 8.3 Versionierung und Migration
@@ -429,7 +435,7 @@ Die Eigenschaften des Testmodells `google/gemma-4-31b-it:free` über OpenRouter 
 
 `CampaignRepository` hat folgende Methoden:
 
-- `list(owner_id)`, `load(id)`, `save(state, expected_version)`
+- `list_campaigns(owner_id)`, `create(id, name, state, owner_id)`, `load(id)`, `save(id, state, expected_version)` (Namen seit B2; `list` würde den Typ `list` verdecken)
 - `snapshot(id, reason)`, `list_snapshots(id)`, `restore(id, snapshot_id)`
 - `delete(id)`. Diese Methode verschiebt nach `/data/trash`, sie löscht nicht.
 

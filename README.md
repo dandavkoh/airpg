@@ -6,15 +6,15 @@ Produktvision: [docs/vision.md](docs/vision.md)
 
 ## Status
 
-> **Stand 2026-10-11: Planung freigegeben, Backend-Phase B0 (S01) abgeschlossen, B1 (Domänenkern: Regeln und Charaktere, S02–S04) abgeschlossen.**
-> Das Backend-Gerüst läuft (Health-Endpunkt, Fehlerformat, JSON-Logging, Tests, Dockerfile), enthält an Spiellogik bisher nur die reinen Regeln für Würfel, Formeln, Proben, Attribute, Skills, Punktepools, Gesundheit, XP, Statuseffekte, Bedürfnisse, Tod, Inventar, Ausrüstung und Kampfformeln (`app/domain`, ohne API und ohne Persistenz). `frontend/` enthält nur Regeldateien. Befehle für Frontend und Docker Compose sind **geplant** und **noch nicht getestet**.
+> **Stand 2026-10-12: Planung freigegeben, Backend-Phasen B0 (S01), B1 (S02–S04) und B2 (Spielzustand und Persistenz, S05–S07) abgeschlossen.**
+> Das Backend-Gerüst läuft (Health-Endpunkt, Fehlerformat, JSON-Logging, Tests, Dockerfile). Es enthält die reinen Regeln aus B1, das vollständige Spielzustandsmodell `GameState` ([docs/data-model.md](docs/data-model.md)) und die Dateipersistenz (atomares Speichern, Snapshots, Papierkorb, Migrationen). Es gibt noch **keine** Spiel-API und keine KI-Anbindung. `frontend/` enthält nur Regeldateien. Befehle für Frontend und Docker Compose sind **geplant** und **noch nicht getestet**.
 
 | Bereich | Stand |
 |---|---|
 | Altprojekt `legacy/` | vorhanden und unverändert; Legacy-Tests: 2235 von 2290 grün (Lauf in einer Scratch-Kopie) |
 | Feature-Inventar | erstellt: 149 Funktionen (FP-001 bis FP-182, nicht lückenlos nummeriert; FP-180 bis FP-182 nach Legacy-Doku rekonstruiert), dazu EX, TI, NF und BUG ([feature-parity.md](docs/feature-parity.md)) |
 | Architektur und Roadmaps | erstellt, Entscheidungen eingearbeitet, freigegeben |
-| Backend | B0 (Gerüst) fertig; B1 (Domänenkern) fertig. `uv run pytest` 236 grün |
+| Backend | B0 (Gerüst), B1 (Domänenkern), B2 (Spielzustand, Persistenz, Legacy-Testkorpus 28/28) fertig. `uv run pytest` 375 grün |
 | Frontend | nicht begonnen |
 | Docker | nur `backend/Dockerfile` (baut, `/health` im Container 200); Compose folgt in Phase I |
 
@@ -117,7 +117,21 @@ Backup und Wiederherstellung:
 | Backup | `docker run --rm -v ai_rpg_data:/data -v "$PWD":/backup alpine tar czf /backup/ai_rpg_data-$(date +%F).tgz /data` |
 | Wiederherstellung | `docker run --rm -v ai_rpg_data:/data -v "$PWD":/backup alpine sh -c "cd / && tar xzf /backup/<datei>.tgz"` |
 
-Eine einzelne Kampagne lässt sich auch über die API aus einem Snapshot wiederherstellen (Architektur §8.6).
+Aufbau des Datenverzeichnisses (seit B2, Architektur §8.1):
+
+| Pfad | Inhalt |
+|---|---|
+| `campaigns/<id>/campaign.json` | Name, Besitzer, Version, Zeitstempel |
+| `campaigns/<id>/state.json` | der gesamte Spielzustand, atomar geschrieben |
+| `campaigns/<id>/snapshots/<seq>-t<zug>-<grund>.json` | Kopien von `state.json` (Standard: die letzten 20; vor jeder Migration und jeder Wiederherstellung automatisch) |
+| `trash/campaigns/<id>-<zeitstempel>/` | gelöschte Kampagnen, vollständig |
+| `trash/snapshots/<id>/` | aus der Rotation gefallene Snapshots |
+
+Eine einzelne Kampagne wiederherstellen:
+
+- **Aus einem Snapshot:** künftig per `POST /api/v1/campaigns/{id}/snapshots/{sid}/restore` (Phase B5). Im Code heute `CampaignRepository.restore`; der aktuelle Stand wird vorher als Snapshot `pre-restore` gesichert, die Wiederherstellung ist also selbst umkehrbar.
+- **Gelöschte Kampagne:** bei gestopptem Backend das Verzeichnis aus `trash/campaigns/` nach `campaigns/<id>/` zurückverschieben (Suffix `-<zeitstempel>` entfernen).
+- **Beschädigter Spielstand** (`campaign_corrupt`): Die Datei wird nie automatisch repariert oder gelöscht. Einen Snapshot wiederherstellen oder die Datei aus dem Backup zurückspielen.
 
 Hinweise zum Container-Betrieb:
 
@@ -160,8 +174,8 @@ AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:fre
 
 | Was | Befehl | Netz? | Stand |
 |---|---|---|---|
-| Backend, alles offline | `cd backend && uv run pytest` | nein | 236 grün (S04) |
-| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (S04) |
+| Backend, alles offline | `cd backend && uv run pytest` | nein | 375 grün (S07), davon 59 im Legacy-Testkorpus (liest `legacy/tests/…` nur lesend) |
+| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (S07) |
 | Externe KI-Smoke-Tests | `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai` | **ja**, konfigurierter Provider, ggf. Kosten | geplant, nur nach Freigabe |
 | Frontend | `cd frontend && npm test && npm run typecheck && npm run lint` | nein | geplant |
 | End-to-End | `cd frontend && npm run test:e2e` (gegen Docker mit Fake-KI) | nein | geplant |
@@ -190,9 +204,9 @@ Das Ergebnis und die Fehlerursachen stehen in [feature-parity.md §0.3](docs/fea
 
 **Projektstand**
 
-- Die neue Anwendung ist noch nicht spielbar. Es existieren das Backend-Gerüst (B0) und der reine Domänenkern aus B1 (Regeln und Charaktere; Beschreibung in [docs/rules.md](docs/rules.md)).
-- Die Redaktion von Secrets in Logs erkennt Keys über Umgebungsvariablen (`*_KEY`, `*_TOKEN`, `*_SECRET`) und Muster (`sk-…`, `Authorization`, `x_key=…`). Ein Key, der nur in `.env` steht, ist nicht in `os.environ`. Er wird bis B4 nur über das `sk-`-Muster erkannt (Übertrag nach B4).
-- Das Git-Repository im Projektroot hat noch keine Commits. Den ersten Commit legt der Nutzer an (F-03).
+- Die neue Anwendung ist noch nicht spielbar. Es existieren das Backend-Gerüst (B0), der reine Domänenkern aus B1 (Regeln und Charaktere; [docs/rules.md](docs/rules.md)) sowie Spielzustand und Persistenz aus B2 ([docs/data-model.md](docs/data-model.md)), aber noch keine Spiel-API.
+- Persistenz: genau ein Backend-Prozess pro Datenverzeichnis (kein Datei-Lock). Die Sperre pro Kampagne folgt mit dem Zugdienst (B5); bis dahin erkennt `expected_version` überlappende Schreiber.
+- Der Papierkorb (`trash/`) wird nie automatisch geleert; aus der Rotation gefallene Snapshots landen ebenfalls dort.
 
 **Lücken in der Analysegrundlage**
 

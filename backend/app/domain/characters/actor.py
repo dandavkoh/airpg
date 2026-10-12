@@ -12,11 +12,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.characters.attributes import Modifier, default_attributes
 from app.domain.characters.skills import SkillRegistry
+from app.domain.characters.spells import Spell
 from app.domain.characters.status_effects import StatusEffect
 from app.domain.errors import RuleViolation
+from app.domain.fields import Count, Label, Level, Name, Text
 from app.domain.ids import Id
 from app.domain.rules.checks import CheckSide
 from app.domain.rules.formulas import evaluate, normalize_variable_key
+from app.domain.world.time import GameTime
 
 ATTRIBUTE_BASELINE = 10
 SKILL_BASELINE = 1
@@ -41,26 +44,82 @@ class CharacterRules(BaseModel):
     max_xp_per_event: float = Field(100, ge=0)
 
 
-class Actor(BaseModel):
-    """Rules-relevant core of legacy `Player` (player and NPC are one class).
+class Ability(BaseModel):
+    """Narrative ability (FP-034); mechanics are spells (FP-182) or NF-04."""
 
-    Remaining persisted fields (Paritätsdokument §15 A.1) follow in B2."""
+    name: Name
+    description: Text = ""
+    short_description: Text = ""
+    type: Label = ""  # Passive, Active, ... (AI vocabulary)
+    level: Level = 1
+
+
+class Personality(BaseModel):
+    type: Text = ""
+    traits: Text = ""
+    notes: Text = ""
+    goals: list[Text] = []
+    short_term_arc: Text = ""
+    long_term_arc: Text = ""
+    ai_notes: Text = ""
+
+
+class Sighting(BaseModel):
+    """Where and when the player last saw this actor."""
+
+    location_id: Id
+    time: GameTime
+
+
+class Actor(BaseModel):
+    """Legacy `Player` (player and NPC are one class), persisted fields of §15 A.1.
+
+    Derived legacy fields (max health, free points, need-bar applicability, embedded item
+    copies in gear) are not stored; see docs/data-model.md."""
 
     id: Id
-    name: str = Field(min_length=1, max_length=200)
+    name: Name
+    aliases: list[Name] = []
+    description: Text = ""
+    short_description: Text = ""
+    class_name: Label = ""
+    race: Label = ""
+    gender: Label = ""
+    image_id: Id | None = None
     is_npc: bool = False
-    level: int = Field(1, ge=1)
+    is_hostile: bool = False
+    hidden_from_player: bool = False
+    faction_id: Id | None = None
+    level: Level = 1
     experience: float = Field(0, ge=0)
     health: float = Field(ge=0)
     health_attribute: Id = "constitution"
     attributes: dict[Id, int]
     skills: dict[Id, int] = {}
+    abilities: list[Ability] = []
+    declined_abilities: list[Name] = []
+    pending_abilities: dict[int, list[Ability]] = {}  # level -> choices offered on level-up
+    spells: list[Spell] = []  # FP-182
     party_member_ids: list[Id] = []
+    was_ever_in_party: bool = False
     status_effects: list[StatusEffect] = []
     need_bars: dict[Id, float] = {}
-    inventory: dict[Id, int] = {}  # item id -> stack count (items themselves: B2)
-    gear: dict[Id, Id] = {}  # slot id -> equipped item id
+    inventory: dict[Id, Count] = {}  # item id -> stack count
+    gear: dict[Id, Id] = {}  # slot id -> equipped item id (the item stays in inventory)
+    implants: dict[Id, list[Id]] = {}  # FP-181: implant slot -> item ids (in inventory)
     currency: int = Field(0, ge=0)
+    willing_to_trade: bool = True
+    trade_inventory: dict[Id, Count] = {}  # FP-084: stock offered for barter
+    location_id: Id | None = None
+    previous_location_id: Id | None = None
+    last_seen: Sighting | None = None
+    dispositions: dict[Id, dict[Id, int]] = {}  # other actor -> disposition type -> value
+    faction_standings: dict[Id, int] = {}
+    relationships: dict[Id, Text] = {}  # other actor -> relationship in prose
+    important_memories: list[Text] = []
+    personality: Personality = Personality()
+    resistances: Text = ""
+    vulnerabilities: Text = ""
     is_dead: bool = False
     is_incapacitated: bool = False
     persist_when_dead: bool = False

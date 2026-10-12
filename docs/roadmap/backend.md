@@ -202,6 +202,17 @@ Warum diese Reihenfolge:
 
 **DoD:** wie oben; die README beschreibt Backup und Wiederherstellung.
 
+**Ergebnis (S05–S07, 2026-10-12), Phase B2 abgeschlossen:** alle Akzeptanzkriterien erfüllt (Nachweise in `docs/progress.md`): 28/28 Legacy-Spielstände geladen, Zahlen = `metadata.json`, Quell-Hashes unverändert, kein Test schreibt außerhalb von `tmp_path` (Session-Prüfung), alle Abweichungen des Modells in `docs/data-model.md` §4–§6. Abweichungen von der Planung:
+
+- `domain/commands.py` (Grundgerüst) entfällt in B2. Es gibt noch keinen Command-Typ; ein leeres Gerüst wäre eine ungenutzte Abstraktion (`AGENTS.md` §12). Commands entstehen mit den ersten Zustandsänderungen in B5.
+- Der Legacy-Loader liegt unter `backend/tests/legacy_fixtures/` statt `app/persistence/legacy_fixtures.py`. So ist „nur in Tests importierbar“ strukturell erzwungen, und er landet nicht im Image.
+- FP-104 (Weltprofile persistieren, `SettingsRepository`) gehörte nicht zu den Sessions S05–S07 und bleibt bei B6 (dort ohnehin im Umfang). In B2 steckt das Weltprofil als Kopie im Spielzustand.
+- TI-11: In B2 nur die optimistische Sperre (`expected_version`). Der Lock pro Kampagne und idempotente Zug-IDs gehören zum Zugdienst (B5).
+- Repository: `list_campaigns` statt `list` (kollidiert sonst mit dem Typ `list`), zusätzlich `create`, `save(campaign_id, state, expected_version)`. Snapshot-IDs `<seq>-t<turn>-<reason>` mit Bindestrichen, damit sie dem ID-Muster für API-Pfade genügen. Aus der Rotation fallende Snapshots wandern in den Papierkorb statt gelöscht zu werden.
+- `campaign_corrupt` wird mit HTTP 500 gemeldet (Fehler im gespeicherten Zustand, kein Clientfehler).
+- Zusätzlich: Gespeicherter Zustand wird immer mit `strict=True` gelesen. Lax würde Pydantic `"1.000"` als 1 lesen (TI-15).
+- Gemessen: größter Spielstand 1,4 MB, Speichern ca. 33 ms, Laden ca. 36 ms. Die Auslagerung des Verlaufs (A-03) ist nicht nötig.
+
 ---
 
 ## B3 – KI-Gateway (offline vollständig getestet)

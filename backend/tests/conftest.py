@@ -1,5 +1,6 @@
+import os
 import socket
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,31 @@ from fastapi import FastAPI
 
 from app.core.settings import Settings
 from app.main import create_app
+
+REPO = Path(__file__).resolve().parents[2]
+_TOOL_DIRS = {".git", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+
+
+def _repo_files() -> dict[Path, tuple[int, int]]:
+    files = {}
+    for root, dirs, names in os.walk(REPO):
+        dirs[:] = [d for d in dirs if d not in _TOOL_DIRS]
+        for name in names:
+            if not name.startswith(".coverage"):
+                stat = (Path(root) / name).stat()
+                files[Path(root) / name] = (stat.st_mtime_ns, stat.st_size)
+    return files
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_writes_outside_tmp_path() -> Iterator[None]:
+    """Tests write only below `tmp_path` (backend/AGENTS.md §6); this fails the session
+    if any file in the repository (backend, legacy, docs) was created or changed."""
+    before = _repo_files()
+    yield
+    after = _repo_files()
+    changed = sorted(str(p) for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    assert not changed, f"tests wrote outside tmp_path: {changed[:10]}"
 
 
 @pytest.fixture(autouse=True)

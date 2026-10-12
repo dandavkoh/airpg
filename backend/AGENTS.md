@@ -1,6 +1,6 @@
 # backend/AGENTS.md – Regeln für das Backend
 
-> **Stand 2026-10-11:** Gerüst aus Phase B0 (S01) vorhanden: Settings, Fehlerformat, JSON-Logging, `/api/v1/health`. Noch keine Spiellogik (siehe [Roadmap](../docs/roadmap/backend.md)).
+> **Stand 2026-10-12:** B0–B2 abgeschlossen: Gerüst (Settings, Fehlerformat, JSON-Logging, `/api/v1/health`), Domänenkern (Regeln, Charaktere), `GameState` und Dateipersistenz. Noch keine Spiel-API (siehe [Roadmap](../docs/roadmap/backend.md)).
 > Übergeordnete Regeln stehen in [/AGENTS.md](../AGENTS.md), die Architektur in [docs/architecture.md](../docs/architecture.md) §5, §7, §8 und §9.
 
 ## 1. Python-Konventionen
@@ -63,8 +63,9 @@ app/core/        Settings, Fehler, Logging, IDs, RNG, Clock.
 - Nichts wird hart gelöscht. `delete` verschiebt in `trash/`.
 - Vor jeder Migration wird ein Snapshot angelegt.
 - Jede Formatänderung erhöht `schema_version` und bekommt eine Migration mit Test.
-- Der Legacy-Fixture-Loader ist nur lesend und nur in Tests importierbar. Ein Test vergleicht Hashes der Quelldateien.
-- Tests nutzen ausschließlich `tmp_path`. Ein Test, der außerhalb schreibt, ist ein Fehler.
+- Der Legacy-Fixture-Loader liegt unter `tests/legacy_fixtures/` (nicht im Paket `app`), ist nur lesend und vergleicht in einem Test die Hashes der Quelldateien.
+- Tests nutzen ausschließlich `tmp_path`. Ein Test, der außerhalb schreibt, ist ein Fehler; eine Session-Fixture in `tests/conftest.py` prüft das für das ganze Repository.
+- Gespeicherter Zustand wird immer strikt gelesen (`strict=True`), damit keine lokalisierten Zahlen durchrutschen.
 
 ## 7. Tests
 

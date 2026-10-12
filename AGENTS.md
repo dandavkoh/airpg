@@ -15,7 +15,7 @@ Details: [docs/vision.md](docs/vision.md).
 |---|---|---|
 | 0 | Bestandsaufnahme | abgeschlossen 2026-10-11 |
 | 1 | Architektur und Planung (diese Dokumente); Entscheidungen E-02, E-04 und F-01 bis F-04 eingearbeitet (2026-10-11) | freigegeben mit dem Start von S01 (2026-10-11) |
-| 2+ | Umsetzung gemäß [Backend-Roadmap](docs/roadmap/backend.md) (B0–B8) und [Frontend-Roadmap](docs/roadmap/frontend.md) (F0–F8), danach Integration (I) | begonnen: B0/S01 abgeschlossen 2026-10-11 |
+| 2+ | Umsetzung gemäß [Backend-Roadmap](docs/roadmap/backend.md) (B0–B8) und [Frontend-Roadmap](docs/roadmap/frontend.md) (F0–F8), danach Integration (I) | begonnen: B0–B2 (S01–S07) abgeschlossen, Stand 2026-10-12 |
 
 **Verbindliche Regeln zur Freigabe:**
 
