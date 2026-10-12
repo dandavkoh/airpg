@@ -382,11 +382,11 @@ Die Grenzwerte sind Startwerte und gehören zu den `CampaignRules`. Mit dem Prä
 
 ### 7.7 Prüfung der Modellfähigkeiten
 
-Die Eigenschaften des Testmodells `google/gemma-4-31b-it:free` über OpenRouter sind **unbestätigt**: Existenz, Kontextgröße, JSON-Treue, Rate-Limits und Verfügbarkeit.
+Die Eigenschaften des ursprünglichen Testmodells `google/gemma-4-31b-it:free` über OpenRouter waren **unbestätigt**. Seit S10 ist das Testmodell `nvidia_nim/z-ai/glm-5.3-flash` (NVIDIA-Endpunkt, Entscheidung des Nutzers); seine Fähigkeiten sind per Smoke-Test bestätigt (A-04).
 
 - Die Prüfung erfolgt ausschließlich über opt-in Smoke-Tests (`backend/tests/smoke`, Marker `external_ai`, nur mit `RUN_EXTERNAL_AI_TESTS=1` und einem in `AI_PROVIDERS` konfigurierten Provider).
 - Diese Tests laufen erst nach ausdrücklicher Freigabe, siehe Backend-Roadmap B4.
-- Ergebnisse werden in `docs/ai-provider-notes.md` dokumentiert (wird in B4 angelegt).
+- Ergebnisse stehen in [ai-provider-notes.md](ai-provider-notes.md). Die Smoke-Tests lesen `RUN_EXTERNAL_AI_TESTS` nur aus der Prozessumgebung, nie aus `.env`, damit die normale Suite offline bleibt.
 - Seit S09 prüft das Gateway pro Provider einmal beim ersten Aufruf `litellm.supports_response_schema` und `get_supported_openai_params` (in einem Thread, Fehler → „nicht unterstützt“ und Log). Für Ollama fragt LiteLLM dabei den Modellserver unter seiner Standardadresse ab. Nicht unterstützte Optionen aus `extra` werden protokolliert (`ai_params_unsupported`) und verworfen.
 
 ---
@@ -629,5 +629,5 @@ Die vollständige Liste mit Empfehlungen steht in der [README](../README.md#ents
 - **A-01** Einzelnutzer, lokal, ein Backend-Prozess.
 - **A-02** Die Parität bezieht sich auf das **Verhalten**, nicht auf die API-Form oder das Prompt-Format.
 - **A-03** Saves sind höchstens etwa 10 MB groß. Darüber wird der Verlauf in JSONL ausgelagert, das ist ein `ponytail:`-Kommentar im Store.
-- **A-04** Fähigkeiten des Testmodells sind unbestätigt (§7.7).
+- **A-04** Fähigkeiten des Testmodells sind unbestätigt (§7.7). **Bestätigt in S10 (2026-10-12)** für das neue Testmodell `nvidia_nim/z-ai/glm-5.3-flash` (Entscheidung des Nutzers; das OpenRouter-Gratis-Modell war durchgehend upstream rate-limitiert): Text, Streaming, JSON-Treue 15/15, Kontext ≥ 30k Tokens, deutsche Erzählung mit kanonischen Feldern. Einschränkungen: Reasoning-Modell mit 22–78 s Latenz pro Aufruf, keine Usage im Stream. Siehe [ai-provider-notes.md](ai-provider-notes.md).
 - **Entschieden am 2026-10-11:** E-02 (alle Anbieter inklusive selbstgehosteter), E-04 (Regelfehler korrigieren), F-01 (keine Altdaten; Startinhalte ableiten), F-02 (Module, Implantate, Zauber als Kern), F-04 (Englisch, i18n für Deutsch, mehrsprachige Erzählung). Offen sind nur noch die Defaults zu E-01, E-03, E-05, E-06 und F-05, siehe README.

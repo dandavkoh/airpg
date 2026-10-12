@@ -7,12 +7,40 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S09** – Strukturierte Ausgaben, Budget, Prompts; **Phase B3 abgeschlossen** (S08–S09), 2026-10-12 |
-| Nächste Session | **S10** – B4: externer Smoke-Test (**braucht eigene Freigabe** für echte KI-Aufrufe); ohne Freigabe kann S11 (B5) vorgezogen werden |
-| Tests | Backend: 443 bestanden, 0 übersprungen (davon 59 Legacy-Korpus, 68 KI-Schicht); ruff, format und mypy (strict, 62 Dateien) grün; Abdeckung `app/domain` + `app/persistence` 99 % (Stand S07). Legacy: 2235 von 2290 grün (Referenzlauf vom 2026-10-11) |
-| Offene Überträge | **B5:** `domain/commands.py` mit den ersten Commands; Lock pro Kampagne und idempotente Zug-IDs (TI-11); Autosave-Auslöser nach Zügen (FP-101); Kampagnen- und Snapshot-API (FP-100, NF-06); Zugzähler `campaign.json.last_turn` pflegen; Diagnosedaten des Zuges nach `turns/`; Wurfprotokoll (TI-04); Prüfung „Gegner ≠ Handelnder“; GM-Freigabe für `<N>`; Origin-Prüfung für SSE; Modifikatoren aus ausgerüsteten Dingen, Modulen, Implantaten und Ortseffekten in die Regelaufrufe einspeisen. **B5/B6:** Szenarien NEED-1–8 und COMBAT-1–3, Flächenangriffe, Auto-Ausrüstung der NPCs, Leichenentfernung im Zug. **B6:** FP-104 `SettingsRepository`; Quest-Bestätigungen (`pendingQuestConfirmations`) und Belohnungs-Benefits; Handelsfelder (FP-084); Party-Gedächtnis; Logik für Module, Implantate, Zauber (FP-180–182); Expansion `RegionStub` → `Region` mit gleicher ID; Zustand feindlicher Ankünfte (BUG-10). **B4:** Skip-Logik für `external_ai`; Fähigkeiten des Testmodells messen. **B5:** Gateway in der App verdrahten (Konstruktion aus `Settings`, `AI_PROVIDERS` ungültig → 503 `ai_unavailable`, `Budget.end_turn` nach jedem Zug, Debug-Verzeichnis aus `AI_DEBUG_LOG_PROMPTS`); `game_state`-Kontext für `base_context.j2` aus `GameState`; `AICancelled` beim SSE-Abbruch; pro `ProposedChange`-Schema ein Test gegen lokalisierte Werte (TI-15, S11); Änderungsschema für `extract_changes.j2`; KI-Vorschlag für neue Skills; Defeat-XP ohne Doppelskalierung. **Später:** Werkzeug zum Leeren des Papierkorbs. |
+| Letzte abgeschlossene Session | **S10** – Externer KI-Smoke-Test; **Phase B4 abgeschlossen**, 2026-10-12 (Testmodell jetzt `z-ai/glm-5.3-flash` über NVIDIA) |
+| Nächste Session | **S11** – B5: Kernschleife (P0) und API v1 |
+| Tests | Backend: 443 bestanden, 6 übersprungen (Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`; extern 6/6 grün in S10) (davon 59 Legacy-Korpus, 68 KI-Schicht); ruff, format und mypy (strict, 62 Dateien) grün; Abdeckung `app/domain` + `app/persistence` 99 % (Stand S07). Legacy: 2235 von 2290 grün (Referenzlauf vom 2026-10-11) |
+| Offene Überträge | **B5:** `domain/commands.py` mit den ersten Commands; Lock pro Kampagne und idempotente Zug-IDs (TI-11); Autosave-Auslöser nach Zügen (FP-101); Kampagnen- und Snapshot-API (FP-100, NF-06); Zugzähler `campaign.json.last_turn` pflegen; Diagnosedaten des Zuges nach `turns/`; Wurfprotokoll (TI-04); Prüfung „Gegner ≠ Handelnder“; GM-Freigabe für `<N>`; Origin-Prüfung für SSE; Modifikatoren aus ausgerüsteten Dingen, Modulen, Implantaten und Ortseffekten in die Regelaufrufe einspeisen. **B5/B6:** Szenarien NEED-1–8 und COMBAT-1–3, Flächenangriffe, Auto-Ausrüstung der NPCs, Leichenentfernung im Zug. **B6:** FP-104 `SettingsRepository`; Quest-Bestätigungen (`pendingQuestConfirmations`) und Belohnungs-Benefits; Handelsfelder (FP-084); Party-Gedächtnis; Logik für Module, Implantate, Zauber (FP-180–182); Expansion `RegionStub` → `Region` mit gleicher ID; Zustand feindlicher Ankünfte (BUG-10). **B5:** Usage im Stream (`stream_options.include_usage`), großzügige `max_tokens` (Reasoning-Modell), Latenz 1,5–2,5 min pro Zug; Gateway in der App verdrahten (Konstruktion aus `Settings`, `AI_PROVIDERS` ungültig → 503 `ai_unavailable`, `Budget.end_turn` nach jedem Zug, Debug-Verzeichnis aus `AI_DEBUG_LOG_PROMPTS`); `game_state`-Kontext für `base_context.j2` aus `GameState`; `AICancelled` beim SSE-Abbruch; pro `ProposedChange`-Schema ein Test gegen lokalisierte Werte (TI-15, S11); Änderungsschema für `extract_changes.j2`; KI-Vorschlag für neue Skills; Defeat-XP ohne Doppelskalierung. **Später:** Werkzeug zum Leeren des Papierkorbs. |
 
 ## Einträge
+
+### 2026-10-12 – S10: Externer KI-Smoke-Test (B4 – Phase abgeschlossen)
+
+**Erledigt**
+- `backend/tests/smoke/test_external_ai.py` (Marker `external_ai`): Text, strukturiert ohne (10×) und mit (5×) `response_format`, Streaming, Kontext 8k/16k/32k mit Code-Wort (Abbruch beim ersten Fehler), ein Zug mit Sprache `de` (`Intent` über die echten Prompts, Minuten 9:00→12:00, danach deutsche Erzählung). Skip ohne `RUN_EXTERNAL_AI_TESTS=1` in der Prozessumgebung (nicht aus `.env`) oder ohne Provider; getestet wird der erste Eintrag in `AI_PROVIDERS`.
+- OpenRouter `google/gemma-4-31b-it:free`: 17:00–17:29 UTC durchgehend 429 „rate-limited upstream“ (ca. 18 Anfragen, keine Tokens) → Stopp mit Empfehlung.
+- Nutzerentscheidung: NVIDIA-Endpunkt. `.env` umgestellt (Sicherung `.env.bak-openrouter-2026-10-12`, gitignoriert): `nvidia-glm` (`nvidia_nim/z-ai/glm-5.3-flash`) zuerst, `nvidia-kimi` (`nvidia_nim/moonshotai/kimi-k3`) als Fallback. Kimi: 363 s für einen Einzeiler, zweite Probe rot → nicht weiter gemessen.
+- GLM-Lauf: 6/6 grün, 25 Aufrufe, JSON-Treue 15/15 im ersten Versuch, Kontext bis 30k Tokens, deutsche Erzählung mit kanonischen Feldern; Latenz 22–78 s.
+- `docs/ai-provider-notes.md` (ohne Secrets); A-04 bestätigt, §7.7, Roadmap B4 (Status, Abweichungen), README, FP-110-Notiz aktualisiert.
+- Worktree: `.env` als Symlink auf die `.env` des Hauptcheckouts (gitignoriert).
+
+**Tests**
+- Extern: `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai` → 6 bestanden, 443 abgewählt (874 s).
+- Offline: siehe Abschlussvalidierung im Bericht; Smoke-Tests dort übersprungen mit Grund.
+
+**Paritätsstatus geändert:** keiner (FP-110 nur Notiz ergänzt).
+
+**Abweichungen von der Planung:** Testmodell gewechselt (Nutzerentscheidung); `max_tokens` großzügig wegen Reasoning-Modell. Siehe Roadmap B4 „Abweichungen (S10)“.
+
+**Offen / Übertrag (B5):** Usage im Stream fehlt (`stream_options.include_usage`); `max_tokens` großzügig; Latenz 1,5–2,5 min pro Zug (Streaming, Fortschritt, Timeouts); LiteLLM meldet keine Kosten für das Modell.
+
+**Commit-Vorschlag:** `test(ai): B4 external smoke tests (opt-in) and provider notes – GLM-5.3-flash via NVIDIA confirmed`
+
+Bericht: [reports/2026-10-12-B4-ki-smoke-test.md](reports/2026-10-12-B4-ki-smoke-test.md).
+
+**Nächste Session:** S11 (B5)
+
+---
 
 ### 2026-10-12 – S09: Strukturierte Ausgaben, Budget, Prompts (B3, Teil 2 – Phase abgeschlossen)
 

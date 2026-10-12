@@ -318,6 +318,15 @@ Warum diese Reihenfolge:
 
 **DoD:** Die Notizen sind abgelegt. Die Annahme A-04 ist in der Architektur auf „bestätigt“ oder „widerlegt“ aktualisiert.
 
+**Status:** abgeschlossen in S10 (2026-10-12). Smoke 1–3, Kontext und Zug mit `de` grün; Notizen in [ai-provider-notes.md](../ai-provider-notes.md); A-04 bestätigt.
+
+**Abweichungen (S10):**
+
+- **Testmodell gewechselt** (Entscheidung des Nutzers, gemäß Risiko „Ersatzmodell nur nach Rücksprache“): `openrouter/google/gemma-4-31b-it:free` war durchgehend upstream rate-limitiert (429). Neues Testmodell `nvidia_nim/z-ai/glm-5.3-flash` über `integrate.api.nvidia.com`; `moonshotai/kimi-k3` steht als zweiter Eintrag in `AI_PROVIDERS` (nur angetestet, 363 s Latenz).
+- `max_tokens` in den Smoke-Tests 2 000–4 000, weil das Reasoning-Modell bei kleinem Limit leer antwortet.
+- Umgang mit `response_format`: die Smoke-Tests überschreiben die Fähigkeitsprüfung des Gateways testweise, um beide Pfade zu messen.
+- Übertrag nach B5: Usage im Stream (`stream_options.include_usage`), großzügige `max_tokens`, Latenz von 1,5–2,5 min pro Zug in UX und Timeouts berücksichtigen.
+
 ---
 
 ## B5 – Kernschleife (P0) und API v1
