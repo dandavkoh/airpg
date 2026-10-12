@@ -1,6 +1,6 @@
 # backend/AGENTS.md – Regeln für das Backend
 
-> **Stand 2026-10-12:** B0–B2 abgeschlossen: Gerüst (Settings, Fehlerformat, JSON-Logging, `/api/v1/health`), Domänenkern (Regeln, Charaktere), `GameState` und Dateipersistenz. Noch keine Spiel-API (siehe [Roadmap](../docs/roadmap/backend.md)).
+> **Stand 2026-10-12:** B0–B3 abgeschlossen: Gerüst (Settings, Fehlerformat, JSON-Logging, `/api/v1/health`), Domänenkern (Regeln, Charaktere), `GameState` und Dateipersistenz, KI-Gateway (offline getestet, `/api/v1/ai/health`). Noch keine Spiel-API (siehe [Roadmap](../docs/roadmap/backend.md)).
 > Übergeordnete Regeln stehen in [/AGENTS.md](../AGENTS.md), die Architektur in [docs/architecture.md](../docs/architecture.md) §5, §7, §8 und §9.
 
 ## 1. Python-Konventionen

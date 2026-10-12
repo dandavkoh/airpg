@@ -7,12 +7,65 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S07** – Legacy-Testkorpus; **Phase B2 abgeschlossen** (S05–S07), 2026-10-12 |
-| Nächste Session | **S08** – B3: KI-Gateway (siehe `roadmap/sessions.md`) |
-| Tests | Backend: 375 bestanden, 0 übersprungen (davon 59 Legacy-Korpus); ruff, format und mypy (strict) grün; Abdeckung `app/domain` + `app/persistence` 99 %. Legacy: 2235 von 2290 grün (Referenzlauf vom 2026-10-11) |
-| Offene Überträge | **B5:** `domain/commands.py` mit den ersten Commands; Lock pro Kampagne und idempotente Zug-IDs (TI-11); Autosave-Auslöser nach Zügen (FP-101); Kampagnen- und Snapshot-API (FP-100, NF-06); Zugzähler `campaign.json.last_turn` pflegen; Diagnosedaten des Zuges nach `turns/`; Wurfprotokoll (TI-04); Prüfung „Gegner ≠ Handelnder“; GM-Freigabe für `<N>`; Origin-Prüfung für SSE; Modifikatoren aus ausgerüsteten Dingen, Modulen, Implantaten und Ortseffekten in die Regelaufrufe einspeisen. **B5/B6:** Szenarien NEED-1–8 und COMBAT-1–3, Flächenangriffe, Auto-Ausrüstung der NPCs, Leichenentfernung im Zug. **B6:** FP-104 `SettingsRepository`; Quest-Bestätigungen (`pendingQuestConfirmations`) und Belohnungs-Benefits; Handelsfelder (FP-084); Party-Gedächtnis; Logik für Module, Implantate, Zauber (FP-180–182); Expansion `RegionStub` → `Region` mit gleicher ID; Zustand feindlicher Ankünfte (BUG-10). **B3/B4:** Skip-Logik für `external_ai`; pro KI-Schema ein Test gegen lokalisierte Werte (TI-15); KI-Vorschlag für neue Skills; Defeat-XP ohne Doppelskalierung. **Später:** Werkzeug zum Leeren des Papierkorbs. |
+| Letzte abgeschlossene Session | **S09** – Strukturierte Ausgaben, Budget, Prompts; **Phase B3 abgeschlossen** (S08–S09), 2026-10-12 |
+| Nächste Session | **S10** – B4: externer Smoke-Test (**braucht eigene Freigabe** für echte KI-Aufrufe); ohne Freigabe kann S11 (B5) vorgezogen werden |
+| Tests | Backend: 443 bestanden, 0 übersprungen (davon 59 Legacy-Korpus, 68 KI-Schicht); ruff, format und mypy (strict, 62 Dateien) grün; Abdeckung `app/domain` + `app/persistence` 99 % (Stand S07). Legacy: 2235 von 2290 grün (Referenzlauf vom 2026-10-11) |
+| Offene Überträge | **B5:** `domain/commands.py` mit den ersten Commands; Lock pro Kampagne und idempotente Zug-IDs (TI-11); Autosave-Auslöser nach Zügen (FP-101); Kampagnen- und Snapshot-API (FP-100, NF-06); Zugzähler `campaign.json.last_turn` pflegen; Diagnosedaten des Zuges nach `turns/`; Wurfprotokoll (TI-04); Prüfung „Gegner ≠ Handelnder“; GM-Freigabe für `<N>`; Origin-Prüfung für SSE; Modifikatoren aus ausgerüsteten Dingen, Modulen, Implantaten und Ortseffekten in die Regelaufrufe einspeisen. **B5/B6:** Szenarien NEED-1–8 und COMBAT-1–3, Flächenangriffe, Auto-Ausrüstung der NPCs, Leichenentfernung im Zug. **B6:** FP-104 `SettingsRepository`; Quest-Bestätigungen (`pendingQuestConfirmations`) und Belohnungs-Benefits; Handelsfelder (FP-084); Party-Gedächtnis; Logik für Module, Implantate, Zauber (FP-180–182); Expansion `RegionStub` → `Region` mit gleicher ID; Zustand feindlicher Ankünfte (BUG-10). **B4:** Skip-Logik für `external_ai`; Fähigkeiten des Testmodells messen. **B5:** Gateway in der App verdrahten (Konstruktion aus `Settings`, `AI_PROVIDERS` ungültig → 503 `ai_unavailable`, `Budget.end_turn` nach jedem Zug, Debug-Verzeichnis aus `AI_DEBUG_LOG_PROMPTS`); `game_state`-Kontext für `base_context.j2` aus `GameState`; `AICancelled` beim SSE-Abbruch; pro `ProposedChange`-Schema ein Test gegen lokalisierte Werte (TI-15, S11); Änderungsschema für `extract_changes.j2`; KI-Vorschlag für neue Skills; Defeat-XP ohne Doppelskalierung. **Später:** Werkzeug zum Leeren des Papierkorbs. |
 
 ## Einträge
+
+### 2026-10-12 – S09: Strukturierte Ausgaben, Budget, Prompts (B3, Teil 2 – Phase abgeschlossen)
+
+**Erledigt**
+- `run_structured` (gemeinsam für `LiteLLMGateway` und `FakeGateway`): Schema im System-Prompt, `response_format` nur bei bestätigter Unterstützung, toleranter JSON-Extraktor (Prosa, Code-Fences), strikte Validierung, ein Reparatur-Retry mit Fehlerliste (Feldpfade, nie die Eingabe), danach `AIInvalidOutput` bzw. `AIEmptyResponse`.
+- `app/ai/budget.py`: Aufrufe pro Zug (inkl. Reparatur-Retries), Hintergrund-Lane abschaltbar und nur ohne laufenden Vordergrundaufruf; `AIBudgetExceeded` (429 `budget_exceeded`).
+- Aufrufprotokoll `ai_call` (Zweck, Zug, Provider, Modell, Tokens, Kosten, Latenz, Versuche, Ergebnis), Volltext nur mit Debug-Verzeichnis (JSONL pro UTC-Tag, redigiert).
+- Fähigkeitsprüfung einmal pro Provider beim ersten Aufruf im Thread; nicht unterstützte `extra`-Optionen werden protokolliert (FP-119). Befund: Für `ollama/…` fragt LiteLLM dabei den Modellserver; im Konstruktor hätte das die Suite ins Netz geführt – die Netzwerksperre aus S08 hat es erkannt.
+- Prompts `app/ai/prompts/`: `system.j2`, `base_context.j2`, `tasks/intent.j2`, `tasks/narration.j2`, `tasks/extract_changes.j2` (aus `base-context.xml.njk`, `plausibility-check.njk`, `player-action.njk`, `events-xml.njk`), Sprachanweisung per BCP-47; Snapshot-Tests.
+- Erstes KI-Schema `app/ai/schemas/intent.py` (`Intent`, `SkillCheck`, `OpposedCheck`, `CircumstanceModifier`) mit Domänen-`Difficulty` und `Minutes`.
+
+**Tests**
+- Backend: ruff, format, mypy (strict, 62 Dateien) grün; `uv run pytest -q` → 443 bestanden, 0 übersprungen.
+- Akzeptanzkriterien B3 mit Nachweis: Timeout `test_timeout_is_retried_then_raises_ai_timeout`; 429 `test_rate_limit_carries_retry_after`; 5xx `test_server_error_is_retried_a_bounded_number_of_times`; Verbindung `test_connection_error_raises_ai_unavailable`; Modell `test_unknown_model_raises_model_not_found`; leer `test_empty_answer_raises_empty_response` und `[empty]`; kein JSON `[no-json]`; Schemafehler `[schema-error]` (`test_after_the_repair_attempt_a_controlled_error_is_raised`); Stream-Abbruch `test_stream_abort_raises_ai_unavailable`; Fallback `test_fallback_to_second_provider`; Budget `test_calls_per_turn_are_capped_and_reset_per_turn`, `test_gateway_enforces_the_budget_before_calling`; Kanarien-Key `test_canary_key_is_not_in_errors_or_logs`, `test_ai_health_lists_names_models_and_routes_but_no_secrets`; selbstgehostet `test_self_hosted_providers_without_key_are_parsed`; Sprachneutralität `test_intent_rejects_localized_values`, `test_date_text_is_rejected_through_the_repair_path`; Prompt-Snapshots `test_prompt_matches_snapshot`; kein Netz `test_the_suite_notices_network_access_even_when_it_is_swallowed`.
+
+**Paritätsstatus geändert:** FP-112, FP-113, FP-115, FP-116, FP-117, FP-119, FP-125, TI-09, TI-10 → MIGRATED. TI-15: weitere Basis, bleibt PLANNED (Test pro `ProposedChange`-Schema in S11). TI-05 bleibt PLANNED (UI, Spielstände).
+
+**Abweichungen von der Planung:** Roadmap B3 „Abweichungen (S09)“, Architektur §7.5 und §7.7 (gemeinsame `run_structured`, Fähigkeitsprüfung beim ersten Aufruf, Budget zählt Reparatur-Retries, `game_state` vorgerendert bis B5, erstes Schema `Intent`, kein Recorder).
+
+**Offen / Übertrag:** siehe „Offene Überträge“ oben (B4, B5). `docker build` wurde in B3 nicht erneut ausgeführt (neue Abhängigkeiten litellm/jinja2); Docker-Prüfung gehört zu I1.
+
+**Commit-Vorschlag:** ein Commit für Phase B3: `feat(ai): B3 AI gateway – LiteLLM providers and routes, error hierarchy, fallback, budget, structured output with repair retry, Jinja2 prompts, fake gateway, /ai/health`
+
+**Nächste Session:** S10 (B4, eigene Freigabe nötig)
+
+---
+
+### 2026-10-12 – S08: KI-Gateway (B3, Teil 1)
+
+**Erledigt**
+- Abhängigkeiten `litellm==1.105.0` und `jinja2==3.1.6` (exakt gepinnt, Architektur §4).
+- `app/ai/providers.py`: eindeutige Namen, `AI_ROUTES` gegen die Provider geprüft, `fallback_chain` (gerouteter Provider zuerst, `null` deaktiviert), neue Felder `system_prompt_append`/`prefill`.
+- `app/ai/gateway.py`: `TextRequest`/`TextResult`/`TextDelta`, `AIError`-Hierarchie (als `AppError`), `AIGateway`-Protokoll, `LiteLLMGateway` mit `complete_text` und `stream_text` (Router-Retries, eigener Fallback, Semaphor pro Provider, Timeout zwischen Chunks, Usage und Kosten, Prefill).
+- `app/ai/fake.py`: `FakeGateway` mit Skript pro Zweck, Skriptdatei und `assert_consumed`.
+- `GET /api/v1/ai/health` (`app/api/v1/ai.py`, `application/health.ai_health`): Namen, Modelle, Routen, Feldpfade; keine Keys, kein `api_base`, kein Aufruf.
+- Sicherheitsfunde behoben: LiteLLM schrieb eigene Klartext-Logs an der Redaktion vorbei (jetzt über den JSON-Handler, ab WARNING); LiteLLM las ohne Key Provider-Keys aus `os.environ` (jetzt Platzhalter `"none"`); `supports_response_schema` für `ollama/…` öffnet eine Netzverbindung (wird in S09 berücksichtigt).
+- `tests/conftest.py`: Netzwerksperre blockiert auch DNS und lässt den Test beim Teardown scheitern, wenn ein Versuch stattfand (Gegenprobe `test_the_suite_notices_network_access_even_when_it_is_swallowed`).
+
+**Tests**
+- Backend: ruff, format, mypy (strict, 58 Dateien) grün; `uv run pytest -q` → 402 bestanden, 0 übersprungen.
+- Fehlerpfade gegen gemockten HTTP-Transport (echter LiteLLM-Code): Timeout, 429 mit `Retry-After`, 5xx mit begrenzter Versuchszahl, Verbindungsfehler, Modell nicht gefunden, leere Antwort, Stream-Abbruch, Stream-Stillstand, Fallback (Text und Stream), Kanarien-Key.
+
+**Paritätsstatus geändert:** FP-110, FP-111, FP-114 → MIGRATED. FP-112, FP-113, FP-117, FP-119, TI-05: Basis, bleiben PLANNED.
+
+**Abweichungen von der Planung:** siehe Roadmap B3 „Abweichungen (S08)“ und Architektur §7.1–§7.3 (eigener Fallback statt Router-Fallbacks, Cooldowns aus, zusätzliche Provider-Felder, `AIError` als `AppError`, `AICancelled` erst in B5, Gateway noch nicht in der App verdrahtet).
+
+**Offen / Übertrag:** B5: Gateway in der App verdrahten (`AI_PROVIDERS` ungültig → 503 `ai_unavailable`), `AICancelled` beim SSE-Abbruch.
+
+**Commit-Vorschlag:** ein Commit für Phase B3 nach S09.
+
+**Nächste Session:** S09
+
+---
 
 ### 2026-10-12 – S07: Legacy-Testkorpus (B2, Teil 3 – Phase abgeschlossen)
 

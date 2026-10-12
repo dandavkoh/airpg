@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request, Response
 
 from app import VERSION
 from app.ai.providers import ai_status, secret_keys
-from app.api.v1 import health
+from app.api.v1 import ai, health
 from app.core.errors import ErrorCode, install_error_handlers, problem
 from app.core.logging import configure_logging, register_secret, request_id_var
 from app.core.settings import Settings
@@ -30,7 +30,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         log.warning("data_dir_unavailable", extra=extra)
     for key in secret_keys(settings.ai_providers):
         register_secret(key)
-    status, paths = ai_status(settings.ai_providers)
+    status, paths = ai_status(settings.ai_providers, settings.ai_routes)
     if status == "misconfigured":
         log.warning("ai_providers_invalid", extra={"fields": paths})
 
@@ -82,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             request_id_var.reset(token)
 
     app.include_router(health.router, prefix="/api/v1")
+    app.include_router(ai.router, prefix="/api/v1")
     return app
 
 

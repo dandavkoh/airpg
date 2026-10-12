@@ -1,0 +1,12 @@
+{# Ported from legacy/prompts/base-context.xml.njk <generationPrompt>. `game_state` is the
+   rendered scene context; the turn pipeline (B5) builds it from GameState. #}
+{% if preamble | default('') %}
+{{ preamble }}
+
+{% endif %}
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+{{ game_state }}
+</gameState>
+
+{% include task %}

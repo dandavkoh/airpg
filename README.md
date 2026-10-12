@@ -6,15 +6,15 @@ Produktvision: [docs/vision.md](docs/vision.md)
 
 ## Status
 
-> **Stand 2026-10-12: Planung freigegeben, Backend-Phasen B0 (S01), B1 (S02–S04) und B2 (Spielzustand und Persistenz, S05–S07) abgeschlossen.**
-> Das Backend-Gerüst läuft (Health-Endpunkt, Fehlerformat, JSON-Logging, Tests, Dockerfile). Es enthält die reinen Regeln aus B1, das vollständige Spielzustandsmodell `GameState` ([docs/data-model.md](docs/data-model.md)) und die Dateipersistenz (atomares Speichern, Snapshots, Papierkorb, Migrationen). Es gibt noch **keine** Spiel-API und keine KI-Anbindung. `frontend/` enthält nur Regeldateien. Befehle für Frontend und Docker Compose sind **geplant** und **noch nicht getestet**.
+> **Stand 2026-10-12: Planung freigegeben, Backend-Phasen B0 (S01), B1 (S02–S04), B2 (Spielzustand und Persistenz, S05–S07) und B3 (KI-Gateway, S08–S09) abgeschlossen.**
+> Das Backend-Gerüst läuft (Health-Endpunkt, Fehlerformat, JSON-Logging, Tests, Dockerfile). Es enthält die reinen Regeln aus B1, das vollständige Spielzustandsmodell `GameState` ([docs/data-model.md](docs/data-model.md)) und die Dateipersistenz (atomares Speichern, Snapshots, Papierkorb, Migrationen) sowie das KI-Gateway über LiteLLM (Fallback, Retries, Budget, strukturierte Ausgaben mit Reparatur-Retry, Jinja2-Prompts, `/api/v1/ai/health`). Das Gateway ist **nur offline** getestet: Kein echter Provider wurde aufgerufen (das folgt in B4 mit eigener Freigabe), und noch kein Spielablauf nutzt es. Es gibt noch **keine** Spiel-API. `frontend/` enthält nur Regeldateien. Befehle für Frontend und Docker Compose sind **geplant** und **noch nicht getestet**.
 
 | Bereich | Stand |
 |---|---|
 | Altprojekt `legacy/` | vorhanden und unverändert; Legacy-Tests: 2235 von 2290 grün (Lauf in einer Scratch-Kopie) |
 | Feature-Inventar | erstellt: 149 Funktionen (FP-001 bis FP-182, nicht lückenlos nummeriert; FP-180 bis FP-182 nach Legacy-Doku rekonstruiert), dazu EX, TI, NF und BUG ([feature-parity.md](docs/feature-parity.md)) |
 | Architektur und Roadmaps | erstellt, Entscheidungen eingearbeitet, freigegeben |
-| Backend | B0 (Gerüst), B1 (Domänenkern), B2 (Spielzustand, Persistenz, Legacy-Testkorpus 28/28) fertig. `uv run pytest` 375 grün |
+| Backend | B0 (Gerüst), B1 (Domänenkern), B2 (Spielzustand, Persistenz, Legacy-Testkorpus 28/28), B3 (KI-Gateway, offline) fertig. `uv run pytest` 443 grün |
 | Frontend | nicht begonnen |
 | Docker | nur `backend/Dockerfile` (baut, `/health` im Container 200); Compose folgt in Phase I |
 
@@ -174,8 +174,8 @@ AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:fre
 
 | Was | Befehl | Netz? | Stand |
 |---|---|---|---|
-| Backend, alles offline | `cd backend && uv run pytest` | nein | 375 grün (S07), davon 59 im Legacy-Testkorpus (liest `legacy/tests/…` nur lesend) |
-| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (S07) |
+| Backend, alles offline | `cd backend && uv run pytest` | nein (DNS und Verbindungen gesperrt; jeder Versuch lässt den Test scheitern) | 443 grün (S09), davon 59 im Legacy-Testkorpus (liest `legacy/tests/…` nur lesend) |
+| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (S09) |
 | Externe KI-Smoke-Tests | `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai` | **ja**, konfigurierter Provider, ggf. Kosten | geplant, nur nach Freigabe |
 | Frontend | `cd frontend && npm test && npm run typecheck && npm run lint` | nein | geplant |
 | End-to-End | `cd frontend && npm run test:e2e` (gegen Docker mit Fake-KI) | nein | geplant |
@@ -205,6 +205,7 @@ Das Ergebnis und die Fehlerursachen stehen in [feature-parity.md §0.3](docs/fea
 **Projektstand**
 
 - Die neue Anwendung ist noch nicht spielbar. Es existieren das Backend-Gerüst (B0), der reine Domänenkern aus B1 (Regeln und Charaktere; [docs/rules.md](docs/rules.md)) sowie Spielzustand und Persistenz aus B2 ([docs/data-model.md](docs/data-model.md)), aber noch keine Spiel-API.
+- KI: Das Gateway ist gegen einen gemockten HTTP-Transport getestet, nicht gegen einen echten Provider (B4). Für `ollama/…` fragt LiteLLM beim ersten Aufruf den Modellserver unter seiner Standardadresse nach den Fähigkeiten. Der Import von LiteLLM dauert ca. 8 s.
 - Persistenz: genau ein Backend-Prozess pro Datenverzeichnis (kein Datei-Lock). Die Sperre pro Kampagne folgt mit dem Zugdienst (B5); bis dahin erkennt `expected_version` überlappende Schreiber.
 - Der Papierkorb (`trash/`) wird nie automatisch geleert; aus der Rotation gefallene Snapshots landen ebenfalls dort.
 

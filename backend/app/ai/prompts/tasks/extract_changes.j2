@@ -1,0 +1,14 @@
+{# Ported from legacy/prompts/_includes/events-xml.njk (task steps); the change schema follows
+   in B5 (ProposedChange) and is appended to the system prompt by the gateway. #}
+<task>
+Read the narration below and list every change to the game state it describes. The schema in the system prompt names the kinds of changes you may report.
+
+1. Go through each kind of change and make a private list of any events in the text that qualify. If unsure whether something is an event, include it. Some events must be inferred from the text rather than explicitly stated.
+2. For any events that you listed more than once, keep the best fit. Err on the side of keeping events rather than omitting them entirely; just remove duplicates.
+3. Refer to characters, items and places by the IDs given in the game state where one exists.
+4. Output only the JSON object with the changes in chronological order. Do not include commentary, markdown fences, or any text outside the JSON.
+</task>
+
+<narration>
+{{ narration }}
+</narration>

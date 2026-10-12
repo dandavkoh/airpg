@@ -1,10 +1,12 @@
-"""Parsing of AI_PROVIDERS (architecture §7.1). Each entry carries its own optional `api_key`;
-there are no provider-specific variables or rules."""
+"""Parsing of AI_PROVIDERS and AI_ROUTES (architecture §7.1). Each entry carries its own optional
+`api_key`; there are no provider-specific variables or rules."""
 
 import json
-from typing import Literal
+from collections.abc import Mapping
+from typing import Annotated, Literal
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -28,10 +30,21 @@ class ProviderConfig(BaseModel):
     api_key: SecretStr | None = None  # optional: self-hosted servers often need none
     timeout: PositiveFloat | None = None
     max_concurrency: PositiveInt | None = None
+    # FP-119: handled by the gateway; everything in `extra` goes to LiteLLM (e.g. temperature).
+    system_prompt_append: str | None = None
+    prefill: str | None = None
     extra: dict[str, JsonValue] = {}
 
 
-_PROVIDER_LIST = TypeAdapter(list[ProviderConfig])
+def _unique_names(providers: list[ProviderConfig]) -> list[ProviderConfig]:
+    names = [p.name for p in providers]
+    if dupes := sorted({n for n in names if names.count(n) > 1}):
+        raise ValueError(f"duplicate provider names: {', '.join(dupes)}")
+    return providers
+
+
+_PROVIDER_LIST = TypeAdapter(Annotated[list[ProviderConfig], AfterValidator(_unique_names)])
+Routes = Mapping[str, str | None]
 
 
 def parse_providers(raw: str) -> list[ProviderConfig]:
@@ -51,11 +64,33 @@ def secret_keys(raw: str) -> list[str]:
     ]
 
 
-def ai_status(raw: str) -> tuple[AIStatus, list[str]]:
+def route_errors(providers: list[ProviderConfig], routes: Routes) -> list[str]:
+    names = {p.name for p in providers}
+    return [
+        f"AI_ROUTES.{purpose}" for purpose, name in routes.items() if name and name not in names
+    ]
+
+
+def ai_status(raw: str, routes: Routes | None = None) -> tuple[AIStatus, list[str]]:
     """Status plus offending field paths. Never returns input values."""
     try:
         providers = parse_providers(raw)
     except ValidationError as exc:
         paths = [".".join(str(p) for p in ("AI_PROVIDERS", *e["loc"])) for e in exc.errors()]
         return "misconfigured", paths
+    if errors := route_errors(providers, routes or {}):
+        return "misconfigured", errors
     return ("configured" if providers else "unconfigured"), []
+
+
+def fallback_chain(
+    providers: list[ProviderConfig], routes: Routes, purpose: str
+) -> list[ProviderConfig]:
+    """Providers to try for a purpose: the routed one first, then the rest in list order.
+    An unrouted purpose uses the list order; a purpose routed to `null` is disabled."""
+    if purpose not in routes:
+        return list(providers)
+    primary = routes[purpose]
+    if primary is None:
+        return []
+    return sorted(providers, key=lambda p: p.name != primary)

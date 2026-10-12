@@ -268,6 +268,21 @@ Warum diese Reihenfolge:
 
 **DoD:** wie oben; die Architektur ist aktualisiert, falls sich LiteLLM-Details anders verhalten als geplant.
 
+**Abweichungen (S08, dokumentiert in Architektur §7.1–§7.3):**
+- Fallback läuft im Gateway (Schleife über die Provider), nicht über `Router(fallbacks=…)`: Das Nebenläufigkeitslimit gilt pro Provider, und LiteLLMs `max_parallel_requests` lehnt ab, statt zu warten. Retries mit Backoff und `Retry-After` bleiben beim Router; Cooldowns sind aus.
+- `ProviderConfig` hat zusätzlich `system_prompt_append` und `prefill` (FP-119). Keyless-Einträge bekommen den Platzhalter-Key `"none"`, damit LiteLLM nie Keys aus `os.environ` liest.
+- `AIError` ist ein `AppError` (Problem Details: 503 `ai_unavailable`, 429 `ai_rate_limited`, 502 `ai_invalid_output`). `AICancelled` entfällt bis zum SSE-Abbruch in B5.
+- `/ai/health` liefert zusätzlich `routes` und `errors` (Feldpfade). Das Gateway ist noch nicht in die App verdrahtet (erster Nutzer: Zug-Pipeline B5); LiteLLM wird nur von `app/ai/gateway.py` importiert (Import ca. 8 s).
+- Die Netzwerksperre der Suite blockiert auch DNS und protokolliert jeden Versuch; der Test scheitert beim Teardown, auch wenn eine Bibliothek den Fehler schluckt.
+
+**Abweichungen (S09):**
+- `complete_structured` ist eine gemeinsame Funktion (`run_structured`) über `complete_text`; beide Gateways nutzen sie. Das Schema steht immer im System-Prompt, `response_format` kommt zusätzlich, wenn LiteLLM es bestätigt. Validierung strikt (`strict=True`), damit `"1.000"` oder `"120"` nicht als Zahl durchgehen (TI-15).
+- Die Fähigkeitsprüfung (`supports_response_schema`, unterstützte Optionen) läuft einmal pro Provider beim ersten Aufruf in einem Thread: Für Ollama fragt LiteLLM dabei den Modellserver unter seiner Standardadresse.
+- Budget: Jeder Aufruf belegt einen Platz, auch Reparatur-Retries. Hintergrund (`purpose == "background"`) läuft nur, wenn eingeschaltet und kein Vordergrundaufruf aktiv ist; sonst `AIBudgetExceeded` (429 `budget_exceeded`), den der Aufrufer für optionale Schritte abfängt.
+- Prompts: `system.j2`, `base_context.j2` und `tasks/{intent,narration,extract_changes}.j2`. Den Szenenkontext (`game_state`) baut erst die Zug-Pipeline (B5) aus `GameState`; bis dahin ist er ein vorgerenderter Text. Das Änderungsschema für `extract_changes` folgt mit `ProposedChange` in S11.
+- Erstes KI-Schema `app/ai/schemas/intent.py` (aus `plausibility-check.njk`), damit Intent-Prompt und Sprachneutralitätstests einen echten Gegenstand haben; Erweiterung in S14.
+- Kein Recorder für Smoke-Läufe (FP-117 nennt ihn optional).
+
 ---
 
 ## B4 – Externer KI-Smoke-Test (freigabepflichtig)

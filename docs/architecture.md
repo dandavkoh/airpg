@@ -129,8 +129,8 @@ Leitregeln:
 
 - **Python 3.12** und **FastAPI**.
 - **Pydantic v2** und **pydantic-settings** für die Konfiguration aus der Umgebung.
-- **LiteLLM** als Provider-Schicht.
-- **Jinja2** für Prompts.
+- **LiteLLM** als Provider-Schicht (exakt gepinnt `==1.105.0`, seit B3; Versionssprünge nur mit erneutem Lauf der Gateway-Tests).
+- **Jinja2** für Prompts (exakt gepinnt `==3.1.6`, seit B3).
 - **PyYAML** für die Übernahme von `defs/*.yaml`.
 - stdlib `logging` mit eigenem JSON-Formatter (entschieden in B0; structlog nicht nötig).
 - **uvicorn** als ASGI-Server (Laufzeitabhängigkeit seit B0).
@@ -274,6 +274,7 @@ Regeln:
   `AI_PROVIDERS=[{"name":"local","model":"ollama/qwen2.5:14b","api_base":"http://host.docker.internal:11434"}]`
 - Aus dem Docker-Container heraus erreicht man Dienste auf dem Host über `host.docker.internal`. Unter Linux ist dafür `extra_hosts: ["host.docker.internal:host-gateway"]` in Compose nötig; das wird in Phase I mitgeliefert.
 - Die Anwendung **startet und verwaltet** keine Modellserver oder Prozesse. Selbstgehostete Server laufen separat. Grund: Sicherheit (SEC-01) und Container-Grenzen, nicht ein Verbot bestimmter Anbieter.
+- Zusätzliche Felder seit S08: `system_prompt_append` und `prefill` (FP-119). Weitere LiteLLM-Optionen (`temperature`, `top_p`, `reasoning_effort`, …) stehen in `extra`; was ein Modell nicht kann, verwirft LiteLLM (`drop_params`). Ohne `api_key` sendet das Gateway den Platzhalter `"none"`, damit LiteLLM nie auf Keys aus `os.environ` zurückgreift. Doppelte Namen und Routen auf unbekannte Provider sind Konfigurationsfehler (`misconfigured`, Feldpfad `AI_ROUTES.<zweck>`); eine Route auf `null` deaktiviert den Zweck.
 - Unterschiedliche Fähigkeiten selbstgehosteter Modelle (Kontext, JSON-Treue) fängt die Architektur ab: kein vorausgesetzter JSON-Mode, Reparatur-Retry, kleine Schemas. Für sehr kleine Modelle bleibt TinyBrain (FP-122) als spätere Option.
 
 ### 7.2 Interne Schnittstelle
@@ -290,13 +291,14 @@ class AIGateway(Protocol):
 - **`TextRequest`** enthält: `purpose` (narration | structured | background | …), `messages` (Rolle und Inhalt), `system`, `max_tokens`, `temperature`, `timeout`, `turn_id`.
 - **`StructuredRequest[T]`** enthält zusätzlich: `schema: type[T]` (ein Pydantic-Modell) und `repair_attempts` (Standard 1).
 - **Ergebnisse** enthalten: Text oder Modell, `usage` (Tokens und Kosten, soweit LiteLLM sie liefert, sonst `None`), `provider`, `model`, `latency_ms`, `attempts`.
-- **Fehler** sind eine einzige Hierarchie `AIError`: `AITimeout`, `AIRateLimited(retry_after)`, `AIUnavailable`, `AIModelNotFound`, `AIEmptyResponse`, `AIInvalidOutput(schema_errors)`, `AICancelled`.
+- **Fehler** sind eine einzige Hierarchie `AIError`: `AITimeout`, `AIRateLimited(retry_after)`, `AIUnavailable`, `AIModelNotFound`, `AIEmptyResponse`, `AIInvalidOutput(schema_errors)`, `AICancelled`. Seit S08 ist `AIError` ein `AppError` und wird direkt auf Problem Details abgebildet; `detail` nennt nur Provider und Fehlerart, nie Text des Providers. `AICancelled` folgt mit dem SSE-Abbruch in B5.
 
 Es gibt genau **zwei Implementierungen**: `LiteLLMGateway` (Produktion) und `FakeGateway` (Tests mit skriptbaren Antworten und Fehlern).
 
 ### 7.3 Fehler, Retries, Kosten
 
 - **Transport-Retries** (Verbindung, 429, 5xx, Timeout): über `litellm.Router` mit `num_retries` = `AI_MAX_RETRIES` und exponentiellem Backoff. `Retry-After` wird beachtet. Danach folgt der nächste Provider der Liste.
+- **Umsetzung seit S08:** Das Gateway probiert die Provider selbst der Reihe nach (gerouteter Provider zuerst, dann die Liste), jeweils unter dem Semaphor `max_concurrency` des Providers. LiteLLMs `max_parallel_requests` lehnt überzählige Aufrufe ab, statt sie warten zu lassen, und Router-Fallbacks würden das Limit des Ersatz-Providers umgehen. Retries pro Provider macht weiter der Router; seine Cooldowns sind aus, weil ein Fehler den einzigen Provider einer Einzelplatz-Installation nicht sperren soll. LiteLLM lädt beim Import keine Preisliste aus dem Netz (`LITELLM_LOCAL_MODEL_COST_MAP`), und seine eigenen Log-Handler werden durch die redigierende JSON-Ausgabe ersetzt (ab WARNING).
 - **Format-Retries** (leer, kein JSON, Schemafehler): genau `repair_attempts` Mal. Die Wiederholung bekommt die Validierungsfehler als Feedback, wie `PromptRetryPolicy` im Altprojekt. Danach wird `AIInvalidOutput` geworfen.
 - **Kein Retry nach dem Commit.** KI-Aufrufe liegen vor dem Commit, Retries ändern also nie den Zustand doppelt. Zug-IDs sind idempotent: Ein erneutes `POST` mit derselben `client_turn_id` liefert das gespeicherte Ergebnis.
 - **Budget** (`ai/budget.py`):
@@ -360,6 +362,8 @@ Die Grenzwerte sind Startwerte und gehören zu den `CampaignRules`. Mit dem Prä
 - Jeder Prompt hat einen **Snapshot-Test**: Rendern mit fester Fixture. Der Test erkennt unbeabsichtigte Änderungen.
 - Banned Tropes, Setting, Prompt-Guidance des Spielers und Lorebook-Einträge sind Bausteine des Basiskontexts.
 
+- **Umsetzung seit S09:** Templates unter `app/ai/prompts/` (`system.j2` für den System-Prompt, `base_context.j2` mit `{% include task %}` für den Nutzer-Prompt, Aufgaben unter `tasks/`). Jinja2 mit `StrictUndefined`, ohne Autoescape. Snapshots in `tests/unit/ai/snapshots/`, neu erzeugt mit `uv run python -m tests.unit.ai.test_prompts`. Das JSON-Schema einer strukturierten Antwort hängt das Gateway an den System-Prompt an; Templates enthalten es nicht.
+
 ### 7.6 Sprache und sprachneutrale Daten (ADR-14, TI-15, NF-12)
 
 - **Kampagnensprache:** Jede Kampagne und jedes Weltprofil hat `language` als BCP-47-Code, z. B. `en`, `de`, `fr-CA`. Der Prompt weist das Modell an, **Erzählung, Namen und Beschreibungen** in dieser Sprache zu schreiben.
@@ -383,6 +387,7 @@ Die Eigenschaften des Testmodells `google/gemma-4-31b-it:free` über OpenRouter 
 - Die Prüfung erfolgt ausschließlich über opt-in Smoke-Tests (`backend/tests/smoke`, Marker `external_ai`, nur mit `RUN_EXTERNAL_AI_TESTS=1` und einem in `AI_PROVIDERS` konfigurierten Provider).
 - Diese Tests laufen erst nach ausdrücklicher Freigabe, siehe Backend-Roadmap B4.
 - Ergebnisse werden in `docs/ai-provider-notes.md` dokumentiert (wird in B4 angelegt).
+- Seit S09 prüft das Gateway pro Provider einmal beim ersten Aufruf `litellm.supports_response_schema` und `get_supported_openai_params` (in einem Thread, Fehler → „nicht unterstützt“ und Log). Für Ollama fragt LiteLLM dabei den Modellserver unter seiner Standardadresse ab. Nicht unterstützte Optionen aus `extra` werden protokolliert (`ai_params_unsupported`) und verworfen.
 
 ---
 

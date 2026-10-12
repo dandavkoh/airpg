@@ -5,6 +5,8 @@ description = "AI RPG backend (FastAPI)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.143.0",
+    "jinja2==3.1.6",
+    "litellm==1.105.0",
     "pydantic>=2.14.1",
     "pydantic-settings>=2.15.0",
     "pyyaml>=6.0.3",
@@ -15,6 +17,8 @@ dependencies = [
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "--strict-markers"
+# LiteLLM 1.105 types trigger a harmless pydantic warning on first use.
+filterwarnings = ["ignore:Item .* is using the `ReadOnly` qualifier:UserWarning"]
 markers = [
     "feature(id): links a test to a feature-parity ID (FP-/TI-/NF-xxx)",
     "external_ai: real provider calls; only with RUN_EXTERNAL_AI_TESTS=1 and approval",

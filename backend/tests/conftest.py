@@ -37,14 +37,25 @@ def _no_writes_outside_tmp_path() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
-def _block_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+def _block_network(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[list[object]]:
+    """Refuses DNS and connects. Attempts are also recorded and fail the test at teardown,
+    because a library may swallow the error (LiteLLM turns it into AIUnavailable)."""
+    attempts: list[object] = []
     if request.node.get_closest_marker("external_ai"):
+        yield attempts
         return
 
     def refuse(*args: object, **kwargs: object) -> None:
+        attempts.append(args[1:] or args)
         raise RuntimeError("network access is blocked in the offline test suite")
 
     monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket.socket, "connect_ex", refuse)
+    monkeypatch.setattr(socket, "getaddrinfo", refuse)
+    yield attempts
+    assert not attempts, f"test tried to reach the network: {attempts}"
 
 
 @pytest.fixture
