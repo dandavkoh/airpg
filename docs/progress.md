@@ -32,7 +32,7 @@
 
 **Abweichungen von der Planung:** Roadmap B3 „Abweichungen (S09)“, Architektur §7.5 und §7.7 (gemeinsame `run_structured`, Fähigkeitsprüfung beim ersten Aufruf, Budget zählt Reparatur-Retries, `game_state` vorgerendert bis B5, erstes Schema `Intent`, kein Recorder).
 
-**Offen / Übertrag:** siehe „Offene Überträge“ oben (B4, B5). `docker build` wurde in B3 nicht erneut ausgeführt (neue Abhängigkeiten litellm/jinja2); Docker-Prüfung gehört zu I1.
+**Offen / Übertrag:** siehe „Offene Überträge“ oben (B4, B5). Nachträglich geprüft: `docker build` mit litellm/jinja2 grün, im Container `/api/v1/health` und `/api/v1/ai/health` → 200. Bericht: [reports/2026-10-12-B3-ki-gateway.md](reports/2026-10-12-B3-ki-gateway.md). Hinweis für B4: Der Worktree hat keine `.env`; die Smoke-Tests brauchen die `.env` des Hauptcheckouts.
 
 **Commit-Vorschlag:** ein Commit für Phase B3: `feat(ai): B3 AI gateway – LiteLLM providers and routes, error hierarchy, fallback, budget, structured output with repair retry, Jinja2 prompts, fake gateway, /ai/health`
 
