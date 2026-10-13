@@ -63,6 +63,7 @@ class GenerationService:
             schema=schema,
             check=check,
             timeout=self.timeout,
+            stream=True,  # minutes of reasoning: keep the connection busy
         )
         return (await self.gateway.complete_structured(req)).value
 
@@ -193,5 +194,6 @@ class GenerationService:
             system=system_prompt(state.world, state.language),
             messages=[Message("user", user_prompt("intro", state))],
             timeout=self.timeout,
+            stream=True,
         )
         return (await self.gateway.complete_text(req)).text.strip()

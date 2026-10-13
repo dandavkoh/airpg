@@ -31,6 +31,16 @@ Lauf 2026-10-12, ca. 17:45–18:00 UTC: `6 passed` in 874 s, 25 Aufrufe, kein Pr
 - **Usage im Stream fehlt:** Für Budget und Kostenprotokoll (TI-09) `stream_options={"include_usage": true}` setzen oder Tokens nachzählen.
 - Kontext von mindestens 30k Tokens ist nutzbar; ein größeres Fenster wurde nicht getestet (Roadmap: Abbruch bei 32k).
 
+## B5-Smoke (2026-10-13) · `nvidia_nim/z-ai/glm-5.3-flash`
+
+`tests/smoke/test_external_play.py` (neues Spiel, Zug, Bewegung, Sprache `de`), 4 Läufe; Details im [Bericht B5 §6](reports/2026-10-13-B5-kernschleife-api.md).
+
+- **Startregion:** 8 105 Ausgabe-Tokens, davon 6 139 Reasoning, in 227 s. Ein anderer Versuch verbrauchte 16 000 Tokens in ~10 min ohne Inhalt (leere Antwort). Die Reasoning-Länge schwankt stark.
+- **Verbindung:** Nicht gestreamte Anfragen beendet der Endpunkt nach ~5 min (500). Gestreamt läuft auch ein 10-Minuten-Aufruf durch.
+- **LiteLLM bei `nvidia_nim`:** `drop_params` entfernt `max_retries`, der OpenAI-Client wiederholt dann selbst. Behoben im Gateway.
+- **Lauf 4 grün:** neues Spiel 1 550 s (1 Reparatur), Zug 305 s (3 Aufrufe: Deutung 30 s, Erzählung 244 s, Extraktion 30 s), Bewegung 492 s (1 Reparatur wegen doppeltem Namen).
+- **Bewertung:** Für den Spielbetrieb zu langsam. Reasoning drosseln oder ein schnelleres Modell nutzen.
+
 ## nvidia-kimi · `nvidia_nim/moonshotai/kimi-k3` – nur angetestet
 
 Zweiter Eintrag in `AI_PROVIDERS` (Fallback). Probe 1: Text grün, aber **363 s** Latenz (≈ 3 × 120 s Timeout, vermutlich zwei stille Router-Retries nach Timeout). Probe 2: rot nach 128 s (Ursache nicht protokolliert). Für den Spielbetrieb so nicht brauchbar; nicht weiter gemessen.

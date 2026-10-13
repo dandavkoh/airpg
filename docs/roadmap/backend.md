@@ -383,7 +383,7 @@ Warum diese Reihenfolge:
 
 **DoD:** wie oben; die README enthält den Abschnitt „Spielen über die API“.
 
-**Status:** abgeschlossen in S11–S14 (2026-10-12), Restarbeiten am 2026-10-13 (siehe Bericht `docs/reports/2026-10-13-B5-kernschleife-api.md`). Smoke-Test gegen den echten Provider mit Freigabe: `tests/smoke/test_external_play.py`.
+**Status:** abgeschlossen in S11–S14 (2026-10-12), Restarbeiten am 2026-10-13 (siehe Bericht `docs/reports/2026-10-13-B5-kernschleife-api.md`). Smoke-Test gegen den echten Provider mit Freigabe: `tests/smoke/test_external_play.py`, grün am 2026-10-13 (Lauf 4; sehr langsam mit dem Testmodell, Bericht §6).
 
 **Abweichungen (S11–S14), begründet:**
 
@@ -404,6 +404,7 @@ Warum diese Reihenfolge:
 - **`<N>` nur mit Spielleiterfreigabe** (Übertrag aus S02) gehört zu FP-005 und damit zu B7 (S43); bis dahin wertet das Backend keine Inline-Würfelsteuerung aus.
 - **LiteLLM lädt keine `.env` mehr:** Im DEV-Modus rief LiteLLM beim Import `load_dotenv()` auf und kopierte so die nächste `.env` aus einem Elternverzeichnis samt Keys in `os.environ`. `LITELLM_MODE=PRODUCTION` verhindert das (Test `test_importing_the_gateway_does_not_load_a_dotenv_file`).
 - **Token- und Zeitgrenzen für Reasoning-Modelle:** `AI_MAX_TOKENS` (Standard 16 000) und `AI_GENERATION_TIMEOUT_SECONDS` (Standard 600). Der Smoke-Test zeigte: Eine Startregion braucht 8 105 Ausgabe-Tokens (6 139 Reasoning) und 227 s; mit 4 000 Tokens kam die Antwort leer zurück. Usage kommt jetzt auch im Stream (`stream_options.include_usage`).
+- **Smoke-Fixes:** Nur der Router wiederholt (`max_retries: 0` und `allowed_openai_params`; bei `nvidia_nim` waren es 9 statt 3 Anfragen). Generierungsaufrufe werden gestreamt und am Ende ganz validiert (`TextRequest.stream`), weil der Endpunkt nicht gestreamte Anfragen nach ~5 min beendet.
 - **Inhaltsregeln über den Reparatur-Retry:** `StructuredRequest.check` meldet verbotene oder doppelte Namen und unbekannte Verweise im Plan wie Schemafehler (FP-089). Legacy brauchte dafür eigene Neubenennungs-Prompts.
 - **Seltenheit per Seed-RNG** statt KI-Wahl (FP-080). NPC-Attribute kommen als Stufe (`terrible` … `legendary`) und werden wie in Legacy mit ±1 gewürfelt.
 - **Lock pro Kampagne antwortet 409**, statt zu warten. Ein laufender Zug blockiert Bewegung, Snapshots und weitere Züge derselben Kampagne.

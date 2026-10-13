@@ -62,6 +62,9 @@ class TextRequest:
     temperature: float | None = None
     timeout: float | None = None
     turn_id: str | None = None
+    # Receive the answer as a stream and return it whole: long calls keep the connection busy
+    # (some endpoints end idle requests after about 5 minutes); `timeout` is then per chunk.
+    stream: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -272,6 +275,10 @@ def _deployment(p: ProviderConfig, timeout: float) -> dict[str, Any]:
         # and LiteLLM must never fall back to provider keys from os.environ.
         "api_key": p.api_key.get_secret_value() if p.api_key else "none",
         "drop_params": True,  # unsupported options (e.g. reasoning_effort) are dropped
+        # Retries are the router's (AI_MAX_RETRIES). The OpenAI client inside some providers
+        # (e.g. nvidia_nim) would retry each attempt twice more: 9 requests instead of 3.
+        "max_retries": 0,
+        "allowed_openai_params": ["max_retries"],  # else drop_params removes it (nvidia_nim)
         **p.extra,
     }
     if p.api_base:
@@ -436,7 +443,7 @@ class LiteLLMGateway:
     async def complete_text(self, req: TextRequest) -> TextResult:
         with self._slot(req):
             try:
-                result = await self._complete(req)
+                result = await (self._collect(req) if req.stream else self._complete(req))
             except AIError as exc:
                 self._log_call(req, exc.code)
                 raise
@@ -465,6 +472,12 @@ class LiteLLMGateway:
         assert error is not None
         raise error
 
+    async def _collect(self, req: TextRequest) -> TextResult:
+        async for item in self._stream(req):
+            if isinstance(item, TextResult):
+                return item
+        raise AIEmptyResponse(f"{req.purpose}: stream ended without a result")  # pragma: no cover
+
     async def complete_structured[T: BaseModel](
         self, req: StructuredRequest[T]
     ) -> StructuredResult[T]:
@@ -487,9 +500,11 @@ class LiteLLMGateway:
         started, attempts = time.perf_counter(), 0
         error: AIError | None = None
         for p in self._chain(req):
-            await self._supports_schema(p)  # probes once, logs unsupported options
+            schema_ok = await self._supports_schema(p)  # probes once, logs unsupported options
             async with self._limit(p):
                 kwargs = self._kwargs(req, p)
+                if schema_ok and isinstance(req, StructuredRequest):
+                    kwargs["response_format"] = req.schema
                 try:
                     stream = await self._router.acompletion(
                         **kwargs, stream=True, stream_options={"include_usage": True}

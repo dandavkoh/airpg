@@ -1,6 +1,6 @@
 # Abschlussbericht B5 – Kernschleife und API v1 (S11–S14)
 
-> Datum: 2026-10-13 · Phase: B5 · Sessions: S11, S12, S13, S14 (dazu Restarbeiten am 2026-10-13) · Status: **offline abgeschlossen; Smoke-Test gegen den echten Provider offen**
+> Datum: 2026-10-13 · Phase: B5 · Sessions: S11, S12, S13, S14 (dazu Restarbeiten am 2026-10-13) · Status: **abgeschlossen** (offline und Smoke-Test gegen den echten Provider grün)
 > Übergabe: [progress.md](../progress.md). Roadmap: [backend.md B5](../roadmap/backend.md). Architektur: [§5](../architecture.md#5-backend-modulstruktur), [§7.4](../architecture.md#74-zugablauf-vorschlag--validierung--anwendung), [§9](../architecture.md#9-api-verträge).
 
 ## 1. Ergebnis
@@ -11,7 +11,7 @@ Das Spiel ist über die HTTP-API spielbar:
 - **Bewegung** über Ausgänge, wobei unerkundete Orte und Regionen genau einmal erzeugt werden;
 - **Speichern, Laden, Snapshots** mit Autosave nach jedem Zug.
 
-Offline ist alles mit dem Fake-Provider getestet. Ein vollständiger Ablauf gegen den echten Provider ist **noch nicht** grün (Abschnitt 6).
+Offline ist alles mit dem Fake-Provider getestet. Gegen den echten Provider sind neues Spiel, Zug und Bewegung grün (Abschnitt 6). Mit dem Testmodell ist das aber sehr langsam.
 
 ## 2. Umgesetzt
 
@@ -47,12 +47,12 @@ Keine neuen Abhängigkeiten.
 | OpenAPI vollständig, kein Drift | `tests/api/test_openapi.py` | ✅ |
 | README „Spielen über die API“ per curl reproduzierbar | genau diese Befehle gegen einen Server mit Fake-KI ausgeführt (2026-10-12), alle Schritte liefen | ✅ |
 | Docker-Image | `docker build` grün; im Container Health 200, zwei Weltprofile, neues Spiel ohne Provider → 503 `ai_unavailable` | ✅ |
-| Ein kompletter Zug gegen den echten Provider (mit Freigabe) | `tests/smoke/test_external_play.py` | ❌ offen, Abschnitt 6 |
+| Ein kompletter Zug gegen den echten Provider (mit Freigabe) | `tests/smoke/test_external_play.py`, Lauf 4: 1 bestanden | ✅ (Abschnitt 6) |
 
 ## 4. Tests
 
 - `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy app` (strict, 83 Dateien): grün.
-- `uv run pytest -q`: **624 bestanden, 7 übersprungen.** Die 7 übersprungenen sind die externen Smoke-Tests (Grund: ohne `RUN_EXTERNAL_AI_TESTS=1`). Beginn B5: 443.
+- `uv run pytest -q`: **630 bestanden, 7 übersprungen.** Die 7 übersprungenen sind die externen Smoke-Tests (Grund: ohne `RUN_EXTERNAL_AI_TESTS=1`). Beginn B5: 443.
 
 ## 5. Wichtige Befunde und Abweichungen
 
@@ -65,17 +65,31 @@ Alle Abweichungen mit Begründung stehen in der Roadmap unter „Abweichungen (S
 - **Sicherheitsfund:** LiteLLM rief beim Import `load_dotenv()` auf und kopierte so die nächste `.env` aus einem Elternverzeichnis samt Keys in die Prozessumgebung. Behoben mit `LITELLM_MODE=PRODUCTION`, Regressionstest mit Gegenprobe.
 - **Gleiche Objekte in Zustand und Command:** Ein Effekt aus `item_used` hätte beim Zeit-Tick die Wirkung des Gegenstands mitverändert, und das Zugprotokoll hätte spätere Änderungen mitgeschrieben. `apply` kopiert jetzt jedes Command, Regressionstest vorhanden.
 
-## 6. Offen: Smoke-Test gegen den echten Provider
+## 6. Smoke-Test gegen den echten Provider
 
-Mit Freigabe des Nutzers (2026-10-13) lief `tests/smoke/test_external_play.py` gegen `nvidia_nim/z-ai/glm-5.3-flash`.
+Mit Freigabe des Nutzers (2026-10-13) lief `tests/smoke/test_external_play.py` gegen `nvidia_nim/z-ai/glm-5.3-flash`, Sprache `de`.
 
-- **Lauf 1: rot.** Der Startplan des neuen Spiels kam zweimal leer zurück (`AIEmptyResponse`).
-  - Ein Diagnose-Aufruf zeigte die Ursache: 8 105 Ausgabe-Tokens, davon 6 139 Reasoning, und 227 s Laufzeit.
-  - Das Limit von 4 000 Tokens war also zu klein, das Timeout von 120 s ebenfalls.
-  - Behoben mit `AI_MAX_TOKENS` (Standard 16 000) und `AI_GENERATION_TIMEOUT_SECONDS` (Standard 600).
-- **Lauf 2: läuft noch, Ergebnis offen.** Zum Zeitpunkt des Berichts hatte der Client denselben Generierungsaufruf nach jeweils etwa 5 Minuten zweimal neu angesetzt (04:52 und 04:57 UTC). Das spricht für eine Grenze von rund 300 s beim Endpunkt oder im Client; geklärt ist das noch nicht.
+**Lauf 1: rot.** Der Startplan kam zweimal leer zurück.
+- Ein Diagnose-Aufruf zeigte die Ursache: 8 105 Ausgabe-Tokens, davon 6 139 Reasoning, und 227 s Laufzeit. Limit (4 000 Tokens) und Timeout (120 s) waren zu klein.
+- Behoben mit `AI_MAX_TOKENS` (16 000) und `AI_GENERATION_TIMEOUT_SECONDS` (600).
 
-**Nächster Schritt:** Ursache der 5-Minuten-Grenze klären. Danach den Startplan in kleinere Aufrufe teilen (Region, dann Gegenstände): Kleine Schemas verlangt AGENTS.md §10 ohnehin für langsame Modelle, und 4–5 Minuten pro Aufruf sind auch fürs Spielgefühl zu lang. Erst danach ist der Punkt „Mit Freigabe: ein kompletter Zug“ erfüllt.
+**Läufe 2 und 3: rot.** Der Endpunkt beendete die Generierungsanfrage jeweils nach etwa 5 Minuten; nach 9 Versuchen kam 503. Zwei Ursachen, beide behoben:
+- **Doppelte Wiederholungen:** Bei `nvidia_nim` entfernte LiteLLMs `drop_params` den Parameter `max_retries`. Der OpenAI-Client wiederholte deshalb jeden Router-Versuch zweimal selbst, das ergab 9 statt 3 Anfragen. Jetzt gelten `max_retries: 0` und `allowed_openai_params`; Test `test_only_the_router_retries` (openai und nvidia_nim, Verbindungsabbruch und 500).
+- **Abbruch langer Anfragen:** Generierungsaufrufe laufen jetzt als Stream und werden am Ende ganz validiert (`TextRequest.stream`). Tests: `test_a_streamed_structured_call_is_validated_as_a_whole`, `test_generation_requests_are_streamed`.
+
+**Lauf 4: grün** (1 bestanden, 39 min).
+
+| Schritt | Dauer | Befund |
+|---|---|---|
+| Neues Spiel (Startplan, Start-Ort, Intro) | 1 550 s | Erster Startplan nach ~10 min leer: Reasoning hat vermutlich das Token-Limit aufgebraucht. Der Reparaturversuch war erfolgreich. Intro auf Deutsch. |
+| Zug | 305 s | 3 Aufrufe ohne Reparatur: Deutung 30 s, Erzählung 244 s, Extraktion 30 s. Übernommen: `quest_received`, `time_passed`; nichts verworfen. Erzählung auf Deutsch. |
+| Bewegung zu einem unerkundeten Ort | 492 s | Der Namens-Check (FP-089) wies „Bachwiese“ als doppelt zurück; Reparatur erfolgreich, Ziel „Schmiede Exterior“ mit einem NPC. |
+
+**Bewertung:** Funktional ist die Kernschleife gegen ein echtes Modell bestätigt: strukturierte Ausgaben, Reparatur-Retries, Namensprüfung, Sprache, ≤ 3 Aufrufe pro Zug.
+
+Mit diesem Reasoning-Modell ist das Spiel aber **nicht flüssig spielbar**: 26 min für ein neues Spiel, 5 min pro Zug. Dafür gibt es zwei Hebel; die Entscheidung liegt beim Nutzer.
+- **Konfiguration (`.env`):** Reasoning beim Provider drosseln oder abschalten, oder ein schnelleres Modell eintragen.
+- **Code:** den Startplan in kleinere Aufrufe teilen, dazu Fortschritt der Generierung per SSE (TI-14, B6).
 
 ## 7. Paritätsstatus
 
@@ -98,7 +112,7 @@ Mit Freigabe des Nutzers (2026-10-13) lief `tests/smoke/test_external_play.py` g
 
 ## 8. Überträge
 
-- **B5-Rest:** Smoke-Test grün (Abschnitt 6).
+- **Offen zur Entscheidung:** Tempo mit dem Testmodell (Abschnitt 6): Konfiguration oder kleinere Generierungsaufrufe.
 - **B6:**
   - Tod des Spielers und Kampf;
   - NPCs aus `npc_appear` im Hintergrund nachgenerieren;

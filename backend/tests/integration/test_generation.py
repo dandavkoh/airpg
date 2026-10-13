@@ -158,3 +158,9 @@ async def test_generation_requests_use_the_generation_timeout() -> None:
     fake = FakeGateway({"generation": scripts.new_game_script()})
     await GenerationService(fake, timeout=600).new_world(_skeleton())
     assert {r.timeout for r in fake.requests} == {600}
+
+
+async def test_generation_requests_are_streamed() -> None:
+    fake = FakeGateway({"generation": scripts.new_game_script()})
+    await GenerationService(fake).new_world(_skeleton())
+    assert all(r.stream for r in fake.requests)

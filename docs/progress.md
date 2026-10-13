@@ -7,10 +7,10 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S14 + B5-Restarbeiten** (2026-10-13): **Phase B5 offline abgeschlossen**; Smoke-Test gegen den echten Provider offen |
-| Nächste Session | **B5-Rest:** Smoke-Test `tests/smoke/test_external_play.py` grün bekommen (Bericht §6), danach **S15** – F0: Frontend-Gerüst. B6 erst nach grünem Smoke-Test. |
-| Tests | Backend: 624 bestanden, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (strict, 83 Dateien) grün; Docker-Image baut. Legacy: 2235 von 2290 grün (Referenzlauf 2026-10-11) |
-| Offene Überträge | **B5-Rest:** Smoke-Test gegen `nvidia_nim/z-ai/glm-5.3-flash`. Lauf 1 rot (leere Antwort, behoben über `AI_MAX_TOKENS`/`AI_GENERATION_TIMEOUT_SECONDS`), Lauf 2 mit Neuversuchen nach je ~5 min; Ursache klären, Startplan in kleinere Aufrufe teilen. **B6:** Tod des Spielers und Kampf; NPCs aus `npc_appear` nachgenerieren; Fortschritt der Generierung per SSE (TI-14); Quests vollständig (FP-090); Sprachlisten pro Sprache (NF-12); Kalender und Tagesabschnitte konfigurierbar; Weltprofil-Felder per KI ausfüllen (FP-076); Handelsfelder (FP-084); Party-API; Module/Implantate/Zauber (FP-180–182); BUG-10. **B7:** `<N>`/`<f>` nur mit Spielleiterfreigabe (FP-005); `CampaignRules` editierbar (FP-105). **F0:** TS-Typen aus `backend/openapi.json` (TI-07); E2E-Backend mit Fake-KI (`tests/demo.py`). **Später:** Werkzeug zum Leeren des Papierkorbs. |
+| Letzte abgeschlossene Session | **S14 + B5-Restarbeiten** (2026-10-13): **Phase B5 abgeschlossen**, Smoke-Test gegen den echten Provider grün |
+| Nächste Session | **S15** – F0: Frontend-Gerüst (oder B6 nach Wahl des Nutzers). Vorher offen zur Entscheidung: Tempo mit dem Testmodell (Bericht B5 §6). |
+| Tests | Backend: 630 bestanden, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (strict, 83 Dateien) grün; Docker-Image baut. Legacy: 2235 von 2290 grün (Referenzlauf 2026-10-11) |
+| Offene Überträge | **Entscheidung:** Tempo mit `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min): Reasoning drosseln, anderes Modell oder Startplan in kleinere Aufrufe teilen. **B6:** Tod des Spielers und Kampf; NPCs aus `npc_appear` nachgenerieren; Fortschritt der Generierung per SSE (TI-14); Quests vollständig (FP-090); Sprachlisten pro Sprache (NF-12); Kalender und Tagesabschnitte konfigurierbar; Weltprofil-Felder per KI ausfüllen (FP-076); Handelsfelder (FP-084); Party-API; Module/Implantate/Zauber (FP-180–182); BUG-10. **B7:** `<N>`/`<f>` nur mit Spielleiterfreigabe (FP-005); `CampaignRules` editierbar (FP-105). **F0:** TS-Typen aus `backend/openapi.json` (TI-07); E2E-Backend mit Fake-KI (`tests/demo.py`). **Später:** Werkzeug zum Leeren des Papierkorbs. |
 
 ## Einträge
 
@@ -33,12 +33,13 @@
   - `AI_MAX_TOKENS` (16 000) und `AI_GENERATION_TIMEOUT_SECONDS` (600);
   - LiteLLM lädt keine `.env` mehr (`LITELLM_MODE=PRODUCTION`).
 - Fehler behoben: Zustand und Commands teilten Objekte; `apply` kopiert jetzt jedes Command.
-- B5-Smoke `tests/smoke/test_external_play.py` mit Freigabe gelaufen: Lauf 1 rot (Ursache gefunden und behoben), Lauf 2 offen. Details im Bericht §6.
+- B5-Smoke `tests/smoke/test_external_play.py` mit Freigabe, 4 Läufe: Lauf 1 rot (Token-Limit), Läufe 2 und 3 rot (Abbruch nach 5 min, doppelte Retries), Lauf 4 **grün** nach den Fixes. Details im Bericht §6.
+- Gateway-Fixes aus den Smoke-Läufen: nur noch Router-Retries (`max_retries: 0`, `allowed_openai_params`; vorher 9 statt 3 Anfragen bei `nvidia_nim`); Generierungsaufrufe gestreamt (`TextRequest.stream`).
 - Abschlussbericht [reports/2026-10-13-B5-kernschleife-api.md](reports/2026-10-13-B5-kernschleife-api.md).
 
 **Tests**
-- Backend: `uv run pytest -q` → 624 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy grün; Docker-Image baut, Container-Prüfung grün.
-- Extern: `test_external_play` Lauf 1 rot (leere Antwort), Lauf 2 beim Commit noch nicht beendet.
+- Backend: `uv run pytest -q` → 630 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy grün; Docker-Image baut, Container-Prüfung grün.
+- Extern: `RUN_EXTERNAL_AI_TESTS=1 uv run pytest tests/smoke/test_external_play.py -m external_ai` → 1 bestanden (Lauf 4, 39 min: neues Spiel 1 550 s, Zug 305 s mit 3 Aufrufen, Bewegung 492 s).
 
 **Paritätsstatus geändert:** FP-030, FP-032, FP-039, FP-043, FP-069 → MIGRATED; FP-035, FP-037, FP-064 Nachweise ergänzt.
 
@@ -48,7 +49,7 @@
 
 **Commit:** `feat: B5 core loop and API v1 – validated AI proposals, world generation with start profiles, campaigns/new game/movement, turn pipeline with SSE and idempotency`
 
-**Nächste Session:** B5-Smoke grün bekommen, dann S15 (F0)
+**Nächste Session:** S15 (F0) oder B6, nach Entscheidung zum Tempo
 
 ---
 

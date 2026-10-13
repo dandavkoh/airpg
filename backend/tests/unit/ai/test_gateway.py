@@ -15,11 +15,13 @@ from typing import Any
 import httpx
 import litellm
 import pytest
+from pydantic import BaseModel
 
 from app.ai.budget import Budget
 from app.ai.gateway import (
     AIBudgetExceeded,
     AIEmptyResponse,
+    AIError,
     AIModelNotFound,
     AIRateLimited,
     AITimeout,
@@ -499,3 +501,41 @@ def test_importing_the_gateway_does_not_load_a_dotenv_file(tmp_path: Path) -> No
     )
     assert out.returncode == 0, out.stderr[-500:]
     assert out.stdout.strip() == "None"
+
+
+NIM = (
+    '[{"name":"n","model":"nvidia_nim/z-ai/glm","api_base":"http://n.test/v1",'
+    '"api_key":"k-test-0000"}]'
+)
+
+
+@pytest.mark.feature("FP-111")
+@pytest.mark.parametrize("providers", [ONE, NIM], ids=["openai", "nvidia_nim"])
+@pytest.mark.parametrize("failure", ["dropped", "500"])
+async def test_only_the_router_retries(transport: Transport, providers: str, failure: str) -> None:
+    """S14 smoke: with nvidia_nim the inner OpenAI client retried every attempt twice more."""
+
+    async def bad(request: httpx.Request) -> httpx.Response:
+        if failure == "dropped":
+            raise httpx.RemoteProtocolError("peer closed")
+        return httpx.Response(500, json={"error": {"message": "x"}})
+
+    transport.handler = bad
+    with pytest.raises(AIError):
+        await gateway(providers, max_retries=2).complete_text(REQ)
+    assert len(transport.requests) == 3
+    body = transport.bodies()[0]
+    assert "max_retries" not in body and "allowed_openai_params" not in body
+
+
+async def test_a_streamed_structured_call_is_validated_as_a_whole(transport: Transport) -> None:
+    class Answer(BaseModel):
+        word: str
+
+    transport.handler = streaming(sse('{"wo'), sse('rd": "pong"}'), b"data: [DONE]\n\n")
+    req = StructuredRequest(
+        purpose="generation", messages=[Message("user", "hi")], schema=Answer, stream=True
+    )
+    result = await gateway(ONE).complete_structured(req)
+    assert result.value == Answer(word="pong")
+    assert transport.bodies()[0]["stream"] is True
