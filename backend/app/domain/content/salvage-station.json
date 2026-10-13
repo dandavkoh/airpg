@@ -1,0 +1,68 @@
+{
+  "_source": "New start profile in the structure of SettingInfo (legacy/SettingInfo.js); Gregorian default calendar as in legacy (NF-13). Character template in the structure of legacy new-game-settings/*/settings.json (name, description, class, race, attribute and skill points; values new).",
+  "calendar": "calendar_gregorian",
+  "start_time": {
+    "day_index": 200,
+    "minute": 600
+  },
+  "profile": {
+    "id": "salvage-station",
+    "name": "Salvage Station Tern",
+    "language": "en",
+    "description": "An aging salvage station at the edge of a dead shipping lane. Crews strip wrecks, trade parts and keep the air recyclers running.",
+    "theme": "Working-class space salvage, scarcity, and crews that depend on each other.",
+    "genre": "Science fiction",
+    "tone": "Gritty and practical, with dry humor.",
+    "difficulty": "normal",
+    "magic_level": "None.",
+    "tech_level": "Spacefaring: fusion drives, failing robotics, patched life support.",
+    "writing_style_notes": "Plain technical language. No technobabble.",
+    "starting_location_instructions": "Start in the station's crowded docking ring.",
+    "starting_location_type": "docking ring",
+    "currency_name": "credit",
+    "currency_name_plural": "credits",
+    "available_classes": [
+      "Salvager",
+      "Mechanic",
+      "Pilot",
+      "Medic",
+      "Broker"
+    ],
+    "available_races": [
+      "Human",
+      "Spacer (low-gravity born)"
+    ],
+    "default_player_name": "Rook",
+    "default_player_description": "A salvager with a borrowed vac suit and a debt to pay off.",
+    "starting_currency": 40,
+    "starting_level": 1,
+    "default_factions": [
+      {
+        "id": "station-council",
+        "name": "Station Council",
+        "short_description": "Elected crew chiefs who ration air and docking slots.",
+        "violence_level": 1
+      },
+      {
+        "id": "wreckers-union",
+        "name": "Wreckers Union",
+        "short_description": "Salvage crews that set prices and settle claims.",
+        "violence_level": 2
+      }
+    ]
+  },
+  "character": {
+    "name": "Rook",
+    "description": "A salvager with a borrowed vac suit and a debt to pay off.",
+    "class_name": "Salvager",
+    "race": "Human",
+    "attributes": {
+      "intelligence": 12,
+      "constitution": 11
+    },
+    "skills": {
+      "repair": 2,
+      "scavenging": 2
+    }
+  }
+}

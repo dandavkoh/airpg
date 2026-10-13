@@ -7,9 +7,12 @@ plain text in the campaign language; the code never parses them.
 
 from pydantic import BaseModel, Field
 
+from app.domain.characters.spec import CharacterSpec
 from app.domain.fields import Label, Language, Level, LongText, Name, Text
 from app.domain.ids import Id
 from app.domain.story.factions import Faction
+from app.domain.world.calendar import Calendar
+from app.domain.world.time import GameTime
 
 
 class ModuleSlotType(BaseModel):
@@ -75,3 +78,13 @@ class WorldProfile(BaseModel):
         default_factory=lambda: list(DEFAULT_MODULE_SLOT_TYPES), min_length=1
     )
     implant_label: Label = "Implant"
+
+
+class StartProfile(BaseModel):
+    """What a new game starts from (FP-076, FP-104): a world profile with its calendar and the
+    starting game time. Shipped ones live in `app/domain/content/`, user ones in DATA_DIR."""
+
+    profile: WorldProfile
+    calendar: Calendar
+    start_time: GameTime = GameTime()
+    character: CharacterSpec | None = None  # template for the player character

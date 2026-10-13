@@ -5,6 +5,9 @@ import asyncio
 import dataclasses
 import json
 import logging
+import os
+import subprocess
+import sys
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -455,3 +458,44 @@ async def test_gateway_enforces_the_budget_before_calling(transport: Transport) 
     with pytest.raises(AIBudgetExceeded):
         await collect(gw.stream_text(replace_turn(REQ, "t")))
     assert len(transport.requests) == 1
+
+
+@pytest.mark.feature("TI-09")
+async def test_stream_requests_and_reports_usage(transport: Transport) -> None:
+    usage = {
+        "id": "x",
+        "object": "chat.completion.chunk",
+        "created": 0,
+        "model": "m",
+        "choices": [],
+        "usage": {"prompt_tokens": 7, "completion_tokens": 2, "total_tokens": 9},
+    }
+    transport.handler = streaming(
+        sse("Hel"), sse("lo"), f"data: {json.dumps(usage)}\n\n".encode(), b"data: [DONE]\n\n"
+    )
+    *_, result = await collect(gateway(ONE).stream_text(REQ))
+    assert transport.bodies()[0]["stream_options"] == {"include_usage": True}
+    assert isinstance(result, TextResult) and result.text == "Hello"
+    assert result.usage is not None and result.usage.prompt_tokens == 7
+
+
+async def test_max_tokens_default_applies_unless_the_request_sets_one(transport: Transport) -> None:
+    gw = gateway(ONE, default_max_tokens=4000)
+    await gw.complete_text(REQ)
+    await gw.complete_text(dataclasses.replace(REQ, max_tokens=50))
+    assert [b["max_tokens"] for b in transport.bodies()] == [4000, 50]
+
+
+@pytest.mark.feature("TI-05")
+def test_importing_the_gateway_does_not_load_a_dotenv_file(tmp_path: Path) -> None:
+    """LiteLLM would `load_dotenv()` from the working directory upwards on import."""
+    (tmp_path / ".env").write_text("CANARY_FROM_DOTENV=leaked\n")
+    backend = Path(__file__).resolve().parents[3]
+    code = "import os, app.ai.gateway; print(os.environ.get('CANARY_FROM_DOTENV'))"
+    env = {k: v for k, v in os.environ.items() if k != "CANARY_FROM_DOTENV"}
+    env["PYTHONPATH"] = str(backend)
+    out = subprocess.run(
+        [sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True
+    )
+    assert out.returncode == 0, out.stderr[-500:]
+    assert out.stdout.strip() == "None"

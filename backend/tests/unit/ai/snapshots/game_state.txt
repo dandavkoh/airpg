@@ -1,0 +1,56 @@
+<setting>
+  <name>Ember World</name>
+  <description></description>
+</setting>
+<time day_index="2" minute_of_day="600" clock="10:00" segment="day">
+  <date>Oneday, Frost 3, Common Era 1</date>
+  <season>Winter</season>
+</time>
+<factions>
+  - Hearth
+  - Guild
+</factions>
+<region id="village">
+  <name>Village</name>
+  <description></description>
+</region>
+<location id="square" level="1">
+  <name>Square</name>
+  <description></description>
+  <exits>
+    - [kitchen] Kitchen, 0 minutes
+    - [store-door] Store, 0 minutes (unexplored)
+  </exits>
+  <items>
+    - [chest] Chest x1 (scenery)
+  </items>
+</location>
+<player id="hero">
+  <name>Hero</name>
+  <description></description>
+  <level>1</level>
+  <health>20/26</health>
+  <currency>0</currency>
+  <statusEffects>
+    - [warmed] Warmed: Warm and loose.
+  </statusEffects>
+  <needBars>
+    - [food] Food 800/1000: Hero is not feeling hungry. (No effect)
+  </needBars>
+  <inventory>
+    - [sword] Sword x1 (equipped)
+    - [ember-crystal] Ember Crystal x1
+    - [eye] Optic Implant x1
+    - [tea] Tea x3
+  </inventory>
+</player>
+<characters>
+  - [mira] Mira:  (party)
+</characters>
+<quests>
+  - [broth] Broth
+    - [obj-1] Make 50 bowls
+</quests>
+<recentHistory>
+  [assistant] You arrive.
+</recentHistory>

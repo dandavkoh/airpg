@@ -9,7 +9,9 @@ from pathlib import Path
 import pytest
 from jinja2 import UndefinedError
 
+from app.ai.context import game_state
 from app.ai.prompts import render
+from tests.factories import small_state
 
 pytestmark = pytest.mark.feature("FP-115")
 SNAPSHOTS = Path(__file__).parent / "snapshots"
@@ -38,17 +40,42 @@ TASKS = {
         "mystery_capacity_full": True,
     },
     "extract_changes": {"narration": "Mara slips the hairpin into her sleeve and steps inside."},
+    "intro": {},
+    "generate_region": {
+        "region_name": "Store Interior",
+        "region_description": "A cramped general store.",
+        "entered_from": "Square",
+    },
+}
+_STATE = small_state()
+_EXITS = [(e, _STATE.locations[e.to_location_id]) for e in _STATE.exits.values()][:2]
+TASKS |= {
+    "expand_location": {
+        "location": _STATE.locations["store-door"],
+        "origin": _STATE.locations["square"],
+        "existing_exits": _EXITS,
+        "attributes": ["strength", "wisdom"],
+        "gear_slots": ["hands", "head"],
+    },
+    "new_game": {
+        "player": _STATE.actors["hero"],
+        "world": _STATE.world,
+        "gear_slots": ["hands", "head"],
+        "region_name": "the starting region",
+        "region_description": "A village by the sea.",
+        "entered_from": None,
+    },
 }
 
 
 def rendered() -> dict[str, str]:
-    out = {"system": render("system.j2", **SYSTEM)}
+    out = {"system": render("system.j2", **SYSTEM), "game_state": game_state(small_state())}
     for task, context in TASKS.items():
         out[task] = render("base_context.j2", task=f"tasks/{task}.j2", **BASE, **context)
     return out
 
 
-@pytest.mark.parametrize("name", ["system", *TASKS])
+@pytest.mark.parametrize("name", ["system", "game_state", *TASKS])
 def test_prompt_matches_snapshot(name: str) -> None:
     assert rendered()[name] == (SNAPSHOTS / f"{name}.txt").read_text()
 

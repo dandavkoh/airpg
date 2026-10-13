@@ -1,0 +1,107 @@
+{# The current scene for every prompt (legacy base-context.xml.njk <gameState>, condensed).
+   Ids in brackets are what structured answers must use. #}
+<setting>
+  <name>{{ world.name }}</name>
+  <description>{{ world.description }}</description>
+{% if world.theme %}  <theme>{{ world.theme }}</theme>
+{% endif %}
+{% if world.magic_level %}  <magic>{{ world.magic_level }}</magic>
+{% endif %}
+{% if world.tech_level %}  <technology>{{ world.tech_level }}</technology>
+{% endif %}
+{% if world.currency_name %}  <currency>{{ world.currency_name_plural or world.currency_name }}</currency>
+{% endif %}
+</setting>
+{% set cal = state.calendar %}
+<time day_index="{{ state.time.day_index }}" minute_of_day="{{ state.time.minute }}" clock="{{ '%02d:%02d' % (state.time.minute // 60, state.time.minute % 60) }}" segment="{{ clock.segment }}">
+  <date>{{ cal.weekdays[clock.date.weekday] }}, {{ cal.months[clock.date.month].name }} {{ clock.date.day }}, {{ cal.year_name }} {{ clock.date.year }}</date>
+  <season>{{ cal.seasons[clock.date.season].name }}{% if cal.seasons[clock.date.season].description %}: {{ cal.seasons[clock.date.season].description }}{% endif %}</season>
+{% if clock.date.holiday is not none %}
+  <holiday>{{ cal.holidays[clock.date.holiday].name }}</holiday>
+{% endif %}
+{% if clock.lighting %}
+  <lighting>{{ clock.lighting }}</lighting>
+{% endif %}
+</time>
+{% if state.factions %}
+<factions>
+{% for f in state.factions.values() %}
+  - {{ f.name }}{% if f.short_description %}: {{ f.short_description }}{% endif %}
+
+{% endfor %}
+</factions>
+{% endif %}
+{% if region %}
+<region id="{{ region.id }}">
+  <name>{{ region.name }}</name>
+  <description>{{ region.short_description or region.description }}</description>
+</region>
+{% endif %}
+{% if location %}
+<location id="{{ location.id }}" level="{{ location.base_level }}">
+  <name>{{ location.name }}</name>
+  <description>{{ location.description or location.short_description }}</description>
+  <exits>
+{% for e, target in exits %}
+    - [{{ target.id }}] {{ e.name }}, {{ e.travel_minutes }} minutes{% if target.is_stub %} (unexplored){% endif %}
+
+{% endfor %}
+  </exits>
+  <items>
+{% for id, count in location.things.items() %}
+    - [{{ id }}] {{ state.things[id].name }} x{{ count }}{% if state.things[id].kind == "scenery" %} (scenery){% endif %}
+
+{% endfor %}
+  </items>
+</location>
+{% endif %}
+<player id="{{ player.id }}">
+  <name>{{ player.name }}</name>
+  <description>{{ player.description }}</description>
+  <level>{{ player.level }}</level>
+  <health>{{ player.health | round | int }}/{{ player_max_health }}</health>
+  <currency>{{ player.currency }}</currency>
+  <statusEffects>
+{% for e in player.status_effects %}
+    - [{{ e.id }}] {{ e.name }}: {{ e.description }}
+{% endfor %}
+  </statusEffects>
+  <needBars>
+{% for n in needs %}
+    - [{{ n.id }}] {{ n.name }} {{ n.value }}/{{ n.max | int }}{% if n.sentence %}: {{ n.sentence }}{% endif %}{% if n.effect %} ({{ n.effect }}){% endif %}
+
+{% endfor %}
+  </needBars>
+  <inventory>
+{% for id, count in player.inventory.items() %}
+    - [{{ id }}] {{ state.things[id].name }} x{{ count }}{% if id in equipped %} (equipped){% endif %}
+
+{% endfor %}
+  </inventory>
+</player>
+<characters>
+{% for a in present %}
+  - [{{ a.id }}] {{ a.name }}: {{ a.short_description or a.description }}{% if a.is_hostile %} (hostile){% endif %}{% if a.is_dead %} (dead){% endif %}{% if a.id in player.party_member_ids %} (party){% endif %}
+
+{% endfor %}
+</characters>
+{% if open_quests %}
+<quests>
+{% for q in open_quests %}
+  - [{{ q.id }}] {{ q.name }}
+{% for o in q.objectives %}
+    - [{{ o.id }}] {{ o.description }}{% if o.completed %} (done){% endif %}
+
+{% endfor %}
+{% endfor %}
+</quests>
+{% endif %}
+{% if history %}
+<recentHistory>
+{% for h in history %}
+{% if h.content %}
+  [{{ h.role }}] {{ h.content }}
+{% endif %}
+{% endfor %}
+</recentHistory>
+{% endif %}

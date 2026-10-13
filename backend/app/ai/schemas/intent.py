@@ -9,6 +9,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.fields import Label, Minutes, Name
+from app.domain.ids import Id
 from app.domain.rules.checks import Difficulty
 
 
@@ -42,6 +43,15 @@ class SkillCheck(_Schema):
         return self
 
 
+class Travel(_Schema):
+    """The player sets out through an exit of the current location (legacy travel metadata)."""
+
+    destination_id: Id = Field(description="Id in brackets of the exit's destination.")
+    companions: list[Name] = Field(
+        default=[], max_length=10, description="Exact names of characters who come along."
+    )
+
+
 class Intent(_Schema):
     reason: Label
     type: Literal["trivial", "plausible", "implausible", "rejected"]
@@ -49,6 +59,7 @@ class Intent(_Schema):
     minutes: Minutes = Field(description="Whole in-game minutes the action takes.")
     items_mentioned: list[Name] = Field(default=[], max_length=20)
     abilities_mentioned: list[Name] = Field(default=[], max_length=20)
+    travel: Travel | None = None
 
     @model_validator(mode="after")
     def _check_only_when_plausible(self) -> Self:

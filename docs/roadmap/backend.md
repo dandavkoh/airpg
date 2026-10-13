@@ -1,6 +1,6 @@
 # Backend-Roadmap
 
-> Status: **B0 abgeschlossen (S01, 2026-10-11). B1 abgeschlossen (S02–S04).** Alle weiteren Phasen sind noch nicht begonnen.
+> Status: **B0–B5 abgeschlossen (S01–S14, Stand 2026-10-12).** B6 und folgende Phasen sind noch nicht begonnen.
 > Grundlagen: [Architektur](../architecture.md) und [Feature-Parität](../feature-parity.md). Die Feature-IDs (FP/TI/NF) verweisen auf das Inventar.
 
 ## Reihenfolge und Begründung
@@ -382,6 +382,37 @@ Warum diese Reihenfolge:
 - Lange Generierungszeit einer Region. Gegenmaßnahme: Fortschritt per SSE (TI-14).
 
 **DoD:** wie oben; die README enthält den Abschnitt „Spielen über die API“.
+
+**Status:** abgeschlossen in S11–S14 (2026-10-12), Restarbeiten am 2026-10-13 (siehe Bericht `docs/reports/2026-10-13-B5-kernschleife-api.md`). Smoke-Test gegen den echten Provider mit Freigabe: `tests/smoke/test_external_play.py`.
+
+**Abweichungen (S11–S14), begründet:**
+
+- **Ein Aufruf pro Stub-Expansion** (`LocationDetails`: Beschreibung, NPCs, Dinge, neue Ausgänge) statt der Legacy-Kette aus Orts-, NPC- und Ding-Generatoren. Grund: Latenz von 22–78 s pro Aufruf (B4). Ein Regionseingang braucht zwei Aufrufe (Region, dann Eingang).
+- **Neues Spiel = `POST /campaigns`**, ohne separates `/new-game` und ohne Status `draft`: Die Kampagne wird erst gespeichert, wenn Generierung und Intro erfolgreich waren. Ein Abbruch hinterlässt nichts. Wiederholung = neue Kampagne, alte Daten bleiben.
+- **Bewegung nur über `POST …/move`** mit `exit_id`. Wie in Legacy (REG-3) bewegt ein Zug niemanden: Die Deutung erkennt ein Reiseziel und Begleiter (`Intent.travel`), der Zug liefert sie als `travel` (`exit_id`, `companion_ids`), der Client bestätigt mit `/move`. Begleiter reisen mit, ohne der Party beizutreten. Ein entdeckter Weg entsteht als `new_exit` (Stub + Ausgang); REG-4 ist so nachgebaut.
+- **Zeit pro Zug nur aus der Deutung** (`Intent.minutes`, begrenzt durch `CampaignRules.max_minutes_per_turn`). Die Extraktion meldet keine Zeit, so gibt es eine einzige Quelle.
+- **Abgelehnter Zug (ALT-8):** Eingabe und Begründung (`plausibility`) landen im Verlauf, sonst ändert sich nichts. Das entspricht dem Legacy-Szenario. Ein Eintrag `player-action` entsteht nicht.
+- **`npc_appear` im Zug** legt einen schlichten NPC an (Name, Beschreibung, Level des Orts) ohne eigenen Generator-Aufruf, damit es bei 3 Aufrufen bleibt. Übertrag B6 (g, Hintergrundjobs): Nachgenerierung.
+- **`CampaignRules` werden nicht gespeichert** (Standardwerte für alle Kampagnen), bis FP-105 sie editierbar macht. So bleibt das Spielstandformat unverändert.
+- **Tod und Kampfunfähigkeit** kommen als Vorschlag `condition` (wie Legacy `deathIncapacitation`), nicht automatisch bei Gesundheit 0. Leichen zählen pro ausgeführtem Zug herunter und verlassen nach 5 Zügen die Szene (der Datensatz bleibt, damit Verweise gültig bleiben). Den Tod des **Spielers** lehnt der Vorschlag ab; Spielende und Kampf folgen in B6 (b).
+- **XP für besiegte Gegner** (`defeated_enemy`): `max(25, 50 × Gegnerlevel)`, einmal nach Spielerlevel skaliert, ohne Deckel (die Regel rechnet, nicht die KI); Legacy teilte zweimal (BUG-03). Erfolgs-XP im selben Zug entfallen wie in Legacy.
+- **Item-Wirkung** (`item_used`, Legacy `itemIngest`/`itemInflict`) wendet `effects_on_target` an; erneutes Benutzen frischt den Effekt auf. Verbrauch meldet die KI getrennt (`consume`).
+- **Neue Skills** nur über den Vorschlag `new_skill` (FP-032, BUG-06); niemand erhält sie automatisch.
+- **NPC-Ausrüstung:** Generierte NPCs bringen bis zu 4 Dinge mit; Ausrüstbares wird deterministisch in den ersten freien Slot gelegt (kein `player-equipbest`-Aufruf). Spieler: `POST …/player/equip|unequip`.
+- **Modifikatoren** aus ausgerüsteten Dingen, ihren Modulen, Implantaten und Ortseffekten gehen in Proben, maximale Gesundheit, Heilung und Zeit-Ticks ein (`app/domain/modifiers.py`).
+- **Tagesabschnitte** (dawn/day/dusk/night) mit den Legacy-Grenzen als Konstanten; Datum, Feiertag und Lichttext als Indizes bzw. Kalenderdaten (`app/domain/world/clock.py`). Konfigurierbar mit dem Kalender in B6 (d).
+- **`<N>` nur mit Spielleiterfreigabe** (Übertrag aus S02) gehört zu FP-005 und damit zu B7 (S43); bis dahin wertet das Backend keine Inline-Würfelsteuerung aus.
+- **LiteLLM lädt keine `.env` mehr:** Im DEV-Modus rief LiteLLM beim Import `load_dotenv()` auf und kopierte so die nächste `.env` aus einem Elternverzeichnis samt Keys in `os.environ`. `LITELLM_MODE=PRODUCTION` verhindert das (Test `test_importing_the_gateway_does_not_load_a_dotenv_file`).
+- **Token- und Zeitgrenzen für Reasoning-Modelle:** `AI_MAX_TOKENS` (Standard 16 000) und `AI_GENERATION_TIMEOUT_SECONDS` (Standard 600). Der Smoke-Test zeigte: Eine Startregion braucht 8 105 Ausgabe-Tokens (6 139 Reasoning) und 227 s; mit 4 000 Tokens kam die Antwort leer zurück. Usage kommt jetzt auch im Stream (`stream_options.include_usage`).
+- **Inhaltsregeln über den Reparatur-Retry:** `StructuredRequest.check` meldet verbotene oder doppelte Namen und unbekannte Verweise im Plan wie Schemafehler (FP-089). Legacy brauchte dafür eigene Neubenennungs-Prompts.
+- **Seltenheit per Seed-RNG** statt KI-Wahl (FP-080). NPC-Attribute kommen als Stufe (`terrible` … `legendary`) und werden wie in Legacy mit ±1 gewürfelt.
+- **Lock pro Kampagne antwortet 409**, statt zu warten. Ein laufender Zug blockiert Bewegung, Snapshots und weitere Züge derselben Kampagne.
+- **SSE:** Ein Verbindungsabbruch des Clients bricht den Zug nicht ab; der Endstand bleibt per GET abrufbar. `AICancelled` entsteht nur beim Abbruch der Aufgabe (z. B. Shutdown). Ereignisse fertiger Züge bleiben für späte Clients im Speicher (die letzten 100). Ein beim Neustart noch `running` gespeicherter Zug liest sich als `failed`/`interrupted`.
+- **Gateway wird erst beim ersten KI-Bedarf gebaut:** LiteLLM öffnet für `ollama/…` schon im Router-Konstruktor eine Verbindung; die Netzwerksperre der Suite hat das erkannt.
+- **Startinhalte:** `legacy/new-game-settings/` ist per `legacy/.gitignore` nicht im Repository (F-03). Übernommen wurde nur die Struktur (Charaktervorlage), keine Inhalte (möglicherweise Nutzerdaten). Zwei Profile statt drei.
+- **Demo-Kampagne** als Builder `tests/demo.py` (`uv run python -m tests.demo <data_dir>`) über die echte API mit FakeGateway, nicht als eingecheckte Datei.
+- **OpenAPI** liegt als `backend/openapi.json` mit Drift-Test vor; die TS-Typen folgen mit `frontend/` (F0), TI-07 bleibt bis dahin PLANNED.
+- **Sperrlisten** gibt es nur für Englisch (aus Legacy). In anderen Sprachen ist die Sperrliste aus, Dedupe bleibt an.
 
 ---
 

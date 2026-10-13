@@ -202,6 +202,14 @@ backend/
     unit/ integration/ api/ legacy_fixtures/ smoke/   # smoke = echte KI, nur explizit aktiviert
 ```
 
+**Abweichungen seit B5:**
+- `domain/commands.py` enthält 28 Commands mit `apply`; KI-Vorschläge kennen 22 `ProposedChange`-Typen plus `time_passed` aus der Deutung.
+- `domain/rules/campaign.py` (`CampaignRules`), `domain/new_game.py`, `domain/naming.py` (FP-089), `domain/items/rarity.py`, `domain/characters/spec.py`, `domain/content/` (Startprofile), `domain/modifiers.py` (Modifikatoren aus Ausrüstung, Modulen, Implantaten, Ort), `domain/world/clock.py` (Tagesabschnitt, Datum, Licht; FP-069).
+- `ai/context.py`, `ai/schemas/{changes,generation}.py`.
+- `application/{campaign_service,generation_service,turn_service,world_profiles}.py`, `api/v1/{campaigns,turns,world_profiles,deps}.py`.
+- Weltprofile speichert `SettingsRepository` in `persistence/repository.py`.
+- Szene, Orte, Regionen, Quests und Verlauf liegen in `api/v1/campaigns.py`. Eigene Router `world.py`, `characters.py` und `quests.py` gibt es erst, wenn dort mehr als Lesezugriffe nötig sind.
+
 **Abweichungen seit B2:** `domain/state.py`, `domain/fields.py` (gemeinsame Feldtypen mit Längengrenzen), `domain/world/{time,calendar,location,region,exits,profile,scheduled_events}.py`, `domain/items/thing.py`, `domain/story/{quests,factions,trackers,mysteries,history}.py`, `domain/characters/spells.py`. `domain/commands.py` folgt in B5 mit den ersten Commands. Der Legacy-Loader liegt unter `tests/legacy_fixtures/` (nur Tests). Datenmodell: [data-model.md](data-model.md).
 
 **Abweichungen seit B1:** Seed-RNG (`domain/rules/dice.py`) und ID-Typ (`domain/ids.py`) liegen in der Domäne statt in `core/`, damit `domain` von keiner anderen Schicht abhängt. `domain/defs/` liest die mitgelieferten YAML-Dateien über `importlib.resources`; das ist statischer Programminhalt, kein Kampagnen-I/O.
@@ -298,7 +306,7 @@ Es gibt genau **zwei Implementierungen**: `LiteLLMGateway` (Produktion) und `Fak
 ### 7.3 Fehler, Retries, Kosten
 
 - **Transport-Retries** (Verbindung, 429, 5xx, Timeout): über `litellm.Router` mit `num_retries` = `AI_MAX_RETRIES` und exponentiellem Backoff. `Retry-After` wird beachtet. Danach folgt der nächste Provider der Liste.
-- **Umsetzung seit S08:** Das Gateway probiert die Provider selbst der Reihe nach (gerouteter Provider zuerst, dann die Liste), jeweils unter dem Semaphor `max_concurrency` des Providers. LiteLLMs `max_parallel_requests` lehnt überzählige Aufrufe ab, statt sie warten zu lassen, und Router-Fallbacks würden das Limit des Ersatz-Providers umgehen. Retries pro Provider macht weiter der Router; seine Cooldowns sind aus, weil ein Fehler den einzigen Provider einer Einzelplatz-Installation nicht sperren soll. LiteLLM lädt beim Import keine Preisliste aus dem Netz (`LITELLM_LOCAL_MODEL_COST_MAP`), und seine eigenen Log-Handler werden durch die redigierende JSON-Ausgabe ersetzt (ab WARNING).
+- **Umsetzung seit S08:** Das Gateway probiert die Provider selbst der Reihe nach (gerouteter Provider zuerst, dann die Liste), jeweils unter dem Semaphor `max_concurrency` des Providers. LiteLLMs `max_parallel_requests` lehnt überzählige Aufrufe ab, statt sie warten zu lassen, und Router-Fallbacks würden das Limit des Ersatz-Providers umgehen. Retries pro Provider macht weiter der Router; seine Cooldowns sind aus, weil ein Fehler den einzigen Provider einer Einzelplatz-Installation nicht sperren soll. LiteLLM lädt beim Import keine Preisliste aus dem Netz (`LITELLM_LOCAL_MODEL_COST_MAP`) und seit B5 keine `.env` (`LITELLM_MODE=PRODUCTION`; im DEV-Modus kopierte es die nächste `.env` aus Elternverzeichnissen samt Keys in `os.environ`). Seine eigenen Log-Handler werden durch die redigierende JSON-Ausgabe ersetzt (ab WARNING).
 - **Format-Retries** (leer, kein JSON, Schemafehler): genau `repair_attempts` Mal. Die Wiederholung bekommt die Validierungsfehler als Feedback, wie `PromptRetryPolicy` im Altprojekt. Danach wird `AIInvalidOutput` geworfen.
 - **Kein Retry nach dem Commit.** KI-Aufrufe liegen vor dem Commit, Retries ändern also nie den Zustand doppelt. Zug-IDs sind idempotent: Ein erneutes `POST` mit derselben `client_turn_id` liefert das gespeicherte Ergebnis.
 - **Budget** (`ai/budget.py`):
@@ -498,6 +506,16 @@ Die Felder werden in Phase B5 festgelegt.
 | Spielleitung | `POST …/admin/{commands}`, nur bei `game_master_mode=true` | FP-162 |
 | Bilder | `POST …/images/requests`, `GET …/images/jobs/{id}`, `POST …/images/upload`, `GET /images/{id}` | FP-130–133 |
 
+**Umsetzung B5 (S11–S14):** Die Felder stehen im OpenAPI-Dokument (`backend/openapi.json`, Drift-Test). Umgesetzt sind:
+- `GET/POST /world-profiles`, `GET/PUT/DELETE /world-profiles/{id}`;
+- `GET/POST /campaigns` (POST = neues Spiel, ersetzt `…/new-game`), `GET/PATCH/DELETE /campaigns/{id}`;
+- `…/snapshots`, `…/snapshots/{sid}/restore`;
+- `…/scene`, `…/player`, `…/locations/{lid}`, `…/regions/{rid}`, `…/quests`, `…/history`;
+- `POST …/move`, `POST/DELETE …/exits`;
+- `POST …/turns` (202), `GET …/turns/{tid}`, `GET …/turns/{tid}/events`.
+
+Abweichungen sind begründet in der [Backend-Roadmap B5](roadmap/backend.md). Ein zweiter Schreiber bekommt 409, statt zu warten.
+
 ### 9.3 SSE-Protokoll (Zug)
 
 `GET /api/v1/campaigns/{id}/turns/{tid}/events` liefert `text/event-stream` mit diesen Ereignissen:
@@ -521,7 +539,7 @@ Weitere Regeln:
 
 ## 10. Datenflüsse
 
-- **Neues Spiel:** Formular → `POST /campaigns` → `POST …/new-game` → Generierungsdienst (Setting, Fraktionen, Startregion und Start-Ort, Inventar, Fähigkeitsoptionen; jeweils strukturierte KI-Ausgaben mit Validierung) → `state.json` → Intro-Zug (FP-027).
+- **Neues Spiel** (seit B5 ein einziger Aufruf `POST /campaigns`, ohne `draft`: Gespeichert wird erst nach Erfolg): Formular → Generierungsdienst (Setting, Fraktionen, Startregion und Start-Ort, Inventar, Fähigkeitsoptionen; jeweils strukturierte KI-Ausgaben mit Validierung) → `state.json` → Intro-Zug (FP-027).
   - Langlaufende Generierung meldet ihren Fortschritt per SSE über denselben Mechanismus wie Züge.
   - Abgebrochene Generierung hinterlässt **keine** halb angelegte Kampagne: Sie bleibt im Status `draft` und kann fortgesetzt oder gelöscht werden.
 - **Bewegung:** `POST …/move` → Domäne prüft den Ausgang → ein Stub wird ggf. per Generierung expandiert (KI) → Zeit, Begleiter, fällige Ereignisse (deterministisch) → Commit.

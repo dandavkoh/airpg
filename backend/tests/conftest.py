@@ -62,9 +62,9 @@ def _block_network(
 def make_app(tmp_path: Path) -> Callable[..., FastAPI]:
     """App with isolated settings: no .env, data dir under tmp_path, no AI providers."""
 
-    def factory(**overrides: Any) -> FastAPI:
+    def factory(gateway: Any = None, budget: Any = None, **overrides: Any) -> FastAPI:
         values: dict[str, Any] = {"data_dir": tmp_path / "data", "ai_providers": ""} | overrides
-        return create_app(Settings(_env_file=None, **values))
+        return create_app(Settings(_env_file=None, **values), gateway=gateway, budget=budget)
 
     return factory
 

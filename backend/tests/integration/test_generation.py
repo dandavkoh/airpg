@@ -1,0 +1,160 @@
+"""World generation with FakeGateway (FP-060, FP-061, FP-062, FP-080, FP-089, NF-13)."""
+
+import pytest
+
+from app.ai.fake import FakeGateway
+from app.ai.gateway import AIInvalidOutput, AIUnavailable
+from app.application.generation_service import GenerationService
+from app.domain.characters.spec import CharacterSpec
+from app.domain.content import start_profiles
+from app.domain.new_game import skeleton
+from app.domain.rules.campaign import CampaignRules
+from app.domain.state import GameState, invariant_violations
+from tests import scripts
+
+pytestmark = pytest.mark.anyio
+
+
+def _skeleton(seed: int = 7) -> GameState:
+    start = start_profiles()["frontier-fantasy"]
+    spec = CharacterSpec(name="Ash", class_name="Ranger")
+    return skeleton(start, spec, language=None, seed=seed, rules=CampaignRules())
+
+
+async def _world(seed: int = 7) -> GameState:
+    fake = FakeGateway({"generation": scripts.new_game_script()})
+    state = await GenerationService(fake).new_world(_skeleton(seed))
+    fake.assert_consumed()
+    return state
+
+
+@pytest.mark.feature("FP-061")
+async def test_new_world_builds_a_consistent_region_from_one_plan() -> None:
+    state = await _world()
+    assert invariant_violations(state) == []
+    region = state.regions["millbrook-hamlet"]
+    green = state.locations[region.entrance_location_id or ""]
+    assert green.name == "Village Green" and not green.is_stub
+    assert state.locations["old-mill"].is_stub and state.locations["river-dock"].is_stub
+    pairs = {(e.from_location_id, e.to_location_id) for e in state.exits.values()}
+    assert {("village-green", "old-mill"), ("old-mill", "village-green")} <= pairs
+    stub = state.region_stubs["thornwood"]
+    assert state.locations[stub.entrance_stub_id].region_id == "thornwood"
+    assert {"walking-staff", "bread-loaf"} <= state.actors["player"].inventory.keys()
+
+
+@pytest.mark.feature("FP-060")
+async def test_stub_expansion_creates_npcs_and_things_with_the_location() -> None:
+    state = await _world()
+    npcs = [a for a in state.actors.values() if a.location_id == "village-green"]
+    assert {a.name for a in npcs} == {"Hedda Brook", "Old Tam"}
+    hedda = state.actors["hedda-brook"]
+    assert hedda.faction_id == "valley-wardens" and 15 <= hedda.attributes["wisdom"] <= 17
+    assert state.locations["village-green"].things.keys() == {"rain-barrel", "apple"}
+
+
+@pytest.mark.feature("NF-13")
+async def test_generation_is_deterministic_per_seed() -> None:
+    assert await _world(seed=3) == await _world(seed=3)
+
+
+@pytest.mark.feature("FP-080")
+async def test_rarity_is_rolled_with_the_campaign_rng() -> None:
+    state = await _world(seed=3)
+    rarities = {t.id: t.rarity for t in state.things.values()}
+    assert rarities["rain-barrel"] is None  # scenery has none
+    assert rarities["apple"] and rarities["walking-staff"]
+    assert state.rng != _skeleton(seed=3).rng  # the stored RNG advanced
+
+
+@pytest.mark.feature("FP-062")
+async def test_a_stub_is_expanded_exactly_once() -> None:
+    state = await _world()
+    fake = FakeGateway({"generation": [scripts.dumps(scripts.details("Mill Keeper"))]})
+    service = GenerationService(fake)
+    expanded = await service.expand(state, "old-mill")
+    assert not expanded.locations["old-mill"].is_stub
+    assert ("old-mill", "village-green") in {
+        (e.from_location_id, e.to_location_id) for e in expanded.exits.values()
+    }
+    assert await service.expand(expanded, "old-mill") is expanded  # no second AI call
+    fake.assert_consumed()
+
+
+@pytest.mark.feature("FP-062")
+async def test_an_ai_failure_keeps_the_stub() -> None:
+    state = await _world()
+    before = state.model_copy(deep=True)
+    fake = FakeGateway({"generation": [AIUnavailable("fake")]})
+    with pytest.raises(AIUnavailable):
+        await GenerationService(fake).expand(state, "old-mill")
+    assert state == before and state.locations["old-mill"].is_stub
+
+
+@pytest.mark.feature("FP-062")
+async def test_a_region_entry_stub_becomes_a_region_with_the_stubs_id() -> None:
+    state = await _world()
+    entrance = state.region_stubs["thornwood"].entrance_stub_id
+    fake = FakeGateway(
+        {"generation": [scripts.dumps(scripts.REGION), scripts.dumps(scripts.details())]}
+    )
+    expanded = await GenerationService(fake).expand(state, entrance)
+    assert "thornwood" in expanded.regions and "thornwood" not in expanded.region_stubs
+    forest = expanded.locations[entrance]
+    assert (forest.name, forest.region_id, forest.is_stub) == ("Forest Edge", "thornwood", False)
+    assert expanded.locations["hunter-s-camp"].is_stub
+    assert expanded.regions["thornwood"].entrance_location_id == entrance
+    assert invariant_violations(expanded) == []
+
+
+@pytest.mark.feature("FP-089")
+async def test_banned_and_duplicate_names_are_repaired_by_the_model() -> None:
+    state = await _world()
+    bad = scripts.details("Elara Vance", "Hedda Brook")  # banned word; name already used
+    fake = FakeGateway(
+        {"generation": [scripts.dumps(bad), scripts.dumps(scripts.details("Mill Keeper"))]}
+    )
+    expanded = await GenerationService(fake).expand(state, "old-mill")
+    repair = fake.requests[1].messages[-1].content
+    assert "banned word 'Elara'" in repair and "'Hedda Brook' is already used" in repair
+    assert "mill-keeper" in expanded.actors
+
+
+@pytest.mark.feature("FP-089")
+async def test_names_that_stay_invalid_fail_the_generation() -> None:
+    state = await _world()
+    bad = scripts.dumps(scripts.details("Elara"))
+    with pytest.raises(AIInvalidOutput):
+        await GenerationService(FakeGateway({"generation": [bad, bad]})).expand(state, "old-mill")
+
+
+async def test_a_plan_with_an_unknown_exit_target_is_repaired() -> None:
+    plan = dict(scripts.NEW_GAME, region=dict(scripts.NEW_GAME["region"]))
+    plan["region"]["locations"] = [scripts.location("Village Green", ("Nowhere", 5))]
+    fake = FakeGateway({"generation": [scripts.dumps(plan), *scripts.new_game_script()]})
+    state = await GenerationService(fake).new_world(_skeleton())
+    assert "'Nowhere': not another planned location" in fake.requests[1].messages[-1].content
+    assert "old-mill" in state.locations
+
+
+@pytest.mark.feature("FP-043")
+async def test_generated_npcs_carry_items_and_wear_their_gear() -> None:
+    state = await _world()
+    plan = scripts.details("Mill Keeper")
+    plan["npcs"][0]["items"] = [
+        {"name": "Leather Apron", "description": "Flour-dusted.", "gear_slot": "body"},
+        {"name": "Iron Key", "description": "For the sluice gate."},
+        {"name": "Work Gloves", "description": "Stiff canvas.", "gear_slot": "gloves"},
+    ]
+    fake = FakeGateway({"generation": [scripts.dumps(plan)]})
+    expanded = await GenerationService(fake).expand(state, "old-mill")
+    keeper = expanded.actors["mill-keeper"]
+    assert keeper.inventory.keys() == {"leather-apron", "iron-key", "work-gloves"}
+    assert keeper.gear == {"body": "leather-apron", "right-glove": "work-gloves"}
+    assert invariant_violations(expanded) == []
+
+
+async def test_generation_requests_use_the_generation_timeout() -> None:
+    fake = FakeGateway({"generation": scripts.new_game_script()})
+    await GenerationService(fake, timeout=600).new_world(_skeleton())
+    assert {r.timeout for r in fake.requests} == {600}

@@ -1,0 +1,69 @@
+{
+  "_source": "Derived from the setting of the legacy playtest fixtures (rural fantasy life simulation, legacy/tests/followup_api_playtest/fixtures/*/save/setting.json) and the SettingInfo defaults; generalized and rewritten in English (NF-13). Character template in the structure of legacy new-game-settings/*/settings.json (name, description, class, race, attribute and skill points; values new).",
+  "calendar": "calendar_gregorian",
+  "start_time": {
+    "day_index": 90,
+    "minute": 480
+  },
+  "profile": {
+    "id": "frontier-fantasy",
+    "name": "Frontier Valley",
+    "language": "en",
+    "description": "A remote river valley on the edge of a fading kingdom. Farming hamlets, old roads and wild hills, where small magic is real but rare.",
+    "theme": "Rural community, self-sufficiency, and the wild country beyond the last farms.",
+    "genre": "Low fantasy",
+    "tone": "Grounded and warm, with real danger at the edges.",
+    "difficulty": "normal",
+    "magic_level": "Low: hedge magic, charms and a few trained mages.",
+    "tech_level": "Medieval: hand tools, water mills, crossbows.",
+    "writing_style_notes": "Concrete sensory detail. Short paragraphs. Let people talk like people.",
+    "starting_location_instructions": "Start in a small farming hamlet near the river road.",
+    "starting_location_type": "hamlet",
+    "currency_name": "silver penny",
+    "currency_name_plural": "silver pennies",
+    "available_classes": [
+      "Ranger",
+      "Herbalist",
+      "Smith",
+      "Wanderer",
+      "Hedge Mage"
+    ],
+    "available_races": [
+      "Human",
+      "Halfling",
+      "Dwarf"
+    ],
+    "default_player_name": "Ash",
+    "default_player_description": "A newcomer to the valley with a pack, a walking staff and a reason to start over.",
+    "starting_currency": 25,
+    "starting_level": 1,
+    "default_factions": [
+      {
+        "id": "valley-wardens",
+        "name": "Valley Wardens",
+        "short_description": "Volunteer patrol that keeps the roads safe.",
+        "violence_level": 2
+      },
+      {
+        "id": "river-guild",
+        "name": "River Guild",
+        "short_description": "Merchants who run the barges and the market.",
+        "violence_level": 1
+      }
+    ]
+  },
+  "character": {
+    "name": "Ash",
+    "description": "A newcomer to the valley with a pack, a walking staff and a reason to start over.",
+    "class_name": "Ranger",
+    "race": "Human",
+    "attributes": {
+      "dexterity": 12,
+      "wisdom": 11
+    },
+    "skills": {
+      "survival": 2,
+      "perception": 2
+    }
+  }
+}

@@ -7,12 +7,133 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S10** – Externer KI-Smoke-Test; **Phase B4 abgeschlossen**, 2026-10-12 (Testmodell jetzt `z-ai/glm-5.3-flash` über NVIDIA) |
-| Nächste Session | **S11** – B5: Kernschleife (P0) und API v1 |
-| Tests | Backend: 443 bestanden, 6 übersprungen (Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`; extern 6/6 grün in S10) (davon 59 Legacy-Korpus, 68 KI-Schicht); ruff, format und mypy (strict, 62 Dateien) grün; Abdeckung `app/domain` + `app/persistence` 99 % (Stand S07). Legacy: 2235 von 2290 grün (Referenzlauf vom 2026-10-11) |
-| Offene Überträge | **B5:** `domain/commands.py` mit den ersten Commands; Lock pro Kampagne und idempotente Zug-IDs (TI-11); Autosave-Auslöser nach Zügen (FP-101); Kampagnen- und Snapshot-API (FP-100, NF-06); Zugzähler `campaign.json.last_turn` pflegen; Diagnosedaten des Zuges nach `turns/`; Wurfprotokoll (TI-04); Prüfung „Gegner ≠ Handelnder“; GM-Freigabe für `<N>`; Origin-Prüfung für SSE; Modifikatoren aus ausgerüsteten Dingen, Modulen, Implantaten und Ortseffekten in die Regelaufrufe einspeisen. **B5/B6:** Szenarien NEED-1–8 und COMBAT-1–3, Flächenangriffe, Auto-Ausrüstung der NPCs, Leichenentfernung im Zug. **B6:** FP-104 `SettingsRepository`; Quest-Bestätigungen (`pendingQuestConfirmations`) und Belohnungs-Benefits; Handelsfelder (FP-084); Party-Gedächtnis; Logik für Module, Implantate, Zauber (FP-180–182); Expansion `RegionStub` → `Region` mit gleicher ID; Zustand feindlicher Ankünfte (BUG-10). **B5:** Usage im Stream (`stream_options.include_usage`), großzügige `max_tokens` (Reasoning-Modell), Latenz 1,5–2,5 min pro Zug; Gateway in der App verdrahten (Konstruktion aus `Settings`, `AI_PROVIDERS` ungültig → 503 `ai_unavailable`, `Budget.end_turn` nach jedem Zug, Debug-Verzeichnis aus `AI_DEBUG_LOG_PROMPTS`); `game_state`-Kontext für `base_context.j2` aus `GameState`; `AICancelled` beim SSE-Abbruch; pro `ProposedChange`-Schema ein Test gegen lokalisierte Werte (TI-15, S11); Änderungsschema für `extract_changes.j2`; KI-Vorschlag für neue Skills; Defeat-XP ohne Doppelskalierung. **Später:** Werkzeug zum Leeren des Papierkorbs. |
+| Letzte abgeschlossene Session | **S14 + B5-Restarbeiten** (2026-10-13): **Phase B5 offline abgeschlossen**; Smoke-Test gegen den echten Provider offen |
+| Nächste Session | **B5-Rest:** Smoke-Test `tests/smoke/test_external_play.py` grün bekommen (Bericht §6), danach **S15** – F0: Frontend-Gerüst. B6 erst nach grünem Smoke-Test. |
+| Tests | Backend: 624 bestanden, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (strict, 83 Dateien) grün; Docker-Image baut. Legacy: 2235 von 2290 grün (Referenzlauf 2026-10-11) |
+| Offene Überträge | **B5-Rest:** Smoke-Test gegen `nvidia_nim/z-ai/glm-5.3-flash`. Lauf 1 rot (leere Antwort, behoben über `AI_MAX_TOKENS`/`AI_GENERATION_TIMEOUT_SECONDS`), Lauf 2 mit Neuversuchen nach je ~5 min; Ursache klären, Startplan in kleinere Aufrufe teilen. **B6:** Tod des Spielers und Kampf; NPCs aus `npc_appear` nachgenerieren; Fortschritt der Generierung per SSE (TI-14); Quests vollständig (FP-090); Sprachlisten pro Sprache (NF-12); Kalender und Tagesabschnitte konfigurierbar; Weltprofil-Felder per KI ausfüllen (FP-076); Handelsfelder (FP-084); Party-API; Module/Implantate/Zauber (FP-180–182); BUG-10. **B7:** `<N>`/`<f>` nur mit Spielleiterfreigabe (FP-005); `CampaignRules` editierbar (FP-105). **F0:** TS-Typen aus `backend/openapi.json` (TI-07); E2E-Backend mit Fake-KI (`tests/demo.py`). **Später:** Werkzeug zum Leeren des Papierkorbs. |
 
 ## Einträge
+
+### 2026-10-13 – B5-Restarbeiten und Abschlussbericht
+
+**Erledigt**
+- Alle B5-Überträge aus früheren Sessions umgesetzt:
+  - Modifikatoren aus Ausrüstung, Modulen, Implantaten und Ortseffekten in Proben, maximaler Gesundheit, Heilung und Zeit-Ticks (`domain/modifiers.py`);
+  - neue Skills nur per Vorschlag (FP-032);
+  - XP für besiegte Gegner einmal skaliert (BUG-03, FP-035).
+- Neue Vorschläge:
+  - `item_used`: Item-Wirkung, wird beim erneuten Benutzen aufgefrischt;
+  - `condition`: Tod oder Kampfunfähigkeit, Leichen-Countdown pro Zug (FP-037).
+- FP-069: Tagesabschnitt, Datum, Feiertag und Licht (`domain/world/clock.py`), TIME-2 nachgebaut; Uhr in Szene und Prompt.
+- FP-039: Schwellen-Sätze der Bedürfnisse im Prompt, NEED-1–6 und NEED-8 nachgebaut.
+- FP-043: NPCs tragen generierte Ausrüstung (automatisch angelegt); `POST …/player/equip|unequip`.
+- REG-3 vollständig: Die Deutung erkennt Reiseziel und Begleiter, der Zug liefert `travel`, `/move` nimmt `companion_ids`.
+- Gateway:
+  - Usage im Stream (`stream_options.include_usage`);
+  - `AI_MAX_TOKENS` (16 000) und `AI_GENERATION_TIMEOUT_SECONDS` (600);
+  - LiteLLM lädt keine `.env` mehr (`LITELLM_MODE=PRODUCTION`).
+- Fehler behoben: Zustand und Commands teilten Objekte; `apply` kopiert jetzt jedes Command.
+- B5-Smoke `tests/smoke/test_external_play.py` mit Freigabe gelaufen: Lauf 1 rot (Ursache gefunden und behoben), Lauf 2 offen. Details im Bericht §6.
+- Abschlussbericht [reports/2026-10-13-B5-kernschleife-api.md](reports/2026-10-13-B5-kernschleife-api.md).
+
+**Tests**
+- Backend: `uv run pytest -q` → 624 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy grün; Docker-Image baut, Container-Prüfung grün.
+- Extern: `test_external_play` Lauf 1 rot (leere Antwort), Lauf 2 beim Commit noch nicht beendet.
+
+**Paritätsstatus geändert:** FP-030, FP-032, FP-039, FP-043, FP-069 → MIGRATED; FP-035, FP-037, FP-064 Nachweise ergänzt.
+
+**Abweichungen von der Planung:** Roadmap B5 „Abweichungen (S11–S14)“ ergänzt (Tod, XP, Item-Wirkung, Skills, Ausrüstung, Modifikatoren, Tagesabschnitte, FP-005 nach B7, `.env`-Fund, Token- und Zeitgrenzen).
+
+**Offen / Übertrag:** siehe „Offene Überträge“.
+
+**Commit:** `feat: B5 core loop and API v1 – validated AI proposals, world generation with start profiles, campaigns/new game/movement, turn pipeline with SSE and idempotency`
+
+**Nächste Session:** B5-Smoke grün bekommen, dann S15 (F0)
+
+---
+
+### 2026-10-12 – S14: Zug-Pipeline, SSE, Idempotenz (B5 – Phase abgeschlossen, Meilenstein)
+
+**Erledigt**
+- `application/turn_service.py`: Lock pro Kampagne (409), `client_turn_id` idempotent (anderer Text → 409), Zug als Hintergrundaufgabe. Ablauf: Deuten (`Intent`) → Probe mit Kampagnen-RNG → Erzählung gestreamt → `ChangeList` extrahieren → `apply_changes` → Verlauf → Autosave-Snapshot → atomares Speichern mit Versionsprüfung und `last_turn`.
+- Zugprotokoll `turns/<id>.json`: Intent, Wurf, Grad, Erzählung, angewandte/verworfene Änderungen, Hinweise, KI-Aufrufe (Zweck, Provider, Modell, Latenz, Versuche), Fehler. Ein beim Neustart noch laufender Zug liest sich als `interrupted`.
+- SSE `GET …/turns/{tid}/events` (`status`, `roll`, `narration_delta`, `turn_completed`/`turn_failed`, Heartbeat 15 s, Replay), Origin-Prüfung auch für den Stream. `AICancelled` beim Abbruch der Aufgabe.
+- Gateway in der App verdrahtet (Konstruktion aus `Settings`, lazy; ungültig/leer → 503 `ai_unavailable`), `Budget.end_turn` nach jedem Zug.
+- `ai/context.py` + `game_state.j2`: Prompt-Kontext aus `GameState` mit IDs; Extraktions-Prompt auf `ChangeList` umgestellt; Snapshots für alle neuen Templates.
+- OpenAPI vollständig beschrieben, Export `backend/openapi.json` mit Drift-Test; README-Abschnitt „Spielen über die API“, mit genau diesen curl-Befehlen gegen einen Server mit Fake-KI geprüft.
+- Demo-Kampagne `tests/demo.py` (NF-13).
+
+**Tests**
+- Backend: `uv run pytest` → 575 bestanden, 6 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy grün.
+- Akzeptanz: Spielfluss neues Spiel → 3 Züge (Probe, abgelehnt) → Bewegung zu Stub → Neuladen in frischer App → weiterer Zug `tests/integration/test_play.py::test_new_game_turns_move_reload_and_play_on`; ≤ 3 Aufrufe aus dem Zugprotokoll `test_a_normal_turn_needs_at_most_three_ai_calls`; doppelte `client_turn_id` `test_the_same_client_turn_id_plays_only_once`; Stream-Abbruch `test_a_broken_stream_fails_the_turn_and_changes_nothing`; ALT-8 `test_alt8_a_rejected_action_changes_nothing_but_the_record`; ALT-9 `test_alt9_an_impossible_checked_action_fails_without_its_mutation`; Budget `test_the_call_budget_per_turn_stops_a_turn_before_the_commit`; OpenAPI `tests/api/test_openapi.py`.
+
+**Paritätsstatus geändert:** FP-001, FP-002, FP-012, FP-013, FP-016 (Backend), FP-101, TI-04, TI-11 → MIGRATED. FP-090 Basis (bleibt PLANNED), TI-07 Basis (TS-Typen in F0).
+
+**Abweichungen von der Planung:** Roadmap B5 „Abweichungen (S11–S14)“, Architektur §5 und §9.2.
+
+**Offen / Übertrag:** siehe „Offene Überträge“. Kein Zug gegen einen echten Provider (Freigabe nötig).
+
+**Commit-Vorschlag:** ein Commit für Phase B5: `feat: B5 core loop and API v1 – commands and validated AI proposals, world generation with start profiles, campaigns/new game/movement, turn pipeline with SSE and idempotency`
+
+**Nächste Session:** S15 (F0)
+
+---
+
+### 2026-10-12 – S13: Kampagnen-API, neues Spiel, Bewegung, Intro (B5, Teil 3)
+
+**Erledigt**
+- `application/campaign_service.py`: `POST /campaigns` = neues Spiel (Charakter validiert über die Punktepools, Kampagnensprache, Startregion, Start-Ort, Intro; gespeichert erst nach Erfolg), Liste, Abruf, Umbenennen, Löschen in den Papierkorb, Snapshots und Wiederherstellen, Szene, Orte, Regionen, Quests, Verlauf.
+- Bewegung `POST …/move` über `exit_id`: nur Ausgänge des aktuellen Orts (sonst 422 ohne Mutation), Stub-Expansion, Begleiter reisen mit, Zeit + Reisezeit, `visited`, Verlaufseintrag `move` ohne Text.
+- Ausgänge manuell anlegen/löschen (paarweise), neue Commands `VisitLocation`, `AddHistory`, `RemoveExit`.
+- `RuleViolation` → 422 `invalid_action`; `Problem`-Modell und dokumentierte Fehlerantworten.
+
+**Tests**
+- `tests/api/test_campaigns.py` (25): neues Spiel, Intro, Sprache, Punktverteilung, KI-Fehler ohne Teilkampagne, CRUD, Snapshots, REG-1 bis REG-6, Lock, Ausgänge, Weltprofile.
+
+**Paritätsstatus geändert:** FP-027, FP-047, FP-063, FP-064 → MIGRATED. NF-12 (Sprachfeld) und NF-06 (API): Basis, bleiben PLANNED wegen UI.
+
+**Abweichungen:** neues Spiel ohne `/new-game` und `draft`; Bewegung nur per `/move` (REG-3/REG-4 entsprechend nachgebaut); Lock → 409. Details: Roadmap B5.
+
+**Nächste Session:** S14
+
+---
+
+### 2026-10-12 – S12: Generierung und Startinhalte (B5, Teil 2)
+
+**Erledigt**
+- `application/generation_service.py`: neues Spiel (`NewGamePlan`), Stub-Expansion in einem Aufruf (`LocationDetails`), Regionseingang → Region mit der ID des Region-Stubs (`RegionPlan`), Intro. Alles-oder-nichts über `proposals.apply_all`; bei Fehlern bleibt der Stub.
+- `ai/schemas/generation.py`; Übersetzung in Commands in `ai/proposals.py` (neue Commands `UpdateLocation`, `AddRegion`, `AddRegionStub`, `RemoveRegionStub`), Rückkanten beim Expandieren.
+- FP-089: `domain/naming.py` (englische Sperrlisten, Dedupe) über den neuen Inhalts-Check `StructuredRequest.check` → Reparatur-Retry.
+- FP-080: Seltenheit per Kampagnen-RNG (`domain/items/rarity.py`); NPC-Attributstufen wie Legacy.
+- NF-13: `domain/content/` mit zwei Weltprofilen (`frontier-fantasy`, `salvage-station`), gregorianischem Kalender und Charaktervorlage; FP-104: `SettingsRepository` und `/world-profiles`-CRUD.
+- `domain/new_game.py`: Charaktererstellung und Zustandsgerüst.
+
+**Tests**
+- `tests/integration/test_generation.py` (10): deterministisch pro Seed, genau einmal expandiert, KI-Fehler lässt Stub, Regionseingang, Namen repariert, unbekanntes Ausgangsziel repariert.
+
+**Paritätsstatus geändert:** FP-060, FP-061, FP-062, FP-076, FP-080, FP-089, FP-104, NF-13 → MIGRATED (Nachweise teils erst mit S13/S14 vollständig).
+
+**Abweichungen:** ein Aufruf pro Stub-Expansion; `legacy/new-game-settings/` ist gitignored (F-03), nur Struktur übernommen; zwei statt drei Profile.
+
+**Nächste Session:** S13
+
+---
+
+### 2026-10-12 – S11: Commands, ProposedChange, CampaignRules (B5, Teil 1)
+
+**Erledigt**
+- `domain/commands.py`: Command-Union für die P0-Änderungen mit `apply`; `domain/rules/campaign.py` `CampaignRules` (Grenzen für Zeit, Reisezeit, Statusdauer, Währung, Mengen, neue Entitäten pro Zug; XP und Umstände aus Charakter- und Probenregeln).
+- `ai/schemas/changes.py`: 18 `ProposedChange`-Typen (Referenzen per ID, Mengen als Stufen) plus `TimePassed` aus der Deutung.
+- `ai/proposals.py`: Referenz- und Grenzprüfung, Übersetzung, Anwendung pro Vorschlag auf einer Kopie, Invariantenprüfung, verworfene Vorschläge mit Code und Grund. Schadens- und Heilmengen wie Legacy (`_severityToDamage`, `_estimateHealingAmount`, JS-Rundung).
+
+**Tests**
+- `tests/unit/ai/test_proposals.py` (72): je Typ gültig, ungültige Referenz, Grenzverletzung, Typfehler/lokalisierte Werte; atomares Verwerfen; Entitätsgrenze; Stapelteilung.
+
+**Paritätsstatus geändert:** TI-03, TI-15 → MIGRATED.
+
+**Nächste Session:** S12
+
+---
 
 ### 2026-10-12 – S10: Externer KI-Smoke-Test (B4 – Phase abgeschlossen)
 

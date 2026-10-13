@@ -53,12 +53,14 @@ def award_experience(
     raw: bool = False,
     party: Sequence[Actor] = (),
     modifiers: Mapping[str, Sequence[Modifier]] | None = None,
+    capped: bool = True,
 ) -> list[XpAward]:
     """Gameplay award (capped at `max_xp_per_event`, scaled by level) or raw GM award.
 
+    `capped=False` is for amounts the rules compute themselves (defeat XP), not the AI.
     A player's party members each receive the original amount, scaled by their own level.
     Above `max_level` XP still accumulates but no further level is gained."""
-    if not raw and not 0 <= amount <= rules.max_xp_per_event:
+    if not raw and (amount < 0 or (capped and amount > rules.max_xp_per_event)):
         raise RuleViolation(
             "xp_out_of_range", f"XP award must be 0..{rules.max_xp_per_event:g}, got {amount}"
         )
@@ -68,3 +70,9 @@ def award_experience(
         ids = set(actor.party_member_ids) - {actor.id}
         recipients += [m for m in party if m.id in ids]
     return [_apply(r, rules, amount, raw, mods.get(r.id, ())) for r in recipients]
+
+
+def defeat_xp(enemy_level: int) -> int:
+    """XP for defeating an enemy, before the one level scaling: legacy
+    `Events.defeated_enemy` `max(25, level * 50)` without its extra division (BUG-03)."""
+    return max(25, enemy_level * 50)

@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     ai_timeout_seconds: PositiveInt = 120
     ai_max_retries: NonNegativeInt = 2
     ai_max_calls_per_turn: PositiveInt = 6
+    # Per call. Reasoning models think first: a start region took 8 105 tokens (6 139 of them
+    # reasoning) and 227 s on the B4 test model (docs/ai-provider-notes.md, S14 smoke).
+    ai_max_tokens: PositiveInt = 16_000
+    ai_generation_timeout_seconds: PositiveInt = 600  # world generation; others: ai_timeout
     ai_background_enabled: bool = True
     ai_debug_log_prompts: bool = False
 

@@ -1,6 +1,6 @@
 # backend/AGENTS.md – Regeln für das Backend
 
-> **Stand 2026-10-12:** B0–B4 abgeschlossen: Gerüst (Settings, Fehlerformat, JSON-Logging, `/api/v1/health`), Domänenkern (Regeln, Charaktere), `GameState` und Dateipersistenz, KI-Gateway (offline getestet, `/api/v1/ai/health`; per Smoke-Test gegen echten Provider bestätigt, B4). Noch keine Spiel-API (siehe [Roadmap](../docs/roadmap/backend.md)).
+> **Stand 2026-10-12:** B0–B5 abgeschlossen. Vorhanden sind Gerüst, Domänenkern, `GameState` mit Dateipersistenz und das KI-Gateway (B4 extern bestätigt). Dazu kommen Commands und `ProposedChange`-Validierung (`ai/proposals.py`), Generierung, Kampagnen-, Welt- und Zug-API mit SSE (B5). OpenAPI-Export: `backend/openapi.json`, neu erzeugen mit `uv run python -m tests.api.test_openapi`.
 > Übergeordnete Regeln stehen in [/AGENTS.md](../AGENTS.md), die Architektur in [docs/architecture.md](../docs/architecture.md) §5, §7, §8 und §9.
 
 ## 1. Python-Konventionen

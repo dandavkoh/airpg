@@ -1,0 +1,24 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>
+You are creating the region "Store Interior" described briefly below. Invent new locations that fit naturally within this region. Use judgment on how many are appropriate (generally between 3 and 8, with larger places such as cities warranting more). Respect the established tone, geography, and level range. Describe how each location connects to other locations in this region. Then propose notable connected regions.
+</task>
+
+The region: A cramped general store.
+This region is entered from Square. The first location you list is the entrance from there.
+
+Guidelines:
+- A "region" is a set of related locations: a building, a town, a biome, a dungeon, a cave system. Regions can contain other regions or be adjacent to them.
+- If a location is a building exterior, add a region exit for the interior (relation "within") and include the word "Exterior" in the location name. Describe the surroundings, not the interior.
+- If this region is a settlement, create at least three building exteriors, each with a region exit for the interior.
+- Locations must make sense inside the region. Furniture and workstations are not locations.
+- The number of NPCs and hostiles should reflect the type of location: an upscale tavern might have 3-4 NPCs and 0 hostiles, a deserted cave 0 NPCs and 1-3 hostiles.
+- Travel times are whole minutes and realistic: at least 1 minute for tiny adjacent spaces, at least 5 in small towns, at least 15 in large cities, 30 or more in wild terrain.
+- "weather" is "exposed" when outdoors, "sheltered" when outside weather stays visible from a protected space, "none" when no outdoor weather is visible.
+- Every exit "to" and every region exit "from_location" is the exact name of a location in your list.
+- Follow the writing style notes and the tone of the setting.

@@ -3,23 +3,57 @@
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from functools import cache
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
+from pydantic import ValidationError
 
 from app import VERSION
-from app.ai.providers import ai_status, secret_keys
-from app.api.v1 import ai, health
+from app.ai.budget import Budget
+from app.ai.gateway import AIGateway, LiteLLMGateway
+from app.ai.providers import ai_status, parse_providers, route_errors, secret_keys
+from app.api.v1 import ai, campaigns, health, turns, world_profiles
+from app.application.campaign_service import CampaignService, invalid
+from app.application.turn_service import TurnService
 from app.core.errors import ErrorCode, install_error_handlers, problem
 from app.core.logging import configure_logging, register_secret, request_id_var
 from app.core.settings import Settings
+from app.domain.errors import RuleViolation
+from app.persistence.repository import JsonCampaignRepository, SettingsRepository
 
 log = logging.getLogger(__name__)
 
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def build_gateway(settings: Settings, budget: Budget) -> AIGateway | None:
+    """The LiteLLM gateway, or None while AI_PROVIDERS is empty or invalid (AI routes then
+    answer 503 `ai_unavailable`; the rest of the API works)."""
+    try:
+        providers = parse_providers(settings.ai_providers)
+    except ValidationError:
+        return None
+    if not providers or route_errors(providers, settings.ai_routes):
+        return None
+    return LiteLLMGateway(
+        providers,
+        settings.ai_routes,
+        timeout=settings.ai_timeout_seconds,
+        max_retries=settings.ai_max_retries,
+        budget=budget,
+        debug_dir=settings.data_dir / "debug" if settings.ai_debug_log_prompts else None,
+        default_max_tokens=settings.ai_max_tokens,
+    )
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    gateway: AIGateway | None = None,
+    budget: Budget | None = None,
+) -> FastAPI:
+    """`gateway`/`budget` replace the configured ones (tests use FakeGateway)."""
     configure_logging()
     settings = settings or Settings()
 
@@ -42,7 +76,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.settings = settings
+    app.state.budget = budget or Budget(
+        settings.ai_max_calls_per_turn, settings.ai_background_enabled
+    )
+    app.state.campaigns = CampaignService(
+        JsonCampaignRepository(settings.data_dir),
+        SettingsRepository(settings.data_dir),
+        # Built on first AI use: LiteLLM may contact a self-hosted server while constructing.
+        (lambda: gateway) if gateway else cache(lambda: build_gateway(settings, app.state.budget)),
+        generation_timeout=settings.ai_generation_timeout_seconds,
+    )
+    app.state.turns = TurnService(app.state.campaigns, app.state.budget.end_turn)
     install_error_handlers(app)
+
+    @app.exception_handler(RuleViolation)
+    async def _rule_violation(request: Request, exc: RuleViolation) -> Response:
+        error = invalid(exc)
+        return problem(request, error.status, error.code, error.title, error.detail)
 
     @app.middleware("http")
     async def request_context(
@@ -56,11 +106,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             origin = request.headers.get("origin")
             # Browsers always send Origin on cross-site mutations; non-browser clients may omit it.
-            if (
-                request.method not in _SAFE_METHODS
-                and origin is not None
-                and origin not in settings.allowed_origins
-            ):
+            # The turn event stream is checked too (backend/AGENTS.md §9).
+            guarded = request.method not in _SAFE_METHODS or request.url.path.endswith("/events")
+            if guarded and origin is not None and origin not in settings.allowed_origins:
                 response: Response = problem(
                     request, 403, ErrorCode.ORIGIN_NOT_ALLOWED, "Origin not allowed"
                 )
@@ -83,6 +131,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(ai.router, prefix="/api/v1")
+    app.include_router(world_profiles.router, prefix="/api/v1")
+    app.include_router(campaigns.router, prefix="/api/v1")
+    app.include_router(turns.router, prefix="/api/v1")
     return app
 
 

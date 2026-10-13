@@ -1,0 +1,251 @@
+{
+  "_source": "legacy/Globals.js generateCalendarDefinition (default calendar); names, lengths and season starts unchanged, months and seasons referenced by index, season texts shortened. Holidays copied from the same legacy default calendar.",
+  "year_name": "Common Era",
+  "months": [
+    {
+      "name": "January",
+      "days": 31,
+      "season": 0
+    },
+    {
+      "name": "February",
+      "days": 28,
+      "season": 0
+    },
+    {
+      "name": "March",
+      "days": 31,
+      "season": 1
+    },
+    {
+      "name": "April",
+      "days": 30,
+      "season": 1
+    },
+    {
+      "name": "May",
+      "days": 31,
+      "season": 1
+    },
+    {
+      "name": "June",
+      "days": 30,
+      "season": 2
+    },
+    {
+      "name": "July",
+      "days": 31,
+      "season": 2
+    },
+    {
+      "name": "August",
+      "days": 31,
+      "season": 2
+    },
+    {
+      "name": "September",
+      "days": 30,
+      "season": 3
+    },
+    {
+      "name": "October",
+      "days": 31,
+      "season": 3
+    },
+    {
+      "name": "November",
+      "days": 30,
+      "season": 3
+    },
+    {
+      "name": "December",
+      "days": 31,
+      "season": 0
+    }
+  ],
+  "weekdays": [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday"
+  ],
+  "seasons": [
+    {
+      "name": "Winter",
+      "description": "Cold weather, long nights, and quieter roads as people stay close to shelter and heat.",
+      "start_month": 11,
+      "start_day": 1,
+      "time_descriptions": [
+        {
+          "minute": 0,
+          "description": "Deep night with minimal natural light."
+        },
+        {
+          "minute": 420,
+          "description": "Muted dawn light begins to lift the darkness."
+        },
+        {
+          "minute": 540,
+          "description": "Cold daylight with clear visibility."
+        },
+        {
+          "minute": 1020,
+          "description": "Late afternoon light fades quickly."
+        },
+        {
+          "minute": 1140,
+          "description": "Night returns with poor visibility."
+        }
+      ]
+    },
+    {
+      "name": "Spring",
+      "description": "Mild rain, fresh growth, and renewed travel as markets and communities become busier.",
+      "start_month": 2,
+      "start_day": 1,
+      "time_descriptions": [
+        {
+          "minute": 0,
+          "description": "Nighttime conditions with limited natural light."
+        },
+        {
+          "minute": 360,
+          "description": "Early dawn as the sky brightens."
+        },
+        {
+          "minute": 480,
+          "description": "Bright daytime light with good visibility."
+        },
+        {
+          "minute": 1080,
+          "description": "Evening light is fading toward dusk."
+        },
+        {
+          "minute": 1200,
+          "description": "Night settles in and visibility drops."
+        }
+      ]
+    },
+    {
+      "name": "Summer",
+      "description": "Long warm days, busy roads, and crops ripening in the fields.",
+      "start_month": 5,
+      "start_day": 1,
+      "time_descriptions": [
+        {
+          "minute": 0,
+          "description": "Short, warm night."
+        },
+        {
+          "minute": 300,
+          "description": "Early sunrise."
+        },
+        {
+          "minute": 420,
+          "description": "Bright, hot daylight."
+        },
+        {
+          "minute": 1200,
+          "description": "Long golden evening."
+        },
+        {
+          "minute": 1290,
+          "description": "Late dusk turns to night."
+        }
+      ]
+    },
+    {
+      "name": "Autumn",
+      "description": "Harvest work, cooling air, and falling leaves as communities prepare for winter.",
+      "start_month": 8,
+      "start_day": 1,
+      "time_descriptions": [
+        {
+          "minute": 0,
+          "description": "Cool, dark night."
+        },
+        {
+          "minute": 390,
+          "description": "Grey dawn light."
+        },
+        {
+          "minute": 510,
+          "description": "Crisp daylight."
+        },
+        {
+          "minute": 1080,
+          "description": "Early dusk."
+        },
+        {
+          "minute": 1170,
+          "description": "Night falls."
+        }
+      ]
+    }
+  ],
+  "holidays": [
+    {
+      "name": "New Year's Day",
+      "description": "The first day of the year, marked by resolutions, public gatherings, and ceremonial toasts.",
+      "month": 0,
+      "day": 1
+    },
+    {
+      "name": "Deep Winter Vigil",
+      "description": "A night of lanterns and shared fires held to endure the harshest stretch of winter.",
+      "month": 0,
+      "day": 20
+    },
+    {
+      "name": "Vernal Eve",
+      "description": "A celebration of spring's arrival with planting rites and bright decorations.",
+      "month": 2,
+      "day": 20
+    },
+    {
+      "name": "Founders' Day",
+      "description": "Communities honor their origins with speeches, local histories, and civic festivals.",
+      "month": 3,
+      "day": 15
+    },
+    {
+      "name": "Midspring Fair",
+      "description": "Trade stalls, games, and performances draw crowds for a week of commerce and leisure.",
+      "month": 4,
+      "day": 1
+    },
+    {
+      "name": "High Sun Festival",
+      "description": "The longest-day celebration features outdoor feasts, competitions, and music.",
+      "month": 5,
+      "day": 21
+    },
+    {
+      "name": "Harvest Oath",
+      "description": "Farmers and merchants mark the main harvest with vows, contracts, and gratitude rites.",
+      "month": 8,
+      "day": 22
+    },
+    {
+      "name": "Remembering Night",
+      "description": "People honor the dead and absent with quiet offerings, stories, and candlelit walks.",
+      "month": 9,
+      "day": 31
+    },
+    {
+      "name": "First Frost Market",
+      "description": "A seasonal market opens as cold weather settles in, focusing on storage goods and winter wares.",
+      "month": 10,
+      "day": 15
+    },
+    {
+      "name": "Year's End",
+      "description": "The final day of the year is kept with reflection, debts settled, and midnight celebrations.",
+      "month": 11,
+      "day": 31
+    }
+  ]
+}

@@ -1,0 +1,473 @@
+"""ProposedChange → validation → commands → atomic application (FP-012, FP-013, TI-03, TI-15).
+
+Every change type is tested valid, with an invalid reference, with a broken bound and with a
+type error (localized values included). The fixture: the player `hero` and the NPC `mira` at
+`square`; hero holds `tea` x3 and the equipped `sword`; `chest` (scenery) stands at `square`.
+"""
+
+import json
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+from pydantic import TypeAdapter, ValidationError
+
+from app.ai.proposals import apply_changes
+from app.ai.schemas.changes import AnyChange, ChangeList
+from app.domain.rules.campaign import CampaignRules
+from app.domain.state import GameState
+from tests.factories import small_state
+
+RULES = CampaignRules()
+CHANGE = TypeAdapter(AnyChange)
+State = GameState
+Check = Callable[[State, State], object]
+
+
+def run(*changes: dict[str, Any], state: State | None = None) -> tuple[State, Any]:
+    before = state or small_state()
+    parsed = [CHANGE.validate_python(c, strict=False) for c in changes]
+    result = apply_changes(before, parsed, RULES)
+    return before, result
+
+
+VALID: dict[str, tuple[dict[str, Any], Check]] = {
+    "item_used": (
+        {"type": "item_used", "thing_id": "tea", "target_actor_id": "mira"},
+        lambda b, a: [e.id for e in a.actors["mira"].status_effects] == ["warmed"],
+    ),
+    "defeated_enemy": (
+        {"type": "defeated_enemy", "actor_id": "mira"},
+        lambda b, a: a.actors["hero"].experience == 50,  # max(25, 50 * 1); level 1: unscaled
+    ),
+    "condition": (
+        {"type": "condition", "actor_id": "mira", "outcome": "dead"},
+        lambda b, a: a.actors["mira"].is_dead and a.actors["mira"].health == 0,
+    ),
+    "new_skill": (
+        {"type": "new_skill", "name": "Fishing", "attribute": "wisdom"},
+        lambda b, a: (
+            a.skills["fishing"].attribute == "wisdom" and "fishing" not in a.actors["hero"].skills
+        ),
+    ),
+    "item_appear": (
+        {"type": "item_appear", "name": "Old Map", "quantity": 2},
+        lambda b, a: a.locations["square"].things["old-map"] == 2 and "old-map" in a.things,
+    ),
+    "pick_up": (
+        {"type": "pick_up", "actor_id": "hero", "thing_id": "chest"},
+        lambda b, a: (
+            "chest" in a.actors["hero"].inventory and "chest" not in a.locations["square"].things
+        ),
+    ),
+    "drop": (
+        {"type": "drop", "actor_id": "hero", "thing_id": "tea", "quantity": 1},
+        lambda b, a: (
+            a.actors["hero"].inventory["tea"] == 2 and a.locations["square"].things["tea-2"] == 1
+        ),
+    ),
+    "transfer": (
+        {
+            "type": "transfer",
+            "from_actor_id": "hero",
+            "to_actor_id": "mira",
+            "thing_id": "tea",
+            "quantity": 3,
+        },
+        lambda b, a: (
+            a.actors["mira"].inventory == {"tea": 3} and "tea" not in a.actors["hero"].inventory
+        ),
+    ),
+    "consume": (
+        {"type": "consume", "thing_id": "tea", "quantity": 3},
+        lambda b, a: "tea" not in a.things and "tea" not in a.actors["hero"].inventory,
+    ),
+    "damage": (
+        {"type": "damage", "actor_id": "hero", "severity": "low"},
+        lambda b, a: a.actors["hero"].health == b.actors["hero"].health - 3,  # round(10 * .25)
+    ),
+    "heal": (
+        {"type": "heal", "actor_id": "mira", "magnitude": "all"},
+        lambda b, a: a.actors["mira"].health > b.actors["mira"].health,
+    ),
+    "status_gained": (
+        {"type": "status_gained", "actor_id": "mira", "name": "Soaked", "minutes": 30},
+        lambda b, a: a.actors["mira"].status_effects[-1].remaining_minutes == 30,
+    ),
+    "status_lost": (
+        {"type": "status_lost", "actor_id": "hero", "effect_id": "warmed"},
+        lambda b, a: a.actors["hero"].status_effects == [],
+    ),
+    "need": (
+        {
+            "type": "need",
+            "actor_id": "hero",
+            "bar_id": "food",
+            "direction": "increase",
+            "magnitude": "all",
+        },
+        lambda b, a: a.actors["hero"].need_bars["food"] == 1000,
+    ),
+    "currency": (
+        {"type": "currency", "amount": 25},
+        lambda b, a: a.actors["hero"].currency == 25,
+    ),
+    "xp": (
+        {"type": "xp", "amount": 40},
+        lambda b, a: a.actors["hero"].experience == 40 and a.actors["mira"].experience == 40,
+    ),
+    "npc_appear": (
+        {"type": "npc_appear", "name": "Gate Guard", "is_hostile": True},
+        lambda b, a: (
+            a.actors["gate-guard"].location_id == "square" and a.actors["gate-guard"].is_npc
+        ),
+    ),
+    "npc_arrival": (
+        {"type": "npc_arrival", "actor_id": "mira"},
+        lambda b, a: a.actors["mira"].location_id == "square",
+    ),
+    "npc_departure": (
+        {"type": "npc_departure", "actor_id": "mira", "location_id": "kitchen"},
+        lambda b, a: (
+            a.actors["mira"].location_id == "kitchen" and a.actors["hero"].party_member_ids == []
+        ),
+    ),
+    "new_exit": (
+        {"type": "new_exit", "name": "Old Well", "travel_minutes": 3},
+        lambda b, a: (
+            a.locations["old-well"].is_stub
+            and any(e.to_location_id == "old-well" for e in a.exits.values())
+        ),
+    ),
+    "time_passed": (
+        {"type": "time_passed", "minutes": 90},
+        lambda b, a: a.time.total_minutes == b.time.total_minutes + 90,
+    ),
+    "quest_received": (
+        {"type": "quest_received", "name": "Find the Cat", "objectives": ["Search the square"]},
+        lambda b, a: a.quests["find-the-cat"].objectives[0].id == "o1",
+    ),
+    "objective_completed": (
+        {"type": "objective_completed", "quest_id": "broth", "objective_id": "obj-1"},
+        lambda b, a: a.quests["broth"].completed,
+    ),
+}
+
+INVALID_REFERENCE: dict[str, dict[str, Any]] = {
+    "item_used": {"type": "item_used", "thing_id": "ghost-item", "target_actor_id": "mira"},
+    "defeated_enemy": {"type": "defeated_enemy", "actor_id": "ghost"},
+    "condition": {"type": "condition", "actor_id": "ghost", "outcome": "incapacitated"},
+    "new_skill": {"type": "new_skill", "name": "Fishing", "attribute": "ghost-attribute"},
+    "item_appear": {"type": "item_appear", "name": "Map", "actor_id": "ghost"},
+    "pick_up": {"type": "pick_up", "actor_id": "hero", "thing_id": "ghost-item"},
+    "drop": {"type": "drop", "actor_id": "hero", "thing_id": "chest"},
+    "transfer": {
+        "type": "transfer",
+        "from_actor_id": "hero",
+        "to_actor_id": "ghost",
+        "thing_id": "tea",
+    },
+    "consume": {"type": "consume", "thing_id": "ghost-item"},
+    "damage": {"type": "damage", "actor_id": "ghost", "severity": "low"},
+    "heal": {"type": "heal", "actor_id": "ghost", "magnitude": "small"},
+    "status_gained": {"type": "status_gained", "actor_id": "ghost", "name": "Soaked"},
+    "status_lost": {"type": "status_lost", "actor_id": "hero", "effect_id": "ghost-effect"},
+    "need": {
+        "type": "need",
+        "actor_id": "hero",
+        "bar_id": "ghost-bar",
+        "direction": "increase",
+        "magnitude": "small",
+    },
+    "npc_arrival": {"type": "npc_arrival", "actor_id": "ghost"},
+    "npc_departure": {"type": "npc_departure", "actor_id": "mira", "location_id": "ghost-place"},
+    "new_exit": {
+        "type": "new_exit",
+        "name": "Nowhere",
+        "travel_minutes": 1,
+        "to_location_id": "ghost-place",
+    },
+    "quest_received": {
+        "type": "quest_received",
+        "name": "Q",
+        "giver_id": "ghost",
+        "objectives": ["x"],
+    },
+    "objective_completed": {
+        "type": "objective_completed",
+        "quest_id": "broth",
+        "objective_id": "ghost",
+    },
+}
+
+BOUND_VIOLATION: dict[str, dict[str, Any]] = {
+    "item_used": {"type": "item_used", "thing_id": "sword", "target_actor_id": "mira"},  # no effect
+    "defeated_enemy": {"type": "defeated_enemy", "actor_id": "mira"},  # a party member
+    "condition": {"type": "condition", "actor_id": "hero", "outcome": "dead"},  # player death: B6
+    "new_skill": {"type": "new_skill", "name": "Stealth"},  # exists
+    "item_appear": {"type": "item_appear", "name": "Coin", "quantity": 101},
+    "pick_up": {"type": "pick_up", "actor_id": "hero", "thing_id": "chest", "quantity": 2},
+    "drop": {"type": "drop", "actor_id": "hero", "thing_id": "sword"},  # equipped
+    "transfer": {
+        "type": "transfer",
+        "from_actor_id": "hero",
+        "to_actor_id": "mira",
+        "thing_id": "tea",
+        "quantity": 4,
+    },
+    "consume": {"type": "consume", "thing_id": "tea", "quantity": 4},
+    "status_gained": {
+        "type": "status_gained",
+        "actor_id": "hero",
+        "name": "Curse",
+        "minutes": 30 * 1440 + 1,
+    },
+    "need": {
+        "type": "need",
+        "actor_id": "mira",
+        "bar_id": "food",
+        "direction": "increase",
+        "magnitude": "small",
+    },
+    "currency": {"type": "currency", "amount": -1},  # more than the player has
+    "xp": {"type": "xp", "amount": 101},
+    "npc_arrival": {"type": "npc_arrival", "actor_id": "hero"},  # the player is no NPC
+    "npc_departure": {"type": "npc_departure", "actor_id": "mira", "location_id": "square"},
+    "new_exit": {"type": "new_exit", "name": "Far Road", "travel_minutes": 7 * 1440 + 1},
+    "time_passed": {"type": "time_passed", "minutes": 1441},
+    "objective_completed": {
+        "type": "objective_completed",
+        "quest_id": "broth",
+        "objective_id": "obj-1",
+    },
+}
+
+TYPE_ERRORS: dict[str, dict[str, Any]] = {
+    "item_used": {"type": "item_used", "thing_id": 5, "target_actor_id": "mira"},
+    "defeated_enemy": {"type": "defeated_enemy", "actor_id": None},
+    "condition": {"type": "condition", "actor_id": "mira", "outcome": "tot"},
+    "new_skill": {"type": "new_skill", "name": ""},
+    "item_appear": {"type": "item_appear", "name": "Coin", "quantity": "1.000"},
+    "pick_up": {"type": "pick_up", "actor_id": "Hero Name", "thing_id": "chest"},
+    "drop": {"type": "drop", "actor_id": "hero", "thing_id": "tea", "quantity": "zwei"},
+    "transfer": {
+        "type": "transfer",
+        "from_actor_id": "hero",
+        "to_actor_id": "mira",
+        "thing_id": "tea",
+        "quantity": 1.5,
+    },
+    "consume": {"type": "consume", "thing_id": "tea", "quantity": 0},
+    "damage": {"type": "damage", "actor_id": "hero", "severity": "mittel"},
+    "heal": {"type": "heal", "actor_id": "hero", "magnitude": 10},
+    "status_gained": {
+        "type": "status_gained",
+        "actor_id": "hero",
+        "name": "Soaked",
+        "minutes": "2 Stunden",
+    },
+    "status_lost": {"type": "status_lost", "actor_id": "hero"},
+    "need": {
+        "type": "need",
+        "actor_id": "hero",
+        "bar_id": "food",
+        "direction": "up",
+        "magnitude": "small",
+    },
+    "currency": {"type": "currency", "amount": "3,5"},
+    "xp": {"type": "xp", "amount": 0},
+    "npc_appear": {"type": "npc_appear", "name": ""},
+    "npc_arrival": {"type": "npc_arrival", "actor_id": None},
+    "npc_departure": {"type": "npc_departure", "actor_id": "mira", "location_id": 7},
+    "new_exit": {"type": "new_exit", "name": "Road", "travel_minutes": "bis Mittag"},
+    "time_passed": {"type": "time_passed", "minutes": -5},
+    "quest_received": {"type": "quest_received", "name": "Q", "objectives": []},
+    "objective_completed": {"type": "objective_completed", "quest_id": "broth", "objective_id": 1},
+}
+
+
+def _with_mira_elsewhere() -> State:
+    state = small_state()
+    state.actors["mira"].location_id = "kitchen"
+    return state
+
+
+@pytest.mark.feature("FP-012")
+@pytest.mark.parametrize("kind", VALID)
+def test_valid_change_is_applied(kind: str) -> None:
+    change, check = VALID[kind]
+    state = _with_mira_elsewhere() if kind == "npc_arrival" else None
+    if kind == "heal":
+        state = small_state()
+        state.actors["mira"].health = 1
+    if kind == "defeated_enemy":
+        state = small_state()
+        state.actors["hero"].party_member_ids = []
+    before, result = run(change, state=state)
+    assert result.rejected == [] and len(result.applied) == 1
+    assert check(before, result.state)
+    assert before == (state or small_state())  # the input state is never mutated
+
+
+@pytest.mark.feature("TI-03")
+@pytest.mark.parametrize("kind", INVALID_REFERENCE)
+def test_invalid_reference_is_rejected_without_change(kind: str) -> None:
+    before, result = run(INVALID_REFERENCE[kind])
+    assert result.applied == [] and len(result.rejected) == 1
+    assert result.state == before
+    assert result.rejected[0].code in {"unknown_reference", "unknown_need_bar", "not_present"}
+
+
+@pytest.mark.feature("TI-03")
+@pytest.mark.parametrize("kind", BOUND_VIOLATION)
+def test_bound_violation_is_rejected_without_change(kind: str) -> None:
+    state = small_state()
+    state.quests["broth"].objectives[0].completed = True  # completing it again is an error
+    before, result = run(BOUND_VIOLATION[kind], state=state)
+    assert result.applied == [] and len(result.rejected) == 1, result.applied
+    assert result.state == before
+
+
+@pytest.mark.feature("TI-15")
+@pytest.mark.parametrize("kind", TYPE_ERRORS)
+def test_type_errors_and_localized_values_fail_the_schema(kind: str) -> None:
+    with pytest.raises(ValidationError):
+        ChangeList.model_validate_json(json.dumps({"changes": [TYPE_ERRORS[kind]]}), strict=True)
+
+
+def test_every_change_type_has_all_four_cases() -> None:
+    types = {m.model_fields["type"].annotation.__args__[0] for m in _types()}
+    assert set(VALID) == types
+    assert set(TYPE_ERRORS) == types
+    # Changes without a reference or without a bound of their own:
+    assert types - set(INVALID_REFERENCE) == {"currency", "xp", "npc_appear", "time_passed"}
+    assert types - set(BOUND_VIOLATION) == {
+        "damage",
+        "heal",
+        "status_lost",
+        "npc_appear",
+        "quest_received",
+    }
+
+
+def _types() -> list[Any]:
+    from app.ai.schemas import changes
+
+    return [
+        v
+        for v in vars(changes).values()
+        if isinstance(v, type) and issubclass(v, changes._Change) and "type" in v.model_fields
+    ]
+
+
+@pytest.mark.feature("TI-03")
+def test_a_turn_keeps_valid_changes_and_drops_invalid_ones_atomically() -> None:
+    before, result = run(
+        {"type": "currency", "amount": 10},
+        {"type": "consume", "thing_id": "tea", "quantity": 9},  # rejected: only 3
+        {"type": "currency", "amount": -4},
+    )
+    assert [a.change.type for a in result.applied] == ["currency", "currency"]
+    assert result.rejected[0].code == "invalid_quantity"
+    assert result.state.actors["hero"].currency == 6
+    assert result.state.actors["hero"].inventory["tea"] == 3
+
+
+@pytest.mark.feature("TI-03")
+def test_new_entities_per_turn_are_capped() -> None:
+    changes = [{"type": "item_appear", "name": f"Pebble {i}"} for i in range(11)]
+    _, result = run(*changes)
+    assert len(result.applied) == 10
+    assert [r.code for r in result.rejected] == ["too_many_new_entities"]
+
+
+@pytest.mark.feature("FP-063")
+def test_exit_to_a_known_location_gets_its_reverse() -> None:
+    _, result = run(
+        {"type": "new_exit", "name": "Cellar", "travel_minutes": 4, "to_location_id": "cellar"}
+    )
+    pairs = {
+        (e.from_location_id, e.to_location_id, e.travel_minutes)
+        for e in result.state.exits.values()
+    }
+    assert {("square", "cellar", 4), ("cellar", "square", 4)} <= pairs
+
+
+def test_partial_stack_moves_into_a_new_stack_with_its_own_thing() -> None:
+    _, result = run(
+        {
+            "type": "transfer",
+            "from_actor_id": "hero",
+            "to_actor_id": "mira",
+            "thing_id": "tea",
+            "quantity": 1,
+        }
+    )
+    state = result.state
+    assert state.actors["hero"].inventory["tea"] == 2 and state.actors["mira"].inventory == {
+        "tea-2": 1
+    }
+    assert state.things["tea-2"].name == "Tea"
+
+
+def _enemy_state() -> State:
+    state = small_state()
+    state.actors["hero"].party_member_ids = []
+    state.actors["mira"].level = 3
+    state.actors["hero"].level = 4
+    return state
+
+
+@pytest.mark.feature("FP-035")
+def test_defeat_xp_is_scaled_once_and_replaces_accomplishment_xp() -> None:
+    """BUG-03: legacy divided by the player level twice. Here: max(25, 50 * 3) = 150, scaled
+    once by level 4 (/2) = 75, uncapped (the rules computed it, not the AI)."""
+    _, result = run(
+        {"type": "xp", "amount": 20},
+        {"type": "defeated_enemy", "actor_id": "mira"},
+        {"type": "defeated_enemy", "actor_id": "mira"},
+        state=_enemy_state(),
+    )
+    assert result.state.actors["hero"].experience == 75
+    assert [r.code for r in result.rejected] == ["superseded_by_defeat", "duplicate"]
+
+
+@pytest.mark.feature("FP-037")
+def test_a_corpse_leaves_the_scene_after_five_committed_turns() -> None:
+    from app.domain.commands import CountDownCorpses, apply
+
+    state = _enemy_state()
+    state.actors["mira"].inventory = {"tea": 3}
+    state.actors["hero"].inventory.pop("tea")
+    state = run({"type": "condition", "actor_id": "mira", "outcome": "dead"}, state=state)[1].state
+    assert state.locations["square"].things["tea"] == 3  # dropped where she fell
+    for turn in range(1, 6):
+        assert state.actors["mira"].location_id == "square", turn
+        apply(state, CountDownCorpses(), RULES)
+    assert state.actors["mira"].location_id is None
+    assert state.actors["mira"].previous_location_id == "square"
+
+
+@pytest.mark.feature("FP-038")
+def test_using_an_item_again_refreshes_its_effect() -> None:
+    state = small_state()
+    hero = state.actors["hero"]  # a copy: the fixture shares one effect object with the tea
+    hero.status_effects = [hero.status_effects[0].model_copy(update={"remaining_minutes": 5})]
+    _, result = run(
+        {"type": "item_used", "thing_id": "tea", "target_actor_id": "hero"}, state=state
+    )
+    assert [e.remaining_minutes for e in result.state.actors["hero"].status_effects] == [30]
+    assert result.state.actors["hero"].inventory["tea"] == 3  # using is not consuming
+
+
+def test_an_applied_effect_does_not_share_state_with_the_item() -> None:
+    from app.domain.commands import AdvanceTime, apply
+
+    state = small_state()
+    state.actors["hero"].status_effects = []
+    state = run({"type": "item_used", "thing_id": "tea", "target_actor_id": "hero"}, state=state)[
+        1
+    ].state
+    apply(state, AdvanceTime(minutes=10), RULES)
+    assert state.actors["hero"].status_effects[0].remaining_minutes == 20
+    assert state.things["tea"].effects_on_target[0].remaining_minutes == 30

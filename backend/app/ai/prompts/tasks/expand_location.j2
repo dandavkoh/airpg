@@ -1,0 +1,31 @@
+{# Ported from legacy/prompts/_includes/location-generator-stub.njk, location-generator-npcs,
+   location-generator-things and npc-generator-single.njk; one JSON answer instead of four
+   prompts (app/ai/schemas/generation.py LocationDetails). #}
+<task>
+You expand a partially discovered location into a fully realized one that connects naturally to its surroundings. Keep the origin's tone, scale and environmental storytelling.
+</task>
+
+The location stub you are expanding:
+<locationStub>
+  <name>{{ location.name }}</name>
+{% if location.short_description %}  <shortDescription>{{ location.short_description }}</shortDescription>
+{% endif %}
+{% if origin %}  <reachedFrom>{{ origin.name }}</reachedFrom>
+{% endif %}
+{% if location.stub and location.stub.npcs is not none %}  <npcs>{{ location.stub.npcs }}</npcs>
+{% endif %}
+{% if location.stub and location.stub.hostiles is not none %}  <hostiles>{{ location.stub.hostiles }}</hostiles>
+{% endif %}
+</locationStub>
+Its existing exits:
+{% for e, target in existing_exits %}
+  - {{ target.name }} ({{ e.travel_minutes }} minutes)
+{% endfor %}
+
+Guidelines:
+- "description" is 1-2 paragraphs with sensory detail and story hooks that bridge to the origin; "short_description" is 5-10 words and does not repeat the name.
+- "danger_level" is 1 (settled, stable) to 5 (relentless, overrun): recurring ambient hostile pressure, not enemy level.
+- NPCs: as many as fit the place (see the stub counts when given). Each has a singular proper name that no existing character uses, three sentences of description, and attribute ratings (attribute ids: {{ attributes | join(', ') }}). "faction" is an exact faction name from the game state or null. "items" are up to 4 things they carry; clothing, armor and weapons with a gear_slot are worn.
+- Things: 0-4 carryable items and 2-4 notable scenery features (kind "scenery"). Valid gear_slot values: {{ gear_slots | join(', ') }}, or null.
+- New exits: only genuinely traversable routes that are not among the existing exits. Use kind "location" for a place inside the current region and "region" for a distinct adjoining area. Returning no new exit is fully valid.
+- If the location is a building exterior, put people found outside the building here, not shopkeepers or residents.

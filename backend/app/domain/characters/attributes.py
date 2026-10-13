@@ -3,12 +3,15 @@
 
 from enum import StrEnum
 from functools import cache
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict
 
 from app.domain import defs
 from app.domain.ids import Id
+
+if TYPE_CHECKING:
+    from app.domain.rules.dice import Rng
 
 
 class AttributeDefinition(BaseModel):
@@ -42,3 +45,23 @@ class Modifier(BaseModel):
     target: Id
     amount: int
     source: ModifierSource
+
+
+class Rating(StrEnum):
+    """Qualitative attribute rating an AI gives a generated NPC (legacy `NPC_RATING_MAP`)."""
+
+    TERRIBLE = "terrible"
+    POOR = "poor"
+    BELOW_AVERAGE = "below_average"
+    AVERAGE = "average"
+    ABOVE_AVERAGE = "above_average"
+    EXCELLENT = "excellent"
+    LEGENDARY = "legendary"
+
+
+_RATING_BASE = dict(zip(Rating, (1, 4, 7, 10, 13, 16, 19), strict=True))
+
+
+def rating_value(rating: Rating, rng: "Rng") -> int:
+    """Base ±1, clamped to 1..20, like legacy `mapNpcRatingToValue`."""
+    return max(1, min(20, _RATING_BASE[rating] + rng.randint(-1, 1)))

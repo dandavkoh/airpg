@@ -3,10 +3,12 @@
 import logging
 from enum import StrEnum
 from http import HTTPStatus
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 log = logging.getLogger(__name__)
@@ -89,3 +91,32 @@ def install_error_handlers(app: FastAPI) -> None:
         request_id = getattr(request.state, "request_id", None)
         log.error("unhandled_error", exc_info=exc, extra={"request_id": request_id})
         return problem(request, 500, ErrorCode.INTERNAL_ERROR, "Internal Server Error")
+
+
+class Problem(BaseModel):
+    """RFC 9457 Problem Details as returned by every error (architecture §9.1)."""
+
+    type: str = "about:blank"
+    title: str
+    status: int
+    code: ErrorCode
+    detail: str | None = None
+    errors: list[dict[str, object]] | None = None
+    request_id: str | None = None
+
+
+_DESCRIPTIONS = {
+    403: "Origin not allowed (`origin_not_allowed`).",
+    404: "Not found (`not_found`).",
+    409: "Conflict (`conflict`): exists, busy, or read-only.",
+    422: "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+    429: "Call budget or provider rate limit (`budget_exceeded`, `ai_rate_limited`).",
+    500: "Unexpected error or corrupt campaign data (`internal_error`, `campaign_corrupt`).",
+    502: "The AI answered with unusable output (`ai_invalid_output`).",
+    503: "No AI provider configured or reachable (`ai_unavailable`).",
+}
+
+
+def responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
+    """OpenAPI `responses` for the given error statuses."""
+    return {s: {"model": Problem, "description": _DESCRIPTIONS[s]} for s in statuses}

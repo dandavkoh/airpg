@@ -23,6 +23,9 @@ from app.core.logging import redact, register_secret
 
 # No download of the model price list on import: the app makes no calls the user did not configure.
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+# LiteLLM's DEV mode runs `load_dotenv()` on import, which searches parent directories for any
+# `.env` and copies it, keys included, into os.environ. Settings alone read `.env` (§7.1).
+os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
 import litellm  # noqa: E402
 from litellm.exceptions import NotFoundError, RateLimitError, Timeout  # noqa: E402
 from litellm.router import Router  # noqa: E402
@@ -65,6 +68,9 @@ class TextRequest:
 class StructuredRequest[T: BaseModel](TextRequest):
     schema: type[T]
     repair_attempts: int = 1  # format retries with error feedback (architecture §7.3)
+    # Content rules the schema cannot express (e.g. banned or duplicate names, FP-089):
+    # problems found here are repaired like schema errors.
+    check: Callable[[T], list[str]] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -140,6 +146,12 @@ class AIInvalidOutput(AIError):
         self.errors = errors  # "path: message", never the offending input
 
 
+class AICancelled(AIError):
+    """The call was cancelled before it finished (e.g. shutdown); nothing was committed."""
+
+    title = "AI call cancelled"
+
+
 class AIBudgetExceeded(AIError):
     code, status, title = ErrorCode.BUDGET_EXCEEDED, 429, "AI call budget exceeded"
 
@@ -206,6 +218,10 @@ async def run_structured[T: BaseModel](
             result = await complete_text(replace(req, system=system, messages=tuple(messages)))
             text = result.text
             value = req.schema.model_validate_json(extract_json(text), strict=True)
+            if req.check and (problems := req.check(value)):
+                error = AIInvalidOutput(f"{req.purpose}: content check failed", problems)
+            else:
+                return StructuredResult(value=value, result=result, format_attempts=attempt)
         except AIEmptyResponse as exc:
             error, problems = exc, ["the reply was empty"]
         except ValidationError as exc:
@@ -214,8 +230,6 @@ async def run_structured[T: BaseModel](
         except ValueError as exc:  # extract_json found nothing
             problems = [str(exc)]
             error = AIInvalidOutput(f"{req.purpose}: no JSON in reply", problems)
-        else:
-            return StructuredResult(value=value, result=result, format_attempts=attempt)
         log.warning(
             "ai_output_invalid",
             extra={"purpose": req.purpose, "attempt": attempt, "errors": problems[:10]},
@@ -275,12 +289,14 @@ class LiteLLMGateway:
         max_retries: int,
         budget: "Budget | None" = None,
         debug_dir: Path | None = None,  # AI_DEBUG_LOG_PROMPTS: full prompts, never to stdout
+        default_max_tokens: int | None = None,  # AI_MAX_TOKENS: room for reasoning tokens
     ):
         for p in providers:
             if p.api_key:
                 register_secret(p.api_key.get_secret_value())
         self._providers, self._routes, self._timeout = providers, routes, timeout
         self._budget, self._debug_dir = budget, debug_dir
+        self._default_max_tokens = default_max_tokens
         # Fallback runs here, not in the router, so each provider's concurrency limit applies;
         # LiteLLM's own max_parallel_requests rejects instead of queueing. Cooldowns are off:
         # one failed call must not lock a single-user app out of its only provider.
@@ -338,6 +354,8 @@ class LiteLLMGateway:
         for name in ("max_tokens", "temperature", "timeout"):
             if (value := getattr(req, name)) is not None:
                 kwargs[name] = value
+        if "max_tokens" not in kwargs and self._default_max_tokens:
+            kwargs["max_tokens"] = self._default_max_tokens
         return kwargs
 
     def _result(
@@ -473,7 +491,9 @@ class LiteLLMGateway:
             async with self._limit(p):
                 kwargs = self._kwargs(req, p)
                 try:
-                    stream = await self._router.acompletion(**kwargs, stream=True)
+                    stream = await self._router.acompletion(
+                        **kwargs, stream=True, stream_options={"include_usage": True}
+                    )
                 except Exception as exc:
                     error = self._failed(req, p, exc)
                     attempts += 1 + self._router.num_retries
@@ -490,7 +510,8 @@ class LiteLLMGateway:
                     except Exception as exc:
                         raise self._failed(req, p, exc) from None
                     chunks.append(chunk)
-                    if delta := chunk.choices[0].delta.content:
+                    # the final usage chunk has no choices
+                    if chunk.choices and (delta := chunk.choices[0].delta.content):
                         yield TextDelta(delta)
                 response: Any = litellm.stream_chunk_builder(chunks, messages=kwargs["messages"])
                 self._debug(req, kwargs["messages"], response.choices[0].message.content)

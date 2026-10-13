@@ -6,6 +6,7 @@ is the only implementation. Layout below `DATA_DIR`:
     campaigns/<id>/campaign.json            metadata (name, owner, version, timestamps)
     campaigns/<id>/state.json               GameState, written atomically
     campaigns/<id>/snapshots/<seq>-t<turn>-<reason>.json
+    campaigns/<id>/turns/<turn_id>.json     turn log (written by the turn service)
     trash/campaigns/<id>-<utc timestamp>/   deleted campaigns (nothing is hard-deleted)
     trash/snapshots/<id>/<snapshot>.json    snapshots rotated out
 """
@@ -24,6 +25,7 @@ from app.core.errors import AppError, ErrorCode
 from app.domain.fields import Name
 from app.domain.ids import Id
 from app.domain.state import SCHEMA_VERSION, GameState
+from app.domain.world.profile import StartProfile
 from app.persistence.json_store import atomic_write, check_id, move, safe_path
 from app.persistence.migrations import MigrationError, migrate
 
@@ -58,7 +60,16 @@ class CampaignRepository(Protocol):
         self, campaign_id: str, name: str, state: GameState, owner_id: str | None = None
     ) -> Campaign: ...
     def load(self, campaign_id: str) -> tuple[Campaign, GameState]: ...
-    def save(self, campaign_id: str, state: GameState, expected_version: int) -> Campaign: ...
+    def save(
+        self,
+        campaign_id: str,
+        state: GameState,
+        expected_version: int,
+        last_turn: int | None = None,
+    ) -> Campaign: ...
+    def rename(self, campaign_id: str, name: str) -> Campaign: ...
+    def write_turn(self, campaign_id: str, turn_id: str, data: bytes) -> None: ...
+    def read_turn(self, campaign_id: str, turn_id: str) -> bytes | None: ...
     def snapshot(self, campaign_id: str, reason: str) -> SnapshotInfo: ...
     def list_snapshots(self, campaign_id: str) -> list[SnapshotInfo]: ...
     def restore(self, campaign_id: str, snapshot_id: str) -> Campaign: ...
@@ -178,7 +189,13 @@ class JsonCampaignRepository:
             self._write_campaign(campaign)
         return campaign, state
 
-    def save(self, campaign_id: str, state: GameState, expected_version: int) -> Campaign:
+    def save(
+        self,
+        campaign_id: str,
+        state: GameState,
+        expected_version: int,
+        last_turn: int | None = None,
+    ) -> Campaign:
         campaign = self._read_campaign(campaign_id)
         if campaign.version != expected_version:
             raise AppError(
@@ -190,11 +207,27 @@ class JsonCampaignRepository:
         atomic_write(self._dir(campaign_id) / "state.json", _checked_dump(state))
         # ponytail: state.json and campaign.json are two atomic writes; a crash between them
         # leaves the new state with the old version number (no data loss). One file if it bites.
-        campaign = campaign.model_copy(
-            update={"version": campaign.version + 1, "updated_at": self.now()}
-        )
+        update: dict[str, object] = {"version": campaign.version + 1, "updated_at": self.now()}
+        if last_turn is not None:
+            update["last_turn"] = last_turn
+        campaign = campaign.model_copy(update=update)
         self._write_campaign(campaign)
         return campaign
+
+    def rename(self, campaign_id: str, name: str) -> Campaign:
+        campaign = self._read_campaign(campaign_id).model_copy(update={"name": name})
+        self._write_campaign(campaign)
+        return campaign
+
+    # --- turn log --------------------------------------------------------------------
+
+    def write_turn(self, campaign_id: str, turn_id: str, data: bytes) -> None:
+        directory = self._existing_dir(campaign_id) / "turns"
+        atomic_write(safe_path(directory, turn_id, suffix=".json"), data)
+
+    def read_turn(self, campaign_id: str, turn_id: str) -> bytes | None:
+        path = safe_path(self._existing_dir(campaign_id) / "turns", turn_id, suffix=".json")
+        return path.read_bytes() if path.is_file() else None
 
     def delete(self, campaign_id: str) -> None:
         """Moves the whole campaign to the trash."""
@@ -272,3 +305,50 @@ def _checked_dump(state: GameState) -> bytes:
     data = _dump(state)
     GameState.model_validate_json(data, strict=True)
     return data
+
+
+class SettingsRepository:
+    """User world profiles (FP-104), legacy `saves/settings/`: `world-profiles/<id>.json`.
+    Deleting moves the file to `trash/world-profiles/`."""
+
+    def __init__(
+        self, data_dir: Path, now: Callable[[], datetime] = lambda: datetime.now(UTC)
+    ) -> None:
+        self.directory = data_dir / "world-profiles"
+        self.trash = data_dir / "trash" / "world-profiles"
+        self.now = now
+
+    def _path(self, profile_id: str) -> Path:
+        return safe_path(self.directory, profile_id, suffix=".json")
+
+    def list_profiles(self) -> list[StartProfile]:
+        found = []
+        for path in sorted(self.directory.glob("*.json")):
+            try:
+                found.append(StartProfile.model_validate_json(path.read_bytes(), strict=True))
+            except ValidationError as e:
+                log.warning("world_profile_unreadable", extra={"path": str(path), "error": str(e)})
+        return found
+
+    def get(self, profile_id: str) -> StartProfile | None:
+        path = self._path(profile_id)
+        if not path.is_file():
+            return None
+        try:
+            return StartProfile.model_validate_json(path.read_bytes(), strict=True)
+        except ValidationError as e:
+            raise AppError(
+                ErrorCode.CAMPAIGN_CORRUPT, 500, "World profile is corrupt", str(e)[:200]
+            ) from e
+
+    def save(self, profile: StartProfile) -> None:
+        data = _dump(profile)
+        StartProfile.model_validate_json(data, strict=True)
+        atomic_write(self._path(profile.profile.id), data)
+
+    def delete(self, profile_id: str) -> None:
+        path = self._path(profile_id)
+        if not path.is_file():
+            raise _not_found(f"world profile {profile_id!r}")
+        stamp = self.now().strftime("%Y%m%dt%H%M%S%fz")
+        move(path, safe_path(self.trash, f"{profile_id}-{stamp}"[:64], suffix=".json"))

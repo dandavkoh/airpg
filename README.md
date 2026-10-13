@@ -6,15 +6,19 @@ Produktvision: [docs/vision.md](docs/vision.md)
 
 ## Status
 
-> **Stand 2026-10-12: Planung freigegeben, Backend-Phasen B0 (S01), B1 (S02–S04), B2 (Spielzustand und Persistenz, S05–S07) und B3 (KI-Gateway, S08–S09) abgeschlossen.**
-> Das Backend-Gerüst läuft (Health-Endpunkt, Fehlerformat, JSON-Logging, Tests, Dockerfile). Es enthält die reinen Regeln aus B1, das vollständige Spielzustandsmodell `GameState` ([docs/data-model.md](docs/data-model.md)) und die Dateipersistenz (atomares Speichern, Snapshots, Papierkorb, Migrationen) sowie das KI-Gateway über LiteLLM (Fallback, Retries, Budget, strukturierte Ausgaben mit Reparatur-Retry, Jinja2-Prompts, `/api/v1/ai/health`). Das Gateway ist offline getestet und in B4 per Smoke-Test gegen einen echten Provider bestätigt; noch kein Spielablauf nutzt es. Es gibt noch **keine** Spiel-API. `frontend/` enthält nur Regeldateien. Befehle für Frontend und Docker Compose sind **geplant** und **noch nicht getestet**.
+> **Stand 2026-10-12: Backend-Phasen B0–B5 abgeschlossen (S01–S14). Das Spiel ist über die HTTP-API spielbar** (siehe „Spielen über die API“). Die API umfasst:
+> - neues Spiel aus einem Weltprofil, mit KI-generierter Startregion und Intro;
+> - Züge mit Deutung, Probe, Erzählung und validierten Zustandsänderungen;
+> - Bewegung mit Stub-Expansion, Speichern, Laden und Snapshots.
+>
+> Getestet ist das offline mit Fake-KI. Der B5-Smoke-Test gegen den echten Provider (`tests/smoke/test_external_play.py`) ist noch nicht grün; siehe [Bericht B5 §6](docs/reports/2026-10-13-B5-kernschleife-api.md). `frontend/` enthält nur Regeldateien. Befehle für Frontend und Docker Compose sind **geplant** und **noch nicht getestet**.
 
 | Bereich | Stand |
 |---|---|
 | Altprojekt `legacy/` | vorhanden und unverändert; Legacy-Tests: 2235 von 2290 grün (Lauf in einer Scratch-Kopie) |
 | Feature-Inventar | erstellt: 149 Funktionen (FP-001 bis FP-182, nicht lückenlos nummeriert; FP-180 bis FP-182 nach Legacy-Doku rekonstruiert), dazu EX, TI, NF und BUG ([feature-parity.md](docs/feature-parity.md)) |
 | Architektur und Roadmaps | erstellt, Entscheidungen eingearbeitet, freigegeben |
-| Backend | B0 (Gerüst), B1 (Domänenkern), B2 (Spielzustand, Persistenz, Legacy-Testkorpus 28/28), B3 (KI-Gateway, offline) fertig. `uv run pytest` 443 grün |
+| Backend | B0–B5 fertig: Gerüst, Domänenkern, Spielzustand und Persistenz (Legacy-Korpus 28/28), KI-Gateway (B4 extern bestätigt), Kernschleife und API v1 (B5, mit Fake-KI). `uv run pytest` 624 grün |
 | Frontend | nicht begonnen |
 | Docker | nur `backend/Dockerfile` (baut, `/health` im Container 200); Compose folgt in Phase I |
 
@@ -97,6 +101,65 @@ cd frontend && npm ci && npm run dev
 
 Das Frontend läuft dann unter http://localhost:5173 und leitet `/api` an das Backend weiter.
 
+## Spielen über die API
+
+Stand B5 (S11–S14): Ein Spiel läuft komplett über die HTTP-API. Voraussetzung: das Backend läuft (siehe oben) und `AI_PROVIDERS` in `.env` enthält einen Provider. Ohne Provider antworten die KI-Routen mit 503 `ai_unavailable`. Ein KI-Aufruf kann je nach Modell eine Minute oder länger dauern (B4: 22–78 s).
+
+```bash
+API=http://127.0.0.1:8000/api/v1
+```
+
+Weltprofile ansehen (zwei sind mitgeliefert):
+
+```bash
+curl -s $API/world-profiles | jq -r '.profiles[].profile.id'
+```
+
+Neues Spiel anlegen (drei KI-Aufrufe: Startregion, Start-Ort, Intro). Ohne `character` gilt die Vorlage des Profils, `language` setzt die Erzählsprache:
+
+```bash
+curl -s -X POST $API/campaigns -H 'Content-Type: application/json' -d '{"name": "Valley Days", "world_profile_id": "frontier-fantasy", "language": "de"}' | jq -r '.intro'
+```
+
+Szene und Ausgänge:
+
+```bash
+curl -s $API/campaigns/valley-days/scene | jq '{ort: .location.name, ausgaenge: [.exits[] | {id, to_location_id, travel_minutes, explored}]}'
+```
+
+Einen Zug spielen (202), die Ereignisse per SSE verfolgen, danach das Ergebnis abrufen. Eine wiederholte `client_turn_id` spielt den Zug nicht noch einmal:
+
+```bash
+curl -s -X POST $API/campaigns/valley-days/turns -H 'Content-Type: application/json' -d '{"client_turn_id": "t1", "text": "Ich sehe mich auf dem Platz um."}' | jq -r '.status'
+```
+
+```bash
+curl -sN $API/campaigns/valley-days/turns/t1/events
+```
+
+```bash
+curl -s $API/campaigns/valley-days/turns/t1 | jq '{status, outcome, narration, applied: [.applied[].change.type], rejected: [.rejected[].code], calls: [.ai_calls[].purpose]}'
+```
+
+Durch einen Ausgang gehen (die erste `id` aus der Szene; ein unerkundeter Ort wird dabei erzeugt):
+
+```bash
+EXIT=$(curl -s $API/campaigns/valley-days/scene | jq -r '.exits[0].id')
+curl -s -X POST $API/campaigns/valley-days/move -H 'Content-Type: application/json' -d "{\"exit_id\": \"$EXIT\"}" | jq -r '.location.name'
+```
+
+Verlauf, Quests, Snapshots (nach jedem Zug entsteht ein Autosave):
+
+```bash
+curl -s "$API/campaigns/valley-days/history?limit=5" | jq -r '.[] | "\(.kind): \(.content)"'
+```
+
+```bash
+curl -s $API/campaigns/valley-days/snapshots | jq -r '.[].id'
+```
+
+Alle Routen mit Schemas: `/api/v1/docs` (Swagger) oder `backend/openapi.json`. Geprüft am 2026-10-12 mit genau diesen Befehlen gegen ein Backend mit Fake-KI. Gegen einen echten Provider ist der Ablauf noch nicht gelaufen (dafür braucht es eine Freigabe für echte KI-Aufrufe).
+
 ## Docker (geplant)
 
 Ab Phase I, noch nicht vorhanden:
@@ -151,6 +214,8 @@ Alle Variablen gelten nur für das Backend. Das Frontend erhält keine Secrets.
 | `AI_ROUTES` | optionale Zuordnung von Zweck zu Provider | erster Provider |
 | `AI_TIMEOUT_SECONDS` / `AI_MAX_RETRIES` | Timeout und Transport-Retries | 120 / 2 |
 | `AI_MAX_CALLS_PER_TURN` | Kostenbremse pro Zug | 6 |
+| `AI_MAX_TOKENS` | Ausgabe-Tokens pro Aufruf (Reasoning-Modelle denken zuerst) | 16000 |
+| `AI_GENERATION_TIMEOUT_SECONDS` | Timeout für Weltgenerierung (neues Spiel, unerkundete Orte) | 600 |
 | `AI_BACKGROUND_ENABLED` | Hintergrundprompts (Zusammenfassungen, Plot) | `true` |
 | `AI_DEBUG_LOG_PROMPTS` | Volltext-Prompts in `DATA_DIR/debug/`, nur lokal | `false` |
 | `RUN_EXTERNAL_AI_TESTS` | aktiviert die externen Smoke-Tests | `0` |
@@ -174,8 +239,9 @@ AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:fre
 
 | Was | Befehl | Netz? | Stand |
 |---|---|---|---|
-| Backend, alles offline | `cd backend && uv run pytest` | nein (DNS und Verbindungen gesperrt; jeder Versuch lässt den Test scheitern) | 443 grün (S09), davon 59 im Legacy-Testkorpus (liest `legacy/tests/…` nur lesend) |
-| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (S09) |
+| Backend, alles offline | `cd backend && uv run pytest` | nein (DNS und Verbindungen gesperrt; jeder Versuch lässt den Test scheitern) | 624 grün, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`) (B5, 2026-10-13), davon 59 im Legacy-Testkorpus (liest `legacy/tests/…` nur lesend) |
+| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (B5, 2026-10-13) |
+| Demo-Kampagne (NF-13) | `cd backend && uv run python -m tests.demo <data_dir>` | nein (Fake-KI) | deterministisch (S14) |
 | Externe KI-Smoke-Tests | `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai` | **ja**, konfigurierter Provider, ggf. Kosten | grün (S10, `z-ai/glm-5.3-flash`: 6 bestanden), siehe [docs/ai-provider-notes.md](docs/ai-provider-notes.md) |
 | Frontend | `cd frontend && npm test && npm run typecheck && npm run lint` | nein | geplant |
 | End-to-End | `cd frontend && npm run test:e2e` (gegen Docker mit Fake-KI) | nein | geplant |
@@ -204,9 +270,13 @@ Das Ergebnis und die Fehlerursachen stehen in [feature-parity.md §0.3](docs/fea
 
 **Projektstand**
 
-- Die neue Anwendung ist noch nicht spielbar. Es existieren das Backend-Gerüst (B0), der reine Domänenkern aus B1 (Regeln und Charaktere; [docs/rules.md](docs/rules.md)) sowie Spielzustand und Persistenz aus B2 ([docs/data-model.md](docs/data-model.md)), aber noch keine Spiel-API.
-- KI: Gegen einen echten Provider nur per Smoke-Test geprüft (B4). Das Testmodell braucht 22–78 s pro Aufruf; im Stream fehlt die Token-Zählung (B5). Für `ollama/…` fragt LiteLLM beim ersten Aufruf den Modellserver unter seiner Standardadresse nach den Fähigkeiten. Der Import von LiteLLM dauert ca. 8 s.
-- Persistenz: genau ein Backend-Prozess pro Datenverzeichnis (kein Datei-Lock). Die Sperre pro Kampagne folgt mit dem Zugdienst (B5); bis dahin erkennt `expected_version` überlappende Schreiber.
+- Spielbar ist die neue Anwendung nur über die API, noch ohne Oberfläche. Gegen einen echten Provider ist ein ganzer Zug noch nicht gelaufen; er braucht eine eigene Freigabe.
+- Ein Zug braucht 3 KI-Aufrufe, ein neues Spiel ebenfalls 3, das Betreten eines unerkundeten Orts 1, einer unerkundeten Region 2. Mit dem B4-Testmodell (22–78 s pro Aufruf) dauert ein Zug also mehrere Minuten. Im Stream fehlt die Token-Zählung. Für `ollama/…` fragt LiteLLM beim Bau des Gateways (erster KI-Bedarf) den Modellserver. Der Import von LiteLLM dauert ca. 8 s.
+- Ein Zug bewegt den Spieler nicht: Er liefert ein erkanntes Reiseziel als Vorschlag (`travel`), bewegt wird über `POST …/move`. Neue NPCs aus einem Zug sind schlicht, ohne eigenen Generator-Aufruf. Tod kommt nur als ausdrückliche Änderung; der Tod des Spielers und Kampf folgen in B6.
+- Ein neues Spiel und das Betreten unerkundeter Orte dauern mit dem B4-Testmodell mehrere Minuten pro KI-Aufruf (Startregion: 227 s). Die Anfrage bleibt so lange offen; Fortschritt per SSE für die Generierung (TI-14) folgt in B6.
+- Kampagnenregeln (`CampaignRules`) gelten für alle Kampagnen gleich und sind noch nicht editierbar (FP-105).
+- Namenssperrlisten gibt es nur auf Englisch; in anderen Kampagnensprachen ist dieser Detektor aus.
+- Persistenz: genau ein Backend-Prozess pro Datenverzeichnis (Lock pro Kampagne im Prozess, kein Datei-Lock). Ein zweiter gleichzeitiger Schreiber bekommt 409.
 - Der Papierkorb (`trash/`) wird nie automatisch geleert; aus der Rotation gefallene Snapshots landen ebenfalls dort.
 
 **Lücken in der Analysegrundlage**
