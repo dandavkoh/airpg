@@ -17,6 +17,8 @@ from app.ai.schemas.changes import AnyChange, ChangeList
 from app.domain.items.thing import Thing
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState
+from app.domain.world.exits import Exit
+from app.domain.world.location import Location, VehicleInfo
 from tests.factories import small_state
 
 RULES = CampaignRules()
@@ -245,6 +247,34 @@ VALID: dict[str, tuple[dict[str, Any], Check]] = {
             == [("square", b.time.total_minutes + 30, "village")]
         ),
     ),
+    "vehicle_departs": (
+        {
+            "type": "vehicle_departs",
+            "vehicle_id": "cart",
+            "destination_id": "kitchen",
+            "travel_minutes": 20,
+        },
+        lambda b, a: (
+            a.locations["cart"].vehicle is not None
+            and a.locations["cart"].vehicle.arrival == b.time.plus(20)
+            and not any("cart" in (e.from_location_id, e.to_location_id) for e in a.exits.values())
+        ),
+    ),
+    "danger_level": (
+        {"type": "danger_level", "level": 4},
+        lambda b, a: a.locations["square"].danger_level == 4,
+    ),
+    "hide": (
+        {"type": "hide", "actor_id": "mira"},
+        lambda b, a: a.rng != b.rng,  # the opposed check was rolled
+    ),
+    "mystery": (
+        {"type": "mystery", "name": "The Ledger", "text": "The mayor forged it.", "thread": "Coin"},
+        lambda b, a: (
+            [t.name for t in a.mystery_threads.values() if t.status == "active"] == ["Coin"]
+            and a.mystery_boxes["the-ledger"].text == "The mayor forged it."
+        ),
+    ),
 }
 
 INVALID_REFERENCE: dict[str, dict[str, Any]] = {
@@ -335,6 +365,14 @@ INVALID_REFERENCE: dict[str, dict[str, Any]] = {
         "location_id": "ghost-place",
         "in_minutes": 5,
     },
+    "vehicle_departs": {
+        "type": "vehicle_departs",
+        "vehicle_id": "ghost",
+        "destination_id": "kitchen",
+        "travel_minutes": 20,
+    },
+    "hide": {"type": "hide", "actor_id": "ghost"},
+    "mystery": {"type": "mystery", "box_id": "ghost", "name": "Ghost", "text": "x"},
 }
 
 BOUND_VIOLATION: dict[str, dict[str, Any]] = {
@@ -421,6 +459,14 @@ BOUND_VIOLATION: dict[str, dict[str, Any]] = {
         "location_id": "square",
         "in_minutes": 30 * 1440 + 1,
     },
+    "vehicle_departs": {
+        "type": "vehicle_departs",
+        "vehicle_id": "cart",
+        "destination_id": "kitchen",
+        "travel_minutes": 8 * 1440,
+    },
+    "hide": {"type": "hide", "actor_id": "hero"},  # the player does not hide from themselves
+    "mystery": {"type": "mystery", "name": "One Too Many", "text": "x"},  # no thread left
 }
 
 TYPE_ERRORS: dict[str, dict[str, Any]] = {
@@ -498,7 +544,36 @@ TYPE_ERRORS: dict[str, dict[str, Any]] = {
         "location_id": "square",
         "in_minutes": "eine Stunde",
     },
+    "vehicle_departs": {
+        "type": "vehicle_departs",
+        "vehicle_id": "cart",
+        "destination_id": "kitchen",
+        "travel_minutes": "2 Stunden",
+    },
+    "danger_level": {"type": "danger_level", "level": "4"},
+    "hide": {"type": "hide", "actor_id": "Mira Moss"},
+    "mystery": {"type": "mystery", "name": "", "text": "x"},
 }
+
+
+def with_cart(state: State | None = None) -> State:
+    """A cart (a vehicle) docked at the square that can drive to the kitchen."""
+    state = state or small_state()
+    state.locations["cart"] = Location(
+        id="cart",
+        name="Cart",
+        region_id="village",
+        vehicle=VehicleInfo(
+            destination_ids=["kitchen", "square"],
+            current_destination_id="square",
+            exit_id="cart-to-square",
+        ),
+    )
+    for a, b in (("cart", "square"), ("square", "cart")):
+        state.exits[f"{a}-to-{b}"] = Exit(
+            id=f"{a}-to-{b}", from_location_id=a, to_location_id=b, name=b, travel_minutes=1
+        )
+    return state
 
 
 def _with_mira_elsewhere() -> State:
@@ -528,6 +603,8 @@ def test_valid_change_is_applied(kind: str) -> None:
     if kind == "hostile_to_friendly":
         state = small_state()
         state.actors["mira"].is_hostile = True
+    if kind == "vehicle_departs":
+        state = with_cart()
     if kind == "relationship":
         state = small_state()
         state.actors["tom"] = state.actors["mira"].model_copy(
@@ -555,6 +632,16 @@ def test_bound_violation_is_rejected_without_change(kind: str) -> None:
     state.quests["broth"].objectives[0].completed = True  # completing it again is an error
     if kind == "condition":
         state.actors["mira"].is_dead = True
+    if kind == "vehicle_departs":
+        state = with_cart(state)
+    if kind == "mystery":  # three active threads: the rules allow no fourth
+        for name in ("A", "B", "C"):
+            run_state = apply_changes(
+                state,
+                [CHANGE.validate_python({"type": "mystery", "name": name, "text": "x"})],
+                RULES,
+            ).state
+            state = run_state
     before, result = run(BOUND_VIOLATION[kind], state=state)
     assert result.applied == [] and len(result.rejected) == 1, result.applied
     assert result.state == before
@@ -578,6 +665,7 @@ def test_every_change_type_has_all_four_cases() -> None:
         "npc_appear",
         "time_passed",
         "combat",
+        "danger_level",
     }
     assert types - set(BOUND_VIOLATION) == {
         "damage",
@@ -585,6 +673,7 @@ def test_every_change_type_has_all_four_cases() -> None:
         "status_lost",
         "npc_appear",
         "combat",
+        "danger_level",  # 1-5 is part of the schema
     }
 
 

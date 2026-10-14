@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Request, status
 from fastapi.responses import StreamingResponse
 
-from app.application.turn_service import TurnRecord, TurnRequest, TurnService
+from app.application.turn_service import TurnInput, TurnRecord, TurnRequest, TurnService
 from app.core.errors import responses
 from app.domain.ids import ID_PATTERN
 
@@ -64,3 +64,28 @@ async def turn_events(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.post(
+    "/{turn_id}/input",
+    summary="Answer a waiting turn",
+    description="The answer to `awaiting_input`: a d20 from 1 to 20 for `roll` (`<f>`, "
+    "FP-005) or free text for `question` (FP-019). 409 when the turn is not waiting.",
+    responses=responses(403, 404, 409, 422),
+)
+async def answer_turn(
+    service: Service, campaign_id: CampaignId, turn_id: TurnId, answer: TurnInput
+) -> TurnRecord:
+    return await service.answer(campaign_id, turn_id, answer.value)
+
+
+@router.post(
+    "/{turn_id}/cancel",
+    summary="Cancel a running turn",
+    description="FP-017: stops the turn before its commit; the campaign stays unchanged and "
+    "the turn fails with `cancelled`. Retry with a new `client_turn_id`. 409 when the "
+    "turn is already finished.",
+    responses=responses(403, 404, 409),
+)
+async def cancel_turn(service: Service, campaign_id: CampaignId, turn_id: TurnId) -> TurnRecord:
+    return await service.cancel(campaign_id, turn_id)

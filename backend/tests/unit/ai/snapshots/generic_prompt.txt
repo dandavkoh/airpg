@@ -1,0 +1,14 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>
+The game master gives you an instruction outside the story. Follow it and answer briefly in "reply". List in "changes" only the changes to the game state that the instruction asks for, in order; the schema in the system prompt names the kinds you may report. Refer to characters, items and places by the IDs given in square brackets in the game state; something new has no ID yet, describe it with its name. Do not add changes the instruction does not ask for.
+</task>
+
+<instruction>
+Make the green muddy.
+</instruction>

@@ -8,5 +8,14 @@ The below context is an account of the current game state, including the setting
 <gameState>
 {{ game_state }}
 </gameState>
+{% if lore | default([]) %}
+Background lore from the campaign's lorebooks:
+<lore>
+{% for entry in lore %}
+{{ entry }}
+
+{% endfor %}
+</lore>
+{% endif %}
 
 {% include task %}

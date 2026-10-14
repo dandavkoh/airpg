@@ -25,6 +25,7 @@ from app.domain.commands import (
     ChangeHealth,
     Command,
     RemoveStatusEffect,
+    SetHidden,
 )
 from app.domain.errors import RuleViolation
 from app.domain.ids import Id, slugify
@@ -159,6 +160,8 @@ def resolve(
     die = roll_d20(state.rng)  # one roll, shared by all targets of an area attack
     outcomes: list[AttackOutcome] = []
     commands: list[Command] = []
+    if attacker.hidden_from_player:  # HIDE-5: attacking reveals, hit or miss
+        commands.append(SetHidden(actor_id=attacker.id, hidden=False))
     for target_spec in spec.targets:
         target = state.actors.get(target_spec.target_id)
         if target is None or target.location_id != scene or target.is_dead:

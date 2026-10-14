@@ -159,6 +159,12 @@ class LocationDetails(_Plan):
     )
 
 
+class HostileArrival(_Plan):
+    """FP-073: hostiles who came while the player was away (legacy hostile presence)."""
+
+    npcs: list[NpcPlan] = Field(min_length=1, max_length=4)
+
+
 class FactionRelationPlan(_Plan):
     faction: Name = Field(description="Exact name of another faction.")
     status: Label = Field(description="allied, friendly, neutral, rival, hostile, ...")

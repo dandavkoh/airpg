@@ -9,17 +9,17 @@ truth (`GET …/turns/{id}`). Any failure before the commit leaves the campaign 
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Callable
+import re
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from app.ai.context import disposition_types, system_prompt, user_prompt
 from app.ai.gateway import (
-    AICancelled,
     AIGateway,
     Message,
     StructuredRequest,
@@ -36,10 +36,15 @@ from app.ai.proposals import (
     apply_changes,
     history_command,
 )
-from app.ai.schemas.changes import ChangeList, TimePassed
+from app.ai.schemas.changes import ChangeList, GameMasterAnswer, TimePassed
 from app.ai.schemas.intent import Intent, SkillCheck
 from app.application.background_jobs import BackgroundJobs
-from app.application.campaign_service import CampaignService, busy, pending_choice
+from app.application.campaign_service import (
+    CampaignService,
+    busy,
+    pending_choice,
+    require_game_master,
+)
 from app.application.memories import Memories
 from app.application.npc_turns import NpcTurnRecord, NpcTurns
 from app.application.prose import deslop
@@ -50,9 +55,17 @@ from app.domain.characters.actor import Actor, check_side
 from app.domain.characters.skills import SkillRegistry
 from app.domain.characters.spells import spell_cost
 from app.domain.combat import AttackOutcome, hostile_here, resolve
-from app.domain.commands import Command, CountDownCorpses, SetCombat, SpendNeed
+from app.domain.commands import (
+    CheckHidden,
+    Command,
+    CountDownCorpses,
+    SetCombat,
+    SetHidden,
+    SpendNeed,
+)
 from app.domain.errors import RuleViolation
 from app.domain.fields import LongText
+from app.domain.hiding import contest, hidden_here
 from app.domain.ids import Id
 from app.domain.naming import normalize
 from app.domain.rules.checks import (
@@ -67,6 +80,7 @@ from app.domain.rules.checks import (
 )
 from app.domain.state import GameState, actors_named
 from app.domain.story.history import Role
+from app.domain.story.mysteries import capacity_full
 from app.domain.story.slop import Findings
 from app.domain.world.routes import fast_travel_route
 
@@ -74,6 +88,35 @@ log = logging.getLogger(__name__)
 
 HEARTBEAT_SECONDS = 15.0
 KEEP_FINISHED = 100
+# ponytail: a turn waiting for the player keeps the campaign lock; after this it fails
+# (`input_timeout`) and nothing changes. Cancel (FP-017) ends it sooner.
+INPUT_TIMEOUT_SECONDS = 15 * 60.0
+PREFIXES = ("#", "?", "!!", "!", "@@@", "@@", "@")  # longest first
+GM_PREFIXES = {"!", "!!", "@", "@@", "@@@"}
+_ROLL_CONTROL = re.compile(r"<(-?\d+|f)>", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Action:
+    """The player's text: prefix (FP-006..FP-010), body and inline roll controls (FP-005,
+    legacy `extractInlineRollControls`: `<N>` sets the d20, `<f>` asks the player for it)."""
+
+    prefix: str
+    body: str
+    die: int | None = None
+    ask_roll: bool = False
+
+
+def parse_action(text: str) -> Action:
+    text = text.strip()
+    prefix = next((p for p in PREFIXES if text.startswith(p)), "")
+    body = text[len(prefix) :].strip()
+    if prefix in ("#", "?"):
+        return Action(prefix, body)
+    dice = [m.group(1) for m in _ROLL_CONTROL.finditer(body)]
+    numbers = [int(d) for d in dice if d.lower() != "f"]
+    body = re.sub(r"[ \t]{2,}", " ", _ROLL_CONTROL.sub("", body)).strip()
+    return Action(prefix, body, numbers[0] if numbers else None, len(numbers) < len(dice))
 
 
 class TurnStatus(StrEnum):
@@ -130,6 +173,17 @@ class TurnError(BaseModel):
     title: str
 
 
+class AwaitingInput(BaseModel):
+    """The turn waits for `POST …/turns/{id}/input` (architecture §9.3)."""
+
+    kind: Literal["roll", "question"]
+    prompt: str
+
+
+class TurnInput(BaseModel):
+    value: str = Field(min_length=1, max_length=2000, description="A d20 (1-20) or an answer.")
+
+
 class TurnRecord(BaseModel):
     """The turn log entry (`turns/<id>.json`) and the API answer."""
 
@@ -157,6 +211,7 @@ class TurnRecord(BaseModel):
     upkeep: list[UpkeepRecord] = Field(default=[], description="Quest check, housekeeping.")
     npc_turns: NpcTurnRecord | None = Field(None, description="What the NPCs did afterwards.")
     ai_calls: list[AICall] = []
+    awaiting: AwaitingInput | None = Field(None, description="Set while the turn waits.")
     error: TurnError | None = None
 
 
@@ -169,6 +224,7 @@ class _Live:
     done: bool = False
     changed: asyncio.Condition = field(default_factory=asyncio.Condition)
     task: "asyncio.Task[None] | None" = None
+    waiting: "asyncio.Future[str] | None" = None
 
     async def emit(self, event: str, data: dict[str, Any]) -> None:
         async with self.changed:
@@ -220,15 +276,14 @@ class TurnService:
             raise AppError(
                 ErrorCode.INVALID_ACTION, 422, "Invalid action", "player_dead: the player is dead"
             )
-        text = request.text.lstrip()
-        if not text.startswith("#"):  # a comment is always allowed
-            pending_choice(current, self.campaigns.rules)
-        if text.startswith("!") and not self.campaigns.rules.game_master_mode:
+        action, rules = parse_action(request.text), self.campaigns.rules_of(current)
+        if action.prefix != "#":  # a comment is always allowed
+            pending_choice(current, rules)
+        if action.prefix in GM_PREFIXES or action.die is not None:
+            require_game_master(rules)
+        if action.die is not None and not 1 <= action.die <= 20:  # BUG-05
             raise AppError(
-                ErrorCode.INVALID_ACTION,
-                422,
-                "Invalid action",
-                "game_master_mode_required: creative mode (!) needs the game master mode",
+                ErrorCode.INVALID_ACTION, 422, "Invalid action", "die_out_of_range: <N> is 1-20"
             )
         lock = self.campaigns.locks.setdefault(campaign_id, asyncio.Lock())
         if lock.locked():
@@ -253,6 +308,32 @@ class TurnService:
         self.live[(campaign_id, turn_id)] = live
         live.task = asyncio.create_task(self._run(campaign_id, live, lock))
         return record
+
+    async def answer(self, campaign_id: str, turn_id: str, value: str) -> TurnRecord:
+        """The player's answer to `awaiting_input` (FP-005 `<f>`, FP-019)."""
+        live = self.live.get((campaign_id, turn_id))
+        awaiting = live.record.awaiting if live else None
+        if live is None or live.waiting is None or awaiting is None or live.waiting.done():
+            self.get(campaign_id, turn_id)  # 404 for an unknown turn
+            raise AppError(ErrorCode.CONFLICT, 409, "Conflict", "the turn is not waiting")
+        value = value.strip()
+        if awaiting.kind == "roll" and not (value.isdigit() and 1 <= int(value) <= 20):
+            raise AppError(
+                ErrorCode.INVALID_ACTION, 422, "Invalid action", "die_out_of_range: a d20 is 1-20"
+            )
+        live.waiting.set_result(value)
+        return live.record
+
+    async def cancel(self, campaign_id: str, turn_id: str) -> TurnRecord:
+        """FP-017: stops a running turn before its commit; nothing changes. Retrying is a new
+        turn (new `client_turn_id`)."""
+        live = self.live.get((campaign_id, turn_id))
+        if live is None or live.done or live.task is None:
+            self.get(campaign_id, turn_id)  # 404 for an unknown turn
+            raise AppError(ErrorCode.CONFLICT, 409, "Conflict", "the turn is not running")
+        live.task.cancel()
+        await asyncio.wait([live.task])
+        return live.record
 
     def get(self, campaign_id: str, turn_id: str) -> TurnRecord:
         found = self._find(campaign_id, turn_id)
@@ -314,8 +395,11 @@ class TurnService:
         budget_id = f"{campaign_id}:{live.record.id}"
         try:
             live.record = await self._pipeline(campaign_id, live, budget_id)
-        except asyncio.CancelledError:
-            self._fail(live, AICancelled("turn cancelled"))
+        except asyncio.CancelledError:  # FP-017 cancel or shutdown, before the commit
+            error = TurnError(code="cancelled", title="The turn was cancelled")
+            live.record = live.record.model_copy(
+                update={"status": TurnStatus.FAILED, "error": error}
+            )
             raise
         except AppError as exc:
             self._fail(live, exc)
@@ -379,17 +463,19 @@ class TurnService:
     async def _pipeline(self, campaign_id: str, live: _Live, budget_id: str) -> TurnRecord:
         record = live.record
         gateway = self.campaigns.gateway()
-        rules = self.campaigns.rules
         campaign, state = self.campaigns.repo.load(campaign_id)
+        rules = self.campaigns.rules_of(state)
         player = state.actors[state.player_id]
         here = state.locations[player.location_id or ""]
+        seen = [a.id for a in state.actors.values() if a.location_id == here.id]  # HIDE-1/7
         present = [
             a.name
             for a in state.actors.values()
             if a.location_id == here.id and a.id != player.id and not a.hidden_from_player
         ]
         calls: list[AICall] = []
-        prefix = record.text.lstrip()[:1]
+        action = parse_action(record.text)
+        prefix = action.prefix
         if prefix == "#":  # FP-006: a comment, no AI call
             return self._aside(campaign_id, state, campaign.version, record, "comment", None, calls)
         if prefix == "?":  # FP-009: a question to the narrator, the story does not move
@@ -397,36 +483,42 @@ class TurnService:
             return self._aside(
                 campaign_id, state, campaign.version, record, "question", answer, calls
             )
+        if prefix == "!!":  # FP-008: the text itself is the event, no prose
+            return await self._forced(campaign_id, live, state, campaign.version, action, calls)
+        if prefix.startswith("@"):  # FP-010: a game master instruction
+            return await self._generic(campaign_id, live, state, campaign.version, action, calls)
         creative = prefix == "!"  # FP-007: authoritative, no plausibility and no check
+        text = record.text if not (action.die or action.ask_roll) else action.body
+
+        def interpret(text: str) -> Awaitable[Intent]:
+            prompt = user_prompt(
+                "intent",
+                state,
+                character_name=player.name,
+                present=present,
+                action=text,
+                currency=f"{player.currency} {state.world.currency_name_plural}".strip(),
+                skills=[s.label for s in state.skills.values()],
+                spells=[s.name for s in player.spells],
+            )
+            return self._structured(gateway, Intent, "intent", prompt, state, budget_id, calls)
 
         await live.emit("status", {"phase": "interpreting"})
-        if creative:
-            intent = Intent(reason="Creative mode.", type="trivial", minutes=0)
+        if creative or rules.rp_mode:  # FP-167: RP mode skips the plausibility check
+            why = "Creative mode." if creative else "RP mode."
+            intent = Intent(reason=why, type="trivial", minutes=0)
         else:
-            intent = await self._structured(
-                gateway,
-                Intent,
-                "intent",
-                user_prompt(
-                    "intent",
-                    state,
-                    character_name=player.name,
-                    present=present,
-                    action=record.text,
-                    currency=f"{player.currency} {state.world.currency_name_plural}".strip(),
-                    skills=[s.label for s in state.skills.values()],
-                    spells=[s.name for s in player.spells],
-                ),
-                state,
-                budget_id,
-                calls,
-            )
+            intent = await interpret(text)
+            if intent.question and rules.ask_player:  # FP-019: once per turn
+                answer = await self._wait(live, "question", intent.question)
+                text = f"{text}\n(Asked {intent.question!r}, the player answered: {answer})"
+                intent = (await interpret(text)).model_copy(update={"question": None})
         record = record.model_copy(update={"intent": intent, "ai_calls": calls})
         user_entry = history_command(
             state,
             role=Role.USER,
             kind="player-input",
-            content=record.text,
+            content=text,
             created_at=self.campaigns.now(),
         )
 
@@ -446,6 +538,7 @@ class TurnService:
             )
 
         notes: list[str] = []
+        searching = intent.search and bool(hidden_here(state))
         travel = _travel(state, player, intent, notes)
         state, spell = self._cast(state, intent, notes)
         if spell is not None and not spell.cast:  # FP-182: no spell without the mana
@@ -453,9 +546,19 @@ class TurnService:
         roll: Roll | None = None
         if spell is not None and not spell.cast:
             outcome = Degree.IMPLAUSIBLE_FAILURE
-        elif intent.check is not None:
+        elif intent.check is not None or searching:
             await live.emit("status", {"phase": "rolling"})
-            roll = self._roll(state, player, intent.check, notes)
+            die = action.die
+            if action.ask_roll:  # FP-005 `<f>`: the player's own d20
+                what = (intent.check.skill or intent.check.attribute) if intent.check else None
+                why = intent.check.reason if intent.check else intent.reason
+                prompt = f"Roll a d20 for {what or 'perception'}: {why}"
+                die = int(await self._wait(live, "roll", prompt))
+            if searching:  # FP-052 (HIDE-2/3): against each hidden character here
+                state, roll = self._search(state, intent.reason, die)
+            else:
+                assert intent.check is not None
+                roll = self._roll(state, player, intent.check, notes, die)
             result = roll.result
             await live.emit(
                 "roll",
@@ -498,13 +601,16 @@ class TurnService:
                         "narration",
                         state,
                         character_name=player.name,
-                        action=record.text,
+                        action=text,
                         outcome=outcome.value,
                         writing_style_notes=state.world.writing_style_notes,
                         attacks=attacks,
                         actors=state.actors,
                         spell=spell,
                         creative=creative,
+                        mystery_capacity_full=capacity_full(
+                            state, rules.max_mystery_threads, rules.max_open_mysteries
+                        ),
                     ),
                 )
             ],
@@ -530,23 +636,10 @@ class TurnService:
         )
 
         await live.emit("status", {"phase": "applying"})
-        extracted = await self._structured(
-            gateway,
-            ChangeList,
-            "extraction",
-            user_prompt(
-                "extract_changes",
-                state,
-                narration=original,  # facts from what was shown; the rewrite is wording only
-                attacks=attacks,
-                actors=state.actors,
-                disposition_types=disposition_types(),
-            ),
-            state,
-            budget_id,
-            calls,
-            check=lambda answer: appear_problems(state, answer.changes),
-        )
+        extracted = ChangeList()
+        if not rules.rp_mode:  # FP-167: no event checks
+            # facts from what was shown; the rewrite is wording only
+            extracted = await self._extract(gateway, state, original, attacks, budget_id, calls)
         changes = [*extracted.changes, TimePassed(type="time_passed", minutes=intent.minutes)]
         applied = apply_changes(state, changes, rules)
         state = applied.state
@@ -566,7 +659,9 @@ class TurnService:
         await live.emit("status", {"phase": "npc_turns"})
         npcs = NpcTurns(gateway, rules, self.campaigns.now, turn_id=budget_id, on_call=on_call)
         acted = {a.attacker_id for a in attacks}
-        state, npc_turns = await npcs.run(state, acted)
+        npc_turns = None
+        if not rules.rp_mode:  # FP-167: no NPC turns
+            state, npc_turns = await npcs.run(state, acted)
         for a in npc_turns.attacks if npc_turns else []:
             await live.emit(
                 "attack",
@@ -591,9 +686,10 @@ class TurnService:
         upkeep = Upkeep(gateway, rules, turn_id=budget_id, on_call=on_call)
         state, checked = await upkeep.quest_check(state, record.number)
         state, kept = await upkeep.housekeeping(state, record.number)
-        state, random_event = await world.random_event(state)
-        events += [random_event] if random_event else []
-        commands: list[Command] = [CountDownCorpses()]
+        if not rules.rp_mode:  # FP-167: no random events
+            state, random_event = await world.random_event(state)
+            events += [random_event] if random_event else []
+        commands: list[Command] = [CheckHidden(seen_before=seen), CountDownCorpses()]
         scene = state.actors[state.player_id].location_id
         if state.in_combat and (scene is None or not hostile_here(state, scene)):
             commands.append(SetCombat(in_combat=False))  # nobody left to fight
@@ -619,6 +715,130 @@ class TurnService:
             }
         )
 
+    async def _extract(
+        self,
+        gateway: AIGateway,
+        state: GameState,
+        narration: str,
+        attacks: list[AttackOutcome],
+        budget_id: str,
+        calls: list[AICall],
+    ) -> ChangeList:
+        prompt = user_prompt(
+            "extract_changes",
+            state,
+            narration=narration,
+            attacks=attacks,
+            actors=state.actors,
+            disposition_types=disposition_types(),
+        )
+        return await self._structured(
+            gateway,
+            ChangeList,
+            "extraction",
+            prompt,
+            state,
+            budget_id,
+            calls,
+            check=lambda answer: appear_problems(state, answer.changes),
+        )
+
+    async def _wait(self, live: _Live, kind: Literal["roll", "question"], prompt: str) -> str:
+        """Pauses the turn for the player's input (`awaiting_input`, architecture §9.3)."""
+        live.waiting = asyncio.get_running_loop().create_future()
+        awaiting = AwaitingInput(kind=kind, prompt=prompt)
+        live.record = live.record.model_copy(update={"awaiting": awaiting})
+        await live.emit("awaiting_input", awaiting.model_dump())
+        try:
+            return await asyncio.wait_for(live.waiting, INPUT_TIMEOUT_SECONDS)
+        except TimeoutError:
+            raise AppError(
+                ErrorCode.CONFLICT, 409, "No answer from the player", "input_timeout"
+            ) from None
+        finally:
+            live.waiting = None
+            live.record = live.record.model_copy(update={"awaiting": None})
+
+    async def _forced(
+        self,
+        campaign_id: str,
+        live: _Live,
+        state: GameState,
+        version: int,
+        action: Action,
+        calls: list[AICall],
+    ) -> TurnRecord:
+        """FP-008 (ALT-3): the text is read as what happened; no prose, NPC turns or random
+        events, no time unless the changes say so."""
+        record, budget_id = live.record, f"{campaign_id}:{live.record.id}"
+        await live.emit("status", {"phase": "applying"})
+        gateway = self.campaigns.gateway()
+        extracted = await self._extract(gateway, state, action.body, [], budget_id, calls)
+        applied = apply_changes(state, extracted.changes, self.campaigns.rules_of(state))
+        entry = history_command(
+            applied.state,
+            role=Role.USER,
+            kind="forced-event",
+            content=record.text,
+            created_at=self.campaigns.now(),
+        )
+        state = self.campaigns.apply(applied.state, [entry])
+        self._commit(campaign_id, state, version, record.number)
+        return record.model_copy(
+            update={
+                "status": TurnStatus.COMPLETED,
+                "applied": applied.applied,
+                "rejected": applied.rejected,
+                "ai_calls": calls,
+            }
+        )
+
+    async def _generic(
+        self,
+        campaign_id: str,
+        live: _Live,
+        state: GameState,
+        version: int,
+        action: Action,
+        calls: list[AICall],
+    ) -> TurnRecord:
+        """FP-010 (ALT-4..6): a game master instruction with validated changes. `@` is kept in
+        the history, `@@` too but hidden from later prompts, `@@@` leaves no history entry."""
+        record, budget_id = live.record, f"{campaign_id}:{live.record.id}"
+        await live.emit("status", {"phase": "interpreting"})
+        answer = await self._structured(
+            self.campaigns.gateway(),
+            GameMasterAnswer,
+            "generic",
+            user_prompt("generic_prompt", state, instruction=action.body),
+            state,
+            budget_id,
+            calls,
+            check=lambda answer: appear_problems(state, answer.changes),
+        )
+        applied = apply_changes(state, answer.changes, self.campaigns.rules_of(state))
+        state = applied.state
+        kinds = {"@": "generic", "@@": "gm"}.get(action.prefix)
+        if kinds:
+            for role, kind, content in (
+                (Role.USER, f"{kinds}-prompt", record.text),
+                (Role.ASSISTANT, f"{kinds}-answer", answer.reply),
+            ):
+                entry = history_command(
+                    state, role=role, kind=kind, content=content, created_at=self.campaigns.now()
+                )
+                state = self.campaigns.apply(state, [entry])
+        self._commit(campaign_id, state, version, record.number)
+        return record.model_copy(
+            update={
+                "status": TurnStatus.COMPLETED,
+                "narration": answer.reply,
+                "applied": applied.applied,
+                "rejected": applied.rejected,
+                "ai_calls": calls,
+            }
+        )
+
     def _commit(self, campaign_id: str, state: GameState, version: int, number: int) -> None:
         """Autosave (FP-101: the state before this turn is kept as a rotating snapshot), then
         the atomic save with the version check."""
@@ -628,7 +848,7 @@ class TurnService:
     def _spare(self, state: GameState, used: int) -> int:
         """Rewrites are polish: they only get calls that the extraction and the NPC turns (plan
         and narration, e.g. enemies in combat) do not need."""
-        rules = self.campaigns.rules
+        rules = self.campaigns.rules_of(state)
         if self.max_calls is None:
             return rules.slop_attempts
         scene = state.actors[state.player_id].location_id
@@ -697,14 +917,14 @@ class TurnService:
             notes.append(f"spell {intent.spell!r} is not known")
             return state, None
         spell = known[0]
-        rules = self.campaigns.rules.spells
+        rules = self.campaigns.rules_of(state).spells
         cost = spell_cost(spell, rules)
         enough = player.need_bars.get(rules.need_bar, 0) >= cost
         if not enough:
             notes.append(f"not enough {rules.need_bar} for {spell.name!r} (costs {cost:g})")
         else:
             spend = SpendNeed(actor_id=player.id, bar_id=rules.need_bar, amount=cost)
-            state = apply_all(state, [spend], self.campaigns.rules)
+            state = apply_all(state, [spend], self.campaigns.rules_of(state))
         cast = SpellCast(
             spell_id=spell.id,
             name=spell.name,
@@ -723,22 +943,53 @@ class TurnService:
         outcomes: list[AttackOutcome] = []
         if scene is None or not intent.attacks:
             return state, outcomes
-        candidate = state.model_copy(deep=True)
+        candidate, rules = state.model_copy(deep=True), self.campaigns.rules_of(state)
         for plan in intent.attacks:
             try:
-                rolled, commands = resolve(candidate, plan.spec(), self.campaigns.rules, scene)
-                candidate = apply_all(
-                    candidate, [*commands, SetCombat(in_combat=True)], self.campaigns.rules
-                )
+                rolled, commands = resolve(candidate, plan.spec(), rules, scene)
+                candidate = apply_all(candidate, [*commands, SetCombat(in_combat=True)], rules)
                 outcomes += rolled
             except RuleViolation as exc:
                 notes.append(f"attack by {plan.attacker_id!r} dropped: {exc}")
         return candidate, outcomes
 
-    def _roll(self, state: GameState, player: Actor, check: SkillCheck, notes: list[str]) -> Roll:
+    def _search(self, state: GameState, reason: str, die: int | None) -> tuple[GameState, Roll]:
+        """The player's perception against each hidden character here (one roll each, the
+        first with `die`); success reveals. A failed search does not name anyone."""
+        rules = self.campaigns.rules_of(state)
+        candidate = state.model_copy(deep=True)
+        found: list[tuple[str, CheckResult]] = []
+        first: CheckResult | None = None
+        for i, npc in enumerate(hidden_here(candidate)):
+            result = contest(candidate, rules, npc, npc_hides=False, die=die if i == 0 else None)
+            first = first or result
+            if result.degree.success:
+                found.append((npc.id, result))
+        if found:
+            reveal = [SetHidden(actor_id=npc_id, hidden=False) for npc_id, _ in found]
+            candidate = apply_all(candidate, list(reveal), rules)
+        assert first is not None
+        opponent, result = found[0] if found else (None, first)
+        skill = state.world.perception_skill or "perception"
+        return candidate, Roll(
+            reason=reason,
+            skill=skill if skill in state.skills else None,
+            attribute=state.world.perception_attribute or "wisdom",
+            opponent_id=opponent,
+            result=result,
+        )
+
+    def _roll(
+        self,
+        state: GameState,
+        player: Actor,
+        check: SkillCheck,
+        notes: list[str],
+        die: int | None = None,
+    ) -> Roll:
         """FP-003/FP-004 with the campaign RNG; the DC level is the location's level. Unknown
         skills count as missing (BUG-06); out-of-range circumstances are dropped (BUG-05)."""
-        rules = self.campaigns.rules
+        rules = self.campaigns.rules_of(state)
         level = state.locations[player.location_id or ""].base_level
         found = SkillRegistry(skills=state.skills).find(check.skill) if check.skill else None
         skill = found.id if found else None
@@ -781,6 +1032,7 @@ class TurnService:
                 side=side,
                 opponent=other,
                 circumstances=amounts,
+                die=die,
             )
         else:
             result = resolve_check(
@@ -790,6 +1042,7 @@ class TurnService:
                 difficulty=check.difficulty or Difficulty.MEDIUM,
                 side=side,
                 circumstances=amounts,
+                die=die,
             )
         return Roll(
             reason=check.reason,

@@ -122,6 +122,11 @@ TASKS |= {
         "merchant_items": [],
     },
     "question": {"question": "Who owns the mill?"},
+    "generic_prompt": {"instruction": "Make the green muddy."},
+    "hostile_arrival": {"location": _STATE.locations["square"], "count": 2, "faction": None},
+    "plot_analysis": {"entries": _STATE.history, "axes": {"grit": "Grit: How the world looks"}},
+    "mystery_cleanup": {"boxes": list(_STATE.mystery_boxes.values()), "entries": _STATE.history},
+    "image_prompt": {"kind": "actor", "subject": "Mira", "description": "A cook with flour hands."},
     "slop_remover": {
         "prose": "The harmonic resonance hummed.",
         "words": ["harmonic", "resonance"],

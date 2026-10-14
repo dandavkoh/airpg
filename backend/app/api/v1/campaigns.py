@@ -17,7 +17,7 @@ from app.application.campaign_service import (
     SceneView,
     ThingView,
 )
-from app.application.crafting_service import CraftOutcome, CraftRequest, OpenResult
+from app.application.crafting_service import Conversion, CraftOutcome, CraftRequest, OpenResult
 from app.core.errors import responses
 from app.domain.characters.abilities import Selection
 from app.domain.characters.actor import Actor
@@ -249,6 +249,32 @@ async def craft(service: Service, campaign_id: CampaignId, request: CraftRequest
 @router.get("/{campaign_id}/things/{thing_id}", summary="A thing", responses=responses(404))
 def get_thing(service: Service, campaign_id: CampaignId, thing_id: EntityId) -> ThingView:
     return service.thing(campaign_id, thing_id)
+
+
+@router.get(
+    "/{campaign_id}/things/{thing_id}/currency-conversion",
+    summary="What an item is worth in currency",
+    description="FP-086: value per piece times the whole stack the player carries. Nothing "
+    "changes; send the answer back to `…/convert-to-currency` to confirm.",
+    responses=responses(404, 422),
+)
+def currency_conversion(
+    service: Service, campaign_id: CampaignId, thing_id: EntityId
+) -> Conversion:
+    return service.currency_conversion(campaign_id, thing_id)
+
+
+@router.post(
+    "/{campaign_id}/things/{thing_id}/convert-to-currency",
+    summary="Turn an item into currency",
+    description="FP-086: the whole stack goes, the player gets its value. The body is the "
+    "confirmed preview; a changed stack or value is a conflict (409).",
+    responses=responses(404, 409, 422),
+)
+async def convert_to_currency(
+    service: Service, campaign_id: CampaignId, thing_id: EntityId, expected: Conversion
+) -> Conversion:
+    return await service.convert_to_currency(campaign_id, thing_id, expected)
 
 
 @router.post(

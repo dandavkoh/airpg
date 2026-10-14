@@ -1,0 +1,13 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Write one prompt for an image model that pictures this actor of the game as it is described. Describe what is seen: subject, setting, light, mood and style fitting the world. Write it in English, at most 120 words, as plain text without any commentary. No text, letters or logos in the picture.</task>
+
+<subject kind="actor">
+  <name>Mira</name>
+  <description>A cook with flour hands.</description>
+</subject>

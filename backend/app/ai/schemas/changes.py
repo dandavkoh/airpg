@@ -237,6 +237,44 @@ class Description(_Change):
     description: Text = Field(description="The full new description.")
 
 
+class VehicleDeparts(_Change):
+    """The vehicle the player is aboard, or one docked here, sets off for a destination."""
+
+    type: Literal["vehicle_departs"]
+    vehicle_id: Id = Field(description="Id of the vehicle (a location).")
+    destination_id: Id = Field(description="Id of one of its destinations.")
+    travel_minutes: Minutes = Field(description="How long the trip takes.")
+
+
+class DangerLevel(_Change):
+    """The location's lasting danger changes: 1 (settled) to 5 (overrun)."""
+
+    type: Literal["danger_level"]
+    level: int = Field(ge=1, le=5)
+
+
+class Hide(_Change):
+    """A character here tries to hide from the player; the game rolls whether it works."""
+
+    type: Literal["hide"]
+    actor_id: Id
+
+
+class Mystery(_Change):
+    """A significant unresolved mystery (hidden truth, secret motive, offscreen actor,
+    conspiracy) is introduced, advanced or resolved. A private note for later scenes: the
+    player never sees it. Not for every open question or flavor detail."""
+
+    type: Literal["mystery"]
+    box_id: Id | None = Field(None, description="Id of a mystery to update; null = new.")
+    name: Name = Field(description="Short stable name of the mystery.")
+    text: Text = Field(description="The hidden truth behind it, as far as it is decided.")
+    thread: Name | None = Field(
+        None, description="Exact name of its mystery thread; null = a new thread."
+    )
+    resolved: bool = False
+
+
 class ScheduleEvent(_Change):
     """Something that will happen later at a location: a meeting, a delivery, an attack.
     Give exactly one of `in_minutes` (from now) and `at`."""
@@ -384,7 +422,11 @@ ProposedChange = Annotated[
     | ImplantInstalled
     | ImplantRemoved
     | SpellLearned
-    | TrackerChange,
+    | TrackerChange
+    | VehicleDeparts
+    | DangerLevel
+    | Hide
+    | Mystery,
     Field(discriminator="type"),
 ]
 
@@ -405,3 +447,10 @@ class ChangeList(_Change):
     comes from the action's duration."""
 
     changes: list[ProposedChange] = Field(default=[], max_length=50)
+
+
+class GameMasterAnswer(ChangeList):
+    """FP-010: the answer to a game master prompt (prefixes `@`, `@@`, `@@@`) and the changes it
+    asks for; they are validated like a turn's."""
+
+    reply: Text = Field(description="A brief answer to the game master.")

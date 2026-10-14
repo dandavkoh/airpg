@@ -1,0 +1,17 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Analyze the plot of this campaign for the narrator. Nothing in the game changes.</task>
+
+<story>
+  [assistant player-action] You arrive.
+</story>
+
+- "summary": the story so far and where it is heading, a few sentences in the campaign language.
+- "upcoming": up to five possible next developments that would fit, one sentence each.
+- "tone": the current level from 1 to 5 for each of these tonal axes (keys as given):
+  - grit: Grit: How the world looks

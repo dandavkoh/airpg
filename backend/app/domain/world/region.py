@@ -79,6 +79,7 @@ class Region(BaseModel):
     weather: Weather = Weather()
     weather_state: WeatherState | None = None
     is_vehicle: bool = False
+    danger_modifier: int = Field(0, ge=-4, le=4)  # FP-073, legacy Region.dangerModifier
 
 
 class RegionRelation(StrEnum):

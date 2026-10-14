@@ -7,12 +7,111 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S41** (2026-10-14): NPC-Simulation II; **Phase B6 abgeschlossen** |
-| Nächste Session | **S43** – B7: Spielleitermodus, Admin-Commands (oder Frontend ab F0) |
-| Tests | Linux 891 bestanden, 7 übersprungen; Windows 890 bestanden, 8 übersprungen (Symlink-Test ohne Entwicklermodus) (2026-10-14, nach Review B6) |
-| Offene Überträge | **Entscheidung:** Tempo mit `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min): Reasoning drosseln, anderes Modell oder Startplan in kleinere Aufrufe teilen. **Aus B6:** Fortschritt der Generierung per SSE (TI-14); optionale Bedürfnis-Overlays (EX-03); NPCs aus `npc_appear` nachgenerieren; kein Provider-Smoke-Test der B6-Prompts (braucht Freigabe). **S42:** „Während du weg warst“, Gerüchte (FAST-5/6, TIME-6). **B7:** `<N>`/`<f>` nur mit Spielleiterfreigabe (FP-005); `CampaignRules` editierbar (FP-105); Spielleitermodus schaltbar, PROG-1, NPC-Level-ups (PROG-9); Story-Teleport; Kalender ersetzen; FP-086; BUG-10 (S44). **F0:** TS-Typen aus `backend/openapi.json` (TI-07); E2E-Backend mit Fake-KI (`tests/demo.py`). **Später:** Werkzeug zum Leeren des Papierkorbs. |
+| Letzte abgeschlossene Session | **S46** (2026-10-14): Bilder, Upload, Item in Währung, NPC-Bearbeitung; **Phase B7 abgeschlossen** (S43–S46) |
+| Nächste Session | **B8** – Härtung und Paritätsabnahme (Backend) oder Frontend ab **F0**; S42 (F6) steht noch aus |
+| Tests | Windows 986 bestanden, 8 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`, Symlink-Test ohne Entwicklermodus) (2026-10-14, Abschluss B7); im Linux-Container in B7 nicht gelaufen |
+| Offene Überträge | **Entscheidung:** Tempo mit `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min): Reasoning drosseln, anderes Modell oder Startplan in kleinere Aufrufe teilen. **Aus B6:** Fortschritt der Generierung per SSE (TI-14); optionale Bedürfnis-Overlays (EX-03); NPCs aus `npc_appear` nachgenerieren; kein Provider-Smoke-Test der B6-Prompts (braucht Freigabe). **S42:** „Während du weg warst“, Gerüchte (FAST-5/6, TIME-6). **Aus B7:** NPC-Level-ups (PROG-9), Story-Teleport und Kalender ersetzen waren nicht Teil von S43–S46 (→ B8/Folge; PROG-1 ist mit `set_level` erledigt); NPC-Fertigkeiten nach `/respec_skills` neu verteilen; KI-Generierung von Fahrzeugen und Fahrzeug-Regionen; Bildjobs überleben keinen Neustart; kein Provider-Smoke-Test der B6/B7-Prompts und keiner für Bilder (braucht Freigabe). **F0:** TS-Typen aus `backend/openapi.json` (TI-07); E2E-Backend mit Fake-KI (`tests/demo.py`). **Später:** Werkzeug zum Leeren des Papierkorbs. |
 
 ## Einträge
+
+### 2026-10-14 – S46: Bilder, Upload, Item in Währung, NPC-Bearbeitung (B7) und Abschluss B7
+
+**Erledigt**
+- `app/persistence/images.py`: Prüfung per Bytes und Struktur (PNG, JPEG, WebP, GIF), Markup-Signaturen, 10 MiB, `ImageStore` unter `images/`.
+- Gateway: `ImageRequest`/`ImageResult`, `images_enabled`, `generate_image` (LiteLLM `aimage_generation`, nur Route `image`, nur base64); `FakeGateway` mit Skript `image`.
+- `app/application/images.py`: Jobs (Prompt `image_prompt` → Bild → Prüfung → `SetImage` unter dem Lock), Upload, Auslieferung; API `app/api/v1/images.py`.
+- FP-086 `currency_conversion`/`convert_to_currency`; FP-050 `PUT …/npcs/{aid}` (`UpdateActor`, Spielleitermodus).
+- Phasenabschluss B7: README, `AGENTS.md`-Phasentabelle, `backend/AGENTS.md`, Roadmap-Status, Parität, Bericht `docs/reports/2026-10-14-B7-spielleitung-systeme-bilder.md`.
+
+**Tests**
+- Backend: `uv run pytest -q` → 986 bestanden, 8 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`, Symlink-Test ohne Windows-Entwicklermodus); ruff, format (183 Dateien), mypy (121 Dateien) grün.
+- Neu: `tests/api/test_images.py` (17), Prompt-Snapshot `image_prompt`.
+
+**Paritätsstatus geändert:** FP-049, FP-050, FP-086, FP-130, FP-131, FP-133 → MIGRATED.
+
+**Abweichungen von der Planung:** Roadmap B7 „Abweichungen (B7)“ (S46-Punkte), Architektur §7.2, §9.2, §12.
+
+**Offen / Übertrag:** siehe Bericht B7 §5.
+
+**Commit-Vorschlag:** `feat(images): S46 image jobs via the routed image provider, safe uploads, item to currency, NPC editing` (oder ein Sammelcommit für B7, siehe Bericht)
+
+**Nächste Session:** B8 oder F0 nach Wahl des Nutzers
+
+---
+
+### 2026-10-14 – S45: Lorebooks, Mysteries, Plotprompts, Story-Tools, Ortsbearbeitung (B7)
+
+**Erledigt**
+- `domain/story/lorebooks.py` (Import SillyTavern, Wortgrenzen, Budget), `GameState.lorebooks`, Lore in `base_context` jedes Prompts; API `…/lorebooks*`.
+- Mysteries: Änderung `mystery` → `NoteMystery` mit Grenzen aus `CampaignRules`, private Threads im Spielzustand, Hinweis an die Erzählung bei voller Kapazität, Hintergrundjob `mysteries` (Prompt `mystery_cleanup`).
+- Plot: `domain/story/plot.py`, Hintergrundjob `plot` (Prompt `plot_analysis`, Schema `PlotPlan`), Notizen im Spielzustand; `GET …/story/plot`.
+- Story-Tools `…/story/{mysteries,scenes,scheduled}` mit Suche und Paginierung; `PUT …/locations/{lid}`, `PUT …/regions/{rid}` (Spielleitermodus, `UpdateRegion`).
+- Neue Regeln `lore_tokens`, `plot_interval`, `mystery_cleanup_interval`, `max_mystery_threads`, `max_open_mysteries`; Felder `GameState.plot`, `mysteries_checked` (additiv).
+
+**Tests**
+- Backend: `uv run pytest -q` → 967 bestanden, 8 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`, Symlink-Test ohne Windows-Entwicklermodus); ruff, format, mypy (118 Dateien) grün.
+- Neu: `tests/integration/test_story.py` (7), `tests/api/test_story_api.py` (7); `test_proposals.py` um `mystery`; Prompt-Snapshots `plot_analysis`, `mystery_cleanup`.
+
+**Paritätsstatus geändert:** FP-024, FP-074, FP-075, FP-093, FP-094, FP-105, FP-161 → MIGRATED.
+
+**Abweichungen von der Planung:** Roadmap B7 „Abweichungen (B7)“ (S45-Punkte), Architektur §9.2, §10.
+
+**Offen / Übertrag:** keine neuen.
+
+**Commit-Vorschlag:** `feat(story): S45 lorebooks with whole-word matching and budget, mysteries with limits and cleanup, plot notes, story tools, location and region editing`
+
+**Nächste Session:** S46
+
+---
+
+### 2026-10-14 – S44: Fahrzeuge, Ortsgefahr, feindliche Ankünfte, versteckte NPCs (B7)
+
+**Erledigt**
+- `domain/world/vehicles.py`: Abfahrt (`DepartVehicle`, Änderung `vehicle_departs`), keine Ausgänge unterwegs, Ankunft genau einmal in `AdvanceTime` (`vehicle-arrived`).
+- `domain/world/danger.py`: effektive Gefahr, Fraktionsmatrix, Halbwertszeit-Kurve aus `defs/location_danger.yaml`, `plan_arrival`; `CampaignService._hostile_arrival` mit Prompt `hostile_arrival` und `arrival_commands`; Änderung `danger_level`; `Region.danger_modifier` (additiv).
+- `domain/hiding.py`: `CheckHidden` am Zugende und bei Ankunft, `Intent.search` mit `TurnService._search`, Änderung `hide` (`TryToHide`), Aufdecken bei Angriff (`resolve`) und Tod.
+- Prompts: `intent` (Suche, Rückfrage), `game_state` (Fahrzeuge), neu `hostile_arrival`; Snapshots erneuert.
+
+**Tests**
+- Backend: `uv run pytest -q` → 947 bestanden, 8 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`, Symlink-Test ohne Windows-Entwicklermodus); ruff, format, mypy (114 Dateien) grün.
+- Neu: `tests/integration/test_hazards.py` (9: TIME-5, HIDE-1/4/5/6/7/8, Gefahr), `tests/api/test_hazards_api.py` (4: HIDE-2/3, Ankunft über `/move`, TIME-5 über Züge); `test_proposals.py` um `vehicle_departs`, `danger_level`, `hide` erweitert (gültig, Referenz, Grenze, Typfehler).
+
+**Paritätsstatus geändert:** FP-052, FP-068, FP-073 → MIGRATED; BUG-10 behoben; FP-161 Fahrzeugstatus über die Szene.
+
+**Abweichungen von der Planung:** Roadmap B7 „Abweichungen (B7)“ (S44-Punkte), Architektur §9.2.
+
+**Offen / Übertrag:** KI-Generierung von Fahrzeugen, Fahrzeug-Regionen und ausstehende Regionen als Fahrziel; `Region.danger_modifier` nur per Bearbeitung.
+
+**Commit-Vorschlag:** `feat(world): S44 vehicles with exactly-once arrivals, location danger and hostile arrivals (BUG-10), hidden NPCs and perception`
+
+**Nächste Session:** S45
+
+---
+
+### 2026-10-14 – S43: Spielleitermodus, Admin-Werkzeuge, Präfixe, Zugsteuerung, Export (B7)
+
+**Erledigt**
+- Regeln pro Kampagne: `GameState.rules` (additiv), `CampaignService.rules_of`, `GET/PUT …/rules`; Schalter `game_master_mode`, `rp_mode` (FP-167), `ask_player` (FP-019).
+- Fehlercode `game_master_mode_required` (403) für alle Spielleiter-Werkzeuge, auch `!`.
+- `POST …/admin/commands` mit 13 Werkzeugen (FP-162) über neue Domänen-Commands `Revive`, `SetLevel`, `SetNeed`, `SetLastSeen`, `ResetSkills`, `ForgetAbilities`, `SetRules`; Verlaufseintrag `admin`, in Prompts ausgeblendet. `GET …/admin/npcs` (FP-161).
+- Zug: `!!` (FP-008), `@`/`@@`/`@@@` (FP-010, Prompt `generic_prompt`, Schema `GameMasterAnswer`), `<N>`/`<f>` (FP-005), Rückfrage der KI (FP-019, `Intent.question`), `awaiting_input` mit `POST …/turns/{tid}/input`, Abbruch `POST …/turns/{tid}/cancel` (FP-017).
+- Export `GET …/export?format=json|markdown` (FP-166).
+
+**Tests**
+- Backend: `uv run pytest -q` → 922 bestanden, 8 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`, Symlink-Test ohne Windows-Entwicklermodus); ruff, format, mypy (111 Dateien) grün.
+- Neu: `tests/api/test_game_master.py` (32, mit PROG-1 in S46: 33), darunter 403 je Werkzeug und je Spielleiter-Präfix, ALT-3, ALT-4..6, ALT-7, ALT-11. Geändert: `test_alt2_creative_mode_needs_the_game_master_and_still_validates` erwartet 403.
+
+**Paritätsstatus geändert:** FP-005, FP-008, FP-010, FP-017, FP-019, FP-162, FP-166, FP-167 → MIGRATED; FP-161 → PARTIAL (Fahrzeugstatus S44, Plotanalyse S45). FP-160 bleibt PLANNED (Client, F7).
+
+**Abweichungen von der Planung:** Roadmap B7 „Abweichungen (B7)“ (S43-Punkte), Architektur §9.1, §9.2, §9.3.
+
+**Offen / Übertrag:** NPC-Fertigkeiten nach `/respec_skills` neu verteilen (Legacy per KI); Slash-Syntax und Namensauflösung im Client (F7).
+
+**Commit-Vorschlag:** `feat(gm): S43 game master mode – per-campaign rules, admin tools, !!/@ prefixes, roll controls, awaiting input, turn cancel, export`
+
+**Nächste Session:** S44
+
+---
 
 ### 2026-10-14 – Review B6: Nachbesserungen (Hintergrundjobs, Offscreen, Windows)
 

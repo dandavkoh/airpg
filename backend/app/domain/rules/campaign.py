@@ -1,7 +1,7 @@
 """Campaign rules (architecture §7.4): every bound an AI proposal is checked against.
 
-Start values; per-campaign editing follows with FP-105. Until then every campaign uses the
-defaults, so the rules are not persisted (no format change).
+These are the app defaults; a campaign keeps its own copy once they are edited (FP-105,
+`GameState.rules`). No provider, URL or secret fields (SEC-02/SEC-03).
 """
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -54,7 +54,10 @@ class CampaignRules(BaseModel):
     max_quest_xp: int = Field(1000, ge=0)
     abilities_per_level: int = Field(3, ge=1)  # legacy player_abilities_per_level
     ability_options_per_level: int = Field(6, ge=1)  # legacy player_ability_options_per_level
-    game_master_mode: bool = False  # FP-005/FP-007; switchable with the GM tools (B7)
+    game_master_mode: bool = False  # FP-005/FP-007/FP-008/FP-010/FP-162: the GM tools
+    # FP-167 (legacy /rp): no event extraction, plausibility, random events, NPC turns, plot
+    rp_mode: bool = False
+    ask_player: bool = True  # FP-019, legacy chat_tools.request_user_input_enabled
     slop_attempts: int = Field(2, ge=0)  # legacy slop_remover_base_attempts; 0 = off
     summary_batch: int = Field(20, ge=4)  # entries summarized at once into a scene (FP-023)
     max_scene_summaries: int = Field(20, ge=1)  # shown in the prompt
@@ -71,3 +74,8 @@ class CampaignRules(BaseModel):
     max_memories: int = Field(30, ge=1)  # stored per NPC; the prompt shows the newest
     max_memories_to_recall: int = Field(10, ge=0)  # legacy config
     party_memory_interval: int = Field(12, ge=1)  # legacy party_generate_memory_interval
+    lore_tokens: int = Field(2000, ge=0)  # FP-075, legacy findMatchingEntries maxTokens
+    plot_interval: int = Field(10, ge=1)  # FP-024, legacy plot_summary_prompt_frequency
+    mystery_cleanup_interval: int = Field(10, ge=1)  # FP-093, legacy mystery_box_cleanup
+    max_mystery_threads: int = Field(3, ge=0)  # legacy mystery_threads.max_active
+    max_open_mysteries: int = Field(3, ge=1)  # legacy max_unresolved_boxes_per_thread

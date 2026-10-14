@@ -20,6 +20,7 @@ from app.ai.schemas.changes import (
     Consume,
     Currency,
     Damage,
+    DangerLevel,
     DefeatedEnemy,
     Description,
     DispositionChange,
@@ -27,6 +28,7 @@ from app.ai.schemas.changes import (
     Experience,
     FactionReputation,
     Heal,
+    Hide,
     HostileToFriendly,
     ImplantInstalled,
     ImplantRemoved,
@@ -34,6 +36,7 @@ from app.ai.schemas.changes import (
     ItemUsed,
     ModuleInstalled,
     ModuleRemoved,
+    Mystery,
     NeedChange,
     NewExit,
     NewSkill,
@@ -52,6 +55,7 @@ from app.ai.schemas.changes import (
     TimePassed,
     TrackerChange,
     Transfer,
+    VehicleDeparts,
 )
 from app.ai.schemas.generation import (
     LocationDetails,
@@ -94,6 +98,7 @@ from app.domain.commands import (
     ClaimQuestReward,
     Command,
     CompleteObjective,
+    DepartVehicle,
     Equip,
     Holder,
     InstallImplant,
@@ -101,6 +106,7 @@ from app.domain.commands import (
     LearnSpell,
     MoveActor,
     MoveThing,
+    NoteMystery,
     RemoveImplant,
     RemoveModule,
     RemoveStatusEffect,
@@ -111,6 +117,7 @@ from app.domain.commands import (
     SetPartyMember,
     SetRelationship,
     SetTracker,
+    TryToHide,
     UpdateLocation,
     UpdateThing,
     actor,
@@ -153,6 +160,7 @@ from app.domain.world.region import (
 )
 from app.domain.world.scheduled_events import ScheduledEvent
 from app.domain.world.time import GameTime
+from app.domain.world.vehicles import vehicle as vehicle_info
 
 log = logging.getLogger(__name__)
 
@@ -492,6 +500,35 @@ def to_commands(
             return [SetCondition(actor_id=subject.id, outcome=change.outcome)]
         case Combat():
             return [SetCombat(in_combat=change.state == "started")]
+        case VehicleDeparts():
+            here = _here(state, at)
+            docked = vehicle_info(state, change.vehicle_id).current_destination_id
+            if here not in (change.vehicle_id, docked):
+                raise _reject("not_present", f"{change.vehicle_id!r} is not here")
+            _bounded(change.travel_minutes, rules.max_travel_minutes, "travel minutes")
+            return [
+                DepartVehicle(
+                    vehicle_id=change.vehicle_id,
+                    destination_id=change.destination_id,
+                    minutes=max(1, change.travel_minutes),
+                )
+            ]
+        case DangerLevel():
+            loc = state.locations[_here(state, at)]
+            return [UpdateLocation(location=loc.model_copy(update={"danger_level": change.level}))]
+        case Mystery():
+            return [
+                NoteMystery(
+                    box_id=change.box_id,
+                    name=change.name,
+                    text=change.text,
+                    thread=change.thread,
+                    resolved=change.resolved,
+                )
+            ]
+        case Hide():
+            npc = _npc(state, _present(state, change.actor_id, at).id)
+            return [TryToHide(actor_id=npc.id)]
         case DispositionChange():
             npc = _npc(state, change.actor_id)
             return [
@@ -1247,6 +1284,23 @@ def location_commands(
             commands += entry
             target = next(c.location for c in entry if isinstance(c, AddLocation))
         commands.append(AddExit(exit=_exit(exit_ids, expanded, target, new.travel_minutes)))
+    return commands
+
+
+def arrival_commands(
+    state: GameState, location_id: str, plans: Sequence[NpcPlan], rules: CampaignRules
+) -> list[Command]:
+    """FP-073: the hostiles of an arrival, hostile whatever the answer says; the faction of
+    a faction arrival is set by the caller in the plans."""
+    loc = state.locations[location_id]
+    actor_ids, thing_ids = _Ids(state.actors), _Ids(state.things)
+    commands: list[Command] = []
+    for plan in plans:
+        level = _level(loc.base_level, plan.relative_level, rules)
+        npc = _new_npc(state, plan, actor_ids(plan.name, "npc"), level, location_id, rules)
+        npc.is_hostile, npc.important, npc.routine = True, False, None
+        commands.append(AddActor(actor=npc))
+        commands += _carried(state, npc.id, plan.items, thing_ids, level)
     return commands
 
 

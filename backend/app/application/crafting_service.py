@@ -31,6 +31,7 @@ from app.domain.characters.skills import SkillRegistry
 from app.domain.commands import (
     AddThing,
     AdvanceTime,
+    ChangeCurrency,
     Command,
     Holder,
     InstallImplant,
@@ -519,3 +520,50 @@ def set_implant(state: GameState, item_id: str, install: bool, rules: CampaignRu
         else RemoveImplant(actor_id=state.player_id, item_id=item_id)
     )
     return apply_all(state, [command], rules)
+
+
+class Conversion(BaseModel):
+    """FP-086 (legacy `resolveThingCurrencyConversion`): value per piece x the whole stack."""
+
+    thing_id: Id
+    name: str
+    count: int
+    unit_value: int
+    total_value: int
+
+
+def currency_conversion(state: GameState, thing_id: str) -> Conversion:
+    """Only an item the player carries, with a value, and an empty container (409 rules)."""
+    thing = state.things.get(thing_id)
+    count = state.actors[state.player_id].inventory.get(thing_id)
+    if thing is None or count is None:
+        raise RuleViolation("not_carried", f"the player does not carry {thing_id!r}")
+    if thing.kind is not ThingKind.ITEM:
+        raise RuleViolation("not_an_item", "only items can be converted to currency")
+    if thing.is_container and (thing.contents or thing.content_seeds):
+        raise RuleViolation("container_not_empty", f"empty {thing.name!r} first")
+    if thing.value is None:
+        raise RuleViolation("no_value", f"{thing.name!r} has no value")
+    return Conversion(
+        thing_id=thing.id,
+        name=thing.name,
+        count=count,
+        unit_value=thing.value,
+        total_value=thing.value * count,
+    )
+
+
+def convert_to_currency(
+    state: GameState, thing_id: str, expected: Conversion, rules: CampaignRules
+) -> tuple[GameState, Conversion]:
+    """The whole stack goes, the player gets its value, in one step. `expected` is what the
+    player confirmed; a changed stack or value is a conflict (legacy confirmation, 409)."""
+    conversion = currency_conversion(state, thing_id)
+    if conversion != expected:
+        raise RuleViolation("conversion_changed", "the stack or its value changed; review again")
+    holder = Holder(kind="actor", id=state.player_id)
+    commands: list[Command] = [
+        RemoveThing(thing_id=thing_id, count=conversion.count, holder=holder),
+        ChangeCurrency(actor_id=state.player_id, delta=conversion.total_value),
+    ]
+    return apply_all(state, commands, rules), conversion

@@ -47,7 +47,7 @@
   <description>{{ location.description or location.short_description }}</description>
   <exits>
 {% for e, target in exits %}
-    - [{{ target.id }}] {{ e.name }}, {{ e.travel_minutes }} minutes{% if target.is_stub %} (unexplored){% endif %}
+    - [{{ target.id }}] {{ e.name }}, {{ e.travel_minutes }} minutes{% if target.is_stub %} (unexplored){% endif %}{% if target.vehicle %} (vehicle){% endif %}
 
 {% endfor %}
   </exits>
@@ -57,6 +57,10 @@
 
 {% endfor %}
   </items>
+{% if location.vehicle %}
+{% set v = location.vehicle %}
+  <vehicle>{% if v.arrival %}Underway to [{{ v.pending_destination.location_id }}] {{ state.locations[v.pending_destination.location_id].name }}, arriving at day {{ v.arrival.day_index }} minute {{ v.arrival.minute }}.{% else %}Stands at [{{ v.current_destination_id }}].{% endif %} Destinations:{% for d in v.destination_ids %} [{{ d }}] {{ state.locations[d].name }}{% if not loop.last %},{% endif %}{% endfor %}</vehicle>
+{% endif %}
 </location>
 {% endif %}
 <player id="{{ player.id }}">
@@ -140,4 +144,25 @@
 {% endif %}
 {% endfor %}
 </recentHistory>
+{% endif %}
+{% if mystery_threads %}
+<mysteries private="true">
+  Private continuity notes for the narrator; never reveal them outright.
+{% for t in mystery_threads %}
+  <thread name="{{ t.name }}">
+{% for b in t.box_ids if not state.mystery_boxes[b].resolved %}
+    - [{{ b }}] {{ state.mystery_boxes[b].name }}: {{ state.mystery_boxes[b].text }}
+{% endfor %}
+  </thread>
+{% endfor %}
+</mysteries>
+{% endif %}
+{% if plot.summary or plot.upcoming %}
+<plot private="true">
+{% if plot.summary %}  <summary>{{ plot.summary }}</summary>
+{% endif %}
+{% for beat in plot.upcoming %}
+  - possible next: {{ beat }}
+{% endfor %}
+</plot>
 {% endif %}

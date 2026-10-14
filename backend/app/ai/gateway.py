@@ -4,6 +4,7 @@ LiteLLM exceptions never leave this module; callers see the `AIError` hierarchy.
 """
 
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -108,6 +109,22 @@ class TextDelta:
     text: str
 
 
+@dataclass(frozen=True, kw_only=True)
+class ImageRequest:
+    """FP-130: one picture from the provider routed as `image` (no fallback to text models)."""
+
+    prompt: str
+    size: str = "1024x1024"
+
+
+@dataclass(frozen=True, kw_only=True)
+class ImageResult:
+    data: bytes  # unchecked: the caller sniffs and stores it
+    provider: str
+    model: str
+    latency_ms: int
+
+
 # --- errors ---------------------------------------------------------------------------------
 
 
@@ -173,6 +190,11 @@ class AIGateway(Protocol):
     async def complete_structured[T: BaseModel](
         self, req: StructuredRequest[T]
     ) -> StructuredResult[T]: ...
+
+    @property
+    def images_enabled(self) -> bool: ...
+
+    async def generate_image(self, req: ImageRequest) -> ImageResult: ...
 
 
 # --- structured output (shared by both implementations) -------------------------------------
@@ -490,6 +512,48 @@ class LiteLLMGateway:
         self, req: StructuredRequest[T]
     ) -> StructuredResult[T]:
         return await run_structured(self.complete_text, req)
+
+    def _image_provider(self) -> ProviderConfig | None:
+        name = self._routes.get("image")
+        return next((p for p in self._providers if p.name == name), None)
+
+    @property
+    def images_enabled(self) -> bool:
+        return self._image_provider() is not None
+
+    async def generate_image(self, req: ImageRequest) -> ImageResult:
+        """LiteLLM `aimage_generation`; only base64 answers are taken (a URL would make the
+        backend fetch from wherever the provider points)."""
+        p = self._image_provider()
+        if p is None:
+            raise AIUnavailable("no image provider routed (AI_ROUTES.image)")
+        text_req = TextRequest(purpose="image", messages=())
+        started = time.perf_counter()
+        with self._slot(text_req):
+            async with self._limit(p):
+                try:
+                    response: Any = await self._router.aimage_generation(
+                        prompt=req.prompt,
+                        model=p.name,
+                        size=req.size,
+                        n=1,
+                        response_format="b64_json",
+                    )
+                except Exception as exc:
+                    self._log_call(text_req, "error")
+                    raise self._failed(text_req, p, exc) from None
+        items = getattr(response, "data", None) or []
+        encoded = getattr(items[0], "b64_json", None) if items else None
+        if not encoded:
+            self._log_call(text_req, "ai_empty_response")
+            raise AIEmptyResponse(f"{p.name}: no base64 image in the answer")
+        try:
+            data = base64.b64decode(encoded, validate=True)
+        except ValueError:
+            raise AIInvalidOutput(f"{p.name}: invalid base64 image", ["b64_json"]) from None
+        latency = round((time.perf_counter() - started) * 1000)
+        log.info("ai_image", extra={"provider": p.name, "model": p.model, "latency_ms": latency})
+        return ImageResult(data=data, provider=p.name, model=p.model, latency_ms=latency)
 
     async def stream_text(self, req: TextRequest) -> AsyncIterator[TextDelta | TextResult]:
         """Deltas, then the full result. Fallback only before the stream opens; an abort or a

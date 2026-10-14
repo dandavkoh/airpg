@@ -31,6 +31,10 @@ class ErrorCode(StrEnum):
     CAMPAIGN_CORRUPT = "campaign_corrupt"
     BUDGET_EXCEEDED = "budget_exceeded"
     INTERNAL_ERROR = "internal_error"
+    GAME_MASTER_REQUIRED = "game_master_mode_required"
+    UPLOAD_TOO_LARGE = "upload_too_large"
+    UNSUPPORTED_MEDIA = "unsupported_media"
+    IMAGES_DISABLED = "images_disabled"
 
 
 _HTTP_CODES = {404: ErrorCode.NOT_FOUND, 405: ErrorCode.METHOD_NOT_ALLOWED}
@@ -106,14 +110,18 @@ class Problem(BaseModel):
 
 
 _DESCRIPTIONS = {
-    403: "Origin not allowed (`origin_not_allowed`).",
+    403: "Origin not allowed (`origin_not_allowed`) or the game master mode is off "
+    "(`game_master_mode_required`).",
     404: "Not found (`not_found`).",
     409: "Conflict (`conflict`): exists, busy, or read-only.",
     422: "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+    413: "The upload is too large (`upload_too_large`).",
+    415: "Not an accepted image (`unsupported_media`).",
     429: "Call budget or provider rate limit (`budget_exceeded`, `ai_rate_limited`).",
     500: "Unexpected error or corrupt campaign data (`internal_error`, `campaign_corrupt`).",
     502: "The AI answered with unusable output (`ai_invalid_output`).",
-    503: "No AI provider configured or reachable (`ai_unavailable`).",
+    503: "No AI provider configured or reachable (`ai_unavailable`), or no image provider "
+    "(`images_disabled`).",
 }
 
 

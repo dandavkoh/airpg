@@ -73,7 +73,7 @@ async def test_alt2_creative_mode_needs_the_game_master_and_still_validates(
     refused = await http.post(
         f"{API}/campaigns/{cid}/turns", json={"client_turn_id": "t1", "text": "! A dragon lands."}
     )
-    assert refused.status_code == 422 and "game_master_mode_required" in refused.json()["detail"]
+    assert refused.status_code == 403 and refused.json()["code"] == "game_master_mode_required"
     app2, http2, cid2, fake = await started(
         make_app,
         {

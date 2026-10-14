@@ -4,6 +4,7 @@ Like the legacy completion cassette, an unexpected call fails loudly and `assert
 reports script entries that were never used.
 """
 
+import base64
 import json
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import nullcontext
@@ -16,6 +17,9 @@ from app.ai.budget import Budget
 from app.ai.gateway import (
     AIEmptyResponse,
     AIError,
+    ImageRequest,
+    ImageResult,
+    Message,
     StructuredRequest,
     StructuredResult,
     TextDelta,
@@ -87,6 +91,16 @@ class FakeGateway:
         self, req: StructuredRequest[T]
     ) -> StructuredResult[T]:
         return await run_structured(self.complete_text, req)
+
+    @property
+    def images_enabled(self) -> bool:
+        return "image" in self._script
+
+    async def generate_image(self, req: ImageRequest) -> ImageResult:
+        """Scripted entries under `image` are base64 images."""
+        text = self._next(TextRequest(purpose="image", messages=(Message("user", req.prompt),)))
+        data = base64.b64decode(text)
+        return ImageResult(data=data, provider="fake", model="fake", latency_ms=0)
 
     def assert_consumed(self) -> None:
         left = {purpose: len(entries) for purpose, entries in self._script.items() if entries}

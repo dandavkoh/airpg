@@ -1,0 +1,15 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>
+While the player was away, hostile characters came to the location they now return to. Create up to 2 of them (at least one) who fit the place. They are here now and hostile to the player.
+</task>
+
+<location>
+  <name>Square</name>
+  <description></description>
+</location>

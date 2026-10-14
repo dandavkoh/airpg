@@ -1,0 +1,8 @@
+{# FP-049/FP-130, after legacy generate*Image prompt builders: the AI writes the prompt, the
+   image provider paints it. Plain text answer. #}
+<task>Write one prompt for an image model that pictures this {{ kind }} of the game as it is described. Describe what is seen: subject, setting, light, mood and style fitting the world. Write it in English, at most 120 words, as plain text without any commentary. No text, letters or logos in the picture.</task>
+
+<subject kind="{{ kind }}">
+  <name>{{ subject }}</name>
+  <description>{{ description }}</description>
+</subject>

@@ -1,0 +1,24 @@
+{# FP-073, after legacy LocationHostileArrivalService (hostile presence generator): hostiles who
+   came to a place while the player was away. Schema: HostileArrival; the game makes them
+   hostile and caps their number. #}
+<task>
+While the player was away, hostile characters came to the location they now return to. Create up to {{ count }} of them (at least one) who fit the place{% if faction %} and serve the faction {{ faction.name }}{% endif %}. They are here now and hostile to the player.
+</task>
+
+<location>
+  <name>{{ location.name }}</name>
+  <description>{{ location.description or location.short_description }}</description>
+{% if location.enemy_concepts %}
+  <enemyConcepts>
+{% for c in location.enemy_concepts %}
+    - {{ c }}
+{% endfor %}
+  </enemyConcepts>
+{% endif %}
+</location>
+{% if faction %}
+<faction>
+  <name>{{ faction.name }}</name>
+  <description>{{ faction.short_description or faction.description }}</description>
+</faction>
+{% endif %}

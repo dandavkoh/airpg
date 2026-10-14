@@ -14,6 +14,8 @@ from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState
 from app.domain.story.factions import ReputationTier
 from app.domain.story.history import HistoryEntry
+from app.domain.story.lorebooks import matching
+from app.domain.story.mysteries import active_threads
 from app.domain.world.clock import clock
 from app.domain.world.location import WeatherExposure
 from app.domain.world.profile import WorldProfile
@@ -53,8 +55,26 @@ def scene_prompt(task: str, state: GameState, at: str | None, **context: Any) ->
         task=f"tasks/{task}.j2",
         preamble=state.world.context_preamble,
         game_state=game_state(state, at=at),
+        lore=lore(state, at, str(context.get("action", ""))),
         **context,
     )
+
+
+def lore(state: GameState, at: str | None, action: str) -> list[str]:
+    """FP-075: lorebook entries for the scene (legacy context: action, place, region and the
+    characters present)."""
+    if not state.lorebooks:
+        return []
+    here = state.locations.get(at or state.actors[state.player_id].location_id or "")
+    region = state.regions.get(here.region_id) if here else None
+    names = [
+        a.name
+        for a in state.actors.values()
+        if here and a.location_id == here.id and not a.hidden_from_player
+    ]
+    text = " ".join([action, here.name if here else "", region.name if region else "", *names])
+    rules = state.rules or CampaignRules()
+    return [e.content for e in matching(list(state.lorebooks.values()), text, rules.lore_tokens)]
 
 
 def _needs(player: Actor) -> list[dict[str, object]]:
@@ -79,8 +99,11 @@ def _needs(player: Actor) -> list[dict[str, object]]:
     return views
 
 
+HIDDEN_KINDS = frozenset({"admin", "gm-prompt", "gm-answer"})  # FP-010, FP-162
+
+
 def game_state(state: GameState, rules: CampaignRules | None = None, at: str | None = None) -> str:
-    rules = rules or CampaignRules()
+    rules = rules or state.rules or CampaignRules()
     player = state.actors[state.player_id]
     here = state.locations.get(at or player.location_id or "")
     present = [
@@ -125,18 +148,21 @@ def game_state(state: GameState, rules: CampaignRules | None = None, at: str | N
         else LocalWeather(exposure=WeatherExposure.NONE),
         needs=_needs(player),
         open_quests=[q for q in state.quests.values() if not q.completed],
+        mystery_threads=active_threads(state)[: rules.max_mystery_threads],
+        plot=state.plot,
     )
 
 
 def recent_history(state: GameState) -> list[HistoryEntry]:
-    """The newest entries not yet covered by a scene summary, at most `HISTORY_ENTRIES`."""
+    """The newest entries not yet covered by a scene summary, at most `HISTORY_ENTRIES`;
+    game master entries that are hidden from the story (`@@`, admin tools) are left out."""
     entries = state.history
     if state.scenes:
         end = state.scenes[-1].end_entry_id
         ids = [h.id for h in entries]
         if end in ids:
             entries = entries[ids.index(end) + 1 :]
-    return entries[-HISTORY_ENTRIES:]
+    return [h for h in entries if h.kind not in HIDDEN_KINDS][-HISTORY_ENTRIES:]
 
 
 def _feelings(actor: Actor, target_id: str) -> list[str]:

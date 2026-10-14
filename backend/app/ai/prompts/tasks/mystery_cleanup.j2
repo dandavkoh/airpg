@@ -1,0 +1,15 @@
+{# Ported from legacy mystery box cleanup (FP-093): which private mysteries the story has
+   answered. Schema: MysteryCleanup. #}
+<task>These private mysteries are still open. List the ids of those the story below has clearly answered or made irrelevant. Leave out anything that is still open.</task>
+
+<mysteries>
+{% for b in boxes %}
+  - [{{ b.id }}] {{ b.name }}: {{ b.text }}
+{% endfor %}
+</mysteries>
+
+<story>
+{% for h in entries %}
+  [{{ h.role }}{% if h.kind %} {{ h.kind }}{% endif %}] {{ h.content }}
+{% endfor %}
+</story>

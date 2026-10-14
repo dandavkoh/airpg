@@ -203,7 +203,7 @@
             }
           },
           "503": {
-            "description": "No AI provider configured or reachable (`ai_unavailable`).",
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -489,7 +489,7 @@
             }
           },
           "503": {
-            "description": "No AI provider configured or reachable (`ai_unavailable`).",
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1610,7 +1610,7 @@
             }
           },
           "503": {
-            "description": "No AI provider configured or reachable (`ai_unavailable`).",
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1678,6 +1678,154 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/things/{thing_id}/currency-conversion": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "What an item is worth in currency",
+        "description": "FP-086: value per piece times the whole stack the player carries. Nothing changes; send the answer back to `…/convert-to-currency` to confirm.",
+        "operationId": "currency_conversion_api_v1_campaigns__campaign_id__things__thing_id__currency_conversion_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "thing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Thing Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversion"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/things/{thing_id}/convert-to-currency": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Turn an item into currency",
+        "description": "FP-086: the whole stack goes, the player gets its value. The body is the confirmed preview; a changed stack or value is a conflict (409).",
+        "operationId": "convert_to_currency_api_v1_campaigns__campaign_id__things__thing_id__convert_to_currency_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "thing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Thing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Conversion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversion"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -1787,7 +1935,7 @@
             }
           },
           "503": {
-            "description": "No AI provider configured or reachable (`ai_unavailable`).",
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2446,7 +2594,7 @@
             }
           },
           "503": {
-            "description": "No AI provider configured or reachable (`ai_unavailable`).",
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2623,7 +2771,7 @@
             }
           },
           "503": {
-            "description": "No AI provider configured or reachable (`ai_unavailable`).",
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3075,6 +3223,98 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": [
+          "story"
+        ],
+        "summary": "Edit a location",
+        "description": "FP-074: only the fields sent change; `region_id` moves it to another region. Checked like any other change. Needs the game master mode (403).",
+        "operationId": "edit_location_api_v1_campaigns__campaign_id__locations__location_id__put",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "location_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Location Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Location"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/campaigns/{campaign_id}/regions/{region_id}": {
@@ -3133,6 +3373,98 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "story"
+        ],
+        "summary": "Edit a region",
+        "description": "FP-074: only the fields sent change; the entrance must lie in the region. Needs the game master mode (403).",
+        "operationId": "edit_region_api_v1_campaigns__campaign_id__regions__region_id__put",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "region_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Region Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegionPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Region"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -3413,7 +3745,7 @@
             }
           },
           "503": {
-            "description": "No AI provider configured or reachable (`ai_unavailable`).",
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3560,7 +3892,7 @@
             }
           },
           "503": {
-            "description": "No AI provider configured or reachable (`ai_unavailable`).",
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3863,7 +4195,7 @@
             }
           },
           "503": {
-            "description": "No AI provider configured or reachable (`ai_unavailable`).",
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4755,7 +5087,7 @@
             }
           },
           "503": {
-            "description": "No AI provider configured or reachable (`ai_unavailable`).",
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5236,7 +5568,7 @@
             }
           },
           "403": {
-            "description": "Origin not allowed (`origin_not_allowed`).",
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5262,6 +5594,1794 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/turns/{turn_id}/input": {
+      "post": {
+        "tags": [
+          "turns"
+        ],
+        "summary": "Answer a waiting turn",
+        "description": "The answer to `awaiting_input`: a d20 from 1 to 20 for `roll` (`<f>`, FP-005) or free text for `question` (FP-019). 409 when the turn is not waiting.",
+        "operationId": "answer_turn_api_v1_campaigns__campaign_id__turns__turn_id__input_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnRecord"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/turns/{turn_id}/cancel": {
+      "post": {
+        "tags": [
+          "turns"
+        ],
+        "summary": "Cancel a running turn",
+        "description": "FP-017: stops the turn before its commit; the campaign stays unchanged and the turn fails with `cancelled`. Retry with a new `client_turn_id`. 409 when the turn is already finished.",
+        "operationId": "cancel_turn_api_v1_campaigns__campaign_id__turns__turn_id__cancel_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnRecord"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/rules": {
+      "get": {
+        "tags": [
+          "game master"
+        ],
+        "summary": "Campaign rules",
+        "operationId": "get_rules_api_v1_campaigns__campaign_id__rules_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignRules"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "game master"
+        ],
+        "summary": "Change the campaign rules",
+        "description": "FP-105: replaces this campaign's rules (bounds, intervals, switches). `game_master_mode` unlocks the game master tools; `rp_mode` (legacy `/rp`, FP-167) turns off event extraction, plausibility, random events, NPC turns and plot prompts. There are no provider or secret fields.",
+        "operationId": "put_rules_api_v1_campaigns__campaign_id__rules_put",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignRules"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignRules"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/admin/commands": {
+      "post": {
+        "tags": [
+          "game master"
+        ],
+        "summary": "Run a game master tool",
+        "description": "FP-162 (legacy cheats `/awardxp`, `/heal`, `/kill`, `/incapacitate`, `/setlevel`, `/needbars`, `/refill_needs`, `/teleport`, `/time`, `/import_item`, `/set_last_seen`, `/respec_skills`, `/respec_abilities`). Needs the game master mode (403). Validated like every other change; an `admin` history entry records it.",
+        "operationId": "run_tool_api_v1_campaigns__campaign_id__admin_commands_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AwardXpTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/HealTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KillTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IncapacitateTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SetLevelTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SetNeedTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RefillNeedsTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TeleportTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TimeTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ImportItemTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SetLastSeenTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RespecSkillsTool"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RespecAbilitiesTool"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "type",
+                  "mapping": {
+                    "award_xp": "#/components/schemas/AwardXpTool",
+                    "heal": "#/components/schemas/HealTool",
+                    "kill": "#/components/schemas/KillTool",
+                    "incapacitate": "#/components/schemas/IncapacitateTool",
+                    "set_level": "#/components/schemas/SetLevelTool",
+                    "set_need": "#/components/schemas/SetNeedTool",
+                    "refill_needs": "#/components/schemas/RefillNeedsTool",
+                    "teleport": "#/components/schemas/TeleportTool",
+                    "advance_time": "#/components/schemas/TimeTool",
+                    "import_item": "#/components/schemas/ImportItemTool",
+                    "set_last_seen": "#/components/schemas/SetLastSeenTool",
+                    "respec_skills": "#/components/schemas/RespecSkillsTool",
+                    "respec_abilities": "#/components/schemas/RespecAbilitiesTool"
+                  }
+                },
+                "title": "Tool"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/npcs/{actor_id}": {
+      "put": {
+        "tags": [
+          "game master"
+        ],
+        "summary": "Edit an NPC",
+        "description": "FP-050: description, faction, needs, dispositions, memories, goals and more; only the fields sent change, everything is validated. Needs the game master mode (403).",
+        "operationId": "edit_npc_api_v1_campaigns__campaign_id__npcs__actor_id__put",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "actor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Actor Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActorPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/admin/npcs": {
+      "get": {
+        "tags": [
+          "game master"
+        ],
+        "summary": "Every NPC and where it is",
+        "description": "FP-161 (legacy `/list_npcs`, `/locate`): true locations, hidden ones too. Needs the game master mode (403).",
+        "operationId": "list_npcs_api_v1_campaigns__campaign_id__admin_npcs_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NpcInfo"
+                  },
+                  "title": "Response List Npcs Api V1 Campaigns  Campaign Id  Admin Npcs Get"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/export": {
+      "get": {
+        "tags": [
+          "game master"
+        ],
+        "summary": "Export the story",
+        "description": "FP-166 (legacy `/export_history`, `/scene_summaries`): the history and the scene summaries as JSON, or the story as Markdown (`format=markdown`).",
+        "operationId": "export_story_api_v1_campaigns__campaign_id__export_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "markdown"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Export"
+                }
+              },
+              "text/markdown": {}
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/lorebooks": {
+      "get": {
+        "tags": [
+          "story"
+        ],
+        "summary": "Lorebooks of the campaign",
+        "operationId": "list_lorebooks_api_v1_campaigns__campaign_id__lorebooks_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LorebookSummary"
+                  },
+                  "title": "Response List Lorebooks Api V1 Campaigns  Campaign Id  Lorebooks Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "story"
+        ],
+        "summary": "Import a lorebook",
+        "description": "FP-075: a SillyTavern world info export. Enabled entries reach every prompt of the campaign when a key occurs as a whole word in the scene (action, place, region, characters present), constant ones always, within `CampaignRules.lore_tokens` (2000).",
+        "operationId": "import_lorebook_api_v1_campaigns__campaign_id__lorebooks_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LorebookImport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LorebookSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/lorebooks/{lorebook_id}": {
+      "get": {
+        "tags": [
+          "story"
+        ],
+        "summary": "A lorebook with its entries",
+        "operationId": "get_lorebook_api_v1_campaigns__campaign_id__lorebooks__lorebook_id__get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "lorebook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Lorebook Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lorebook"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "story"
+        ],
+        "summary": "Remove a lorebook",
+        "description": "Earlier snapshots of the campaign keep it.",
+        "operationId": "remove_lorebook_api_v1_campaigns__campaign_id__lorebooks__lorebook_id__delete",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "lorebook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Lorebook Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/lorebooks/{lorebook_id}/enabled": {
+      "put": {
+        "tags": [
+          "story"
+        ],
+        "summary": "Switch a lorebook on or off",
+        "operationId": "enable_lorebook_api_v1_campaigns__campaign_id__lorebooks__lorebook_id__enabled_put",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "lorebook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Lorebook Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Enabled"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LorebookSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/story/mysteries": {
+      "get": {
+        "tags": [
+          "story"
+        ],
+        "summary": "Mystery threads and boxes",
+        "description": "FP-093/FP-094: private narrator notes, so the game master mode is needed (403).",
+        "operationId": "mysteries_api_v1_campaigns__campaign_id__story_mysteries_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text to search for.",
+              "title": "Q"
+            },
+            "description": "Text to search for."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MysteryView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/story/scenes": {
+      "get": {
+        "tags": [
+          "story"
+        ],
+        "summary": "Scene summaries",
+        "operationId": "scenes_api_v1_campaigns__campaign_id__story_scenes_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text to search for.",
+              "title": "Q"
+            },
+            "description": "Text to search for."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_SceneSummary_"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/story/scheduled": {
+      "get": {
+        "tags": [
+          "story"
+        ],
+        "summary": "Scheduled events",
+        "operationId": "scheduled_api_v1_campaigns__campaign_id__story_scheduled_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text to search for.",
+              "title": "Q"
+            },
+            "description": "Text to search for."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ScheduledEvent_"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/story/plot": {
+      "get": {
+        "tags": [
+          "story"
+        ],
+        "summary": "Plot notes",
+        "description": "FP-024/FP-161 (`/plot_analysis`): the background plot notes for the narrator. Needs the game master mode (403).",
+        "operationId": "plot_api_v1_campaigns__campaign_id__story_plot_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlotNotes"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/images/status": {
+      "get": {
+        "tags": [
+          "images"
+        ],
+        "summary": "Are pictures available?",
+        "description": "False without a provider routed as `image` in `AI_ROUTES`; image routes then answer 503 `images_disabled`. Never calls a provider.",
+        "operationId": "image_status_api_v1_images_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/images/{image_id}": {
+      "get": {
+        "tags": [
+          "images"
+        ],
+        "summary": "An image file",
+        "operationId": "image_file_api_v1_images__image_id__get",
+        "parameters": [
+          {
+            "name": "image_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Image Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/*": {}
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/images/requests": {
+      "post": {
+        "tags": [
+          "images"
+        ],
+        "summary": "Generate a picture",
+        "description": "FP-049/FP-130: portrait, location, exit, item or faction emblem. The AI writes the image prompt, the image provider paints it; poll the job (FP-133). Only on request, never in the background.",
+        "operationId": "request_image_api_v1_campaigns__campaign_id__images_requests_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageTarget"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageJob"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/images/jobs": {
+      "get": {
+        "tags": [
+          "images"
+        ],
+        "summary": "Image jobs of the campaign",
+        "operationId": "list_image_jobs_api_v1_campaigns__campaign_id__images_jobs_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImageJob"
+                  },
+                  "title": "Response List Image Jobs Api V1 Campaigns  Campaign Id  Images Jobs Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/images/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "images"
+        ],
+        "summary": "An image job",
+        "operationId": "get_image_job_api_v1_campaigns__campaign_id__images_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageJob"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/images/upload": {
+      "post": {
+        "tags": [
+          "images"
+        ],
+        "summary": "Upload a picture",
+        "description": "FP-131: the raw image as the request body (`Content-Type: image/png`, `image/jpeg`, `image/webp` or `image/gif`), at most 10 MiB. The bytes decide the type; broken files, data after the image end and embedded markup are refused (415). Works without an image provider.",
+        "operationId": "upload_image_api_v1_campaigns__campaign_id__images_upload_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "actor",
+                "location",
+                "thing",
+                "faction",
+                "exit"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Uploaded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload is too large (`upload_too_large`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not an accepted image (`unsupported_media`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/gif": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
               }
             }
           }
@@ -5902,6 +8022,252 @@
         "title": "Actor",
         "description": "Legacy `Player` (player and NPC are one class), persisted fields of §15 A.1.\n\nDerived legacy fields (max health, free points, need-bar applicability, embedded item\ncopies in gear) are not stored; see docs/data-model.md."
       },
+      "ActorPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "aliases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aliases"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "short_description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Description"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Name"
+          },
+          "race": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "is_hostile": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Hostile"
+          },
+          "hidden_from_player": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden From Player"
+          },
+          "important": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Important"
+          },
+          "faction_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Faction Id"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "willing_to_trade": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Willing To Trade"
+          },
+          "need_bars": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^[a-z0-9][a-z0-9-]{0,63}$": {
+                    "type": "number"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Need Bars"
+          },
+          "dispositions": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^[a-z0-9][a-z0-9-]{0,63}$": {
+                    "patternProperties": {
+                      "^[a-z0-9][a-z0-9-]{0,63}$": {
+                        "type": "integer"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispositions"
+          },
+          "relationships": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^[a-z0-9][a-z0-9-]{0,63}$": {
+                    "type": "string",
+                    "maxLength": 10000
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationships"
+          },
+          "important_memories": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 10000
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Important Memories"
+          },
+          "personality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Personality"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ActorPatch",
+        "description": "FP-050: only the fields sent change. Inventory and position have their own routes;\nlevel and health the tools `set_level` and `heal`."
+      },
       "AddActor": {
         "properties": {
           "type": {
@@ -6258,6 +8624,30 @@
         "title": "AdjustDisposition",
         "description": "A computed disposition change (quest rewards), clamped to the range."
       },
+      "AdminResult": {
+        "properties": {
+          "scene": {
+            "$ref": "#/components/schemas/SceneView"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Actor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The character the tool changed, if any."
+          }
+        },
+        "type": "object",
+        "required": [
+          "scene",
+          "actor"
+        ],
+        "title": "AdminResult"
+      },
       "AdvanceTime": {
         "properties": {
           "type": {
@@ -6419,6 +8809,18 @@
                 "$ref": "#/components/schemas/TrackerChange"
               },
               {
+                "$ref": "#/components/schemas/VehicleDeparts"
+              },
+              {
+                "$ref": "#/components/schemas/DangerLevel"
+              },
+              {
+                "$ref": "#/components/schemas/Hide"
+              },
+              {
+                "$ref": "#/components/schemas/Mystery"
+              },
+              {
                 "$ref": "#/components/schemas/TimePassed"
               }
             ],
@@ -6431,12 +8833,14 @@
                 "consume": "#/components/schemas/Consume",
                 "currency": "#/components/schemas/Currency",
                 "damage": "#/components/schemas/Damage",
+                "danger_level": "#/components/schemas/DangerLevel",
                 "defeated_enemy": "#/components/schemas/DefeatedEnemy",
                 "description": "#/components/schemas/Description",
                 "disposition": "#/components/schemas/app__ai__schemas__changes__DispositionChange",
                 "drop": "#/components/schemas/Drop",
                 "faction_reputation": "#/components/schemas/FactionReputation",
                 "heal": "#/components/schemas/Heal",
+                "hide": "#/components/schemas/Hide",
                 "hostile_to_friendly": "#/components/schemas/HostileToFriendly",
                 "implant_installed": "#/components/schemas/ImplantInstalled",
                 "implant_removed": "#/components/schemas/ImplantRemoved",
@@ -6444,6 +8848,7 @@
                 "item_used": "#/components/schemas/ItemUsed",
                 "module_installed": "#/components/schemas/ModuleInstalled",
                 "module_removed": "#/components/schemas/ModuleRemoved",
+                "mystery": "#/components/schemas/Mystery",
                 "need": "#/components/schemas/NeedChange",
                 "new_exit": "#/components/schemas/NewExit",
                 "new_skill": "#/components/schemas/NewSkill",
@@ -6462,6 +8867,7 @@
                 "time_passed": "#/components/schemas/TimePassed",
                 "tracker": "#/components/schemas/TrackerChange",
                 "transfer": "#/components/schemas/Transfer",
+                "vehicle_departs": "#/components/schemas/VehicleDeparts",
                 "xp": "#/components/schemas/Experience"
               }
             }
@@ -6681,6 +9087,63 @@
                 },
                 {
                   "$ref": "#/components/schemas/CompleteObjective"
+                },
+                {
+                  "$ref": "#/components/schemas/Revive"
+                },
+                {
+                  "$ref": "#/components/schemas/SetLevel"
+                },
+                {
+                  "$ref": "#/components/schemas/SetNeed"
+                },
+                {
+                  "$ref": "#/components/schemas/SetLastSeen"
+                },
+                {
+                  "$ref": "#/components/schemas/ResetSkills"
+                },
+                {
+                  "$ref": "#/components/schemas/ForgetAbilities"
+                },
+                {
+                  "$ref": "#/components/schemas/SetRules"
+                },
+                {
+                  "$ref": "#/components/schemas/SetLorebook"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveLorebook"
+                },
+                {
+                  "$ref": "#/components/schemas/NoteMystery"
+                },
+                {
+                  "$ref": "#/components/schemas/SetPlot"
+                },
+                {
+                  "$ref": "#/components/schemas/MarkMysteriesChecked"
+                },
+                {
+                  "$ref": "#/components/schemas/UpdateRegion"
+                },
+                {
+                  "$ref": "#/components/schemas/SetImage"
+                },
+                {
+                  "$ref": "#/components/schemas/UpdateActor"
+                },
+                {
+                  "$ref": "#/components/schemas/DepartVehicle"
+                },
+                {
+                  "$ref": "#/components/schemas/SetHidden"
+                },
+                {
+                  "$ref": "#/components/schemas/CheckHidden"
+                },
+                {
+                  "$ref": "#/components/schemas/TryToHide"
                 }
               ],
               "discriminator": {
@@ -6711,49 +9174,68 @@
                   "change_health": "#/components/schemas/ChangeHealth",
                   "change_need": "#/components/schemas/ChangeNeed",
                   "change_standing": "#/components/schemas/ChangeStanding",
+                  "check_hidden": "#/components/schemas/CheckHidden",
                   "check_offscreen": "#/components/schemas/CheckOffscreen",
                   "choose_abilities": "#/components/schemas/ChooseAbilities",
                   "claim_quest_reward": "#/components/schemas/ClaimQuestReward",
                   "complete_objective": "#/components/schemas/CompleteObjective",
                   "count_down_corpses": "#/components/schemas/CountDownCorpses",
+                  "depart_vehicle": "#/components/schemas/DepartVehicle",
                   "end_barter_session": "#/components/schemas/EndBarterSession",
                   "equip": "#/components/schemas/Equip",
+                  "forget_abilities": "#/components/schemas/ForgetAbilities",
                   "grant_abilities": "#/components/schemas/GrantAbilities",
                   "increase_skill": "#/components/schemas/IncreaseSkill",
                   "install_implant": "#/components/schemas/InstallImplant",
                   "install_module": "#/components/schemas/InstallModule",
                   "learn_spell": "#/components/schemas/LearnSpell",
+                  "mark_mysteries_checked": "#/components/schemas/MarkMysteriesChecked",
                   "merge_stacks": "#/components/schemas/MergeStacks",
                   "move_actor": "#/components/schemas/MoveActor",
                   "move_thing": "#/components/schemas/MoveThing",
+                  "note_mystery": "#/components/schemas/NoteMystery",
                   "offscreen_update": "#/components/schemas/OffscreenUpdate",
                   "remove_exit": "#/components/schemas/RemoveExit",
                   "remove_faction": "#/components/schemas/RemoveFaction",
                   "remove_implant": "#/components/schemas/RemoveImplant",
+                  "remove_lorebook": "#/components/schemas/RemoveLorebook",
                   "remove_module": "#/components/schemas/RemoveModule",
                   "remove_quest": "#/components/schemas/RemoveQuest",
                   "remove_region_stub": "#/components/schemas/RemoveRegionStub",
                   "remove_status_effect": "#/components/schemas/RemoveStatusEffect",
                   "remove_thing": "#/components/schemas/RemoveThing",
                   "remove_tracker": "#/components/schemas/RemoveTracker",
+                  "reset_skills": "#/components/schemas/ResetSkills",
+                  "revive": "#/components/schemas/Revive",
                   "set_ability_options": "#/components/schemas/SetAbilityOptions",
                   "set_barter_session": "#/components/schemas/SetBarterSession",
                   "set_combat": "#/components/schemas/SetCombat",
                   "set_condition": "#/components/schemas/SetCondition",
                   "set_favorite": "#/components/schemas/SetFavorite",
                   "set_guidance": "#/components/schemas/SetGuidance",
+                  "set_hidden": "#/components/schemas/SetHidden",
+                  "set_image": "#/components/schemas/SetImage",
+                  "set_last_seen": "#/components/schemas/SetLastSeen",
+                  "set_level": "#/components/schemas/SetLevel",
+                  "set_lorebook": "#/components/schemas/SetLorebook",
+                  "set_need": "#/components/schemas/SetNeed",
                   "set_party_member": "#/components/schemas/SetPartyMember",
+                  "set_plot": "#/components/schemas/SetPlot",
                   "set_quest_paused": "#/components/schemas/SetQuestPaused",
                   "set_relationship": "#/components/schemas/SetRelationship",
+                  "set_rules": "#/components/schemas/SetRules",
                   "set_short_description": "#/components/schemas/SetShortDescription",
                   "set_tracker": "#/components/schemas/SetTracker",
                   "set_trade_state": "#/components/schemas/SetTradeState",
                   "settle_scheduled_event": "#/components/schemas/SettleScheduledEvent",
                   "spend_need": "#/components/schemas/SpendNeed",
                   "split_stack": "#/components/schemas/SplitStack",
+                  "try_to_hide": "#/components/schemas/TryToHide",
                   "unequip": "#/components/schemas/Unequip",
+                  "update_actor": "#/components/schemas/UpdateActor",
                   "update_faction": "#/components/schemas/UpdateFaction",
                   "update_location": "#/components/schemas/UpdateLocation",
+                  "update_region": "#/components/schemas/UpdateRegion",
                   "update_thing": "#/components/schemas/UpdateThing",
                   "use_random_event_seed": "#/components/schemas/UseRandomEventSeed",
                   "visit_location": "#/components/schemas/VisitLocation"
@@ -6978,6 +9460,29 @@
         ],
         "title": "AttackResult"
       },
+      "AwaitingInput": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "roll",
+              "question"
+            ],
+            "title": "Kind"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "prompt"
+        ],
+        "title": "AwaitingInput",
+        "description": "The turn waits for `POST …/turns/{id}/input` (architecture §9.3)."
+      },
       "AwardXp": {
         "properties": {
           "type": {
@@ -7009,6 +9514,82 @@
           "amount"
         ],
         "title": "AwardXp"
+      },
+      "AwardXpTool": {
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id",
+            "description": "Default: the player."
+          },
+          "type": {
+            "type": "string",
+            "const": "award_xp",
+            "title": "Type"
+          },
+          "amount": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Amount",
+            "description": "Raw XP, not capped (legacy)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "amount"
+        ],
+        "title": "AwardXpTool"
+      },
+      "BarterRules": {
+        "properties": {
+          "max_new_stock": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max New Stock",
+            "default": 16
+          },
+          "refresh_min_fraction": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Refresh Min Fraction",
+            "default": 0.3333333333333333
+          },
+          "refresh_max_fraction": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Refresh Max Fraction",
+            "default": 0.6666666666666666
+          },
+          "refusal_minutes": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Refusal Minutes",
+            "default": 1440
+          },
+          "session_minutes": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Session Minutes",
+            "default": 60
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BarterRules",
+        "description": "Legacy `config.default.yaml` `barter`."
       },
       "BarterSession": {
         "properties": {
@@ -7302,6 +9883,358 @@
         ],
         "title": "CampaignPatch"
       },
+      "CampaignRules": {
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterRules",
+            "default": {
+              "attribute_modifier": "floor((value - 10) / 2)",
+              "attribute_pool": "ceil(level * (number_of_attributes / 2))",
+              "skill_pool": "level * ceil(number_of_skills / 5)",
+              "max_attribute": "infinity",
+              "max_skill": "infinity",
+              "min_attribute": 1,
+              "min_skill": 0,
+              "max_level": 20,
+              "base_health_per_level": 15.0,
+              "health_regen_percent_per_minute": 0.01736111111,
+              "xp_threshold": 100.0,
+              "xp_rollover_multiplier": 0.6666666666666666,
+              "max_xp_per_event": 100.0
+            }
+          },
+          "checks": {
+            "$ref": "#/components/schemas/CheckRules",
+            "default": {
+              "dc": {
+                "easy": "10 + level",
+                "hard": "floor(20 + level * 1.2)",
+                "legendary": "floor(30 + level * 1.4)",
+                "medium": "floor(15 + level * 1.1)",
+                "trivial": "0",
+                "very_hard": "floor(25 + level * 1.3)"
+              },
+              "outcome_margins": {
+                "barely_succeeded": "0",
+                "critical_failure": "-20",
+                "critical_success": "20",
+                "failure": "-3",
+                "major_failure": "-10",
+                "major_success": "10",
+                "success": "3"
+              },
+              "critical_thresholds": {
+                "crafting": {
+                  "failure": "2",
+                  "success": "19"
+                },
+                "normal": {
+                  "failure": "4",
+                  "success": "16"
+                }
+              },
+              "max_circumstance_entry": 5,
+              "max_circumstance_total": 10
+            }
+          },
+          "combat": {
+            "$ref": "#/components/schemas/CombatRules",
+            "default": {
+              "base_weapon_damage": 5.0,
+              "barehanded_rating": 0.5,
+              "defense_cap_over_level": 5,
+              "max_circumstance_entry": 5,
+              "max_circumstance_total": 10,
+              "effectiveness_multipliers": {
+                "1": 0.0,
+                "2": 0.5,
+                "3": 1.0,
+                "4": 2.0,
+                "5": 3.0
+              }
+            }
+          },
+          "npc_turns": {
+            "$ref": "#/components/schemas/NpcTurnRules",
+            "default": {
+              "enabled": false,
+              "max_friendly": 1,
+              "max_hostile": 1,
+              "frequency": 0.3
+            }
+          },
+          "combat_npc_turns": {
+            "$ref": "#/components/schemas/NpcTurnRules",
+            "default": {
+              "enabled": true,
+              "max_friendly": 2,
+              "max_hostile": 2,
+              "frequency": 1.0
+            }
+          },
+          "max_minutes_per_turn": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Minutes Per Turn",
+            "default": 1440
+          },
+          "max_travel_minutes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Travel Minutes",
+            "default": 10080
+          },
+          "max_status_minutes": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Status Minutes",
+            "default": 43200
+          },
+          "max_currency_change": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Currency Change",
+            "default": 10000
+          },
+          "max_item_quantity": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Item Quantity",
+            "default": 100
+          },
+          "max_new_entities_per_turn": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max New Entities Per Turn",
+            "default": 10
+          },
+          "max_schedule_minutes": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Schedule Minutes",
+            "default": 43200
+          },
+          "max_event_resolutions": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Event Resolutions",
+            "default": 3
+          },
+          "max_event_failures": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Event Failures",
+            "default": 3
+          },
+          "random_events": {
+            "$ref": "#/components/schemas/RandomEventRules",
+            "default": {
+              "enabled": true,
+              "location": 0.05,
+              "region": 0.05,
+              "rare": 0.01,
+              "common": 0.05,
+              "party": 0.0,
+              "multiplier": 1.0
+            }
+          },
+          "barter": {
+            "$ref": "#/components/schemas/BarterRules",
+            "default": {
+              "max_new_stock": 16,
+              "refresh_min_fraction": 0.3333333333333333,
+              "refresh_max_fraction": 0.6666666666666666,
+              "refusal_minutes": 1440,
+              "session_minutes": 60
+            }
+          },
+          "spells": {
+            "$ref": "#/components/schemas/SpellRules",
+            "default": {
+              "base_costs": {
+                "high": 50.0,
+                "low": 10.0,
+                "medium": 25.0
+              },
+              "cost_formula": "baseCost * level",
+              "need_bar": "mana"
+            }
+          },
+          "max_quest_xp": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Quest Xp",
+            "default": 1000
+          },
+          "abilities_per_level": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Abilities Per Level",
+            "default": 3
+          },
+          "ability_options_per_level": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Ability Options Per Level",
+            "default": 6
+          },
+          "game_master_mode": {
+            "type": "boolean",
+            "title": "Game Master Mode",
+            "default": false
+          },
+          "rp_mode": {
+            "type": "boolean",
+            "title": "Rp Mode",
+            "default": false
+          },
+          "ask_player": {
+            "type": "boolean",
+            "title": "Ask Player",
+            "default": true
+          },
+          "slop_attempts": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Slop Attempts",
+            "default": 2
+          },
+          "summary_batch": {
+            "type": "integer",
+            "minimum": 4.0,
+            "title": "Summary Batch",
+            "default": 20
+          },
+          "max_scene_summaries": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Scene Summaries",
+            "default": 20
+          },
+          "background_calls": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Background Calls",
+            "default": 2
+          },
+          "offscreen_npcs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offscreen Npcs",
+            "default": 5
+          },
+          "quest_check_interval": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Quest Check Interval",
+            "default": 5
+          },
+          "housekeeping_interval": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Housekeeping Interval",
+            "default": 4
+          },
+          "max_trackers": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Trackers",
+            "default": 15
+          },
+          "implant_capacity": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Implant Capacity",
+            "default": 1
+          },
+          "faction_reputation_steps": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Faction Reputation Steps",
+            "default": {
+              "small": 1,
+              "large": 4
+            }
+          },
+          "starting_reputation": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Starting Reputation",
+            "default": [
+              -80,
+              20
+            ]
+          },
+          "faction_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Faction Count",
+            "default": 7
+          },
+          "max_memories": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Memories",
+            "default": 30
+          },
+          "max_memories_to_recall": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Memories To Recall",
+            "default": 10
+          },
+          "party_memory_interval": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Party Memory Interval",
+            "default": 12
+          },
+          "lore_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Lore Tokens",
+            "default": 2000
+          },
+          "plot_interval": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Plot Interval",
+            "default": 10
+          },
+          "mystery_cleanup_interval": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Mystery Cleanup Interval",
+            "default": 10
+          },
+          "max_mystery_threads": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Mystery Threads",
+            "default": 3
+          },
+          "max_open_mysteries": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Open Mysteries",
+            "default": 3
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CampaignRules"
+      },
       "ChangeCurrency": {
         "properties": {
           "type": {
@@ -7459,6 +10392,84 @@
         "title": "ChangeStanding",
         "description": "The player's standing with a faction (FP-046)."
       },
+      "CharacterRules": {
+        "properties": {
+          "attribute_modifier": {
+            "type": "string",
+            "title": "Attribute Modifier",
+            "default": "floor((value - 10) / 2)"
+          },
+          "attribute_pool": {
+            "type": "string",
+            "title": "Attribute Pool",
+            "default": "ceil(level * (number_of_attributes / 2))"
+          },
+          "skill_pool": {
+            "type": "string",
+            "title": "Skill Pool",
+            "default": "level * ceil(number_of_skills / 5)"
+          },
+          "max_attribute": {
+            "type": "string",
+            "title": "Max Attribute",
+            "default": "infinity"
+          },
+          "max_skill": {
+            "type": "string",
+            "title": "Max Skill",
+            "default": "infinity"
+          },
+          "min_attribute": {
+            "type": "integer",
+            "title": "Min Attribute",
+            "default": 1
+          },
+          "min_skill": {
+            "type": "integer",
+            "title": "Min Skill",
+            "default": 0
+          },
+          "max_level": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Level",
+            "default": 20
+          },
+          "base_health_per_level": {
+            "type": "number",
+            "title": "Base Health Per Level",
+            "default": 15
+          },
+          "health_regen_percent_per_minute": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Health Regen Percent Per Minute",
+            "default": 0.01736111111
+          },
+          "xp_threshold": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Xp Threshold",
+            "default": 100
+          },
+          "xp_rollover_multiplier": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Xp Rollover Multiplier",
+            "default": 0.6666666666666666
+          },
+          "max_xp_per_event": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Max Xp Per Event",
+            "default": 100
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CharacterRules"
+      },
       "CharacterSpec": {
         "properties": {
           "name": {
@@ -7521,6 +10532,29 @@
         ],
         "title": "CharacterSpec",
         "description": "Attributes and skills are target values, spent from the point pools (BUG-07)."
+      },
+      "CheckHidden": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "check_hidden",
+            "title": "Type",
+            "default": "check_hidden"
+          },
+          "seen_before": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+            },
+            "type": "array",
+            "title": "Seen Before",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CheckHidden",
+        "description": "HIDE-1/HIDE-7: one automatic perception check for each hidden character that shares\nthe player's place for the first time this turn (`seen_before`: here at its start)."
       },
       "CheckOffscreen": {
         "properties": {
@@ -7621,6 +10655,74 @@
           "degree"
         ],
         "title": "CheckResult"
+      },
+      "CheckRules": {
+        "properties": {
+          "dc": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Difficulty"
+            },
+            "type": "object",
+            "title": "Dc",
+            "default": {
+              "trivial": "0",
+              "easy": "10 + level",
+              "medium": "floor(15 + level * 1.1)",
+              "hard": "floor(20 + level * 1.2)",
+              "very_hard": "floor(25 + level * 1.3)",
+              "legendary": "floor(30 + level * 1.4)"
+            }
+          },
+          "outcome_margins": {
+            "$ref": "#/components/schemas/OutcomeMargins",
+            "default": {
+              "critical_success": "20",
+              "major_success": "10",
+              "success": "3",
+              "barely_succeeded": "0",
+              "failure": "-3",
+              "major_failure": "-10",
+              "critical_failure": "-20"
+            }
+          },
+          "critical_thresholds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CriticalThresholds"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CriticalMode"
+            },
+            "type": "object",
+            "title": "Critical Thresholds",
+            "default": {
+              "normal": {
+                "failure": "4",
+                "success": "16"
+              },
+              "crafting": {
+                "failure": "2",
+                "success": "19"
+              }
+            }
+          },
+          "max_circumstance_entry": {
+            "type": "integer",
+            "title": "Max Circumstance Entry",
+            "default": 5
+          },
+          "max_circumstance_total": {
+            "type": "integer",
+            "title": "Max Circumstance Total",
+            "default": 10
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CheckRules",
+        "description": "Check formulas (legacy `config.default.yaml` `formulas`, BUG-01 corrected)."
       },
       "ChooseAbilities": {
         "properties": {
@@ -7778,6 +10880,52 @@
         "title": "Combat",
         "description": "Combat starts (someone is about to fight the player or the party) or is over."
       },
+      "CombatRules": {
+        "properties": {
+          "base_weapon_damage": {
+            "type": "number",
+            "title": "Base Weapon Damage",
+            "default": 5
+          },
+          "barehanded_rating": {
+            "type": "number",
+            "title": "Barehanded Rating",
+            "default": 0.5
+          },
+          "defense_cap_over_level": {
+            "type": "integer",
+            "title": "Defense Cap Over Level",
+            "default": 5
+          },
+          "max_circumstance_entry": {
+            "type": "integer",
+            "title": "Max Circumstance Entry",
+            "default": 5
+          },
+          "max_circumstance_total": {
+            "type": "integer",
+            "title": "Max Circumstance Total",
+            "default": 10
+          },
+          "effectiveness_multipliers": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Effectiveness Multipliers",
+            "default": {
+              "1": 0,
+              "2": 0.5,
+              "3": 1,
+              "4": 2,
+              "5": 3
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CombatRules"
+      },
       "CompleteObjective": {
         "properties": {
           "type": {
@@ -7885,6 +11033,41 @@
         ],
         "title": "ContainerSeed",
         "description": "Planned content, generated into real things when the container is opened (FP-082)."
+      },
+      "Conversion": {
+        "properties": {
+          "thing_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Thing Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "unit_value": {
+            "type": "integer",
+            "title": "Unit Value"
+          },
+          "total_value": {
+            "type": "integer",
+            "title": "Total Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "thing_id",
+          "name",
+          "count",
+          "unit_value",
+          "total_value"
+        ],
+        "title": "Conversion",
+        "description": "FP-086 (legacy `resolveThingCurrencyConversion`): value per piece x the whole stack."
       },
       "CountDownCorpses": {
         "properties": {
@@ -8055,6 +11238,34 @@
         "type": "object",
         "title": "CraftRequest"
       },
+      "CriticalMode": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "crafting"
+        ],
+        "title": "CriticalMode"
+      },
+      "CriticalThresholds": {
+        "properties": {
+          "success": {
+            "type": "string",
+            "title": "Success"
+          },
+          "failure": {
+            "type": "string",
+            "title": "Failure"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "success",
+          "failure"
+        ],
+        "title": "CriticalThresholds",
+        "description": "Inclusive natural-die thresholds: die >= success / die <= failure."
+      },
       "Currency": {
         "properties": {
           "type": {
@@ -8113,6 +11324,29 @@
         ],
         "title": "Damage",
         "description": "Environmental or status damage (legacy `environmentalStatusDamage`)."
+      },
+      "DangerLevel": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "danger_level",
+            "title": "Type"
+          },
+          "level": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Level"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "level"
+        ],
+        "title": "DangerLevel",
+        "description": "The location's lasting danger changes: 1 (settled) to 5 (overrun)."
       },
       "DaySegments": {
         "properties": {
@@ -8186,6 +11420,40 @@
           "implausible_failure"
         ],
         "title": "Degree"
+      },
+      "DepartVehicle": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "depart_vehicle",
+            "title": "Type",
+            "default": "depart_vehicle"
+          },
+          "vehicle_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Vehicle Id"
+          },
+          "destination_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Destination Id"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Minutes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "vehicle_id",
+          "destination_id",
+          "minutes"
+        ],
+        "title": "DepartVehicle",
+        "description": "The vehicle undocks and travels; it arrives in `AdvanceTime` (TIME-5)."
       },
       "Description": {
         "properties": {
@@ -8288,6 +11556,19 @@
           "amount"
         ],
         "title": "EffectModifier"
+      },
+      "Enabled": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "Enabled"
       },
       "EndBarterSession": {
         "properties": {
@@ -8393,7 +11674,11 @@
           "ai_rate_limited",
           "campaign_corrupt",
           "budget_exceeded",
-          "internal_error"
+          "internal_error",
+          "game_master_mode_required",
+          "upload_too_large",
+          "unsupported_media",
+          "images_disabled"
         ],
         "title": "ErrorCode",
         "description": "Stable error codes. Add new ones, never rename."
@@ -8627,6 +11912,31 @@
         ],
         "title": "Experience",
         "description": "XP for the player's own accomplishment, before level scaling."
+      },
+      "Export": {
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntry"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/SceneSummary"
+            },
+            "type": "array",
+            "title": "Scenes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "history",
+          "scenes"
+        ],
+        "title": "Export",
+        "description": "FP-166 (legacy `/export_history`, `/scene_summaries`)."
       },
       "Faction": {
         "properties": {
@@ -8883,6 +12193,40 @@
         },
         "type": "object",
         "title": "Findings"
+      },
+      "ForgetAbilities": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "forget_abilities",
+            "title": "Type",
+            "default": "forget_abilities"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "from_level": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "From Level"
+          },
+          "to_level": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "To Level"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "from_level",
+          "to_level"
+        ],
+        "title": "ForgetAbilities",
+        "description": "Abilities of these levels are dropped: the selection (FP-034) opens again."
       },
       "GameTime": {
         "properties": {
@@ -9144,6 +12488,34 @@
         ],
         "title": "Heal"
       },
+      "HealTool": {
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id",
+            "description": "Default: the player."
+          },
+          "type": {
+            "type": "string",
+            "const": "heal",
+            "title": "Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "HealTool"
+      },
       "HealthReport": {
         "properties": {
           "status": {
@@ -9180,6 +12552,28 @@
           "ai"
         ],
         "title": "HealthReport"
+      },
+      "Hide": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "hide",
+            "title": "Type"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "actor_id"
+        ],
+        "title": "Hide",
+        "description": "A character here tries to hide from the player; the game rolls whether it works."
       },
       "HistoryEntry": {
         "properties": {
@@ -9351,6 +12745,124 @@
         "title": "HostileToFriendly",
         "description": "A hostile character stops being hostile toward the player."
       },
+      "ImageJob": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "campaign_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Campaign Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "actor",
+              "location",
+              "thing",
+              "faction",
+              "exit"
+            ],
+            "title": "Kind"
+          },
+          "target_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Target Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "default": "queued"
+          },
+          "image_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "campaign_id",
+          "kind",
+          "target_id",
+          "created_at"
+        ],
+        "title": "ImageJob",
+        "description": "FP-133: poll `GET …/images/jobs/{id}` until `done` or `failed`."
+      },
+      "ImageStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "ImageStatus"
+      },
+      "ImageTarget": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "actor",
+              "location",
+              "thing",
+              "faction",
+              "exit"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "ImageTarget"
+      },
       "ImplantInstalled": {
         "properties": {
           "type": {
@@ -9419,6 +12931,66 @@
           "item_id"
         ],
         "title": "ImplantRequest"
+      },
+      "ImportItemTool": {
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id",
+            "description": "Default: the player."
+          },
+          "type": {
+            "type": "string",
+            "const": "import_item",
+            "title": "Type"
+          },
+          "thing": {
+            "$ref": "#/components/schemas/Thing"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "thing"
+        ],
+        "title": "ImportItemTool"
+      },
+      "IncapacitateTool": {
+        "properties": {
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id",
+            "description": "An NPC."
+          },
+          "type": {
+            "type": "string",
+            "const": "incapacitate",
+            "title": "Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "type"
+        ],
+        "title": "IncapacitateTool"
       },
       "IncreaseSkill": {
         "properties": {
@@ -9646,6 +13218,25 @@
             "title": "Attacks",
             "description": "Attacks the action makes now: the player's, and those of companions who act at once. Empty when nobody attacks.",
             "default": []
+          },
+          "search": {
+            "type": "boolean",
+            "title": "Search",
+            "description": "True when the player actively searches for hidden people (the game rolls the perception checks; leave check null for it).",
+            "default": false
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question",
+            "description": "Only when the action cannot be resolved without one answer from the player: the exact question to ask. Otherwise null."
           }
         },
         "additionalProperties": false,
@@ -9763,6 +13354,28 @@
           "legs"
         ],
         "title": "Journey"
+      },
+      "KillTool": {
+        "properties": {
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id",
+            "description": "An NPC."
+          },
+          "type": {
+            "type": "string",
+            "const": "kill",
+            "title": "Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "type"
+        ],
+        "title": "KillTool"
       },
       "LearnSpell": {
         "properties": {
@@ -10130,6 +13743,275 @@
         "title": "LocationBlueprint",
         "description": "Planned location of a generated region (names, not ids: nothing exists yet)."
       },
+      "LocationPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "short_description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Description"
+          },
+          "region_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region Id"
+          },
+          "base_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Level"
+          },
+          "danger_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Danger Level"
+          },
+          "controlling_faction_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Controlling Faction Id"
+          },
+          "generation_hints": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationHints"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VehicleInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LocationPatch",
+        "description": "Only the fields sent are changed; `region_id` moves the place to another region."
+      },
+      "LoreEntry": {
+        "properties": {
+          "uid": {
+            "type": "integer",
+            "title": "Uid",
+            "default": 0
+          },
+          "keys": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Keys",
+            "default": []
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 50000,
+            "title": "Content",
+            "default": ""
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Comment",
+            "default": ""
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "constant": {
+            "type": "boolean",
+            "title": "Constant",
+            "default": false
+          },
+          "priority": {
+            "type": "integer",
+            "title": "Priority",
+            "default": 10
+          },
+          "insertion_order": {
+            "type": "integer",
+            "title": "Insertion Order",
+            "default": 100
+          },
+          "case_sensitive": {
+            "type": "boolean",
+            "title": "Case Sensitive",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "LoreEntry"
+      },
+      "Lorebook": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": false
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LoreEntry"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "title": "Entries",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Lorebook"
+      },
+      "LorebookImport": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data",
+            "description": "A SillyTavern world info export (`entries`)."
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "data"
+        ],
+        "title": "LorebookImport"
+      },
+      "LorebookSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "entries": {
+            "type": "integer",
+            "title": "Entries"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens",
+            "description": "About 4 characters per token, like legacy."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "entries",
+          "tokens"
+        ],
+        "title": "LorebookSummary"
+      },
       "Magnitude": {
         "type": "string",
         "enum": [
@@ -10229,6 +14111,48 @@
           "here"
         ],
         "title": "MapNode"
+      },
+      "MarkMysteriesChecked": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "mark_mysteries_checked",
+            "title": "Type",
+            "default": "mark_mysteries_checked"
+          },
+          "turn": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Turn"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "turn"
+        ],
+        "title": "MarkMysteriesChecked"
+      },
+      "Mention": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "context": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Context",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Mention"
       },
       "MergeRequest": {
         "properties": {
@@ -10593,6 +14517,200 @@
         ],
         "title": "MoveThingRequest"
       },
+      "Mystery": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "mystery",
+            "title": "Type"
+          },
+          "box_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box Id",
+            "description": "Id of a mystery to update; null = new."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Short stable name of the mystery."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Text",
+            "description": "The hidden truth behind it, as far as it is decided."
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread",
+            "description": "Exact name of its mystery thread; null = a new thread."
+          },
+          "resolved": {
+            "type": "boolean",
+            "title": "Resolved",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "text"
+        ],
+        "title": "Mystery",
+        "description": "A significant unresolved mystery (hidden truth, secret motive, offscreen actor,\nconspiracy) is introduced, advanced or resolved. A private note for later scenes: the\nplayer never sees it. Not for every open question or flavor detail."
+      },
+      "MysteryBox": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "keys": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "title": "Keys",
+            "default": []
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Text",
+            "default": ""
+          },
+          "resolved": {
+            "type": "boolean",
+            "title": "Resolved",
+            "default": false
+          },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/Mention"
+            },
+            "type": "array",
+            "title": "Mentions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "MysteryBox"
+      },
+      "MysteryThread": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ThreadStatus",
+            "default": "inactive"
+          },
+          "keys": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "title": "Keys",
+            "default": []
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Summary",
+            "default": ""
+          },
+          "constraints": {
+            "items": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "type": "array",
+            "title": "Constraints",
+            "default": []
+          },
+          "box_ids": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+            },
+            "type": "array",
+            "title": "Box Ids",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "MysteryThread"
+      },
+      "MysteryView": {
+        "properties": {
+          "threads": {
+            "items": {
+              "$ref": "#/components/schemas/MysteryThread"
+            },
+            "type": "array",
+            "title": "Threads"
+          },
+          "boxes": {
+            "items": {
+              "$ref": "#/components/schemas/MysteryBox"
+            },
+            "type": "array",
+            "title": "Boxes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "threads",
+          "boxes"
+        ],
+        "title": "MysteryView"
+      },
       "NeedBarDelta": {
         "properties": {
           "bar": {
@@ -10861,6 +14979,65 @@
         "title": "NewSkill",
         "description": "A skill the game does not know yet (it appears in the action or the story)."
       },
+      "NoteMystery": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "note_mystery",
+            "title": "Type",
+            "default": "note_mystery"
+          },
+          "box_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Text",
+            "default": ""
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread"
+          },
+          "resolved": {
+            "type": "boolean",
+            "title": "Resolved",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NoteMystery",
+        "description": "FP-093: a private mystery note, within the thread limits of the rules."
+      },
       "NpcAction": {
         "properties": {
           "actor_id": {
@@ -11000,6 +15177,62 @@
         ],
         "title": "NpcDeparture"
       },
+      "NpcInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "short_description": {
+            "type": "string",
+            "title": "Short Description"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "is_dead": {
+            "type": "boolean",
+            "title": "Is Dead"
+          },
+          "hidden_from_player": {
+            "type": "boolean",
+            "title": "Hidden From Player"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "aliases",
+          "short_description",
+          "location_id",
+          "is_dead",
+          "hidden_from_player"
+        ],
+        "title": "NpcInfo",
+        "description": "Legacy `/list_npcs` and `/locate`: where everyone really is (GM knowledge)."
+      },
       "NpcTurnRecord": {
         "properties": {
           "actions": {
@@ -11050,6 +15283,40 @@
         },
         "type": "object",
         "title": "NpcTurnRecord"
+      },
+      "NpcTurnRules": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "max_friendly": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Friendly"
+          },
+          "max_hostile": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Hostile"
+          },
+          "frequency": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Frequency"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled",
+          "max_friendly",
+          "max_hostile",
+          "frequency"
+        ],
+        "title": "NpcTurnRules",
+        "description": "Legacy `npc_turns` / `combat_npc_turns`. BUG-14: legacy read `maxFriendlyNpcsToAct`\nand `maxHostileNpcsToAct` while the YAML set `maxNpcsToAct`, so no hostile NPC ever\nacted; both limits are explicit here and both are used."
       },
       "Objective": {
         "properties": {
@@ -11283,6 +15550,110 @@
         ],
         "title": "OpposedCheck"
       },
+      "OutcomeMargins": {
+        "properties": {
+          "critical_success": {
+            "type": "string",
+            "title": "Critical Success",
+            "default": "20"
+          },
+          "major_success": {
+            "type": "string",
+            "title": "Major Success",
+            "default": "10"
+          },
+          "success": {
+            "type": "string",
+            "title": "Success",
+            "default": "3"
+          },
+          "barely_succeeded": {
+            "type": "string",
+            "title": "Barely Succeeded",
+            "default": "0"
+          },
+          "failure": {
+            "type": "string",
+            "title": "Failure",
+            "default": "-3"
+          },
+          "major_failure": {
+            "type": "string",
+            "title": "Major Failure",
+            "default": "-10"
+          },
+          "critical_failure": {
+            "type": "string",
+            "title": "Critical Failure",
+            "default": "-20"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "OutcomeMargins"
+      },
+      "Page_SceneSummary_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SceneSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit"
+        ],
+        "title": "Page[SceneSummary]"
+      },
+      "Page_ScheduledEvent_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduledEvent"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit"
+        ],
+        "title": "Page[ScheduledEvent]"
+      },
       "Party": {
         "properties": {
           "type": {
@@ -11450,6 +15821,45 @@
           "thing_id"
         ],
         "title": "PickUp"
+      },
+      "PlotNotes": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Summary",
+            "default": ""
+          },
+          "upcoming": {
+            "items": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Upcoming",
+            "default": []
+          },
+          "tone": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "maxLength": 200
+            },
+            "type": "object",
+            "title": "Tone",
+            "default": {}
+          },
+          "turn": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Turn",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "PlotNotes"
       },
       "Problem": {
         "properties": {
@@ -11760,6 +16170,88 @@
         ],
         "title": "Quote"
       },
+      "RandomEventRules": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "location": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Location",
+            "default": 0.05
+          },
+          "region": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Region",
+            "default": 0.05
+          },
+          "rare": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Rare",
+            "default": 0.01
+          },
+          "common": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Common",
+            "default": 0.05
+          },
+          "party": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Party",
+            "default": 0.0
+          },
+          "multiplier": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Multiplier",
+            "default": 1.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RandomEventRules",
+        "description": "Chances as fractions of 1 (legacy `random_event_frequency`; party is off there too)."
+      },
+      "RefillNeedsTool": {
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id",
+            "description": "An NPC; default: every NPC."
+          },
+          "type": {
+            "type": "string",
+            "const": "refill_needs",
+            "title": "Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "RefillNeedsTool"
+      },
       "Region": {
         "properties": {
           "id": {
@@ -11906,6 +16398,13 @@
             "type": "boolean",
             "title": "Is Vehicle",
             "default": false
+          },
+          "danger_modifier": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": -4.0,
+            "title": "Danger Modifier",
+            "default": 0
           }
         },
         "type": "object",
@@ -12011,6 +16510,111 @@
           "pending"
         ],
         "title": "RegionNode"
+      },
+      "RegionPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "short_description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Description"
+          },
+          "parent_region_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Region Id"
+          },
+          "entrance_location_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance Location Id"
+          },
+          "controlling_faction_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Controlling Faction Id"
+          },
+          "average_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Level"
+          },
+          "danger_modifier": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": -4.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Danger Modifier"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RegionPatch"
       },
       "RegionRelation": {
         "type": "string",
@@ -12238,6 +16842,18 @@
                 "$ref": "#/components/schemas/TrackerChange"
               },
               {
+                "$ref": "#/components/schemas/VehicleDeparts"
+              },
+              {
+                "$ref": "#/components/schemas/DangerLevel"
+              },
+              {
+                "$ref": "#/components/schemas/Hide"
+              },
+              {
+                "$ref": "#/components/schemas/Mystery"
+              },
+              {
                 "$ref": "#/components/schemas/TimePassed"
               }
             ],
@@ -12250,12 +16866,14 @@
                 "consume": "#/components/schemas/Consume",
                 "currency": "#/components/schemas/Currency",
                 "damage": "#/components/schemas/Damage",
+                "danger_level": "#/components/schemas/DangerLevel",
                 "defeated_enemy": "#/components/schemas/DefeatedEnemy",
                 "description": "#/components/schemas/Description",
                 "disposition": "#/components/schemas/app__ai__schemas__changes__DispositionChange",
                 "drop": "#/components/schemas/Drop",
                 "faction_reputation": "#/components/schemas/FactionReputation",
                 "heal": "#/components/schemas/Heal",
+                "hide": "#/components/schemas/Hide",
                 "hostile_to_friendly": "#/components/schemas/HostileToFriendly",
                 "implant_installed": "#/components/schemas/ImplantInstalled",
                 "implant_removed": "#/components/schemas/ImplantRemoved",
@@ -12263,6 +16881,7 @@
                 "item_used": "#/components/schemas/ItemUsed",
                 "module_installed": "#/components/schemas/ModuleInstalled",
                 "module_removed": "#/components/schemas/ModuleRemoved",
+                "mystery": "#/components/schemas/Mystery",
                 "need": "#/components/schemas/NeedChange",
                 "new_exit": "#/components/schemas/NewExit",
                 "new_skill": "#/components/schemas/NewSkill",
@@ -12281,6 +16900,7 @@
                 "time_passed": "#/components/schemas/TimePassed",
                 "tracker": "#/components/schemas/TrackerChange",
                 "transfer": "#/components/schemas/Transfer",
+                "vehicle_departs": "#/components/schemas/VehicleDeparts",
                 "xp": "#/components/schemas/Experience"
               }
             }
@@ -12406,6 +17026,27 @@
           "item_id"
         ],
         "title": "RemoveImplant"
+      },
+      "RemoveLorebook": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "remove_lorebook",
+            "title": "Type",
+            "default": "remove_lorebook"
+          },
+          "lorebook_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Lorebook Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lorebook_id"
+        ],
+        "title": "RemoveLorebook"
       },
       "RemoveModule": {
         "properties": {
@@ -12618,6 +17259,125 @@
           "label"
         ],
         "title": "ReputationTier"
+      },
+      "ResetSkills": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "reset_skills",
+            "title": "Type",
+            "default": "reset_skills"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id"
+        ],
+        "title": "ResetSkills",
+        "description": "Every skill back to the baseline: the points are free to spend again."
+      },
+      "RespecAbilitiesTool": {
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id",
+            "description": "Default: the player."
+          },
+          "type": {
+            "type": "string",
+            "const": "respec_abilities",
+            "title": "Type"
+          },
+          "from_level": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "From Level",
+            "default": 1
+          },
+          "to_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Level",
+            "description": "Default: the character's level."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "RespecAbilitiesTool"
+      },
+      "RespecSkillsTool": {
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id",
+            "description": "Default: the player."
+          },
+          "type": {
+            "type": "string",
+            "const": "respec_skills",
+            "title": "Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "RespecSkillsTool"
+      },
+      "Revive": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "revive",
+            "title": "Type",
+            "default": "revive"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id"
+        ],
+        "title": "Revive",
+        "description": "Legacy `/heal`: alive, able and at full health."
       },
       "Role": {
         "type": "string",
@@ -13349,6 +18109,299 @@
         ],
         "title": "SetGuidance"
       },
+      "SetHidden": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "set_hidden",
+            "title": "Type",
+            "default": "set_hidden"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "hidden"
+        ],
+        "title": "SetHidden",
+        "description": "Reveal (or, for a living character, conceal) without a check."
+      },
+      "SetImage": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "set_image",
+            "title": "Type",
+            "default": "set_image"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "actor",
+              "location",
+              "thing",
+              "faction",
+              "exit"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "image_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "image_id"
+        ],
+        "title": "SetImage",
+        "description": "FP-049/FP-130/FP-131: the picture of an entity (`None` removes it)."
+      },
+      "SetLastSeen": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "set_last_seen",
+            "title": "Type",
+            "default": "set_last_seen"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "sighting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sighting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "sighting"
+        ],
+        "title": "SetLastSeen"
+      },
+      "SetLastSeenTool": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "set_last_seen",
+            "title": "Type"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id",
+            "description": "Default: everywhere but here."
+          },
+          "minutes_ago": {
+            "type": "integer",
+            "maximum": 5256000.0,
+            "minimum": 0.0,
+            "title": "Minutes Ago"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "minutes_ago"
+        ],
+        "title": "SetLastSeenTool"
+      },
+      "SetLevel": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "set_level",
+            "title": "Type",
+            "default": "set_level"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Level"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "level"
+        ],
+        "title": "SetLevel"
+      },
+      "SetLevelTool": {
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id",
+            "description": "Default: the player."
+          },
+          "type": {
+            "type": "string",
+            "const": "set_level",
+            "title": "Type"
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Level"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "level"
+        ],
+        "title": "SetLevelTool"
+      },
+      "SetLorebook": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "set_lorebook",
+            "title": "Type",
+            "default": "set_lorebook"
+          },
+          "lorebook": {
+            "$ref": "#/components/schemas/Lorebook"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lorebook"
+        ],
+        "title": "SetLorebook"
+      },
+      "SetNeed": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "set_need",
+            "title": "Type",
+            "default": "set_need"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "bar_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Bar Id"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "bar_id",
+          "value"
+        ],
+        "title": "SetNeed",
+        "description": "A stored need bar to a value, clamped to the bar (legacy `/needbars`, `/refill_needs`)."
+      },
+      "SetNeedTool": {
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id",
+            "description": "Default: the player."
+          },
+          "type": {
+            "type": "string",
+            "const": "set_need",
+            "title": "Type"
+          },
+          "bar_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Bar Id"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "bar_id",
+          "value"
+        ],
+        "title": "SetNeedTool"
+      },
       "SetPartyMember": {
         "properties": {
           "type": {
@@ -13375,6 +18428,25 @@
         ],
         "title": "SetPartyMember",
         "description": "An NPC joins or leaves the player's party (FP-041)."
+      },
+      "SetPlot": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "set_plot",
+            "title": "Type",
+            "default": "set_plot"
+          },
+          "plot": {
+            "$ref": "#/components/schemas/PlotNotes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plot"
+        ],
+        "title": "SetPlot"
       },
       "SetQuestPaused": {
         "properties": {
@@ -13441,6 +18513,32 @@
         ],
         "title": "SetRelationship",
         "description": "A directed NPC → NPC relationship label (FP-045); `None` removes it."
+      },
+      "SetRules": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "set_rules",
+            "title": "Type",
+            "default": "set_rules"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignRules"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rules"
+        ],
+        "title": "SetRules"
       },
       "SetShortDescription": {
         "properties": {
@@ -13917,6 +19015,40 @@
         ],
         "title": "SpellLearned",
         "description": "A character learns a new spell (from a teacher, a book, a revelation)."
+      },
+      "SpellRules": {
+        "properties": {
+          "base_costs": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ManaUsage"
+            },
+            "type": "object",
+            "title": "Base Costs",
+            "default": {
+              "low": 10,
+              "medium": 25,
+              "high": 50
+            }
+          },
+          "cost_formula": {
+            "type": "string",
+            "title": "Cost Formula",
+            "default": "baseCost * level"
+          },
+          "need_bar": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Need Bar",
+            "default": "mana"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SpellRules",
+        "description": "Legacy defaults of the spells mod (`manaUsageBaseCosts`, `manaCostFormula`)."
       },
       "SpendNeed": {
         "properties": {
@@ -14414,6 +19546,28 @@
         ],
         "title": "TargetPlan"
       },
+      "TeleportTool": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "teleport",
+            "title": "Type"
+          },
+          "location_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Location Id",
+            "description": "The player and the party here go there; no time."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "location_id"
+        ],
+        "title": "TeleportTool"
+      },
       "Thing": {
         "properties": {
           "id": {
@@ -14735,6 +19889,15 @@
         ],
         "title": "ThingView"
       },
+      "ThreadStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "inactive",
+          "concluded"
+        ],
+        "title": "ThreadStatus"
+      },
       "TimeOfDayDescription": {
         "properties": {
           "minute": {
@@ -14777,6 +19940,29 @@
         ],
         "title": "TimePassed",
         "description": "Not part of `ChangeList`: the duration comes from the intent (one source of time)."
+      },
+      "TimeTool": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "advance_time",
+            "title": "Type"
+          },
+          "minutes": {
+            "type": "integer",
+            "maximum": 525600.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Minutes",
+            "description": "Only forward (time is monotonic)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "minutes"
+        ],
+        "title": "TimeTool"
       },
       "TonalScale": {
         "properties": {
@@ -15260,6 +20446,28 @@
         "title": "TravelSuggestion",
         "description": "The action sets out through this exit, or (`fast_travel`) to a visited place further\naway. The turn does not move anyone; the client confirms with `POST …/move` or\n`POST …/fast-travel` (`companion_ids`), like legacy travel metadata (REG-3, FAST-3/4)."
       },
+      "TryToHide": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "try_to_hide",
+            "title": "Type",
+            "default": "try_to_hide"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id"
+        ],
+        "title": "TryToHide",
+        "description": "HIDE-4: the character's hiding against the player's perception; hidden only on\nsuccess (rolled with the campaign RNG)."
+      },
       "TurnError": {
         "properties": {
           "code": {
@@ -15277,6 +20485,22 @@
           "title"
         ],
         "title": "TurnError"
+      },
+      "TurnInput": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Value",
+            "description": "A d20 (1-20) or an answer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "TurnInput"
       },
       "TurnRecord": {
         "properties": {
@@ -15463,6 +20687,17 @@
             "title": "Ai Calls",
             "default": []
           },
+          "awaiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AwaitingInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while the turn waits."
+          },
           "error": {
             "anyOf": [
               {
@@ -15543,6 +20778,26 @@
         ],
         "title": "Unequip"
       },
+      "UpdateActor": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "update_actor",
+            "title": "Type",
+            "default": "update_actor"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor"
+        ],
+        "title": "UpdateActor",
+        "description": "FP-050: replace a character's record (same id). Inventory, gear and position stay\nwith their own commands; the state invariants check the rest."
+      },
       "UpdateFaction": {
         "properties": {
           "type": {
@@ -15581,6 +20836,26 @@
         ],
         "title": "UpdateLocation",
         "description": "Replace a location record (same id), e.g. when a stub is expanded (FP-062)."
+      },
+      "UpdateRegion": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "update_region",
+            "title": "Type",
+            "default": "update_region"
+          },
+          "region": {
+            "$ref": "#/components/schemas/Region"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "region"
+        ],
+        "title": "UpdateRegion",
+        "description": "Replace a region's record (same id); its locations stay where they are."
       },
       "UpdateThing": {
         "properties": {
@@ -15630,6 +20905,20 @@
           "purpose"
         ],
         "title": "UpkeepRecord"
+      },
+      "Uploaded": {
+        "properties": {
+          "image_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Image Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image_id"
+        ],
+        "title": "Uploaded"
       },
       "UseRandomEventSeed": {
         "properties": {
@@ -15706,6 +20995,43 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VehicleDeparts": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "vehicle_departs",
+            "title": "Type"
+          },
+          "vehicle_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Vehicle Id",
+            "description": "Id of the vehicle (a location)."
+          },
+          "destination_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Destination Id",
+            "description": "Id of one of its destinations."
+          },
+          "travel_minutes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Travel Minutes",
+            "description": "How long the trip takes."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "vehicle_id",
+          "destination_id",
+          "travel_minutes"
+        ],
+        "title": "VehicleDeparts",
+        "description": "The vehicle the player is aboard, or one docked here, sets off for a destination."
       },
       "VehicleInfo": {
         "properties": {

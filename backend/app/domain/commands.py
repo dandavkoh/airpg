@@ -6,16 +6,18 @@ them is `app/ai/proposals.py`'s job. `apply` changes the state in place and rais
 command succeeded and `invariant_violations` is empty.
 """
 
-from collections.abc import Container
+from collections.abc import Container, Mapping
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.characters import abilities, dispositions
 from app.domain.characters.actor import (
+    SKILL_BASELINE,
     Ability,
     Actor,
     Journey,
+    Sighting,
     add_status_effect,
     change_health,
     finalize_turn,
@@ -25,6 +27,8 @@ from app.domain.characters.actor import (
     max_health,
     preserve_health_ratio,
     remove_status_effect,
+    revive,
+    set_level,
 )
 from app.domain.characters.gear import equip, equipped_items, unequip
 from app.domain.characters.inventory import adjust_currency, transfer
@@ -39,7 +43,8 @@ from app.domain.characters.spells import Spell
 from app.domain.characters.status_effects import StatusEffect
 from app.domain.characters.ticks import advance_time
 from app.domain.errors import RuleViolation
-from app.domain.fields import Count
+from app.domain.fields import Count, Level, Name, Text
+from app.domain.hiding import contest, hidden_here
 from app.domain.ids import Id
 from app.domain.items.barter import BarterSession
 from app.domain.items.thing import Thing
@@ -48,11 +53,14 @@ from app.domain.naming import normalize
 from app.domain.rules.campaign import CampaignRules
 from app.domain.rules.progression import award_experience
 from app.domain.state import GameState
+from app.domain.story import mysteries
 from app.domain.story.factions import Faction
 from app.domain.story.history import HistoryEntry, SceneSummary
+from app.domain.story.lorebooks import Lorebook
+from app.domain.story.plot import PlotNotes
 from app.domain.story.quests import Quest
 from app.domain.story.trackers import Tracker
-from app.domain.world import living
+from app.domain.world import living, vehicles
 from app.domain.world.exits import Exit
 from app.domain.world.location import Location
 from app.domain.world.region import Region, RegionStub
@@ -584,6 +592,149 @@ class CompleteObjective(_Command):
     objective_id: Id
 
 
+# --- game master tools (FP-162, FP-105); only reachable with `game_master_mode` -------------
+
+
+class Revive(_Command):
+    """Legacy `/heal`: alive, able and at full health."""
+
+    type: Literal["revive"] = "revive"
+    actor_id: Id
+
+
+class SetLevel(_Command):
+    type: Literal["set_level"] = "set_level"
+    actor_id: Id
+    level: Level
+
+
+class SetNeed(_Command):
+    """A stored need bar to a value, clamped to the bar (legacy `/needbars`, `/refill_needs`)."""
+
+    type: Literal["set_need"] = "set_need"
+    actor_id: Id
+    bar_id: Id
+    value: float
+
+
+class SetLastSeen(_Command):
+    type: Literal["set_last_seen"] = "set_last_seen"
+    actor_id: Id
+    sighting: Sighting | None
+
+
+class ResetSkills(_Command):
+    """Every skill back to the baseline: the points are free to spend again."""
+
+    type: Literal["reset_skills"] = "reset_skills"
+    actor_id: Id
+
+
+class ForgetAbilities(_Command):
+    """Abilities of these levels are dropped: the selection (FP-034) opens again."""
+
+    type: Literal["forget_abilities"] = "forget_abilities"
+    actor_id: Id
+    from_level: Level
+    to_level: Level
+
+
+class SetRules(_Command):
+    type: Literal["set_rules"] = "set_rules"
+    rules: CampaignRules | None
+
+
+# --- vehicles and hiding (FP-068, FP-052) -----------------------------------------------
+
+
+class SetLorebook(_Command):
+    type: Literal["set_lorebook"] = "set_lorebook"
+    lorebook: Lorebook
+
+
+class RemoveLorebook(_Command):
+    type: Literal["remove_lorebook"] = "remove_lorebook"
+    lorebook_id: Id
+
+
+class NoteMystery(_Command):
+    """FP-093: a private mystery note, within the thread limits of the rules."""
+
+    type: Literal["note_mystery"] = "note_mystery"
+    box_id: Id | None = None
+    name: Name
+    text: Text = ""
+    thread: Name | None = None
+    resolved: bool = False
+
+
+class SetPlot(_Command):
+    type: Literal["set_plot"] = "set_plot"
+    plot: PlotNotes
+
+
+class MarkMysteriesChecked(_Command):
+    type: Literal["mark_mysteries_checked"] = "mark_mysteries_checked"
+    turn: int = Field(ge=0)
+
+
+class UpdateRegion(_Command):
+    """Replace a region's record (same id); its locations stay where they are."""
+
+    type: Literal["update_region"] = "update_region"
+    region: Region
+
+
+class SetImage(_Command):
+    """FP-049/FP-130/FP-131: the picture of an entity (`None` removes it)."""
+
+    type: Literal["set_image"] = "set_image"
+    kind: Literal["actor", "location", "thing", "faction", "exit"]
+    id: Id
+    image_id: Id | None
+
+
+class UpdateActor(_Command):
+    """FP-050: replace a character's record (same id). Inventory, gear and position stay
+    with their own commands; the state invariants check the rest."""
+
+    type: Literal["update_actor"] = "update_actor"
+    actor: Actor
+
+
+class DepartVehicle(_Command):
+    """The vehicle undocks and travels; it arrives in `AdvanceTime` (TIME-5)."""
+
+    type: Literal["depart_vehicle"] = "depart_vehicle"
+    vehicle_id: Id
+    destination_id: Id
+    minutes: int = Field(ge=1)
+
+
+class SetHidden(_Command):
+    """Reveal (or, for a living character, conceal) without a check."""
+
+    type: Literal["set_hidden"] = "set_hidden"
+    actor_id: Id
+    hidden: bool
+
+
+class CheckHidden(_Command):
+    """HIDE-1/HIDE-7: one automatic perception check for each hidden character that shares
+    the player's place for the first time this turn (`seen_before`: here at its start)."""
+
+    type: Literal["check_hidden"] = "check_hidden"
+    seen_before: list[Id] = []
+
+
+class TryToHide(_Command):
+    """HIDE-4: the character's hiding against the player's perception; hidden only on
+    success (rolled with the campaign RNG)."""
+
+    type: Literal["try_to_hide"] = "try_to_hide"
+    actor_id: Id
+
+
 Command = Annotated[
     AddThing
     | MoveThing
@@ -655,7 +806,26 @@ Command = Annotated[
     | RemoveQuest
     | SetTracker
     | RemoveTracker
-    | CompleteObjective,
+    | CompleteObjective
+    | Revive
+    | SetLevel
+    | SetNeed
+    | SetLastSeen
+    | ResetSkills
+    | ForgetAbilities
+    | SetRules
+    | SetLorebook
+    | RemoveLorebook
+    | NoteMystery
+    | SetPlot
+    | MarkMysteriesChecked
+    | UpdateRegion
+    | SetImage
+    | UpdateActor
+    | DepartVehicle
+    | SetHidden
+    | CheckHidden
+    | TryToHide,
     Field(discriminator="type"),
 ]
 
@@ -750,6 +920,30 @@ def _record_moves(state: GameState, moves: list[living.Movement]) -> None:
                 time=move.at,
             )
         )
+
+
+def _note(state: GameState, kind: str, content: str) -> None:
+    here = state.actors[state.player_id].location_id
+    state.history.append(
+        HistoryEntry(
+            id=f"h-{kind}-{len(state.history) + 1}"[:64],
+            role="system",
+            kind=kind,
+            content=content,
+            location_id=here,
+            time=state.time,
+        )
+    )
+
+
+def _record_arrivals(state: GameState, arrivals: list[tuple[str, str]]) -> None:
+    """FP-068: an arrival the player is part of (aboard or waiting there) enters the history."""
+    here = state.actors[state.player_id].location_id
+    for vehicle_id, destination_id in arrivals:
+        if here not in (vehicle_id, destination_id):
+            continue
+        ride, place = state.locations[vehicle_id], state.locations[destination_id]
+        _note(state, "vehicle-arrived", f"{ride.name} → {place.name}")
 
 
 def in_party(state: GameState, actor_id: str) -> bool:
@@ -998,6 +1192,7 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                 if target_actor.location_id is None and target_actor.inventory:
                     raise RuleViolation("no_location", f"{actor_id} has nowhere to drop items")
                 dropped = kill(target_actor, in_player_party=in_party(state, actor_id))
+                target_actor.hidden_from_player = False  # HIDE-6: a corpse is seen
                 target_actor.implants = {}  # they left the body with the inventory
                 if target_actor.location_id is not None:
                     floor = state.locations[target_actor.location_id].things
@@ -1083,6 +1278,7 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
         case AdvanceTime(minutes=minutes):
             started, state.time = state.time, state.time.plus(minutes)
             update_weather(state.regions, state.calendar, state.time, state.rng)
+            _record_arrivals(state, vehicles.arrive_due(state))
             _record_moves(state, living.tick(state, started, state.time))
             needs = default_need_bars()
             for a in state.actors.values():
@@ -1292,3 +1488,100 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                 raise RuleViolation("already_completed", f"{objective_id!r} is already done")
             objective.completed = True
             found.completed = all(o.completed for o in found.objectives if not o.optional)
+        case Revive(actor_id=actor_id):
+            target_actor = actor(state, actor_id)
+            revive(target_actor)
+            target_actor.health = max_health(
+                target_actor, character, external_modifiers(state, target_actor)
+            )
+        case SetLevel(actor_id=actor_id, level=level):
+            target_actor = actor(state, actor_id)
+            set_level(target_actor, character, level, external_modifiers(state, target_actor))
+        case SetNeed(actor_id=actor_id, bar_id=bar_id, value=value):
+            target_actor = actor(state, actor_id)
+            bar = default_need_bars().bars.get(bar_id)
+            if bar is None or bar_id not in target_actor.need_bars:
+                raise _missing("need bar", bar_id)
+            target_actor.need_bars[bar_id] = min(bar.max, max(bar.min, value))
+        case SetLastSeen(actor_id=actor_id, sighting=sighting):
+            if sighting and sighting.location_id not in state.locations:
+                raise _missing("location", sighting.location_id)
+            actor(state, actor_id).last_seen = sighting
+        case ResetSkills(actor_id=actor_id):
+            target_actor = actor(state, actor_id)
+            target_actor.skills = dict.fromkeys(target_actor.skills, SKILL_BASELINE)
+        case ForgetAbilities(actor_id=actor_id, from_level=low, to_level=high):
+            target_actor = actor(state, actor_id)
+            target_actor.abilities = [
+                a for a in target_actor.abilities if not low <= a.level <= high
+            ]
+            for level in range(low, high + 1):
+                target_actor.pending_abilities.pop(level, None)
+        case SetRules(rules=new_rules):
+            state.rules = new_rules
+        case SetLorebook(lorebook=book):
+            state.lorebooks[book.id] = book
+        case RemoveLorebook(lorebook_id=book_id):
+            if state.lorebooks.pop(book_id, None) is None:
+                raise _missing("lorebook", book_id)
+        case NoteMystery(box_id=box_id, name=name, text=text, thread=thread, resolved=resolved):
+            mysteries.note(
+                state,
+                box_id=box_id,
+                name=name,
+                text=text,
+                thread=thread,
+                resolved=resolved,
+                max_threads=rules.max_mystery_threads,
+                per_thread=rules.max_open_mysteries,
+            )
+        case SetPlot(plot=plot):
+            state.plot = plot
+        case MarkMysteriesChecked(turn=turn):
+            state.mysteries_checked = turn
+        case UpdateRegion(region=region):
+            if region.id not in state.regions:
+                raise _missing("region", region.id)
+            state.regions[region.id] = region
+        case SetImage(kind=kind, id=entity_id, image_id=image_id):
+            entities: dict[str, Mapping[str, Actor | Location | Thing | Faction | Exit]] = {
+                "actor": state.actors,
+                "location": state.locations,
+                "thing": state.things,
+                "faction": state.factions,
+                "exit": state.exits,
+            }
+            found_entity = entities[kind].get(entity_id)
+            if found_entity is None:
+                raise _missing(kind, entity_id)
+            found_entity.image_id = image_id
+        case UpdateActor(actor=new_actor):
+            old = actor(state, new_actor.id)
+            kept = ("inventory", "trade_inventory", "gear", "implants", "location_id", "journey")
+            if any(getattr(old, f) != getattr(new_actor, f) for f in kept):
+                raise RuleViolation("invalid_action", "items and position change elsewhere")
+            state.actors[new_actor.id] = new_actor
+        case DepartVehicle(vehicle_id=vehicle_id, destination_id=destination_id, minutes=minutes):
+            vehicles.depart(state, vehicle_id, destination_id, minutes)
+        case SetHidden(actor_id=actor_id, hidden=hidden):
+            target_actor = actor(state, actor_id)
+            if hidden and (target_actor.is_dead or not target_actor.is_npc):
+                raise RuleViolation("cannot_hide", f"{actor_id!r} cannot be hidden")
+            target_actor.hidden_from_player = hidden
+        case CheckHidden(seen_before=seen_before):
+            for npc in hidden_here(state):
+                if (
+                    npc.id not in seen_before
+                    and contest(state, rules, npc, npc_hides=False).degree.success
+                ):
+                    npc.hidden_from_player = False
+                    _note(state, "npc-noticed", npc.name)
+        case TryToHide(actor_id=actor_id):
+            target_actor = actor(state, actor_id)
+            here = state.actors[state.player_id].location_id
+            if not target_actor.is_npc or target_actor.is_dead or target_actor.location_id != here:
+                raise RuleViolation("cannot_hide", f"{actor_id!r} cannot hide here")
+            if target_actor.hidden_from_player:
+                raise RuleViolation("already_hidden", f"{actor_id!r} is hidden")
+            if contest(state, rules, target_actor, npc_hides=True).degree.success:
+                target_actor.hidden_from_player = True

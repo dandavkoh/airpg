@@ -1,0 +1,10 @@
+{# Ported from legacy generic prompts (prefixes @, @@, @@@ in api.js, FP-010): an instruction of
+   the game master outside the story. The schema (GameMasterAnswer) is appended by the gateway;
+   every change is validated like a turn's. #}
+<task>
+The game master gives you an instruction outside the story. Follow it and answer briefly in "reply". List in "changes" only the changes to the game state that the instruction asks for, in order; the schema in the system prompt names the kinds you may report. Refer to characters, items and places by the IDs given in square brackets in the game state; something new has no ID yet, describe it with its name. Do not add changes the instruction does not ask for.
+</task>
+
+<instruction>
+{{ instruction }}
+</instruction>

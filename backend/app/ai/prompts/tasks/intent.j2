@@ -24,6 +24,8 @@ Guidelines:
 {% if spells | default([]) %}
 - If the player casts one of their spells ({{ spells | join(', ') }}), set "spell" to its exact name; the game checks the cost. Otherwise leave it null.
 {% endif %}
+- If the player actively searches for hidden people (lurkers, ambushers, someone sneaking), set "search" to true and leave "check" null; the game rolls perception against everyone hidden.
+- Only if the action cannot be resolved without one answer from the player, put that exact question in "question". Otherwise leave it null.
 - Estimate how long the action takes as a whole number of in-game minutes ("minutes"). If the player names a time ("I wait until noon"), convert it to minutes from the current time in the game state.
 
 Output rules:

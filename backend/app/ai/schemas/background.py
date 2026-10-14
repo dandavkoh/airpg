@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domain.fields import Name, Text
+from app.domain.fields import Label, Name, Text
 from app.domain.ids import Id
 
 
@@ -32,3 +32,21 @@ class ShortDescription(_Schema):
 
 class ShortDescriptions(_Schema):
     items: list[ShortDescription] = Field(max_length=10)
+
+
+class PlotPlan(_Schema):
+    """FP-024: plot summary, expander and tonal scale in one answer."""
+
+    summary: Text = Field(description="The story so far and where it is heading, briefly.")
+    upcoming: list[Text] = Field(
+        default=[], max_length=5, description="Possible next developments, one sentence each."
+    )
+    tone: dict[Label, int] = Field(
+        default={}, description="Tonal scale axis id -> current level 1-5."
+    )
+
+
+class MysteryCleanup(_Schema):
+    """FP-093: mysteries the story has answered meanwhile."""
+
+    resolved: list[Id] = Field(default=[], max_length=20, description="Ids of solved mysteries.")

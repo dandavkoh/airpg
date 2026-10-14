@@ -14,18 +14,27 @@ from datetime import UTC, datetime
 from pydantic import BaseModel, Field, ValidationError
 
 from app.ai.context import system_prompt, user_prompt
-from app.ai.gateway import AIGateway, AIUnavailable, Message, StructuredRequest
-from app.ai.proposals import apply_all, exit_between, history_command, to_commands
+from app.ai.gateway import AIError, AIGateway, AIUnavailable, Message, StructuredRequest
+from app.ai.proposals import (
+    apply_all,
+    arrival_commands,
+    exit_between,
+    history_command,
+    to_commands,
+)
 from app.ai.schemas.changes import ObjectiveCompleted, TrackerChange
-from app.ai.schemas.generation import AbilityOptions
+from app.ai.schemas.generation import AbilityOptions, HostileArrival
 from app.ai.schemas.intent import ActionSuggestions
 from app.application.barter_service import Barter, SessionView, TradeResult
 from app.application.barter_service import view as barter_view
 from app.application.crafting_service import (
+    Conversion,
     CraftOutcome,
     CraftRequest,
     Items,
     OpenResult,
+    convert_to_currency,
+    currency_conversion,
     install_module,
     remove_module,
     set_implant,
@@ -39,11 +48,13 @@ from app.domain.characters import abilities
 from app.domain.characters.actor import Ability, Actor
 from app.domain.characters.spec import CharacterSpec
 from app.domain.commands import (
+    AddActor,
     AddExit,
     AddFaction,
     AdvanceTime,
     AnswerQuestOffer,
     ChangeStanding,
+    CheckHidden,
     ChooseAbilities,
     Command,
     Equip,
@@ -76,6 +87,7 @@ from app.domain.story.quests import Quest
 from app.domain.story.trackers import Tracker
 from app.domain.world.calendar import Calendar
 from app.domain.world.clock import Clock, clock
+from app.domain.world.danger import plan_arrival
 from app.domain.world.exits import Exit
 from app.domain.world.location import Location
 from app.domain.world.maps import RegionMap, WorldMap, region_map, world_map
@@ -226,6 +238,17 @@ def pending_choice(state: GameState, rules: CampaignRules) -> None:
         )
 
 
+def require_game_master(rules: CampaignRules) -> None:
+    """The GM tools (FP-005, FP-007, FP-008, FP-010, FP-050, FP-074, FP-162): 403 without."""
+    if not rules.game_master_mode:
+        raise AppError(
+            ErrorCode.GAME_MASTER_REQUIRED,
+            403,
+            "Game master mode required",
+            "game_master_mode_required: switch on game_master_mode in the campaign rules",
+        )
+
+
 def _not_found(what: str) -> AppError:
     return AppError(ErrorCode.NOT_FOUND, 404, "Not found", f"{what} does not exist")
 
@@ -256,8 +279,13 @@ class CampaignService:
             raise AIUnavailable("no valid AI provider configured")
         return gateway
 
-    def generation(self) -> GenerationService:
-        return GenerationService(self.gateway(), self.rules, self.generation_timeout)
+    def rules_of(self, state: GameState) -> CampaignRules:
+        """FP-105: the campaign's own rules, else the app defaults."""
+        return state.rules or self.rules
+
+    def generation(self, state: GameState | None = None) -> GenerationService:
+        rules = self.rules_of(state) if state else self.rules
+        return GenerationService(self.gateway(), rules, self.generation_timeout)
 
     @asynccontextmanager
     async def exclusive(self, campaign_id: str) -> AsyncIterator[None]:
@@ -270,7 +298,7 @@ class CampaignService:
 
     def apply(self, state: GameState, commands: list[Command]) -> GameState:
         try:
-            return apply_all(state, commands, self.rules)
+            return apply_all(state, commands, self.rules_of(state))
         except RuleViolation as exc:
             raise invalid(exc) from exc
 
@@ -420,8 +448,8 @@ class CampaignService:
 
     # --- items (FP-081, FP-082, FP-083) ------------------------------------------------
 
-    def items(self) -> Items:
-        return Items(self.gateway, self.rules, self.now)
+    def items(self, state: GameState) -> Items:
+        return Items(self.gateway, self.rules_of(state), self.now)
 
     async def _with_state[T](
         self, campaign_id: str, change: Callable[[GameState], Awaitable[tuple[GameState, T]]]
@@ -437,10 +465,12 @@ class CampaignService:
             return result
 
     async def craft(self, campaign_id: str, request: CraftRequest) -> CraftOutcome:
-        return await self._with_state(campaign_id, lambda s: self.items().craft(s, request))
+        return await self._with_state(campaign_id, lambda s: self.items(s).craft(s, request))
 
     async def open_container(self, campaign_id: str, thing_id: str, action: str) -> OpenResult:
-        return await self._with_state(campaign_id, lambda s: self.items().open(s, thing_id, action))
+        return await self._with_state(
+            campaign_id, lambda s: self.items(s).open(s, thing_id, action)
+        )
 
     async def _sync(self, campaign_id: str, change: Callable[[GameState], GameState]) -> SceneView:
         async def run(state: GameState) -> tuple[GameState, SceneView]:
@@ -453,30 +483,53 @@ class CampaignService:
         self, campaign_id: str, thing_id: str, target: Holder, count: int
     ) -> SceneView:
         return await self._sync(
-            campaign_id, lambda s: self.items().move(s, thing_id, target, count)
+            campaign_id, lambda s: self.items(s).move(s, thing_id, target, count)
         )
 
     async def split_stack(self, campaign_id: str, thing_id: str, count: int) -> SceneView:
-        return await self._sync(campaign_id, lambda s: self.items().split(s, thing_id, count))
+        return await self._sync(campaign_id, lambda s: self.items(s).split(s, thing_id, count))
 
     async def merge_stacks(self, campaign_id: str, keep_id: str, merge_ids: list[str]) -> SceneView:
-        return await self._sync(campaign_id, lambda s: self.items().merge(s, keep_id, merge_ids))
+        return await self._sync(campaign_id, lambda s: self.items(s).merge(s, keep_id, merge_ids))
 
     async def install_module(
         self, campaign_id: str, base_id: str, module_id: str, slot_type: str | None
     ) -> SceneView:
         return await self._sync(
-            campaign_id, lambda s: install_module(s, base_id, module_id, slot_type, self.rules)
+            campaign_id,
+            lambda s: install_module(s, base_id, module_id, slot_type, self.rules_of(s)),
         )
 
     async def remove_module(self, campaign_id: str, base_id: str, module_id: str) -> SceneView:
         return await self._sync(
-            campaign_id, lambda s: remove_module(s, base_id, module_id, self.rules)
+            campaign_id, lambda s: remove_module(s, base_id, module_id, self.rules_of(s))
         )
 
     async def set_implant(self, campaign_id: str, item_id: str, install: bool) -> Actor:
-        view = await self._sync(campaign_id, lambda s: set_implant(s, item_id, install, self.rules))
+        view = await self._sync(
+            campaign_id, lambda s: set_implant(s, item_id, install, self.rules_of(s))
+        )
         return view.player
+
+    def currency_conversion(self, campaign_id: str, thing_id: str) -> Conversion:
+        """FP-086 preview: nothing changes."""
+        try:
+            return currency_conversion(self.state(campaign_id), thing_id)
+        except RuleViolation as exc:
+            raise invalid(exc) from exc
+
+    async def convert_to_currency(
+        self, campaign_id: str, thing_id: str, expected: Conversion
+    ) -> Conversion:
+        async def run(state: GameState) -> tuple[GameState, Conversion]:
+            try:
+                return convert_to_currency(state, thing_id, expected, self.rules_of(state))
+            except RuleViolation as exc:
+                if exc.code == "conversion_changed":  # legacy: review the warning again
+                    raise AppError(ErrorCode.CONFLICT, 409, "Conflict", str(exc)) from exc
+                raise
+
+        return await self._with_state(campaign_id, run)
 
     def thing(self, campaign_id: str, thing_id: str) -> ThingView:
         state = self.state(campaign_id)
@@ -492,15 +545,15 @@ class CampaignService:
 
     # --- barter (FP-084) -------------------------------------------------------------
 
-    def barter(self) -> Barter:
-        return Barter(self.gateway, self.rules, self.now)
+    def barter(self, state: GameState) -> Barter:
+        return Barter(self.gateway, self.rules_of(state), self.now)
 
     async def start_trade(self, campaign_id: str, npc_id: str) -> SessionView:
-        return await self._with_state(campaign_id, lambda s: self.barter().start(s, npc_id))
+        return await self._with_state(campaign_id, lambda s: self.barter(s).start(s, npc_id))
 
     async def haggle(self, campaign_id: str, session_id: str, offer: str) -> SessionView:
         return await self._with_state(
-            campaign_id, lambda s: self.barter().haggle(s, session_id, offer)
+            campaign_id, lambda s: self.barter(s).haggle(s, session_id, offer)
         )
 
     async def commit_trade(
@@ -512,7 +565,7 @@ class CampaignService:
         accept_shortfall: bool,
     ) -> TradeResult:
         async def run(state: GameState) -> tuple[GameState, TradeResult]:
-            return self.barter().commit(
+            return self.barter(state).commit(
                 state, session_id, gives, takes, accept_shortfall=accept_shortfall
             )
 
@@ -520,7 +573,7 @@ class CampaignService:
 
     async def conclude_trade(self, campaign_id: str, session_id: str) -> None:
         async def run(state: GameState) -> tuple[GameState, None]:
-            return self.barter().conclude(state, session_id), None
+            return self.barter(state).conclude(state, session_id), None
 
         await self._with_state(campaign_id, run)
 
@@ -539,9 +592,9 @@ class CampaignService:
 
     def ability_selection(self, campaign_id: str) -> abilities.Selection | None:
         state = self.state(campaign_id)
-        player = state.actors[state.player_id]
+        player, rules = state.actors[state.player_id], self.rules_of(state)
         return abilities.selection(
-            player, self.rules.abilities_per_level, self.rules.ability_options_per_level
+            player, rules.abilities_per_level, rules.ability_options_per_level
         )
 
     async def generate_ability_options(self, campaign_id: str) -> abilities.Selection:
@@ -549,9 +602,9 @@ class CampaignService:
         resolving the selection state); stored with the campaign until chosen."""
 
         async def run(state: GameState) -> tuple[GameState, abilities.Selection]:
-            player = state.actors[state.player_id]
+            player, rules = state.actors[state.player_id], self.rules_of(state)
             pending = abilities.selection(
-                player, self.rules.abilities_per_level, self.rules.ability_options_per_level
+                player, rules.abilities_per_level, rules.ability_options_per_level
             )
             if pending is None:
                 raise RuleViolation("nothing_pending", "no ability selection is pending")
@@ -584,11 +637,11 @@ class CampaignService:
                 command = SetAbilityOptions(
                     actor_id=player.id, level=pending.level, options=as_abilities(answer, pending)
                 )
-                state = apply_all(state, [command], self.rules)
+                state = apply_all(state, [command], rules)
             ready = abilities.selection(
                 state.actors[state.player_id],
-                self.rules.abilities_per_level,
-                self.rules.ability_options_per_level,
+                rules.abilities_per_level,
+                rules.ability_options_per_level,
             )
             assert ready is not None
             return state, ready
@@ -606,8 +659,8 @@ class CampaignService:
                     level=level,
                     selected=selected,
                     declined=declined,
-                    required=self.rules.abilities_per_level,
-                    options_per_level=self.rules.ability_options_per_level,
+                    required=self.rules_of(s).abilities_per_level,
+                    options_per_level=self.rules_of(s).ability_options_per_level,
                 )
             ],
         )
@@ -657,7 +710,7 @@ class CampaignService:
                 type="objective_completed", quest_id=quest_id, objective_id=objective_id
             )
             try:
-                return to_commands(state, change, self.rules)
+                return to_commands(state, change, self.rules_of(state))
             except RuleViolation as exc:
                 raise invalid(exc) from exc
 
@@ -679,7 +732,7 @@ class CampaignService:
     async def change_tracker(self, campaign_id: str, change: TrackerChange) -> list[Tracker]:
         def commands(state: GameState) -> list[Command]:
             try:
-                return to_commands(state, change, self.rules)
+                return to_commands(state, change, self.rules_of(state))
             except (RuleViolation, ValidationError) as exc:
                 rule = exc if isinstance(exc, RuleViolation) else RuleViolation("invalid", str(exc))
                 raise invalid(rule) from exc
@@ -775,7 +828,7 @@ class CampaignService:
                     RuleViolation("no_such_exit", f"{exit_id!r} is not an exit from here")
                 )
             self._may_travel(state, companion_ids)
-            state = await self.generation().expand(state, exit.to_location_id)
+            state = await self.generation(state).expand(state, exit.to_location_id)
             state = await self._arrive(
                 state, exit.to_location_id, exit.travel_minutes, companion_ids, "move"
             )
@@ -811,7 +864,7 @@ class CampaignService:
         player = state.actors[state.player_id]
         if player.is_dead:
             raise invalid(RuleViolation("actor_dead", "the player is dead"))
-        pending_choice(state, self.rules)
+        pending_choice(state, self.rules_of(state))
         for cid in companion_ids:
             c = state.actors.get(cid)
             if c is None or not c.is_npc or c.is_dead or c.location_id != player.location_id:
@@ -829,10 +882,15 @@ class CampaignService:
         time pass, visit, record, resolve events that came due on the way."""
         player = state.actors[state.player_id]
         origin = player.location_id or ""
+        last_visited = (
+            state.locations[target].last_visited if state.locations[target].visited else None
+        )
         party = [m for m in player.party_member_ids if state.actors[m].location_id == origin]
         followers = list(dict.fromkeys([*party, *companion_ids]))
         # FP-044: who stays behind remembers what happened here
-        state = await Memories(self.gateway(), self.rules).on_leave(state, origin, followers)
+        state = await Memories(self.gateway(), self.rules_of(state)).on_leave(
+            state, origin, followers
+        )
         commands: list[Command] = [MoveActor(actor_id=player.id, location_id=target)]
         commands += [MoveActor(actor_id=m, location_id=target) for m in followers]
         commands += [AdvanceTime(minutes=minutes), VisitLocation(location_id=target)]
@@ -841,10 +899,68 @@ class CampaignService:
             state, role=Role.SYSTEM, kind=kind, created_at=self.now(), location_id=target
         )
         state = self.apply(state, [entry])
+        state = await self._hostile_arrival(state, target, last_visited)
+        state = self.apply(state, [CheckHidden()])  # HIDE-7: a new place, a first look
         # ponytail: events due during travel resolve on arrival, without a turn budget;
         # `max_event_resolutions` bounds the calls.
-        state, _ = await WorldEvents(self.gateway(), self.rules, self.now).resolve_due(state)
+        events = WorldEvents(self.gateway(), self.rules_of(state), self.now)
+        state, _ = await events.resolve_due(state)
         return state
+
+    async def _hostile_arrival(
+        self, state: GameState, target: str, last_visited: GameTime | None
+    ) -> GameState:
+        """FP-073 (BUG-10 fixed): planned, generated and committed with this move; the roll
+        uses the campaign RNG. Without an answer the arrival is skipped (logged), the move
+        stands."""
+        candidate = state.model_copy(deep=True)
+        plan = plan_arrival(candidate, target, last_visited)
+        if plan is None:
+            return candidate  # the roll is part of the state either way
+        rules = self.rules_of(candidate)
+        faction = candidate.factions.get(plan.faction_id or "")
+
+        req = StructuredRequest(
+            purpose="generation",
+            system=system_prompt(candidate.world, candidate.language),
+            messages=[
+                Message(
+                    "user",
+                    user_prompt(
+                        "hostile_arrival",
+                        candidate,
+                        location=candidate.locations[target],
+                        count=plan.count,
+                        faction=faction,
+                    ),
+                )
+            ],
+            schema=HostileArrival,
+        )
+        try:
+            answer = (await self.gateway().complete_structured(req)).value
+        except AIError as exc:
+            log.info("hostile_arrival_skipped", extra={"code": exc.code})
+            return candidate
+        plans = [
+            p.model_copy(update={"faction": faction.name if faction else p.faction})
+            for p in answer.npcs[: plan.count]  # more than there is room for: dropped
+        ]
+        try:
+            commands = arrival_commands(candidate, target, plans, rules)
+            candidate = apply_all(candidate, commands, rules)
+        except RuleViolation as exc:
+            log.info("hostile_arrival_rejected", extra={"code": exc.code})
+            return candidate
+        names = ", ".join(c.actor.name for c in commands if isinstance(c, AddActor))
+        entry = history_command(
+            candidate,
+            role=Role.SYSTEM,
+            kind="hostile-arrival",
+            content=names,
+            created_at=self.now(),
+        )
+        return self.apply(candidate, [entry])
 
     async def set_favorite(self, campaign_id: str, location_id: str, favorite: bool) -> Location:
         """FP-067."""

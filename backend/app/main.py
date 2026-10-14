@@ -13,13 +13,15 @@ from app import VERSION
 from app.ai.budget import Budget
 from app.ai.gateway import AIGateway, LiteLLMGateway
 from app.ai.providers import ai_status, parse_providers, route_errors, secret_keys
-from app.api.v1 import ai, campaigns, health, turns, world_profiles
+from app.api.v1 import admin, ai, campaigns, health, images, story, turns, world_profiles
 from app.application.campaign_service import CampaignService, invalid
+from app.application.images import ImageService
 from app.application.turn_service import TurnService
 from app.core.errors import ErrorCode, install_error_handlers, problem
 from app.core.logging import configure_logging, register_secret, request_id_var
 from app.core.settings import Settings
 from app.domain.errors import RuleViolation
+from app.persistence.images import ImageStore
 from app.persistence.repository import JsonCampaignRepository, SettingsRepository
 
 log = logging.getLogger(__name__)
@@ -92,6 +94,7 @@ def create_app(
         background=app.state.budget.background_enabled,
         max_calls=app.state.budget.max_calls_per_turn,
     )
+    app.state.images = ImageService(app.state.campaigns, ImageStore(settings.data_dir))
     install_error_handlers(app)
 
     @app.exception_handler(RuleViolation)
@@ -139,6 +142,9 @@ def create_app(
     app.include_router(world_profiles.router, prefix="/api/v1")
     app.include_router(campaigns.router, prefix="/api/v1")
     app.include_router(turns.router, prefix="/api/v1")
+    app.include_router(admin.router, prefix="/api/v1")
+    app.include_router(story.router, prefix="/api/v1")
+    app.include_router(images.router, prefix="/api/v1")
     return app
 
 

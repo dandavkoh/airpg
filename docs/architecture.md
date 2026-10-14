@@ -303,6 +303,8 @@ class AIGateway(Protocol):
 
 Es gibt genau **zwei Implementierungen**: `LiteLLMGateway` (Produktion) und `FakeGateway` (Tests mit skriptbaren Antworten und Fehlern).
 
+**Seit S46** zusätzlich `images_enabled` und `generate_image(ImageRequest) -> ImageResult` (FP-130): nur der als `image` geroutete Provider, LiteLLM `aimage_generation`, nur base64. Ohne Route sind Bilder aus (`images_disabled`, 503).
+
 ### 7.3 Fehler, Retries, Kosten
 
 - **Transport-Retries** (Verbindung, 429, 5xx, Timeout): über `litellm.Router` mit `num_retries` = `AI_MAX_RETRIES` und exponentiellem Backoff. `Retry-After` wird beachtet. Danach folgt der nächste Provider der Liste.
@@ -473,7 +475,7 @@ Eine SQL-Variante speichert `GameState` zunächst als JSON-Spalte und kann spät
 - **Fehlerformat** (RFC 9457 Problem Details, erweitert):
   `{"type":"about:blank","title":"…","status":422,"code":"invalid_action","detail":"…","errors":[{"loc":["body","text"],"msg":"…"}],"request_id":"…"}`
   - **Nie** in der Antwort: Stacktraces, Secrets, Provider-URLs mit Key.
-  - Feste `code`-Werte: `validation_error`, `not_found`, `conflict`, `pending_choice`, `invalid_action`, `ai_unavailable`, `ai_invalid_output`, `ai_rate_limited`, `campaign_corrupt`, `budget_exceeded`, `internal_error`. Seit B0 zusätzlich: `method_not_allowed` (405), `origin_not_allowed` (403, Origin-Prüfung bei Mutationen), `http_error` (sonstige HTTP-Fehler des Frameworks).
+  - Feste `code`-Werte: `validation_error`, `not_found`, `conflict`, `pending_choice`, `invalid_action`, `ai_unavailable`, `ai_invalid_output`, `ai_rate_limited`, `campaign_corrupt`, `budget_exceeded`, `internal_error`. Seit B0 zusätzlich: `method_not_allowed` (405), `origin_not_allowed` (403, Origin-Prüfung bei Mutationen), `http_error` (sonstige HTTP-Fehler des Frameworks). Seit S43: `game_master_mode_required` (403, Spielleiter-Werkzeuge ohne Spielleitermodus).
 - **Statuscodes:**
 
   | Code | Bedeutung |
@@ -530,6 +532,12 @@ Abweichungen sind begründet in der [Backend-Roadmap B5](roadmap/backend.md). Ei
 - S38: `GET …/fast-travel/preview`, `POST …/fast-travel`, `PUT …/locations/{lid}/favorite`, `GET …/map/region`, `GET …/map/world`; `travel` im Zug mit `fast_travel` und `travel_minutes`.
 - S40: `GET …/actors/{aid}` (mit `routine` und `journey`).
 
+**Umsetzung B7 (ab S43):**
+- S43: `GET/PUT …/rules` (`CampaignRules` pro Kampagne, `GameState.rules`), `POST …/admin/commands` und `GET …/admin/npcs` (nur mit `game_master_mode`, sonst 403 `game_master_mode_required`), `GET …/export?format=json|markdown`, `POST …/turns/{tid}/input`, `POST …/turns/{tid}/cancel`; der Zug enthält `awaiting`; Präfixe `!!`, `@`, `@@`, `@@@` und Würfelsteuerung `<N>`, `<f>` im Zugtext.
+- S44: keine neuen Endpunkte. Die Szene zeigt `location.vehicle`; neue KI-Änderungen `vehicle_departs`, `danger_level`, `hide`; `Intent.search`; Bewegungen können feindliche Ankünfte erzeugen (`domain/world/danger.py`, `domain/world/vehicles.py`, `domain/hiding.py`).
+- S45: `GET/POST …/lorebooks`, `GET/DELETE …/lorebooks/{lid}`, `PUT …/lorebooks/{lid}/enabled`, `GET …/story/mysteries` und `GET …/story/plot` (Spielleitermodus), `GET …/story/scenes`, `GET …/story/scheduled` (Suche `q`, `offset`, `limit`), `PUT …/locations/{lid}`, `PUT …/regions/{rid}` (Spielleitermodus); Hintergrundjobs `plot` und `mysteries` (§10).
+- S46: `GET /images/status`, `GET /images/{image_id}`, `POST …/images/requests` (202), `GET …/images/jobs`, `GET …/images/jobs/{jid}`, `POST …/images/upload?kind=&id=` (Rohdaten), `GET …/things/{tid}/currency-conversion`, `POST …/things/{tid}/convert-to-currency`, `PUT …/npcs/{aid}` (Spielleitermodus); neue Fehlercodes `upload_too_large` (413), `unsupported_media` (415), `images_disabled` (503).
+
 ### 9.3 SSE-Protokoll (Zug)
 
 `GET /api/v1/campaigns/{id}/turns/{tid}/events` liefert `text/event-stream` mit diesen Ereignissen:
@@ -540,7 +548,7 @@ Abweichungen sind begründet in der [Backend-Roadmap B5](roadmap/backend.md). Ei
 | `roll` | `{check, die, total, dc, outcome}` |
 | `attack` | `{attacker_id, target_id, die, total, dc, hit, damage, defeated}` (seit S25) |
 | `narration_delta` | `{text}` |
-| `awaiting_input` | `{kind: "roll" \| "question", prompt}` |
+| `awaiting_input` | `{kind: "roll" \| "question", prompt}` (seit S43; Antwort per `POST …/turns/{tid}/input`) |
 | `turn_completed` | `{turn}`, entspricht der Antwort von `GET …/turns/{tid}` |
 | `turn_failed` | `{code, title}` |
 
@@ -562,7 +570,7 @@ Weitere Regeln:
   - Bei jedem Zeitfortschritt rechnet die Domäne deterministisch weiter: Tagesabläufe, NPC-Bewegung, fällige Ereignisse, Bedürfnisse.
   - Die KI kommt nur für ausgewählte wichtige NPCs ins Spiel, und zwar als Vorschlag. Das läuft über die Hintergrund-Lane, mit Budget und derselben Validierung wie beim Spieler.
   - Ohne KI bleibt die Welt trotzdem lebendig, nur weniger erzählerisch.
-- **Hintergrundjobs:** nach dem Commit eines Zuges als `asyncio`-Task. Laden unter dem Lock, KI-Aufrufe **ohne** Lock, Commit wieder unter dem Lock und nur, wenn die Kampagnenversion unverändert ist (Review 2026-10-14). Der Spieler hat Vorrang: Ein neuer Zug bricht den laufenden Job der Kampagne ab, und ein veraltetes Ergebnis wird verworfen (der Job ist beim nächsten Zug wieder fällig). Ein Job-Ergebnis vermischt sich daher **nie** mit einem Zug derselben Kampagne. Umgesetzt seit S36: Szenenzusammenfassungen und Kurzbeschreibungen; seit S41 zuerst die Offscreen-Aktionen wichtiger NPCs (`app/application/background_jobs.py`). Gezählt werden beantwortete Aufrufe, höchstens `background_calls` pro Zug.
+- **Hintergrundjobs:** nach dem Commit eines Zuges als `asyncio`-Task. Laden unter dem Lock, KI-Aufrufe **ohne** Lock, Commit wieder unter dem Lock und nur, wenn die Kampagnenversion unverändert ist (Review 2026-10-14). Der Spieler hat Vorrang: Ein neuer Zug bricht den laufenden Job der Kampagne ab, und ein veraltetes Ergebnis wird verworfen (der Job ist beim nächsten Zug wieder fällig). Ein Job-Ergebnis vermischt sich daher **nie** mit einem Zug derselben Kampagne. Umgesetzt seit S36: Szenenzusammenfassungen und Kurzbeschreibungen; seit S41 zuerst die Offscreen-Aktionen wichtiger NPCs (`app/application/background_jobs.py`). Seit S45 danach Plotnotizen (`plot_interval`) und das Aufräumen der Mysteries (`mystery_cleanup_interval`). Gezählt werden beantwortete Aufrufe, höchstens `background_calls` pro Zug.
 
 ---
 
@@ -594,7 +602,7 @@ Weitere Maßnahmen:
 
 - Container laufen als Nicht-root.
 - Das Dateisystem des Backend-Containers ist bis auf `/data` und `/tmp` schreibgeschützt.
-- Uploads: Die Größe ist begrenzt, MIME-Sniffing per Magic Bytes, die Speicherung erfolgt unter einer generierten ID.
+- Uploads: Die Größe ist begrenzt, MIME-Sniffing per Magic Bytes, die Speicherung erfolgt unter einer generierten ID. Umgesetzt seit S46 (`app/persistence/images.py`): 10 MiB, PNG/JPEG/WebP/GIF, Struktur bis zum Endmarker ohne angehängte Daten, Markup-Signaturen werden abgewiesen (Polyglots), ein abweichender `Content-Type` ebenfalls; Auslieferung mit `X-Content-Type-Options: nosniff` und `Content-Security-Policy: default-src 'none'`.
 - Abhängigkeiten sind gepinnt (`uv.lock`, `package-lock.json`).
 - Vorbereitet für später: CSRF-Schutz und Authentifizierung. Bis dahin gilt die Annahme: lokale Einzelnutzung. Das steht in der README.
 

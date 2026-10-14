@@ -1,0 +1,16 @@
+{# Ported from legacy plot summary, plot expander, plot analysis and tonal-scale evaluation
+   (api.js :10651, :10734, :11298; FP-024), one answer (PlotPlan). Notes for the narrator only. #}
+<task>Analyze the plot of this campaign for the narrator. Nothing in the game changes.</task>
+
+<story>
+{% for h in entries %}
+  [{{ h.role }}{% if h.kind %} {{ h.kind }}{% endif %}] {{ h.content }}
+{% endfor %}
+</story>
+
+- "summary": the story so far and where it is heading, a few sentences in the campaign language.
+- "upcoming": up to five possible next developments that would fit, one sentence each.
+- "tone": the current level from 1 to 5 for each of these tonal axes (keys as given):
+{% for key, label in axes.items() %}
+  - {{ key }}: {{ label }}
+{% endfor %}

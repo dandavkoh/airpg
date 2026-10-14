@@ -24,6 +24,8 @@ Guidelines:
 - If the player's action is entirely enclosed in quotes, they're almost certainly speaking. This is almost always trivially plausible regardless of what is being said, unless the player is unable to speak for some reason.
 - If the player sets out for one of the exits listed in the game state, set "travel" with that exit's destination id (in brackets) and the exact names of characters who come along. Do not count the travel itself in "minutes"; the game adds the travel time when the player moves. Otherwise leave "travel" null.
 - If the player attacks someone (or a companion attacks at once as part of the action), list each attack in "attacks" with the ids from the game state. Several targets only for an area attack ("area": true) with one shared roll and each target's position. Rate the damage "effectiveness" per target when the damage type matters. Do not decide hits or damage. An attack needs no "check". Leave "attacks" empty otherwise.
+- If the player actively searches for hidden people (lurkers, ambushers, someone sneaking), set "search" to true and leave "check" null; the game rolls perception against everyone hidden.
+- Only if the action cannot be resolved without one answer from the player, put that exact question in "question". Otherwise leave it null.
 - Estimate how long the action takes as a whole number of in-game minutes ("minutes"). If the player names a time ("I wait until noon"), convert it to minutes from the current time in the game state.
 
 Output rules:

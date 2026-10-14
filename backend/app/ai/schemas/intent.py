@@ -65,6 +65,16 @@ class Intent(_Schema):
         description="Attacks the action makes now: the player's, and those of companions who "
         "act at once. Empty when nobody attacks.",
     )
+    search: bool = Field(
+        False,
+        description="True when the player actively searches for hidden people (the game "
+        "rolls the perception checks; leave check null for it).",
+    )
+    question: Text | None = Field(
+        None,
+        description="Only when the action cannot be resolved without one answer from the "
+        "player: the exact question to ask. Otherwise null.",
+    )
 
     @model_validator(mode="after")
     def _check_only_when_plausible(self) -> Self:

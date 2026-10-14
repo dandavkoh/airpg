@@ -18,19 +18,23 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel
 
 from app.ai.budget import BACKGROUND
-from app.ai.context import HISTORY_ENTRIES, system_prompt, user_prompt
+from app.ai.context import HIDDEN_KINDS, HISTORY_ENTRIES, system_prompt, user_prompt
 from app.ai.gateway import AIError, Message, StructuredRequest
 from app.ai.proposals import apply_all, apply_changes, history_command
-from app.ai.schemas.background import ScenePlan, ShortDescriptions
+from app.ai.schemas.background import MysteryCleanup, PlotPlan, ScenePlan, ShortDescriptions
 from app.ai.schemas.changes import ProposedChange
 from app.ai.schemas.offscreen import OffscreenPlan
 from app.core.errors import AppError
+from app.domain import defs
 from app.domain.characters.actor import Actor
 from app.domain.commands import (
     AddSceneSummary,
     CheckOffscreen,
     Command,
+    MarkMysteriesChecked,
+    NoteMystery,
     OffscreenUpdate,
+    SetPlot,
     SetShortDescription,
 )
 from app.domain.errors import RuleViolation
@@ -38,6 +42,7 @@ from app.domain.items.thing import Thing
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState
 from app.domain.story.history import HistoryEntry, Quote, Role, SceneSummary
+from app.domain.story.plot import PlotNotes
 from app.domain.world.living import plan
 from app.domain.world.location import Location
 from app.domain.world.time import MINUTES_PER_DAY
@@ -67,6 +72,19 @@ OFFSCREEN_CHANGES = {
 }
 
 Job = Callable[[GameState], Awaitable[GameState | None]]
+
+
+def tonal_axes() -> dict[str, str]:
+    """Unified tonal scale axes (id -> title and framing) for the plot prompt."""
+    raw = defs.load("unified_tonal_scale")
+    assert isinstance(raw, dict)
+    return {k: f"{v['title']}: {v['framing']}" for k, v in raw["axes"].items()}
+
+
+def recent(state: GameState) -> list[HistoryEntry]:
+    """The story the plot prompts read: the newest entries with text, no hidden ones."""
+    entries = [h for h in state.history if h.content and h.kind not in HIDDEN_KINDS]
+    return entries[-HISTORY_ENTRIES:]
 
 
 def unsummarized(state: GameState) -> list[HistoryEntry]:
@@ -188,10 +206,10 @@ class BackgroundJobs:
     def __init__(self, campaigns: "CampaignService") -> None:
         self.campaigns = campaigns
         self.calls = 0  # AI calls of the current run
+        self.turn = 0  # the campaign's last turn when the run started
 
-    @property
-    def rules(self) -> CampaignRules:
-        return self.campaigns.rules
+    def rules(self, state: GameState) -> CampaignRules:
+        return self.campaigns.rules_of(state)
 
     async def _ask[T: BaseModel](
         self, schema: type[T], task: str, state: GameState, **ctx: object
@@ -209,7 +227,7 @@ class BackgroundJobs:
     def _apply_each(self, state: GameState, commands: list[Command]) -> GameState:
         for command in commands:
             try:
-                state = apply_all(state, [command], self.rules)
+                state = apply_all(state, [command], self.rules(state))
             except RuleViolation as exc:
                 log.info("background_change_rejected", extra={"code": exc.code})
         return state
@@ -217,7 +235,7 @@ class BackgroundJobs:
     async def offscreen(self, state: GameState) -> GameState | None:
         """NF-14 / FP-029: at 07:00 and 19:00 important characters away from the player act."""
         if state.offscreen_checked is None:
-            return apply_all(state, [CheckOffscreen()], self.rules)  # no call: first note
+            return apply_all(state, [CheckOffscreen()], self.rules(state))  # no call: first note
         if not offscreen_due(state):
             return None
         here = state.actors[state.player_id].location_id
@@ -232,8 +250,8 @@ class BackgroundJobs:
                 and a.location_id not in (None, here)
             ),
             key=lambda a: (a.last_offscreen.total_minutes if a.last_offscreen else -1, a.id),
-        )[: self.rules.offscreen_npcs]
-        state = apply_all(state, [CheckOffscreen()], self.rules)
+        )[: self.rules(state).offscreen_npcs]
+        state = apply_all(state, [CheckOffscreen()], self.rules(state))
         if not candidates:
             return state
         answer = await self._ask(
@@ -245,17 +263,20 @@ class BackgroundJobs:
             count=len(candidates),
         )
         return apply_offscreen(
-            state, answer, {c.id for c in candidates}, self.rules, self.campaigns.now()
+            state, answer, {c.id for c in candidates}, self.rules(state), self.campaigns.now()
         )
 
     async def summarize(self, state: GameState) -> GameState | None:
         """FP-023: the oldest `summary_batch` entries beyond the raw window become a scene."""
         pending = unsummarized(state)
-        if len(pending) - HISTORY_ENTRIES < self.rules.summary_batch:
+        if len(pending) - HISTORY_ENTRIES < self.rules(state).summary_batch:
             return None
-        chunk = pending[: self.rules.summary_batch]
+        chunk = pending[: self.rules(state).summary_batch]
         answer = await self._ask(
-            ScenePlan, "scene_summary", state, entries=[h for h in chunk if h.content]
+            ScenePlan,
+            "scene_summary",
+            state,
+            entries=[h for h in chunk if h.content and h.kind not in HIDDEN_KINDS],
         )
         scene = SceneSummary(
             start_entry_id=chunk[0].id,
@@ -280,16 +301,59 @@ class BackgroundJobs:
         ]
         return self._apply_each(state, commands)
 
+    async def plot(self, state: GameState) -> GameState | None:
+        """FP-024: every `plot_interval` turns, notes for the narrator (summary, possible
+        next beats, tone); off in RP mode (FP-167)."""
+        rules = self.rules(state)
+        if rules.rp_mode or self.turn - state.plot.turn < rules.plot_interval:
+            return None
+        scale = tonal_axes()
+        answer = await self._ask(
+            PlotPlan, "plot_analysis", state, entries=recent(state), axes=scale
+        )
+        tone = {k: v for k, v in answer.tone.items() if k in scale and 1 <= v <= 5}
+        notes = PlotNotes(
+            summary=answer.summary, upcoming=list(answer.upcoming), tone=tone, turn=self.turn
+        )
+        return self._apply_each(state, [SetPlot(plot=notes)])
+
+    async def mysteries(self, state: GameState) -> GameState | None:
+        """FP-093: every `mystery_cleanup_interval` turns, solved mysteries are resolved
+        (legacy mystery box cleanup)."""
+        rules = self.rules(state)
+        open_boxes = [b for b in state.mystery_boxes.values() if not b.resolved]
+        if self.turn - state.mysteries_checked < rules.mystery_cleanup_interval:
+            return None
+        state = apply_all(state, [MarkMysteriesChecked(turn=self.turn)], rules)
+        if not open_boxes:
+            return state
+        answer = await self._ask(
+            MysteryCleanup, "mystery_cleanup", state, boxes=open_boxes, entries=recent(state)
+        )
+        known = {b.id: b for b in open_boxes}
+        commands: list[Command] = [
+            NoteMystery(box_id=i, name=known[i].name, resolved=True)
+            for i in dict.fromkeys(answer.resolved)
+            if i in known
+        ]
+        return self._apply_each(state, commands)
+
     async def run(self, campaign_id: str) -> int:
         """Runs the jobs that are due; returns the number of AI calls made."""
         self.calls = 0
         try:
             async with self.campaigns.exclusive(campaign_id):  # a turn or move runs: skip
                 campaign, state = self.campaigns.repo.load(campaign_id)
-            original = state
-            jobs: list[Job] = [self.offscreen, self.summarize, self.describe]
+            original, self.turn = state, campaign.last_turn
+            jobs: list[Job] = [
+                self.offscreen,
+                self.summarize,
+                self.describe,
+                self.plot,
+                self.mysteries,
+            ]
             for job in jobs:  # no lock while asking: the player may start the next turn
-                if self.calls >= self.rules.background_calls:
+                if self.calls >= self.rules(state).background_calls:
                     break
                 try:
                     state = await job(state) or state

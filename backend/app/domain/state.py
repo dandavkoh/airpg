@@ -19,10 +19,13 @@ from app.domain.ids import Id
 from app.domain.items.barter import BarterSession
 from app.domain.items.thing import Thing
 from app.domain.naming import normalize
+from app.domain.rules.campaign import CampaignRules
 from app.domain.rules.dice import Rng
 from app.domain.story.factions import Faction
 from app.domain.story.history import HistoryEntry, SceneSummary
+from app.domain.story.lorebooks import Lorebook
 from app.domain.story.mysteries import MysteryBox, MysteryThread
+from app.domain.story.plot import PlotNotes
 from app.domain.story.quests import Quest
 from app.domain.story.trackers import Tracker
 from app.domain.world.calendar import Calendar
@@ -66,6 +69,10 @@ class GameState(BaseModel):
     scenes: list[SceneSummary] = []
     player_guidance: LongText = ""  # FP-025: the player's notes for the narrator
     offscreen_checked: GameTime | None = None  # NF-14: last offscreen checkpoint handled
+    rules: CampaignRules | None = None  # FP-105: this campaign's rules; None = app defaults
+    lorebooks: dict[Id, Lorebook] = {}  # FP-075
+    plot: PlotNotes = PlotNotes()  # FP-024
+    mysteries_checked: int = 0  # FP-093: turn of the last mystery cleanup
 
     @model_validator(mode="after")
     def _invariants(self) -> Self:
@@ -229,7 +236,14 @@ def _world(state: GameState, problems: _Problems) -> None:
             v = loc.vehicle
             problems.missing(owner, "exit", [v.exit_id], state.exits)
             problems.missing(
-                owner, "location", [*v.destination_ids, v.current_destination_id], state.locations
+                owner,
+                "location",
+                [
+                    *v.destination_ids,
+                    v.current_destination_id,
+                    v.pending_destination.location_id if v.pending_destination else None,
+                ],
+                state.locations,
             )
     edges = {(e.from_location_id, e.to_location_id) for e in state.exits.values()}
     for e in state.exits.values():

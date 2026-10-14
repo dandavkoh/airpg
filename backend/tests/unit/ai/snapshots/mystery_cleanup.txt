@@ -1,0 +1,16 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>These private mysteries are still open. List the ids of those the story below has clearly answered or made irrelevant. Leave out anything that is still open.</task>
+
+<mysteries>
+  - [stranger] The Stranger: 
+</mysteries>
+
+<story>
+  [assistant player-action] You arrive.
+</story>
