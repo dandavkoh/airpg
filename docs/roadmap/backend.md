@@ -593,9 +593,53 @@ Warum diese Reihenfolge:
 **Akzeptanzkriterien**
 
 - Keine offenen High- oder Critical-Funde.
-- Paritätsdokument ohne `PLANNED` für P0 bis P2.
+- Paritätsdokument ohne `PLANNED` für P0 bis P2 **im Backend-Anteil** (siehe Arbeitsliste C). Zeilen, deren Rest nur noch Oberfläche ist, tragen „Backend MIGRATED, UI → Sxx“ und werden in F8/S51 abgenommen. Grund: B8 läuft (Entscheidung des Nutzers, 2026-10-14) vor dem Frontend; ohne UI ist ein Paritätsdokument ganz ohne `PLANNED` nicht erreichbar.
+- Jeder Punkt der Arbeitsliste ist erledigt (mit Test) oder als `DEFERRED`/`EXCLUDED` mit Begründung eingetragen.
 
 **DoD:** Abschlussbericht mit Zahlen.
+
+### Arbeitsliste B8 (Stand Abschluss B7, 2026-10-14)
+
+Gesammelt aus allen Überträgen von B4 bis B7 (`docs/progress.md`, Berichte B6 und B7). Reihenfolge: A vor C, B vor dem Abschlussbericht. Jeder Punkt folgt dem Loop-Protokoll (Test zuerst, Doku, Parität). Ein Punkt, dessen Umfang deutlich wächst (neue Abhängigkeit, Formatänderung mit Migration, Produktentscheidung), ist ein Stopp nach `prompts.md` §1.5.
+
+**A – Backend-Lücken umsetzen (mit Test)**
+
+| ID | Inhalt | Parität / Szenario | Quelle |
+|---|---|---|---|
+| B8-01 | „Während du weg warst“: einmal beim Zurückkehren nach Ablauf von `while_you_were_away_threshold_minutes` (Legacy 30), Zusammenfassung dessen, was am Ort geschah (Verlauf, NPC-Bewegungen der lebendigen Welt). S42 (Anzeige) setzt das voraus. | FP-028; FAST-5, FAST-6, TIME-6 | `legacy/api.js:29972` |
+| B8-02 | Kalender einer laufenden Kampagne ersetzen (Spielleitermodus): Datum, Tagesabschnitte und Wetter-Jahreszeiten bleiben gültig, sonst 422. | FP-070 | Legacy `PUT /api/calendar`; Roadmap B6 S22 |
+| B8-03 | NPC-Level-up mit automatischer NPC-Progression: `set_level` auf einen NPC erzeugt Fähigkeiten und verteilt Punkte (KI-Vorschlag, validiert), ohne offene Auswahl beim Spieler. | FP-162, FP-034; PROG-9 | `scenarios/progression/PROG-9-npc-separation.json` |
+| B8-04 | `/respec_skills` für NPCs: nach dem Zurücksetzen Punkte per KI neu verteilen (Budget aus den Regeln, validiert). | FP-162 | `legacy/server.js:21998` `respecNpcSkillsForCharacter` |
+| B8-05 | Dinge teleportieren (Spielleitermodus): ein Ding zu einem anderen Halter oder Ort bewegen, Mengen bleiben erhalten. | FP-081 | Legacy `/api/things/:id/teleport` |
+| B8-06 | Admin-Werkzeug `advance_time` löst fällige geplante Ereignisse auf wie eine Bewegung (`WorldEvents.resolve_due`). | FP-162, FP-072 | `progress.md` S23 |
+| B8-07 | Jahreszeiten-Texte des Kalenders (`vegetationDescription`, `interiorDescription`) übernehmen und in den Bildprompt für Orte geben. | FP-130 | `progress.md` S22 |
+| B8-08 | Fahrzeuge aus der KI-Generierung (Ortsgenerierung kann einen Ort als Fahrzeug mit Zielen anlegen); Fahrzeug-Regionen und ausstehende Regionen als Fahrziel. Wird der Umfang zu groß: Stopp und Rückfrage, dann begründet `DEFERRED`. | FP-068 | Roadmap B7 S44 |
+| B8-09 | NPCs aus `npc_appear` nachgenerieren (Hintergrundjob, Budget): vollständige Werte statt schlichter NPCs. | FP-012, FP-047 | Roadmap B5 |
+
+**B – Entscheiden und dokumentieren** (umsetzen, wenn klein; sonst `DEFERRED` mit Begründung in Parität und README „Bekannte Einschränkungen“)
+
+| ID | Inhalt | Quelle |
+|---|---|---|
+| B8-10 | TI-14: Fortschritt der Generierung (neues Spiel, Expansion) per SSE. | B6 |
+| B8-11 | Token-Zählung im Stream (`stream_options.include_usage`) prüfen. | B5 |
+| B8-12 | Bildjobs nur im Speicher (ponytail): akzeptieren oder persistieren. | B7 S46 |
+| B8-13 | Handel: `_held()` zählt das persönliche Inventar des Händlers mit; Legacy-Verhalten klären (UNBEKANNT). | Review B6 |
+| B8-14 | Lange Zeitsprünge: nur der Tagesabschnitt am Ende zählt (ponytail in `living.py`). | B6 S40 |
+| B8-15 | Bestätigen und eintragen: Story-Teleport (FAST-6) ist das Admin-Werkzeug `teleport` (S43); EX-03 bleibt ausgeschlossen; Abschluss-NPC-Zug nach dem Handel entfällt. | B6, B7 |
+| B8-16 | Alle `ponytail:`-Kommentare im Backend sammeln und je Kommentar prüfen, ob die Grenze für die Parität reicht. | B0–B7 |
+
+**C – Paritätsabgleich**
+
+- Jede FP-Zeile P0–P2: `MIGRATED` mit Testreferenz, `DEFERRED`/`EXCLUDED` mit Begründung, oder (nur wenn der Rest reine Oberfläche ist) „Backend MIGRATED, UI → Sxx“ mit Testreferenz für den Backend-Teil.
+- Bekannte Kandidaten mit erledigtem Backend und `PLANNED`: FP-026, FP-042, FP-048, FP-087, FP-180, FP-181, FP-182; dazu alle UI-Zeilen (FP-140 ff.) prüfen.
+- Die in A genannten Zeilen (FP-028, FP-068, FP-070, FP-081, FP-130, FP-162) wurden am 2026-10-14 bewusst auf `PLANNED` mit Rest-Verweis gesetzt.
+
+**D – Validierung und Sicherheit**
+
+- Secrets-Scan ohne neue Werkzeuge (`git log --all -- .env`, Key-Muster per `git grep` über History und Arbeitskopie); `gitleaks`/`trufflehog` nur nach ausdrücklicher Erlaubnis (Download).
+- Volle Suite auch im Linux-Container (`docker build` + `pytest`), nicht nur unter Windows; Zahlen beider Läufe in README und Bericht.
+- **Nicht in B8:** externe Smoke-Tests (`external_ai`) brauchen eine eigene Freigabe (Nutzer, 2026-10-14), ebenso jeder echte Bild-Provider-Aufruf.
+- **Keine B8-Aufgabe:** die Modellwahl wegen Tempo (Entscheidung des Nutzers, `progress.md` „Offene Überträge“).
 
 ---
 

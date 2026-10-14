@@ -436,21 +436,28 @@ SESSIONS: S49
 COMMITS: nein
 
 MISSION
-Weise nach, dass das Backend vollständig, sicher und dokumentiert ist. Keine neuen Features.
+Weise nach, dass das Backend vollständig, sicher und dokumentiert ist. Keine neuen Features
+außer den Paritätslücken der Arbeitsliste B8 (A), die zum Altprojekt gehören.
 
 LIES ZUSÄTZLICH
 - docs/architecture.md §12 (SEC-01 bis SEC-06)
-- docs/roadmap/backend.md „B8“
+- docs/roadmap/backend.md „B8“, vor allem „Arbeitsliste B8“ (A, B, C, D)
 - docs/feature-parity.md komplett
+- docs/reports/2026-10-14-B7-spielleitung-systeme-bilder.md §5
 
 UMFANG
-Security-Review (Secrets-Scan über das Repo inkl. Git-History – .env ausgenommen, aber sicherstellen,
-dass .env nie committet wurde; Kanarien-Suche in allen Antworten der Integrationssuite; Pfad-Fuzzing;
-Upload-Tests), Paritätsabgleich jeder FP-Zeile, Performance-Messung.
+Zuerst die Arbeitsliste B8 abarbeiten: A (B8-01 bis B8-09, je mit Test), B (B8-10 bis B8-16,
+umsetzen oder begründet DEFERRED). Danach Security-Review (Secrets-Scan über das Repo inkl.
+Git-History – .env ausgenommen, aber sicherstellen, dass .env nie committet wurde; ohne neue
+Werkzeuge; Kanarien-Suche in allen Antworten der Integrationssuite; Pfad-Fuzzing; Upload-Tests),
+Paritätsabgleich jeder FP-Zeile (C), Performance-Messung, volle Suite auch im Linux-Container (D).
+Keine externen Smoke-Tests (eigene Freigabe).
 
 PHASENSPEZIFISCHE PRÜFUNGEN
 - git log --all -- .env ist leer; kein Key-Muster in getrackten Dateien
-- Jede FP-Zeile P0–P2: MIGRATED (mit Testreferenz) oder DEFERRED/EXCLUDED (mit Begründung)
+- Jede FP-Zeile P0–P2: MIGRATED (mit Testreferenz) oder DEFERRED/EXCLUDED (mit Begründung);
+  ist der Rest reine Oberfläche: „Backend MIGRATED, UI → Sxx“ mit Testreferenz
+- Jeder Punkt B8-01 bis B8-16 erledigt oder begründet eingetragen
 - Zuglatenz mit Fake-KI < 200 ms ohne KI-Zeit; 4-MB-Spielstand schreiben < 100 ms
 - Keine offenen High/Critical-Funde
 

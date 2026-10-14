@@ -49,6 +49,8 @@ Begründet in der [Backend-Roadmap B7, „Abweichungen (B7)“](../roadmap/backe
 
 ## 5. Offen und Überträge
 
+> **Nachtrag 2026-10-14:** Alle Punkte unten (und die offenen Überträge aus B4–B6) sind als **Arbeitsliste B8** (B8-01 bis B8-16) in der [Backend-Roadmap](../roadmap/backend.md) gesammelt. FP-028, FP-068, FP-070, FP-081, FP-130 und FP-162 stehen deshalb wieder auf `PLANNED` mit Rest-Verweis.
+
 - **Nicht in S43–S46:** NPC-Level-ups (PROG-9), Story-Teleport, Kalender ersetzen (aus B6 notiert), FP-028/FP-029 aus dem B7-Umfang (S41/S42), FP-160 (Client, F7).
 - NPC-Fertigkeiten nach `/respec_skills` neu verteilen (Legacy per KI).
 - KI-Generierung von Fahrzeugen, Fahrzeug-Regionen, ausstehende Regionen als Fahrziel.

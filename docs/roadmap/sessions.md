@@ -128,7 +128,7 @@ Legende: **B** = Backend, **F** = Frontend, **I** = Integration. Die IDs beziehe
 
 | Session | Roadmap | Inhalt | Features | Ergebnis / Abnahme |
 |---|---|---|---|---|
-| S49 | B8 | Härtung Backend: Security-Review, Secrets-Scan, Pfad-Fuzzing, Performance, Paritätsabgleich | SEC-01–06 | Keine High- oder Critical-Funde; kein `PLANNED` mehr für P0 bis P2 |
+| S49 | B8 | Arbeitsliste B8 (Backend-Lücken B8-01–B8-09, Entscheidungen B8-10–B8-16), dann Härtung: Security-Review, Secrets-Scan, Pfad-Fuzzing, Performance, Paritätsabgleich. **Vorgezogen** direkt nach B7 (Nutzer, 2026-10-14) | SEC-01–06; FP-028, FP-068, FP-070, FP-081, FP-130, FP-162 | Keine High- oder Critical-Funde; kein `PLANNED` mehr für P0 bis P2 im Backend-Anteil (UI-Reste → F-Sessions) |
 | S50 | F8 | Qualität Frontend: axe auf allen Routen, Responsivität, deutsche Übersetzung vollständig, Performance | – | Abnahmekriterien F8 |
 | S51 | I (2) | Finale Integration: komplette E2E-Suite, Smoke mit echter KI (Freigabe), Backup und Restore real, Abnahme nach Auftrag §15 | – | README-Status „lauffähig“ mit Testergebnissen |
 
