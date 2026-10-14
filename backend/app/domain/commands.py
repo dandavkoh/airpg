@@ -19,13 +19,16 @@ from app.domain.characters.actor import (
     Journey,
     Sighting,
     add_status_effect,
+    attribute_growth,
     change_health,
     finalize_turn,
     incapacitate,
     increase_skill,
     kill,
     max_health,
+    point_pools,
     preserve_health_ratio,
+    reconcile_health,
     remove_status_effect,
     revive,
     set_level,
@@ -61,6 +64,7 @@ from app.domain.story.plot import PlotNotes
 from app.domain.story.quests import Quest
 from app.domain.story.trackers import Tracker
 from app.domain.world import living, vehicles
+from app.domain.world.calendar import Calendar
 from app.domain.world.exits import Exit
 from app.domain.world.location import Location
 from app.domain.world.region import Region, RegionStub
@@ -307,6 +311,14 @@ class RemoveRegionStub(_Command):
     stub_id: Id
 
 
+class SetCalendar(_Command):
+    """FP-070, legacy `PUT /api/calendar`: the same day under another calendar. Refused when
+    a region's weather or an NPC routine relies on a season the new one lacks."""
+
+    type: Literal["set_calendar"] = "set_calendar"
+    calendar: Calendar
+
+
 class SetFavorite(_Command):
     """FP-067."""
 
@@ -316,8 +328,13 @@ class SetFavorite(_Command):
 
 
 class VisitLocation(_Command):
+    """The player is here: marks the visit and who was seen. `arrive` at a place visited
+    before first records what happened meanwhile (FP-028); `teleport` (FAST-6) only marks
+    the visit, like legacy `/teleport`."""
+
     type: Literal["visit_location"] = "visit_location"
     location_id: Id
+    mode: Literal["arrive", "leave", "teleport"] = "arrive"
 
 
 class AddHistory(_Command):
@@ -540,11 +557,23 @@ class GrantAbilities(_Command):
 
 
 class IncreaseSkill(_Command):
-    """Spend one skill point (legacy `increaseSkill`, PROG-8)."""
+    """Spend skill points (legacy `increaseSkill`, PROG-8)."""
 
     type: Literal["increase_skill"] = "increase_skill"
     actor_id: Id
     skill_id: Id
+    amount: int = Field(1, ge=1)
+
+
+class RaiseAttributes(_Command):
+    """NPC level-up (B8-03): spends exactly the attribute pool's growth since `from_level`
+    (legacy `computeNpcLevelUpAttributeBudget`); NPC attributes come from ratings, not the
+    pool, so their free points say nothing."""
+
+    type: Literal["raise_attributes"] = "raise_attributes"
+    actor_id: Id
+    from_level: int = Field(ge=1)
+    points: dict[Id, int] = {}
 
 
 class AddSceneSummary(_Command):
@@ -769,6 +798,7 @@ Command = Annotated[
     | RemoveRegionStub
     | VisitLocation
     | SetFavorite
+    | SetCalendar
     | AddHistory
     | AdvanceTime
     | UpdateThing
@@ -797,6 +827,7 @@ Command = Annotated[
     | ChooseAbilities
     | GrantAbilities
     | IncreaseSkill
+    | RaiseAttributes
     | AddQuest
     | AddQuestOffer
     | AnswerQuestOffer
@@ -1262,11 +1293,38 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
         case RemoveRegionStub(stub_id=stub_id):
             if state.region_stubs.pop(stub_id, None) is None:
                 raise _missing("region stub", stub_id)
-        case VisitLocation(location_id=location_id):
+        case VisitLocation(location_id=location_id, mode=mode):
             if location_id not in state.locations:
                 raise _missing("location", location_id)
+            away = living.while_away(state, location_id, rules.while_away)
+            away = away if mode == "arrive" else None
+            if away is not None:
+                state.history.append(
+                    HistoryEntry(
+                        id=f"h-while-away-{len(state.history) + 1}",
+                        role="system",
+                        kind="while-away",
+                        content=away.model_dump_json(),
+                        location_id=location_id,
+                        time=state.time,
+                    )
+                )
             visited = state.locations[location_id]
             visited.visited, visited.last_visited = True, state.time
+            if mode != "teleport":
+                living.sight(state)
+        case SetCalendar(calendar=calendar):
+            seasons = {normalize(s.name) for s in calendar.seasons}
+            for region in state.regions.values():
+                weather = region.weather.seasons
+                lost = [s.season for s in weather if normalize(s.season) not in seasons]
+                if lost:
+                    raise RuleViolation("calendar_incompatible", f"{region.id}: no season {lost}")
+            for a in state.actors.values():
+                if a.routine and any(i >= len(calendar.seasons) for i in a.routine.seasons):
+                    raise RuleViolation("calendar_incompatible", f"{a.id}: routine season")
+            state.calendar = calendar
+            update_weather(state.regions, calendar, state.time, state.rng)
         case SetFavorite(location_id=location_id, favorite=favorite):
             if location_id not in state.locations:
                 raise _missing("location", location_id)
@@ -1439,10 +1497,24 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                 if sum(b.level == gift.level for b in [*owner.abilities, *granted]) > required:
                     raise RuleViolation("wrong_count", f"at most {required} abilities per level")
             owner.abilities += granted
-        case IncreaseSkill(actor_id=actor_id, skill_id=skill_id):
-            increase_skill(
-                actor(state, actor_id), character, SkillRegistry(skills=state.skills), skill_id
-            )
+        case IncreaseSkill(actor_id=actor_id, skill_id=skill_id, amount=amount):
+            registry = SkillRegistry(skills=state.skills)
+            increase_skill(actor(state, actor_id), character, registry, skill_id, amount)
+        case RaiseAttributes(actor_id=actor_id, from_level=from_level, points=points):
+            target_actor = actor(state, actor_id)
+            registry = SkillRegistry(skills=state.skills)
+            growth = attribute_growth(target_actor, character, registry, from_level)
+            if any(v < 1 for v in points.values()) or sum(points.values()) != growth:
+                raise RuleViolation("not_enough_points", f"spend exactly {growth} points")
+            ceiling = point_pools(target_actor, character, registry).max_attribute
+            old_max = max_health(target_actor, character, external_modifiers(state, target_actor))
+            for attribute, extra in points.items():
+                rated = target_actor.attributes.get(attribute)
+                if rated is None or rated + extra > ceiling:
+                    raise RuleViolation("attribute_out_of_range", f"{attribute!r}")
+                target_actor.attributes[attribute] = rated + extra
+            new_max = max_health(target_actor, character, external_modifiers(state, target_actor))
+            reconcile_health(target_actor, old_max, new_max)
         case AddQuest(quest=quest):
             _new(state.quests, quest.id, "quest")
             state.quests[quest.id] = quest

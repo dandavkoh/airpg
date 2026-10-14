@@ -19,6 +19,7 @@ from app.domain.story.mysteries import active_threads
 from app.domain.world.clock import clock
 from app.domain.world.location import WeatherExposure
 from app.domain.world.profile import WorldProfile
+from app.domain.world.vehicles import aboard
 from app.domain.world.weather import LocalWeather, local_weather
 
 HISTORY_ENTRIES = 12  # raw entries in the prompt; older story comes as scene summaries (FP-023)
@@ -99,7 +100,9 @@ def _needs(player: Actor) -> list[dict[str, object]]:
     return views
 
 
-HIDDEN_KINDS = frozenset({"admin", "gm-prompt", "gm-answer"})  # FP-010, FP-162
+HIDDEN_KINDS = frozenset(
+    {"admin", "gm-prompt", "gm-answer", "while-away"}
+)  # FP-010, FP-162, FP-028
 
 
 def game_state(state: GameState, rules: CampaignRules | None = None, at: str | None = None) -> str:
@@ -117,8 +120,10 @@ def game_state(state: GameState, rules: CampaignRules | None = None, at: str | N
         if here and e.from_location_id == here.id
     ]
     equipped = set(player.gear.values())
+    vehicle = state.locations.get(aboard(state, here.id if here else None) or "")
     return render(
         "game_state.j2",
+        vehicle=vehicle,
         state=state,
         world=state.world,
         player=player,

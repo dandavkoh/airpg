@@ -7,12 +7,39 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S46** (2026-10-14): Bilder, Upload, Item in Währung, NPC-Bearbeitung; **Phase B7 abgeschlossen** (S43–S46) |
-| Nächste Session | **S49 / B8** (vorgezogen, Nutzerentscheidung 2026-10-14): zuerst die **Arbeitsliste B8** in [roadmap/backend.md](roadmap/backend.md#arbeitsliste-b8-stand-abschluss-b7-2026-10-14) (A: B8-01–B8-09 umsetzen, B: B8-10–B8-16 entscheiden), dann Härtung und Paritätsabgleich. Startprompt: `roadmap/prompts.md` „B8“. Ohne externe Smoke-Tests. Danach Frontend ab F0; S42 (F6) setzt B8-01 voraus |
-| Tests | Windows 986 bestanden, 8 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`, Symlink-Test ohne Entwicklermodus) (2026-10-14, Abschluss B7); im Linux-Container in B7 nicht gelaufen |
-| Offene Überträge | **Alle Backend-Überträge bis B7 stehen gesammelt in der Arbeitsliste B8** (IDs B8-01 bis B8-16); die Liste unten ist die Herkunft. **Entscheidung:** Tempo mit `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min): Reasoning drosseln, anderes Modell oder Startplan in kleinere Aufrufe teilen. **Aus B6:** Fortschritt der Generierung per SSE (TI-14); optionale Bedürfnis-Overlays (EX-03); NPCs aus `npc_appear` nachgenerieren; kein Provider-Smoke-Test der B6-Prompts (braucht Freigabe). **S42:** „Während du weg warst“, Gerüchte (FAST-5/6, TIME-6). **Aus B7:** NPC-Level-ups (PROG-9), Story-Teleport und Kalender ersetzen waren nicht Teil von S43–S46 (→ B8/Folge; PROG-1 ist mit `set_level` erledigt); NPC-Fertigkeiten nach `/respec_skills` neu verteilen; KI-Generierung von Fahrzeugen und Fahrzeug-Regionen; Bildjobs überleben keinen Neustart; kein Provider-Smoke-Test der B6/B7-Prompts und keiner für Bilder (braucht Freigabe). **F0:** TS-Typen aus `backend/openapi.json` (TI-07); E2E-Backend mit Fake-KI (`tests/demo.py`). **Später:** Werkzeug zum Leeren des Papierkorbs. |
+| Letzte abgeschlossene Session | **S49** (2026-10-14): Arbeitsliste B8, Sicherheitsreview, Paritätsabgleich, Performance; **Phase B8 abgeschlossen**, Backend B0–B8 fertig |
+| Nächste Session | **S15 / F0** (Frontend-Gerüst). Startprompt: `roadmap/prompts.md` „F0“. S42 (F6) zeigt danach „während du weg warst“ (Verlaufseintrag `while-away`) |
+| Tests | macOS 1015 bestanden, 7 übersprungen; Linux-Container aus `backend/Dockerfile` (Python 3.12.15) 1015 bestanden, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`) (2026-10-14, Abschluss B8) |
+| Offene Überträge | **B8 hat die Arbeitsliste B8-01 bis B8-16 abgearbeitet** ([Bericht B8 §6](reports/2026-10-14-B8-haertung-paritaet.md)). Offen: Provider-Smoke der Prompts aus B6–B8 (wartet auf Freigabe des Nutzers), Phase I (Bundle ohne Secrets, Compose-Bind, Proxy-Limit). Commit legt der Nutzer an, wenn alles abgeschlossen ist. Historie: **Entscheidung:** Tempo mit `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min): Reasoning drosseln, anderes Modell oder Startplan in kleinere Aufrufe teilen. **Aus B6:** Fortschritt der Generierung per SSE (TI-14); optionale Bedürfnis-Overlays (EX-03); NPCs aus `npc_appear` nachgenerieren; kein Provider-Smoke-Test der B6-Prompts (braucht Freigabe). **S42:** „Während du weg warst“, Gerüchte (FAST-5/6, TIME-6). **Aus B7:** NPC-Level-ups (PROG-9), Story-Teleport und Kalender ersetzen waren nicht Teil von S43–S46 (→ B8/Folge; PROG-1 ist mit `set_level` erledigt); NPC-Fertigkeiten nach `/respec_skills` neu verteilen; KI-Generierung von Fahrzeugen und Fahrzeug-Regionen; Bildjobs überleben keinen Neustart; kein Provider-Smoke-Test der B6/B7-Prompts und keiner für Bilder (braucht Freigabe). **F0:** TS-Typen aus `backend/openapi.json` (TI-07); E2E-Backend mit Fake-KI (`tests/demo.py`). **Später:** Werkzeug zum Leeren des Papierkorbs. |
 
 ## Einträge
+
+### 2026-10-14 – S49: Härtung und Paritätsabnahme Backend (B8)
+
+**Erledigt**
+- Arbeitsliste A: B8-01 „während du weg warst“ (`living.while_away`, Sichtungen `living.sight`, `VisitLocation.mode`), B8-02 `PUT …/calendar` (`SetCalendar`), B8-03/04 NPC-Progression per KI (`npc_progression`, `RaiseAttributes`, `IncreaseSkill.amount`), B8-05 `teleport_thing`, B8-06 `/time` mit Ereignissen, B8-07 `Season.vegetation`/`interior` im Ortsbild, B8-08 Fahrzeuge „large“/„huge“ aus `generate_region` mit Zielen in ausstehenden und bekannten Regionen (`vehicles.aboard`, `VehicleInfo.whole_region`, Szene `aboard`, Regionswechsel bei Ankunft), B8-09 Hintergrundjob `flesh_out` für `Actor.sketch`.
+- Arbeitsliste B: B8-10 Fortschritt per SSE (`app/core/progress.py`, `progress_id`, `GET /progress/{id}/events`), B8-11 bestätigt, B8-12 Bildjobs in `DATA_DIR`, B8-13 Händler ohne Ausgerüstetes, B8-14 lange Sprünge je Tagesabschnitt, B8-15 bestätigt, B8-16 geprüft.
+- Low-Fund behoben: 413 `payload_too_large` ab 16 MiB. Docker: Build geprüft, Hänger nicht reproduzierbar (Docker-Desktop-Proxy), Suite im neuen Image grün.
+- Sicherheitsreview: Secrets-Scan (Arbeitskopie und History), suiteweite Kanarien-Prüfung (`tests/conftest.py`), Pfad-Fuzzing (`tests/api/test_path_fuzzing.py`), SEC-01 bis SEC-06; keine High/Critical-Funde.
+- Performance (`tests/integration/test_performance.py`): Zug ~90 ms ohne KI-Zeit (vorher ~470 ms; `HistoryEntry` frozen und in Kopien geteilt, Schema-JSON gecacht), 4,8-MB-Spielstand ~60 ms.
+- Parität: keine P0–P2-Zeile mehr `PLANNED`; `GET …/actors/{id}/points` für Charakterbogen und Statistikseite.
+- Bericht `docs/reports/2026-10-14-B8-haertung-paritaet.md`; Roadmap, Architektur §9.2/§10/§12, README, `AGENTS.md`, `backend/AGENTS.md` aktualisiert.
+
+**Tests**
+- Backend: `uv run pytest -q` → 1015 bestanden, 7 übersprungen (macOS und Linux-Container aus dem neu gebauten Image); ruff, format (188 Dateien), mypy (123 Dateien) grün.
+- Neu: Tests zu allen B8-Punkten (siehe Roadmap), Pfad-Fuzzing, Kanarien-Selbsttest, Performance, Fortschritt (`tests/api/test_progress.py`), Körperlimit, Prompt-Snapshots `npc_progression`, `npc_details` (geändert: `image_prompt`, `generate_calendar`, `generate_region`).
+
+**Paritätsstatus geändert:** FP-028, FP-048, FP-070, FP-130, FP-162, FP-026, FP-140–FP-151, FP-154, FP-155, FP-159, NF-14, TI-05, TI-06 → Backend MIGRATED, UI → Sxx; FP-042, FP-051, FP-068, FP-081, FP-087, TI-08, TI-14 → MIGRATED; FP-156, FP-157, FP-160 → UI → Sxx; EX-03 Inhalte → EXCLUDED.
+
+**Abweichungen von der Planung:** Roadmap B8 „Abweichungen (B8)“, Architektur §9.2, §10, §12.
+
+**Offen / Übertrag:** siehe Bericht B8 §6.
+
+**Commit-Vorschlag:** `feat(backend): B8 hardening and parity – while-you-were-away, calendar replacement, NPC progression, thing teleport, seasonal image texts, generated large and huge vehicles, NPC details, generation progress, persistent image jobs; suite-wide canary watch, path fuzzing, body limit, performance budget`
+
+**Nächste Session:** S15 (F0)
+
+---
 
 ### 2026-10-14 – S46: Bilder, Upload, Item in Währung, NPC-Bearbeitung (B7) und Abschluss B7
 

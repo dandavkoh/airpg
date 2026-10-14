@@ -35,6 +35,7 @@ class ErrorCode(StrEnum):
     UPLOAD_TOO_LARGE = "upload_too_large"
     UNSUPPORTED_MEDIA = "unsupported_media"
     IMAGES_DISABLED = "images_disabled"
+    PAYLOAD_TOO_LARGE = "payload_too_large"
 
 
 _HTTP_CODES = {404: ErrorCode.NOT_FOUND, 405: ErrorCode.METHOD_NOT_ALLOWED}
@@ -115,7 +116,7 @@ _DESCRIPTIONS = {
     404: "Not found (`not_found`).",
     409: "Conflict (`conflict`): exists, busy, or read-only.",
     422: "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
-    413: "The upload is too large (`upload_too_large`).",
+    413: "The upload (`upload_too_large`) or the request body (`payload_too_large`) is too large.",
     415: "Not an accepted image (`unsupported_media`).",
     429: "Call budget or provider rate limit (`budget_exceeded`, `ai_rate_limited`).",
     500: "Unexpected error or corrupt campaign data (`internal_error`, `campaign_corrupt`).",

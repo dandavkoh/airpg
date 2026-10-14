@@ -13,12 +13,13 @@ from app import VERSION
 from app.ai.budget import Budget
 from app.ai.gateway import AIGateway, LiteLLMGateway
 from app.ai.providers import ai_status, parse_providers, route_errors, secret_keys
-from app.api.v1 import admin, ai, campaigns, health, images, story, turns, world_profiles
+from app.api.v1 import admin, ai, campaigns, health, images, progress, story, turns, world_profiles
 from app.application.campaign_service import CampaignService, invalid
 from app.application.images import ImageService
 from app.application.turn_service import TurnService
 from app.core.errors import ErrorCode, install_error_handlers, problem
 from app.core.logging import configure_logging, register_secret, request_id_var
+from app.core.progress import ProgressHub
 from app.core.settings import Settings
 from app.domain.errors import RuleViolation
 from app.persistence.images import ImageStore
@@ -27,6 +28,9 @@ from app.persistence.repository import JsonCampaignRepository, SettingsRepositor
 log = logging.getLogger(__name__)
 
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+MAX_BODY_BYTES = 16 * 1024 * 1024  # B8 review: large lorebook imports fit, uploads cap at 10 MiB
 
 
 def build_gateway(settings: Settings, budget: Budget) -> AIGateway | None:
@@ -95,6 +99,7 @@ def create_app(
         max_calls=app.state.budget.max_calls_per_turn,
     )
     app.state.images = ImageService(app.state.campaigns, ImageStore(settings.data_dir))
+    app.state.progress = ProgressHub()
     install_error_handlers(app)
 
     @app.exception_handler(RuleViolation)
@@ -116,9 +121,16 @@ def create_app(
             # Browsers always send Origin on cross-site mutations; non-browser clients may omit it.
             # The turn event stream is checked too (backend/AGENTS.md §9).
             guarded = request.method not in _SAFE_METHODS or request.url.path.endswith("/events")
+            length = request.headers.get("content-length", "")
             if guarded and origin is not None and origin not in settings.allowed_origins:
                 response: Response = problem(
                     request, 403, ErrorCode.ORIGIN_NOT_ALLOWED, "Origin not allowed"
+                )
+            elif length.isdigit() and int(length) > MAX_BODY_BYTES:
+                # ponytail: declared length only; a chunked body without it is read whole,
+                # cap the reverse proxy too (phase I) if that matters
+                response = problem(
+                    request, 413, ErrorCode.PAYLOAD_TOO_LARGE, "Request body too large"
                 )
             else:
                 response = await call_next(request)
@@ -145,6 +157,7 @@ def create_app(
     app.include_router(admin.router, prefix="/api/v1")
     app.include_router(story.router, prefix="/api/v1")
     app.include_router(images.router, prefix="/api/v1")
+    app.include_router(progress.router, prefix="/api/v1")
     return app
 
 

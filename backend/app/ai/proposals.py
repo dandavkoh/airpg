@@ -8,11 +8,12 @@ resulting state once per turn (TI-03).
 
 import logging
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import datetime
 
 from pydantic import BaseModel, ValidationError
 
+from app.ai.schemas.background import NpcDetails
 from app.ai.schemas.changes import (
     AnyChange,
     Combat,
@@ -63,6 +64,8 @@ from app.ai.schemas.generation import (
     NpcPlan,
     RegionPlan,
     ThingPlan,
+    VehiclePlan,
+    VehicleStop,
 )
 from app.domain.characters.actor import Actor, Routine, max_health, new_actor
 from app.domain.characters.attributes import Rating, default_attributes, rating_value
@@ -118,6 +121,7 @@ from app.domain.commands import (
     SetRelationship,
     SetTracker,
     TryToHide,
+    UpdateActor,
     UpdateLocation,
     UpdateThing,
     actor,
@@ -149,7 +153,7 @@ from app.domain.story.quests import (
 from app.domain.story.trackers import Tracker, TrackerKind
 from app.domain.world.clock import Segment
 from app.domain.world.exits import Exit
-from app.domain.world.location import GenerationHints, Location, StubInfo
+from app.domain.world.location import GenerationHints, Location, StubInfo, VehicleInfo
 from app.domain.world.region import (
     Region,
     RegionRelation,
@@ -160,6 +164,7 @@ from app.domain.world.region import (
 )
 from app.domain.world.scheduled_events import ScheduledEvent
 from app.domain.world.time import GameTime
+from app.domain.world.vehicles import DOCK_MINUTES, aboard
 from app.domain.world.vehicles import vehicle as vehicle_info
 
 log = logging.getLogger(__name__)
@@ -503,7 +508,7 @@ def to_commands(
         case VehicleDeparts():
             here = _here(state, at)
             docked = vehicle_info(state, change.vehicle_id).current_destination_id
-            if here not in (change.vehicle_id, docked):
+            if aboard(state, here) != change.vehicle_id and here != docked:
                 raise _reject("not_present", f"{change.vehicle_id!r} is not here")
             _bounded(change.travel_minutes, rules.max_travel_minutes, "travel minutes")
             return [
@@ -626,6 +631,7 @@ def to_commands(
             npc.description, npc.short_description = change.description, change.short_description
             npc.aliases = _aliases(change.name, change.aliases)
             npc.is_hostile, npc.location_id = change.is_hostile, here
+            npc.sketch = True  # B8-09: the background job `flesh_out` completes it
             init_need_bars(npc, default_need_bars())
             return [AddActor(actor=npc)]
         case NpcArrival():
@@ -1034,7 +1040,45 @@ def region_problems(state: GameState, plan: RegionPlan, entrance_id: str | None)
     for rp in plan.region_exits:
         if normalize(rp.from_location) not in known:
             problems.append(f"region exit {rp.name!r}: unknown from_location {rp.from_location!r}")
-    return problems + _weather_problems(state, plan)
+    return problems + _vehicle_problems(state, plan) + _weather_problems(state, plan)
+
+
+def _vehicle_problems(state: GameState, plan: RegionPlan) -> list[str]:
+    """B8-08: vehicle names are new, every stop is a planned place, the entrance of a planned
+    region exit or a place in a known region."""
+    vehicles = [v for lp in plan.locations for v in lp.vehicles]
+    problems = name_problems(
+        "location", [v.name for v in vehicles], [lp.name for lp in plan.locations], state.language
+    )
+    for v in vehicles:
+        problems += [
+            f"vehicle {v.name!r}: no location {stop.location!r} in {stop.region or 'this region'!r}"
+            ", use a planned location, one of your region exits or a known region"
+            for stop in v.destinations
+            if _stop(state, plan, stop) is None
+        ]
+    return problems
+
+
+def _stop(state: GameState, plan: RegionPlan, stop: VehicleStop) -> tuple[str, str] | None:
+    """("place", name) in the plan, ("pending", region exit name) of the plan, ("known",
+    location id) elsewhere, or None (legacy `resolveDestinationLocationId`)."""
+    if stop.region is None:
+        planned = {normalize(lp.name) for lp in plan.locations}
+        return ("place", normalize(stop.location)) if normalize(stop.location) in planned else None
+    if normalize(stop.region) in {normalize(rp.name) for rp in plan.region_exits}:
+        return "pending", normalize(stop.region)
+    for pending in state.region_stubs.values():
+        if normalize(pending.name) == normalize(stop.region) and pending.entrance_stub_id:
+            return "known", pending.entrance_stub_id
+    for region in state.regions.values():
+        if normalize(region.name) != normalize(stop.region):
+            continue
+        inside = [loc for loc in state.locations.values() if loc.region_id == region.id]
+        named = [loc for loc in inside if normalize(loc.name) == normalize(stop.location)]
+        found = named[0].id if named else region.entrance_location_id
+        return ("known", found) if found else None
+    return None
 
 
 def _weather_problems(state: GameState, plan: RegionPlan) -> list[str]:
@@ -1085,6 +1129,7 @@ def region_commands(
     ids, exit_ids = _Ids(state.locations), _Ids(state.exits)
     stub_ids = _Ids(state.regions, state.region_stubs)
     by_name: dict[str, Location] = {}
+    pending: dict[str, str] = {}  # planned region exit -> its entrance stub
     commands: list[Command] = []
     for i, lp in enumerate(plan.locations):
         info = StubInfo(
@@ -1134,6 +1179,21 @@ def region_commands(
         )
         target = next(c.location for c in entry if isinstance(c, AddLocation))
         commands += [*entry, AddExit(exit=_exit(exit_ids, origin_loc, target, rp.travel_minutes))]
+        pending[normalize(rp.name)] = target.id
+    for lp in plan.locations:
+        for vp in lp.vehicles:
+            commands += _vehicle_commands(
+                state,
+                plan,
+                vp,
+                by_name[normalize(lp.name)],
+                by_name,
+                pending,
+                ids,
+                stub_ids,
+                exit_ids,
+                rules,
+            )
     region = Region(
         id=region_id,
         name=name,
@@ -1148,6 +1208,81 @@ def region_commands(
         important_npcs=plan.important_npcs,
     )
     return [AddRegion(region=region), *commands]
+
+
+def _vehicle_commands(
+    state: GameState,
+    plan: RegionPlan,
+    vp: VehiclePlan,
+    dock: Location,
+    by_name: dict[str, Location],
+    pending: dict[str, str],
+    ids: _Ids,
+    stub_ids: _Ids,
+    exit_ids: _Ids,
+    rules: CampaignRules,
+) -> list[Command]:
+    """B8-08 (legacy `generateRegionExitStubs`, vehicle groups): docked like an arrived
+    vehicle (`vehicles.arrive_due`). "large": a stub location; "huge": a pending region within
+    this one whose entrance stub carries the `VehicleInfo`. A fixed route starts at the dock."""
+    stops = []
+    for stop in vp.destinations:
+        found = _stop(state, plan, stop)
+        if found is None:  # refused by `_vehicle_problems`
+            continue
+        kind, key = found
+        if kind == "place":
+            key = by_name[key].id
+        elif kind == "pending":
+            key = pending[key]
+        stops.append(key)  # "known": already a location id
+    route = list(dict.fromkeys([dock.id, *stops] if stops else []))
+    commands: list[Command] = []
+    if vp.size == "large":
+        boat = Location(
+            id=ids(vp.name, "location"),
+            name=vp.name,
+            short_description=vp.short_description,
+            region_id=dock.region_id,
+            base_level=dock.base_level,
+            is_stub=True,
+            stub=StubInfo(
+                purpose=f"Interior of the vehicle {vp.name!r}.",
+                short_description=vp.short_description,
+                blueprint_description=vp.description,
+                origin_location_id=dock.id,
+            ),
+        )
+    else:
+        entry = _region_entry(
+            state,
+            ids,
+            stub_ids,
+            dock,
+            name=vp.name,
+            description=vp.description,
+            relation=RegionRelation.WITHIN,
+            relative_level=0,
+            minutes=DOCK_MINUTES,
+            rules=rules,
+        )
+        commands += [c for c in entry if not isinstance(c, AddLocation)]
+        boat = next(c.location for c in entry if isinstance(c, AddLocation))
+    board = _exit(exit_ids, dock, boat, DOCK_MINUTES).model_copy(update={"is_vehicle": True})
+    leave = _exit(exit_ids, boat, dock, DOCK_MINUTES)
+    docked = VehicleInfo(
+        destination_ids=route,
+        current_destination_id=dock.id,
+        exit_id=leave.id,
+        icon=vp.icon,
+        whole_region=vp.size == "huge",
+    )
+    return [
+        *commands,
+        AddLocation(location=boat.model_copy(update={"vehicle": docked})),
+        AddExit(exit=leave),
+        AddExit(exit=board),
+    ]
 
 
 def location_problems(
@@ -1319,6 +1454,32 @@ def _carried(
         if free:
             worn.add(free[0])
             commands.append(Equip(actor_id=actor_id, item_id=thing.id, slot=free[0]))
+    return commands
+
+
+def detail_commands(
+    state: GameState, details: NpcDetails, asked: Collection[str], rules: CampaignRules
+) -> list[Command]:
+    """B8-09: sketched NPCs get what a generated one has; ratings become values as in
+    `_new_npc` (campaign RNG), unknown attributes and NPCs that were not asked are ignored."""
+    commands: list[Command] = []
+    for detail in details.npcs:
+        npc = state.actors.get(detail.actor_id)
+        if npc is None or npc.id not in asked or not npc.sketch:
+            continue
+        filled = npc.model_copy(deep=True)
+        for attribute, rating in detail.attributes.items():
+            if attribute in filled.attributes:
+                filled.attributes[attribute] = rating_value(rating, state.rng)
+        filled.class_name, filled.race = detail.class_name, detail.race
+        filled.gender, filled.currency = detail.gender, detail.currency
+        filled.personality.goals = list(detail.goals)
+        filled.sketch = False
+        old_max = max_health(npc, rules.character)
+        filled.health = npc.health / old_max * max_health(filled, rules.character)
+        commands.append(UpdateActor(actor=filled))
+        holder = Holder(kind="actor", id=npc.id)
+        commands += thing_commands(state, detail.items, holder, npc.level)
     return commands
 
 

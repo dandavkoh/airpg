@@ -23,6 +23,9 @@ from app.core.errors import AppError, ErrorCode
 from app.domain.commands import SetImage
 from app.domain.ids import Id
 from app.domain.state import GameState
+from app.domain.world.clock import date_of
+from app.domain.world.location import WeatherExposure
+from app.domain.world.weather import exposure
 from app.persistence.images import ImageStore, refused, sniff
 
 log = logging.getLogger(__name__)
@@ -57,6 +60,15 @@ class Uploaded(BaseModel):
     image_id: Id
 
 
+def _season(state: GameState, target: ImageTarget) -> str:
+    """B8-07: how the season shows at a place, outdoors or (no weather) indoors."""
+    loc = state.locations.get(target.id) if target.kind == "location" else None
+    if loc is None:
+        return ""
+    season = state.calendar.seasons[date_of(state.calendar, state.time).season]
+    return season.interior if exposure(loc) is WeatherExposure.NONE else season.vegetation
+
+
 def _entity(state: GameState, target: ImageTarget) -> tuple[str, str]:
     """Name and description for the prompt; 404 for an unknown or hidden entity."""
     match target.kind:
@@ -83,9 +95,13 @@ def _entity(state: GameState, target: ImageTarget) -> tuple[str, str]:
 class ImageService:
     def __init__(self, campaigns: CampaignService, store: ImageStore) -> None:
         self.campaigns, self.store = campaigns, store
-        # ponytail: jobs live in memory (one process); a restart forgets running ones, the
-        # stored images stay. Persist them when jobs must survive restarts.
+        # B8-12: the list is kept in DATA_DIR; what ran when the process ended is interrupted
         self.jobs: dict[str, ImageJob] = {}
+        for raw in store.load_jobs():
+            job = ImageJob.model_validate(raw)
+            if job.status in ("queued", "running"):
+                job = job.model_copy(update={"status": "failed", "error": "interrupted"})
+            self.jobs[job.id] = job
         self.tasks: set[asyncio.Task[None]] = set()
 
     def _gateway(self) -> AIGateway | None:
@@ -119,6 +135,7 @@ class ImageService:
         self.jobs[job.id] = job
         for old in [j for j in self.jobs.values() if j.status in ("done", "failed")][:-KEEP_JOBS]:
             del self.jobs[old.id]
+        self._save()
         task = asyncio.create_task(self._run(gateway, job.id, target))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
@@ -126,6 +143,10 @@ class ImageService:
 
     def _update(self, job_id: str, **changes: object) -> None:
         self.jobs[job_id] = self.jobs[job_id].model_copy(update=changes)
+        self._save()
+
+    def _save(self) -> None:
+        self.store.save_jobs([j.model_dump(mode="json") for j in self.jobs.values()])
 
     async def _run(self, gateway: AIGateway, job_id: str, target: ImageTarget) -> None:
         campaign_id = self.jobs[job_id].campaign_id
@@ -146,6 +167,7 @@ class ImageService:
                                 kind=target.kind,
                                 subject=name,
                                 description=description,
+                                season=_season(state, target),
                             ),
                         )
                     ],

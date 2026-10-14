@@ -231,6 +231,23 @@ async def test_prog8_spending_a_skill_point(make_app: MakeApp) -> None:
         if last.status_code == 422:
             break
     assert last.status_code == 422
+    points = (await http.get(f"{API}/campaigns/{cid}/actors/player/points")).json()
+    assert points["skill_remaining"] == 0  # what the sheet shows (FP-141, FP-159)
+
+
+@pytest.mark.feature("FP-033")
+async def test_free_points_are_derived_by_the_server(make_app: MakeApp) -> None:
+    """B8: the client shows free points without formulas of its own (legacy point totals in
+    the player stats page and the NPC view, `npc_view_point_totals`)."""
+    app, http, cid, _ = await started(make_app)
+    url = f"{API}/campaigns/{cid}/actors"
+    player = (await http.get(f"{url}/player/points")).json()
+    assert set(player) >= {"attribute_remaining", "skill_remaining", "max_skill"}
+    await http.post(f"{API}/campaigns/{cid}/player/skills/stealth/increase")
+    after = (await http.get(f"{url}/player/points")).json()
+    assert after["skill_remaining"] == player["skill_remaining"] - 1
+    assert (await http.get(f"{url}/hedda-brook/points")).status_code == 200
+    assert (await http.get(f"{url}/nobody/points")).status_code == 404
 
 
 # --- suggestions (FP-015) ------------------------------------------------------------------------

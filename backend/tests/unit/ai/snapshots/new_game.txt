@@ -30,6 +30,7 @@ Guidelines:
 - "weather" is "exposed" when outdoors, "sheltered" when outside weather stays visible from a protected space, "none" when no outdoor weather is visible.
 - Region "weather": dynamic true for regions that are outdoors, false (or null to use the surrounding region's weather) for interiors. For dynamic weather give each season (Winter, Spring) its weather types, including some rare ones; durations are whole minutes. Weather names must not imply a time of day ("Clear", not "Sunny").
 - "random_events": up to 5 short story events (1-2 sentences each) specific to this region that could happen at random: some favorable, some unfavorable, some neutral.
+- "vehicles" of a location: vehicles that stand there and can carry people away (a ferry, a coach, a mine lift, an airship). "size" is "large" for one room (a car, a small boat) or "huge" for several rooms (a ship, a train). Smaller ones (a horse, a bike) are not listed. "destinations" is a fixed route (trains, ferries, lifts), empty when there is none: a location of this region, or "region" with the name of one of your region exits or a known region plus a location there. Building interiors rarely have vehicles. Only when it fits the region.
 - Every exit "to" and every region exit "from_location" is the exact name of a location in your list.
 - Follow the writing style notes and the tone of the setting.
 

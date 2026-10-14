@@ -537,6 +537,7 @@ Abweichungen sind begründet in der [Backend-Roadmap B5](roadmap/backend.md). Ei
 - S44: keine neuen Endpunkte. Die Szene zeigt `location.vehicle`; neue KI-Änderungen `vehicle_departs`, `danger_level`, `hide`; `Intent.search`; Bewegungen können feindliche Ankünfte erzeugen (`domain/world/danger.py`, `domain/world/vehicles.py`, `domain/hiding.py`).
 - S45: `GET/POST …/lorebooks`, `GET/DELETE …/lorebooks/{lid}`, `PUT …/lorebooks/{lid}/enabled`, `GET …/story/mysteries` und `GET …/story/plot` (Spielleitermodus), `GET …/story/scenes`, `GET …/story/scheduled` (Suche `q`, `offset`, `limit`), `PUT …/locations/{lid}`, `PUT …/regions/{rid}` (Spielleitermodus); Hintergrundjobs `plot` und `mysteries` (§10).
 - S46: `GET /images/status`, `GET /images/{image_id}`, `POST …/images/requests` (202), `GET …/images/jobs`, `GET …/images/jobs/{jid}`, `POST …/images/upload?kind=&id=` (Rohdaten), `GET …/things/{tid}/currency-conversion`, `POST …/things/{tid}/convert-to-currency`, `PUT …/npcs/{aid}` (Spielleitermodus); neue Fehlercodes `upload_too_large` (413), `unsupported_media` (415), `images_disabled` (503).
+- B8 (S49): `PUT …/calendar` (Spielleitermodus), `GET …/actors/{aid}/points`; Admin-Werkzeug `teleport_thing`; `set_level`/`award_xp` auf NPCs und NPC-`respec_skills` rufen `npc_progression` (Zweck `abilities`); Verlaufseintrag `while-away` (JSON `WhileAway`, in Prompts ausgeblendet); Regionsgenerierung kennt `LocationPlan.vehicles` („large“/„huge“), die Szene `aboard`; `progress_id` an `POST /campaigns` und `…/move` mit `GET /progress/{pid}/events` (TI-14, `app/core/progress.py`); 413 `payload_too_large` ab 16 MiB; Bildjobs in `DATA_DIR/images/jobs.json`.
 
 ### 9.3 SSE-Protokoll (Zug)
 
@@ -570,7 +571,7 @@ Weitere Regeln:
   - Bei jedem Zeitfortschritt rechnet die Domäne deterministisch weiter: Tagesabläufe, NPC-Bewegung, fällige Ereignisse, Bedürfnisse.
   - Die KI kommt nur für ausgewählte wichtige NPCs ins Spiel, und zwar als Vorschlag. Das läuft über die Hintergrund-Lane, mit Budget und derselben Validierung wie beim Spieler.
   - Ohne KI bleibt die Welt trotzdem lebendig, nur weniger erzählerisch.
-- **Hintergrundjobs:** nach dem Commit eines Zuges als `asyncio`-Task. Laden unter dem Lock, KI-Aufrufe **ohne** Lock, Commit wieder unter dem Lock und nur, wenn die Kampagnenversion unverändert ist (Review 2026-10-14). Der Spieler hat Vorrang: Ein neuer Zug bricht den laufenden Job der Kampagne ab, und ein veraltetes Ergebnis wird verworfen (der Job ist beim nächsten Zug wieder fällig). Ein Job-Ergebnis vermischt sich daher **nie** mit einem Zug derselben Kampagne. Umgesetzt seit S36: Szenenzusammenfassungen und Kurzbeschreibungen; seit S41 zuerst die Offscreen-Aktionen wichtiger NPCs (`app/application/background_jobs.py`). Seit S45 danach Plotnotizen (`plot_interval`) und das Aufräumen der Mysteries (`mystery_cleanup_interval`). Gezählt werden beantwortete Aufrufe, höchstens `background_calls` pro Zug.
+- **Hintergrundjobs:** nach dem Commit eines Zuges als `asyncio`-Task. Laden unter dem Lock, KI-Aufrufe **ohne** Lock, Commit wieder unter dem Lock und nur, wenn die Kampagnenversion unverändert ist (Review 2026-10-14). Der Spieler hat Vorrang: Ein neuer Zug bricht den laufenden Job der Kampagne ab, und ein veraltetes Ergebnis wird verworfen (der Job ist beim nächsten Zug wieder fällig). Ein Job-Ergebnis vermischt sich daher **nie** mit einem Zug derselben Kampagne. Umgesetzt seit S36: Szenenzusammenfassungen und Kurzbeschreibungen; seit S41 zuerst die Offscreen-Aktionen wichtiger NPCs (`app/application/background_jobs.py`). Seit S45 danach Plotnotizen (`plot_interval`) und das Aufräumen der Mysteries (`mystery_cleanup_interval`). Seit B8 direkt nach den Offscreen-Aktionen `flesh_out`: NPCs aus `npc_appear` (`Actor.sketch`) bekommen ihre vollen Werte, fünf pro Aufruf. Gezählt werden beantwortete Aufrufe, höchstens `background_calls` pro Zug.
 
 ---
 
@@ -605,6 +606,19 @@ Weitere Maßnahmen:
 - Uploads: Die Größe ist begrenzt, MIME-Sniffing per Magic Bytes, die Speicherung erfolgt unter einer generierten ID. Umgesetzt seit S46 (`app/persistence/images.py`): 10 MiB, PNG/JPEG/WebP/GIF, Struktur bis zum Endmarker ohne angehängte Daten, Markup-Signaturen werden abgewiesen (Polyglots), ein abweichender `Content-Type` ebenfalls; Auslieferung mit `X-Content-Type-Options: nosniff` und `Content-Security-Policy: default-src 'none'`.
 - Abhängigkeiten sind gepinnt (`uv.lock`, `package-lock.json`).
 - Vorbereitet für später: CSRF-Schutz und Authentifizierung. Bis dahin gilt die Annahme: lokale Einzelnutzung. Das steht in der README.
+
+**Sicherheitsreview B8 (S49, 2026-10-14):** keine offenen High- oder Critical-Funde.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Secrets-Scan ohne neue Werkzeuge | `git log --all -- .env` leer (nur `.env.example` ist je getrackt); Key-Muster (`sk-or-v1-…`, `sk-…`, `nvapi-…`, `AIza…`, `ghp_…`, private Schlüssel) per `git grep` in der Arbeitskopie und per `git log -G` über die ganze History: nur Test-Kanarien und Platzhalter. |
+| Kanarien in Antworten (SEC-04) | Suiteweit: Jede App mit Fake-KI hat einen Kanarien-Key in `AI_PROVIDERS`, ein ASGI-Wächter in `tests/conftest.py` prüft jede Antwort (Header, Body, über Chunk-Grenzen) und lässt den Test scheitern; Selbsttest `test_the_suite_wide_canary_watch_catches_a_leak`. |
+| Pfad-Fuzzing | `test_hostile_path_parameters_on_every_route`: jede Route mit Pfadparametern (OpenAPI), 16 feindliche Werte je Parameter (kodierte `..`, Backslash, absolute Pfade, NUL, 300 Zeichen, Unicode), alle Methoden: kein 5xx, kein Inhalt einer Datei außerhalb von `DATA_DIR`, nichts außerhalb geschrieben. Klartext-`..` erreicht keinen Server (Clients lösen Punktsegmente auf, RFC 3986). |
+| Uploads | seit S46: Größe, MIME-Abweichung, Polyglots, kaputte Strukturen, SVG (`tests/api/test_images.py`). |
+| SEC-01/SEC-06 | Kein `subprocess`, `os.system`, `eval`, `exec`, `pickle`, unsicheres `yaml.load` oder dynamisches Laden in `app/` (`importlib.resources` liest nur mitgelieferte Daten). |
+| SEC-02/SEC-03 | Keine Route liest oder schreibt Provider-Konfiguration; `CampaignRules` ohne URL-/Key-Felder (`extra=forbid`); es gibt keinen Import von Legacy-Spielständen über die API. |
+| SEC-05 | uvicorn bindet standardmäßig `127.0.0.1`; Origin-Prüfung für Mutationen und SSE (Tests seit S01/B5). Im Container `0.0.0.0`, der Host-Port wird in Compose an `127.0.0.1` gebunden (Phase I). |
+| Low (behoben) | Anfragekörper hatten außer beim Upload kein Größenlimit. Jetzt 413 `payload_too_large` ab 16 MiB angegebener Länge (`test_oversized_request_bodies_are_refused_before_parsing`); der Reverse-Proxy begrenzt in Phase I zusätzlich. |
 
 ---
 

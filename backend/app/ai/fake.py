@@ -56,6 +56,10 @@ class FakeGateway:
             }
         )
 
+    def add(self, purpose: str, *entries: Entry) -> None:
+        """More answers for `purpose`, e.g. built from the state a test reached."""
+        self._script.setdefault(purpose, []).extend(entries)
+
     def _next(self, req: TextRequest) -> str:
         with self._budget.slot(req.purpose, req.turn_id) if self._budget else nullcontext():
             return self._pop(req)

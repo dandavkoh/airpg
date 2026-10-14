@@ -5,4 +5,5 @@
 <subject kind="{{ kind }}">
   <name>{{ subject }}</name>
   <description>{{ description }}</description>
-</subject>
+{% if season %}  <season>{{ season }}</season>
+{% endif %}</subject>

@@ -79,3 +79,4 @@ class CampaignRules(BaseModel):
     mystery_cleanup_interval: int = Field(10, ge=1)  # FP-093, legacy mystery_box_cleanup
     max_mystery_threads: int = Field(3, ge=0)  # legacy mystery_threads.max_active
     max_open_mysteries: int = Field(3, ge=1)  # legacy max_unresolved_boxes_per_thread
+    while_away: int = Field(30, ge=0)  # FP-028, legacy while_you_were_away_threshold_minutes

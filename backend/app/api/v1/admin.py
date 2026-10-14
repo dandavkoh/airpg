@@ -57,8 +57,10 @@ async def put_rules(master: Master, campaign_id: CampaignId, rules: CampaignRule
     summary="Run a game master tool",
     description="FP-162 (legacy cheats `/awardxp`, `/heal`, `/kill`, `/incapacitate`, "
     "`/setlevel`, `/needbars`, `/refill_needs`, `/teleport`, `/time`, `/import_item`, "
-    "`/set_last_seen`, `/respec_skills`, `/respec_abilities`). Needs the game master mode "
-    "(403). Validated like every other change; an `admin` history entry records it.",
+    "`/set_last_seen`, `/respec_skills`, `/respec_abilities`; `teleport_thing` = legacy "
+    "POST /api/things/:id/teleport). `advance_time` resolves events that come due, like "
+    "travel. Needs the game master mode (403). Validated like every other change; an "
+    "`admin` history entry records it.",
     responses=responses(403, 404, 409, 422, 503),
 )
 async def run_tool(master: Master, campaign_id: CampaignId, tool: AdminTool) -> AdminResult:

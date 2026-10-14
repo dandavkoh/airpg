@@ -9,10 +9,11 @@ the player is becomes a history entry.
 """
 
 import zlib
+from itertools import pairwise
 
 from pydantic import BaseModel
 
-from app.domain.characters.actor import Actor, Journey, Leg
+from app.domain.characters.actor import Actor, Journey, Leg, Sighting
 from app.domain.ids import Id
 from app.domain.state import GameState
 from app.domain.world.clock import Segment, date_of, segment_of
@@ -20,6 +21,16 @@ from app.domain.world.routes import shortest_route
 from app.domain.world.time import MINUTES_PER_DAY, GameTime
 
 DEPARTURE_SPREAD = 30  # minutes after a part of the day begins
+
+
+class WhileAway(BaseModel):
+    """FP-028: what changed at a place while the player was away (legacy prompt
+    `while-you-were-away`); facts only, the client and the narrator tell them."""
+
+    minutes: int  # since the player was last here
+    left: list[Id] = []  # seen here last time, elsewhere now
+    arrived: list[Id] = []  # here now, not seen here last time
+    entry_ids: list[Id] = []  # history recorded here meanwhile (offscreen, events ...)
 
 
 class Movement(BaseModel):
@@ -85,8 +96,22 @@ def plan(
 
 def tick(state: GameState, before: GameTime, after: GameTime) -> list[Movement]:
     """Moves routine NPCs for the time from `before` to `after` (in place); deterministic.
-    ponytail: only the part of the day current at `after` is pursued, a long jump skips the
-    parts in between; a per-segment walk if long rests should show the whole day."""
+    A long jump is walked part of the day by part of the day (B8-14), so it ends where
+    advancing in small steps would."""
+    starts = state.calendar.segments.model_dump().values()
+    marks = sorted(
+        day * MINUTES_PER_DAY + start
+        for day in range(before.day_index, after.day_index + 1)
+        for start in starts
+        if before.total_minutes < day * MINUTES_PER_DAY + start < after.total_minutes
+    )
+    moves: list[Movement] = []
+    for start, end in pairwise([before.total_minutes, *marks, after.total_minutes]):
+        moves += _step(state, GameTime.from_total_minutes(start), GameTime.from_total_minutes(end))
+    return moves
+
+
+def _step(state: GameState, before: GameTime, after: GameTime) -> list[Movement]:
     moves: list[Movement] = []
     for npc in simulated(state):
         errand = npc.journey is not None and npc.journey.errand  # its own goal comes first
@@ -122,3 +147,50 @@ def tick(state: GameState, before: GameTime, after: GameTime) -> list[Movement]:
         if journey is not None and not journey.legs:
             npc.journey = None
     return moves
+
+
+def sight(state: GameState) -> None:
+    """Legacy `recordLastSeenByPlayer`: the player sees who is with them (in place)."""
+    here = state.actors[state.player_id].location_id
+    for a in state.actors.values():
+        if a.is_npc and here and a.location_id == here and not a.hidden_from_player:
+            a.last_seen = Sighting(location_id=here, time=state.time)
+
+
+def while_away(state: GameState, location_id: str, threshold: int) -> WhileAway | None:
+    """On arrival, before the player looks around: None for a first visit or a return
+    within `threshold` minutes (legacy `while_you_were_away_threshold_minutes`)."""
+    place = state.locations[location_id]
+    if not place.visited or place.last_visited is None:
+        return None
+    minutes = state.time.total_minutes - place.last_visited.total_minutes
+    if minutes < threshold:
+        return None
+    player = state.actors[state.player_id]
+    origin = state.locations.get(player.previous_location_id or "")
+    came_along = (
+        Sighting(location_id=origin.id, time=origin.last_visited)
+        if origin and origin.last_visited
+        else None
+    )
+    npcs = [a for _, a in sorted(state.actors.items()) if a.is_npc]
+    seen_here = {a.id for a in npcs if a.last_seen and a.last_seen.location_id == location_id}
+    return WhileAway(
+        minutes=minutes,
+        left=[a.id for a in npcs if a.id in seen_here and a.location_id != location_id],
+        arrived=[
+            a.id
+            for a in npcs
+            if a.location_id == location_id
+            and a.id not in seen_here
+            and not a.hidden_from_player
+            and a.last_seen != came_along
+        ],
+        entry_ids=[
+            h.id
+            for h in state.history
+            if h.location_id == location_id
+            and h.time
+            and h.time.total_minutes > place.last_visited.total_minutes
+        ],
+    )

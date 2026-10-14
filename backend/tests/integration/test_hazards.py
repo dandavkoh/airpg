@@ -4,13 +4,16 @@ BUG-10) with the legacy scenarios TIME-5 (`scenarios/long-time/`) and HIDE-1..8
 
 import pytest
 
+from app.ai.context import game_state
 from app.ai.proposals import apply_all, apply_changes
 from app.ai.schemas.changes import Hide, VehicleDeparts
+from app.application.campaign_service import scene
 from app.domain.characters.actor import Actor
 from app.domain.combat import AttackSpec, TargetSpec, resolve
 from app.domain.commands import (
     AdvanceTime,
     CheckHidden,
+    DepartVehicle,
     MoveActor,
     SetCondition,
     SetHidden,
@@ -21,10 +24,11 @@ from app.domain.rules.campaign import CampaignRules
 from app.domain.rules.dice import Rng
 from app.domain.state import GameState
 from app.domain.world import danger
-from app.domain.world.location import GenerationHints, PendingDestination
+from app.domain.world.exits import Exit
+from app.domain.world.location import GenerationHints, Location, PendingDestination, VehicleInfo
 from app.domain.world.routes import fast_travel_route
 from app.domain.world.time import GameTime
-from app.domain.world.vehicles import arrive_due
+from app.domain.world.vehicles import aboard, arrive_due
 from tests.factories import small_state
 from tests.unit.ai.test_proposals import with_cart
 
@@ -71,6 +75,52 @@ def test_time5_a_vehicle_arrives_exactly_once_when_its_time_comes() -> None:
     assert [h.kind for h in state.history].count("vehicle-arrived") == 1
     reloaded = GameState.model_validate_json(state.model_dump_json(), strict=True)
     assert reloaded == state
+
+
+@pytest.mark.feature("FP-068")
+def test_a_vehicle_that_arrives_in_another_region_belongs_to_it() -> None:
+    """Legacy `moveLocationVehicleToDestinationRegionIfNeeded`: the cart that docks at the
+    cellar is part of the cellars now (maps, region of the scene)."""
+    state = with_cart()
+    state.locations["cart"].vehicle.destination_ids.append("cellar")  # type: ignore[union-attr]
+    trip = [DepartVehicle(vehicle_id="cart", destination_id="cellar", minutes=5)]
+    state = apply_all(state, [*trip, AdvanceTime(minutes=5)], RULES)
+    assert state.locations["cart"].region_id == "cellars"
+
+
+@pytest.mark.feature("FP-068")
+def test_aboard_a_huge_vehicle_anywhere_in_its_region() -> None:
+    """A "huge" vehicle is a region whose entrance docks (legacy `Region.vehicleInfo`): from
+    any of its rooms the player can set off, it stays its own region on arrival."""
+    state = small_state()
+    state.regions["cellars"].entrance_location_id = "cellar"
+    state.locations["cellar"].vehicle = VehicleInfo(
+        whole_region=True,
+        destination_ids=["kitchen", "square"],
+        current_destination_id="kitchen",
+        exit_id="cellar-to-kitchen",
+    )
+    state.exits["cellar-to-kitchen"] = Exit(
+        id="cellar-to-kitchen", from_location_id="cellar", to_location_id="kitchen", name="Up"
+    )
+    state.locations["hold"] = Location(id="hold", name="Hold", region_id="cellars")
+    for a, b in (("cellar", "hold"), ("hold", "cellar")):
+        state.exits[f"{a}-{b}"] = Exit(id=f"{a}-{b}", from_location_id=a, to_location_id=b, name=b)
+    state.actors["hero"].location_id = "hold"
+    assert aboard(state, "hold") == "cellar" and aboard(state, "square") is None
+    assert '<vehicle id="cellar"' in game_state(state)  # the narrator sees it from the hold
+    assert scene(state).aboard == state.locations["cellar"]
+    change = VehicleDeparts(
+        type="vehicle_departs", vehicle_id="cellar", destination_id="square", travel_minutes=5
+    )
+    applied = apply_changes(state, [change], RULES)
+    assert applied.rejected == []
+    arrived = apply_all(applied.state, [AdvanceTime(minutes=5)], RULES)
+    deck = arrived.locations["cellar"]
+    assert deck.vehicle.current_destination_id == "square" and deck.region_id == "cellars"  # type: ignore[union-attr]
+    assert ("hold", "cellar") in {
+        (e.from_location_id, e.to_location_id) for e in arrived.exits.values()
+    }
 
 
 @pytest.mark.feature("FP-068")

@@ -209,3 +209,16 @@ def test_loading_an_inconsistent_state_fails() -> None:
     data["actors"]["hero"]["location_id"] = "nowhere"
     with pytest.raises(ValidationError, match="invariant violation"):
         GameState.model_validate(data)
+
+
+def test_copies_share_the_frozen_history_entries_but_not_the_list() -> None:
+    """B8 performance: a deep copy shares the immutable entries; appending to the copy
+    leaves the original alone, and an entry cannot be changed in place."""
+    state = small_state()
+    copy = state.model_copy(deep=True)
+    assert copy.history[0] is state.history[0] and copy.history is not state.history
+    copy.history.append(copy.history[0].model_copy(update={"id": "new-entry"}))
+    assert len(state.history) == len(copy.history) - 1
+    assert copy.actors["hero"] is not state.actors["hero"]
+    with pytest.raises(ValidationError):
+        state.history[0].content = "rewritten"  # type: ignore[misc]

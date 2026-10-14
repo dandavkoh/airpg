@@ -2,7 +2,9 @@
 
 A vehicle is a location with `VehicleInfo`. Docked, one exit pair links it with the place it
 stands at (`exit_id`). Underway it has no exits, so nobody boards or leaves and routes do not
-pass through it; time decides the arrival (TIME-5), exactly once, inside `AdvanceTime`.
+pass through it; time decides the arrival (TIME-5), exactly once, inside `AdvanceTime`. A
+"huge" vehicle is a whole region whose entrance carries the `VehicleInfo` (`whole_region`):
+only the entrance docks, the rooms behind it travel along.
 """
 
 from typing import TYPE_CHECKING
@@ -25,6 +27,21 @@ def vehicle(state: "GameState", location_id: str) -> VehicleInfo:
     if found.vehicle is None:
         raise RuleViolation("not_a_vehicle", f"{location_id!r} is not a vehicle")
     return found.vehicle
+
+
+def aboard(state: "GameState", location_id: str | None) -> str | None:
+    """The vehicle someone at `location_id` is aboard: the place itself, or the entrance of
+    a vehicle region they are in."""
+    here = state.locations.get(location_id or "")
+    if here is None:
+        return None
+    if here.vehicle is not None:
+        return here.id
+    region = state.regions.get(here.region_id)
+    entrance = state.locations.get(region.entrance_location_id or "") if region else None
+    if entrance is not None and entrance.vehicle is not None and entrance.vehicle.whole_region:
+        return entrance.id
+    return None
 
 
 def depart(state: "GameState", vehicle_id: str, destination_id: str, minutes: int) -> None:
@@ -87,5 +104,7 @@ def arrive_due(state: "GameState") -> list[tuple[str, str]]:
             state.exits[back.id] = back
         info.exit_id, info.current_destination_id = forward.id, target.id
         info.pending_destination = info.departure = info.arrival = None
+        if not info.whole_region and target.region_id in state.regions and not target.is_stub:
+            loc.region_id = target.region_id  # legacy moveLocationVehicleToDestinationRegion
         arrived.append((loc.id, target.id))
     return arrived

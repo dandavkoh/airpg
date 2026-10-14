@@ -7,7 +7,7 @@ never accepted: loading it fails (`campaign_corrupt`), a command producing it is
 
 from collections import Counter
 from collections.abc import Iterable, Mapping
-from typing import Self
+from typing import Any, Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -73,6 +73,13 @@ class GameState(BaseModel):
     lorebooks: dict[Id, Lorebook] = {}  # FP-075
     plot: PlotNotes = PlotNotes()  # FP-024
     mysteries_checked: int = 0  # FP-093: turn of the last mystery cleanup
+
+    def __deepcopy__(self, memo: dict[int, Any] | None = None) -> Self:
+        """Copies share the (frozen, append-only) history entries: a turn copies the state
+        several times, and a long story would dominate every copy (B8 performance)."""
+        memo = {} if memo is None else memo
+        memo.update((id(entry), entry) for entry in self.history)
+        return super().__deepcopy__(memo)
 
     @model_validator(mode="after")
     def _invariants(self) -> Self:

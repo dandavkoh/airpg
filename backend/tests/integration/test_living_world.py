@@ -13,13 +13,14 @@ from app.ai.schemas.changes import PickUp
 from app.application.background_jobs import BackgroundJobs, offscreen_places
 from app.application.campaign_service import CampaignService
 from app.application.generation_service import GenerationService
-from app.domain.characters.actor import Routine
-from app.domain.commands import AdvanceTime, MoveActor
+from app.domain.characters.actor import Ability, Routine, Sighting
+from app.domain.commands import AdvanceTime, MoveActor, VisitLocation
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState, invariant_violations
+from app.domain.story.history import HistoryEntry
 from app.domain.world.clock import Segment
 from app.domain.world.exits import Exit
-from app.domain.world.living import departure_offset
+from app.domain.world.living import WhileAway, departure_offset
 from app.domain.world.location import Location
 from app.domain.world.time import GameTime
 from tests import scripts
@@ -246,3 +247,84 @@ async def test_important_characters_stay_within_the_region_quota() -> None:
     expanded = await GenerationService(fake).expand(state, "old-mill")
     assert "at most 1 here" in fake.requests[0].messages[-1].content
     assert [expanded.actors[i].important for i in ("ada", "bo")] == [True, False]
+
+
+# --- while you were away (B8-01: FP-028, FAST-5, FAST-6, TIME-6) -----------------------------
+
+
+@pytest.mark.feature("FP-028")
+@pytest.mark.anyio
+async def test_returning_after_the_threshold_tells_once_what_happened_while_away(
+    tmp_path: Path,
+) -> None:
+    """Mira was seen at home, the hero spends the night in the cellar; by morning Mira went to
+    work, a rat moved in and something was noted in the kitchen. Back home, exactly one
+    `while-away` entry lists that; a quick second return (under 30 minutes) lists nothing."""
+    state = _state()
+    state.exits["e5"] = Exit(
+        id="e5", from_location_id="cellar", to_location_id="kitchen", name="Ladder"
+    )
+    state.actors["hero"].abilities = [Ability(name=f"Knack {i}") for i in range(3)]
+    state.scheduled_events = {}
+    service = _service(tmp_path, FakeGateway({}), state)
+    await service.move("c", "e1")  # first visit: nothing to tell
+    await service.move("c", "e4")  # down into the cellar; Mira stays in the kitchen
+    campaign, state = service.repo.load("c")
+    state = _advance(state, 11 * 60)  # 10:23 the next day
+    state.actors["rat"] = state.actors["mira"].model_copy(
+        update={
+            "id": "rat",
+            "name": "Rat",
+            "routine": None,
+            "location_id": "kitchen",
+            "last_seen": None,
+        }
+    )
+    note = HistoryEntry(
+        id="h-off", role="system", kind="offscreen", location_id="kitchen", time=state.time
+    )
+    state.history.append(note)
+    service.repo.save("c", state, campaign.version)
+
+    await service.move("c", "e5")
+    await service.move("c", "e4")
+    await service.move("c", "e5")  # back again within minutes
+
+    entries = [h for h in service.state("c").history if h.kind == "while-away"]
+    assert len(entries) == 1 and entries[0].location_id == "kitchen"
+    away = WhileAway.model_validate_json(entries[0].content)
+    assert (away.left, away.arrived, away.entry_ids) == (["mira"], ["rat"], ["h-off"])
+    assert away.minutes >= 11 * 60
+
+
+@pytest.mark.feature("FP-028")
+def test_fast6_a_teleport_only_marks_the_visit() -> None:
+    """FAST-6: the game master's teleport tells nothing and sees nobody; a normal arrival
+    after the same absence does both."""
+    state = _state()
+    state.locations["kitchen"].visited = True
+    state.locations["kitchen"].last_visited = GameTime(day_index=1, minute=0)
+    state.actors["hero"].location_id = "kitchen"
+    commands = [VisitLocation(location_id="kitchen", mode="teleport")]
+    quiet = apply_all(state, commands, RULES)
+    assert not [h for h in quiet.history if h.kind == "while-away"]
+    assert quiet.actors["mira"].last_seen is None
+    loud = apply_all(state, [VisitLocation(location_id="kitchen")], RULES)
+    assert len([h for h in loud.history if h.kind == "while-away"]) == 1
+    assert loud.actors["mira"].last_seen == Sighting(location_id="kitchen", time=state.time)
+
+
+@pytest.mark.feature("NF-14")
+def test_a_long_jump_walks_through_every_part_of_the_day() -> None:
+    """B8-14: three days at once are three working days for Mira, every coming and going at
+    the square on record, the same as advancing hour by hour."""
+    at_once = _advance(_state(), 72 * 60)
+    stepwise = _state()
+    for _ in range(72):
+        stepwise = _advance(stepwise, 60)
+    kinds = [h.kind for h in at_once.history]
+    assert (kinds.count("npc-arrived"), kinds.count("npc-departed")) == (3, 3)
+    assert [(h.kind, h.time) for h in at_once.history] == [
+        (h.kind, h.time) for h in stepwise.history
+    ]
+    assert at_once.actors["mira"].location_id == stepwise.actors["mira"].location_id

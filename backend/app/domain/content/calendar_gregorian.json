@@ -99,7 +99,9 @@
           "minute": 1140,
           "description": "Night returns with poor visibility."
         }
-      ]
+      ],
+      "vegetation": "Small plants die back or lie dormant, and deciduous trees stand bare against the landscape. Evergreens keep their dark foliage, while snow or frost exposes the structure of hedges and branches.",
+      "interior": "Use warm artificial light, heavier textiles, closed shutters, and active hearths or heaters where they already fit the room. Show cold only through existing windows, entrances, winter clothing, or plausible tracked-in residue without opening the interior to the outdoors."
     },
     {
       "name": "Spring",
@@ -127,7 +129,9 @@
           "minute": 1200,
           "description": "Night settles in and visibility drops."
         }
-      ]
+      ],
+      "vegetation": "Fresh shoots and wildflowers return as grass, shrubs, and deciduous trees leaf out. Damp ground supports new growth, making verges and fields look greener and fuller each week.",
+      "interior": "Use clearer daylight through existing openings, lighter fabrics, and signs of airing or spring cleaning that fit the established room. Keep rain and new growth outside unless an existing window, doorway, or indoor planting already makes them visible."
     },
     {
       "name": "Summer",
@@ -155,7 +159,9 @@
           "minute": 1290,
           "description": "Late dusk turns to night."
         }
-      ]
+      ],
+      "vegetation": "Trees and grasses are fully leafed and dense, with flowering plants or ripening crops at their height. Prolonged heat may dry exposed ground, but shaded growth remains lush.",
+      "interior": "Use strong daylight through existing openings, lighter textiles, ventilation, and a warmer interior color balance where appropriate. Keep the space enclosed and do not add outdoor vegetation, sky, or weather that the source does not already show."
     },
     {
       "name": "Autumn",
@@ -183,7 +189,9 @@
           "minute": 1170,
           "description": "Night falls."
         }
-      ]
+      ],
+      "vegetation": "Deciduous foliage turns color and thins, while seed heads, fallen leaves, and harvested fields become more visible. Late flowers fade and groundcover loses some of its summer fullness.",
+      "interior": "Use softer shortening daylight, warmer lamps, thicker textiles, and setting-appropriate stored goods or autumn decor without changing the room layout. Keep fallen leaves, bare trees, sky, and outdoor weather outside unless the source already provides a visible opening."
     }
   ],
   "holidays": [

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.ai.schemas.changes import TrackerChange
 from app.api.v1.deps import campaigns
+from app.api.v1.progress import Hub, ProgressId
 from app.application.barter_service import SessionView, TradeResult
 from app.application.campaign_service import (
     CalendarView,
@@ -20,7 +21,7 @@ from app.application.campaign_service import (
 from app.application.crafting_service import Conversion, CraftOutcome, CraftRequest, OpenResult
 from app.core.errors import responses
 from app.domain.characters.abilities import Selection
-from app.domain.characters.actor import Actor
+from app.domain.characters.actor import Actor, PointPools
 from app.domain.commands import Holder
 from app.domain.fields import Name
 from app.domain.ids import ID_PATTERN, Id
@@ -29,6 +30,7 @@ from app.domain.story.factions import Faction
 from app.domain.story.history import HistoryEntry
 from app.domain.story.quests import Quest
 from app.domain.story.trackers import Tracker
+from app.domain.world.calendar import Calendar
 from app.domain.world.exits import Exit
 from app.domain.world.location import Location
 from app.domain.world.maps import RegionMap, WorldMap
@@ -64,11 +66,15 @@ def list_campaigns(service: Service) -> list[Campaign]:
     summary="Start a new game",
     description="Creates a campaign from a world profile and a character (FP-047): validates "
     "point spending, generates the start region and location and the intro (FP-027) with "
-    "three AI calls. Nothing is stored when a step fails.",
+    "three AI calls. Nothing is stored when a step fails. With `progress_id` the steps can be "
+    "followed (TI-14).",
     responses=responses(404, 422, 429, 502, 503),
 )
-async def create_campaign(service: Service, request: NewCampaign) -> NewCampaignResult:
-    return await service.create(request)
+async def create_campaign(
+    service: Service, progress: Hub, request: NewCampaign, progress_id: ProgressId = None
+) -> NewCampaignResult:
+    with progress.track(progress_id):
+        return await service.create(request)
 
 
 @router.get("/{campaign_id}", summary="Get campaign metadata", responses=responses(404, 500))
@@ -479,6 +485,20 @@ def get_calendar(service: Service, campaign_id: CampaignId) -> CalendarView:
     return service.calendar(campaign_id)
 
 
+@router.put(
+    "/{campaign_id}/calendar",
+    summary="Replace the calendar",
+    description="FP-070 (legacy PUT /api/calendar): the current day keeps its place in time "
+    "under the new calendar. Needs the game master mode (403); a calendar without a season "
+    "that a region's weather or an NPC routine uses is 422.",
+    responses=responses(403, 404, 409, 422),
+)
+async def set_calendar(
+    service: Service, campaign_id: CampaignId, calendar: Calendar
+) -> CalendarView:
+    return await service.set_calendar(campaign_id, calendar)
+
+
 @router.get(
     "/{campaign_id}/actors/{actor_id}",
     summary="A character",
@@ -487,6 +507,17 @@ def get_calendar(service: Service, campaign_id: CampaignId) -> CalendarView:
 )
 def get_actor(service: Service, campaign_id: CampaignId, actor_id: EntityId) -> Actor:
     return service.actor(campaign_id, actor_id)
+
+
+@router.get(
+    "/{campaign_id}/actors/{actor_id}/points",
+    summary="Free and total attribute and skill points",
+    description="FP-033: derived on the server from the campaign's formulas (legacy point "
+    "totals of the character sheet and the NPC view); hidden characters are 404.",
+    responses=responses(404),
+)
+def get_points(service: Service, campaign_id: CampaignId, actor_id: EntityId) -> PointPools:
+    return service.points(campaign_id, actor_id)
 
 
 @router.get("/{campaign_id}/player", summary="The player character", responses=responses(404))
@@ -760,11 +791,19 @@ def get_history(
     summary="Move through an exit",
     description="Only exits of the current location (FP-064). An unexplored destination is "
     "generated first (FP-062, 1-2 AI calls); party members come along; time advances by the "
-    "travel time. An invalid exit changes nothing (422).",
+    "travel time. An invalid exit changes nothing (422). With `progress_id` the generation can "
+    "be followed (TI-14).",
     responses=responses(404, 409, 422, 429, 502, 503),
 )
-async def move(service: Service, campaign_id: CampaignId, request: MoveRequest) -> SceneView:
-    return await service.move(campaign_id, request.exit_id, request.companion_ids)
+async def move(
+    service: Service,
+    progress: Hub,
+    campaign_id: CampaignId,
+    request: MoveRequest,
+    progress_id: ProgressId = None,
+) -> SceneView:
+    with progress.track(progress_id):
+        return await service.move(campaign_id, request.exit_id, request.companion_ids)
 
 
 @router.post(

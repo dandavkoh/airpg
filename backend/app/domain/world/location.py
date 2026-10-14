@@ -58,7 +58,9 @@ class PendingDestination(BaseModel):
 
 
 class VehicleInfo(BaseModel):
-    """A location that is a vehicle (FP-068). Times are game times."""
+    """A location that is a vehicle (FP-068). Times are game times. `whole_region`: the
+    entrance of a region that is the vehicle (legacy "huge", `Region.vehicleInfo`); its other
+    rooms travel along."""
 
     terrain_types: Label = ""
     icon: Label = ""
@@ -68,6 +70,7 @@ class VehicleInfo(BaseModel):
     departure: GameTime | None = None
     arrival: GameTime | None = None
     exit_id: Id | None = None
+    whole_region: bool = False
 
 
 class Location(BaseModel):

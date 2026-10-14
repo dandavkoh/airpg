@@ -4,9 +4,12 @@ import pytest
 
 from app.ai.fake import FakeGateway
 from app.ai.gateway import AIInvalidOutput, AIUnavailable
+from app.ai.proposals import apply_all
 from app.application.generation_service import GenerationService
 from app.domain.characters.spec import CharacterSpec
+from app.domain.commands import AdvanceTime, DepartVehicle
 from app.domain.content import start_profiles
+from app.domain.errors import RuleViolation
 from app.domain.new_game import skeleton
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState, invariant_violations
@@ -213,3 +216,56 @@ async def test_generated_regions_and_locations_bring_random_event_seeds() -> Non
     state = await GenerationService(fake).new_world(_skeleton())
     assert state.regions["millbrook-hamlet"].random_events == ["A flock of geese crosses the road."]
     assert state.locations["village-green"].random_events == ["The mill wheel jams."]
+
+
+@pytest.mark.feature("FP-068")
+async def test_a_generated_region_brings_large_and_huge_vehicles_with_their_routes() -> None:
+    """B8-08 (legacy region generator `<vehicles>`): a "large" vehicle is a location docked at
+    the place it is listed with, a "huge" one a pending region whose entrance docks there.
+    Destinations are planned places or the entrance of a planned neighbouring region; the dock
+    joins a fixed route (legacy). An unknown destination is repaired."""
+    ferry = {
+        "name": "Ferry",
+        "description": "A flat ferry on a rope.",
+        "size": "large",
+        "destinations": [{"location": "Old Mill"}, {"region": "Thornwood", "location": "x"}],
+        "icon": "⛴️",
+    }
+    barge = {"name": "River Barge", "description": "A barge with a deckhouse.", "size": "huge"}
+    good = dict(scripts.NEW_GAME, region=dict(scripts.NEW_GAME["region"]))
+    places = list(scripts.NEW_GAME["region"]["locations"])
+    good["region"]["locations"] = [*places[:2], places[2] | {"vehicles": [ferry, barge]}]
+    lost = ferry | {"destinations": [{"region": "Atlantis", "location": "Gate"}]}
+    bad = dict(good, region=dict(good["region"]))
+    bad["region"]["locations"] = [*places[:2], places[2] | {"vehicles": [lost]}]
+    answers = [scripts.dumps(bad), scripts.dumps(good), scripts.new_game_script()[1]]
+    fake = FakeGateway({"generation": answers})
+    state = await GenerationService(fake).new_world(_skeleton())
+    assert "'Atlantis'" in fake.requests[1].messages[-1].content
+    assert invariant_violations(state) == []
+    thornwood = state.region_stubs["thornwood"].entrance_stub_id
+    info = state.locations["ferry"].vehicle
+    assert info is not None and info.icon == "⛴️" and not info.whole_region
+    assert info.current_destination_id == "river-dock"
+    assert info.destination_ids == ["river-dock", "old-mill", thornwood]
+    hull = state.region_stubs["river-barge"]
+    deck = state.locations[hull.entrance_stub_id]
+    assert deck.vehicle is not None and deck.vehicle.whole_region
+    assert deck.vehicle.current_destination_id == "river-dock"
+    for boat in ("ferry", deck.id):
+        ways = {
+            (e.from_location_id, e.to_location_id)
+            for e in state.exits.values()
+            if boat in (e.from_location_id, e.to_location_id)
+        }
+        assert ways == {(boat, "river-dock"), ("river-dock", boat)}
+    rules = CampaignRules()
+    trip = [DepartVehicle(vehicle_id="ferry", destination_id=thornwood, minutes=20)]
+    moved = apply_all(state, [*trip, AdvanceTime(minutes=20)], rules)
+    assert moved.locations["ferry"].vehicle.current_destination_id == thornwood  # type: ignore[union-attr]
+    with pytest.raises(RuleViolation):  # not one of its destinations
+        apply_all(
+            moved,
+            [DepartVehicle(vehicle_id="ferry", destination_id="village-green", minutes=5)],
+            rules,
+        )

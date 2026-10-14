@@ -154,6 +154,7 @@ class Actor(BaseModel):
     corpse_countdown: int | None = Field(default=None, ge=0)
     routine: Routine | None = None  # NF-14: daily schedule
     important: bool = False  # NF-14: acts offscreen with its own goals (legacy important NPCs)
+    sketch: bool = False  # B8-09: from `npc_appear`, a background job fills in the rest
     last_offscreen: GameTime | None = None  # NF-14: when it last acted offscreen
     journey: Journey | None = None  # NF-14: on the way (still at `location_id` until a leg ends)
 
@@ -339,6 +340,15 @@ def point_pools(actor: Actor, rules: CharacterRules, registry: SkillRegistry) ->
         max_attribute=evaluate(rules.max_attribute, variables),
         max_skill=evaluate(rules.max_skill, variables),
     )
+
+
+def attribute_growth(
+    actor: Actor, rules: CharacterRules, registry: SkillRegistry, from_level: int
+) -> int:
+    """How much the attribute pool grew since `from_level` (NPC level-up budget)."""
+    old = actor.model_copy(update={"level": from_level})
+    grown = point_pools(actor, rules, registry).attribute_total
+    return max(0, math.floor(grown - point_pools(old, rules, registry).attribute_total))
 
 
 def set_attribute(

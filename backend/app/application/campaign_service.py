@@ -45,7 +45,8 @@ from app.application.world_events import WorldEvents
 from app.application.world_profiles import get_profile
 from app.core.errors import AppError, ErrorCode
 from app.domain.characters import abilities
-from app.domain.characters.actor import Ability, Actor
+from app.domain.characters.actor import Ability, Actor, PointPools, point_pools
+from app.domain.characters.skills import SkillRegistry
 from app.domain.characters.spec import CharacterSpec
 from app.domain.commands import (
     AddActor,
@@ -65,6 +66,7 @@ from app.domain.commands import (
     RemoveFaction,
     RemoveQuest,
     SetAbilityOptions,
+    SetCalendar,
     SetFavorite,
     SetGuidance,
     SetPartyMember,
@@ -96,6 +98,7 @@ from app.domain.world.region import Region
 from app.domain.world.routes import Route, fast_travel_route
 from app.domain.world.scheduled_events import ScheduledEvent
 from app.domain.world.time import GameTime
+from app.domain.world.vehicles import aboard
 from app.domain.world.weather import LocalWeather, local_weather
 from app.persistence.repository import (
     Campaign,
@@ -148,6 +151,9 @@ class SceneView(BaseModel):
     present: list[Actor]
     things: list[ThingStack]
     exits: list[ExitView]
+    aboard: Location | None = Field(
+        None, description="The vehicle the player is in, also from any room of a huge one."
+    )
 
 
 class NewExitRequest(BaseModel):
@@ -199,6 +205,7 @@ def scene(state: GameState) -> SceneView:
         weather=local_weather(state.regions, location),
         location=location,
         region=state.regions.get(location.region_id),
+        aboard=state.locations.get(aboard(state, location.id) or ""),
         player=player,
         present=[
             a
@@ -393,6 +400,16 @@ class CampaignService:
 
     def calendar(self, campaign_id: str) -> CalendarView:
         state = self.state(campaign_id)
+        return CalendarView(calendar=state.calendar, clock=clock(state.calendar, state.time))
+
+    async def set_calendar(self, campaign_id: str, calendar: Calendar) -> CalendarView:
+        """FP-070 (B8-02): game master only; incompatible calendars are 422."""
+
+        def commands(state: GameState) -> list[Command]:
+            require_game_master(self.rules_of(state))
+            return [SetCalendar(calendar=calendar)]
+
+        state = await self._change(campaign_id, commands)
         return CalendarView(calendar=state.calendar, clock=clock(state.calendar, state.time))
 
     async def generate_calendar(self, world: WorldProfile) -> Calendar:
@@ -747,6 +764,13 @@ class CampaignService:
             raise _not_found(f"actor {actor_id!r}")
         return found
 
+    def points(self, campaign_id: str, actor_id: str) -> PointPools:
+        """FP-033: free and total points, derived like every write path checks them."""
+        state = self.state(campaign_id)
+        found = self.actor(campaign_id, actor_id)
+        registry = SkillRegistry(skills=state.skills)
+        return point_pools(found, self.rules_of(state).character, registry)
+
     def quests(self, campaign_id: str) -> list[Quest]:
         return list(self.state(campaign_id).quests.values())
 
@@ -891,7 +915,11 @@ class CampaignService:
         state = await Memories(self.gateway(), self.rules_of(state)).on_leave(
             state, origin, followers
         )
-        commands: list[Command] = [MoveActor(actor_id=player.id, location_id=target)]
+        # last here now, and who stays behind is seen (FP-028)
+        commands: list[Command] = (
+            [VisitLocation(location_id=origin, mode="leave")] if origin else []
+        )
+        commands += [MoveActor(actor_id=player.id, location_id=target)]
         commands += [MoveActor(actor_id=m, location_id=target) for m in followers]
         commands += [AdvanceTime(minutes=minutes), VisitLocation(location_id=target)]
         state = self.apply(state, commands)

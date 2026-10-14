@@ -1,3 +1,4 @@
+import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -8,6 +9,7 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
 
 from app import VERSION
+from app.ai.fake import FakeGateway
 
 CANARY = "sk-or-v1-canary-0123456789abcdef"
 PLAIN_CANARY = "selfhosted-canary-7f3a9c"  # no sk- prefix: only registration masks it
@@ -154,3 +156,35 @@ async def test_canary_key_never_appears_in_logs_or_responses(
     assert "AI_PROVIDERS.0.model" in logs  # field path is logged, value is not
     for response in responses:
         assert CANARY not in response.text
+
+
+async def test_the_suite_wide_canary_watch_catches_a_leak(
+    make_app: Callable[..., FastAPI], canary_leaks: list[str]
+) -> None:
+    """SEC-04: the watcher in `tests/conftest.py` checks every response of the suite; here it
+    must notice a deliberate leak, also when the key is split across chunks."""
+    from fastapi.responses import StreamingResponse
+
+    app = make_app(gateway=FakeGateway({}))
+    key = json.loads(app.state.settings.ai_providers)[0]["api_key"]
+    assert key.startswith("sk-or-v1-suite-canary")
+
+    @app.get("/api/v1/_test/leak")
+    def leak() -> StreamingResponse:
+        return StreamingResponse(iter([key[:10].encode(), key[10:].encode()]))
+
+    await client(app).get("/api/v1/_test/leak")
+    assert canary_leaks == ["GET /api/v1/_test/leak"]
+    canary_leaks.clear()  # deliberate: the autouse check must not fail this test
+
+
+async def test_oversized_request_bodies_are_refused_before_parsing(
+    make_app: Callable[..., FastAPI],
+) -> None:
+    """B8 security review (Low): every body has a ceiling (16 MiB), not only uploads."""
+    http = client(make_app())
+    big = b'{"name": "' + b"x" * (16 * 1024 * 1024) + b'"}'
+    response = await http.post(
+        "/api/v1/world-profiles", content=big, headers={"Content-Type": "application/json"}
+    )
+    assert_problem(response.json(), 413, "payload_too_large")

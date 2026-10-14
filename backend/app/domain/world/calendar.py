@@ -30,6 +30,9 @@ class Season(BaseModel):
     start_day: int = Field(ge=1)
     day_length_minutes: Minutes = 0
     time_descriptions: list[TimeOfDayDescription] = []
+    # for place pictures only (FP-130), legacy vegetationDescription / interiorDescription
+    vegetation: Text = ""
+    interior: Text = ""
 
 
 class Holiday(BaseModel):

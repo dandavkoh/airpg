@@ -10,9 +10,12 @@ from typing import Any
 
 import pytest
 
+from app.application.images import ImageJob, ImageService
 from app.core.errors import AppError
 from app.domain.items.thing import Thing, ThingKind
 from app.domain.state import GameState
+from app.domain.world.clock import clock
+from app.domain.world.location import WeatherExposure
 from app.persistence.images import MAX_IMAGE_BYTES, ImageStore, sniff
 from tests import scripts
 from tests.api.test_game_master import gm
@@ -195,6 +198,58 @@ async def test_a_portrait_is_painted_on_request_from_a_written_prompt(make_app: 
     assert state(app, cid).locations["village-green"].image_id is None
     jobs = (await http.get(f"{API}/campaigns/{cid}/images/jobs")).json()
     assert [j["status"] for j in jobs] == ["done", "failed"] and region
+
+
+@pytest.mark.feature("FP-133")
+async def test_image_jobs_survive_a_restart_and_running_ones_end_as_interrupted(
+    make_app: MakeApp, tmp_path: Path
+) -> None:
+    """B8-12: the job list lives in DATA_DIR; a job that was running when the process ended
+    is `failed` with `interrupted` (it can be requested again), finished ones stay."""
+    painted = base64.b64encode(png()).decode()
+    app, http, cid, _ = await started(make_app, {"image_prompt": ["A farmer."], "image": [painted]})
+    job = await http.post(
+        f"{API}/campaigns/{cid}/images/requests", json={"kind": "actor", "id": "hedda-brook"}
+    )
+    done = await _finished(http, cid, job.json()["id"])
+    store = ImageStore(tmp_path / "data")
+    stuck = ImageJob.model_validate(
+        done | {"id": "job-stuck", "status": "running", "image_id": None}
+    )
+    store.save_jobs([*store.load_jobs(), stuck.model_dump(mode="json")])
+    restarted = ImageService(app.state.campaigns, store)
+    assert restarted.job(cid, done["id"]).status == "done"
+    assert (restarted.job(cid, "job-stuck").status, restarted.job(cid, "job-stuck").error) == (
+        "failed",
+        "interrupted",
+    )
+
+
+@pytest.mark.feature("FP-130")
+async def test_place_pictures_follow_the_season_outside_and_inside(make_app: MakeApp) -> None:
+    """B8-07 (legacy season `vegetationDescription` / `interiorDescription`): an exposed place
+    gets the season's vegetation, a place without weather its interior text."""
+    painted = base64.b64encode(png()).decode()
+    app, http, cid, fake = await started(
+        make_app, {"image_prompt": ["Outside.", "Inside."], "image": [painted, painted]}
+    )
+
+    def seasons(s: GameState) -> None:
+        for season in s.calendar.seasons:
+            season.vegetation, season.interior = f"{season.name} leaves", f"{season.name} lamps"
+        s.locations["old-mill"].generation_hints.weather = WeatherExposure.NONE
+
+    edit(app, cid, seasons)
+    s = state(app, cid)
+    season = s.calendar.seasons[clock(s.calendar, s.time).date.season].name
+    for place in ("village-green", "old-mill"):
+        job = await http.post(
+            f"{API}/campaigns/{cid}/images/requests", json={"kind": "location", "id": place}
+        )
+        assert (await _finished(http, cid, job.json()["id"]))["status"] == "done"
+    outside, inside = [r.messages[0].content for r in fake.requests if r.purpose == "image_prompt"]
+    assert f"{season} leaves" in outside and "lamps" not in outside
+    assert f"{season} lamps" in inside and "leaves" not in inside
 
 
 # --- item to currency (FP-086) -----------------------------------------------------------------

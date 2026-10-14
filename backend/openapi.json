@@ -409,10 +409,10 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/Campaign"
                   },
-                  "type": "array",
                   "title": "Response List Campaigns Api V1 Campaigns Get"
                 }
               }
@@ -425,17 +425,38 @@
           "campaigns"
         ],
         "summary": "Start a new game",
-        "description": "Creates a campaign from a world profile and a character (FP-047): validates point spending, generates the start region and location and the intro (FP-027) with three AI calls. Nothing is stored when a step fails.",
+        "description": "Creates a campaign from a world profile and a character (FP-047): validates point spending, generates the start region and location and the intro (FP-027) with three AI calls. Nothing is stored when a step fails. With `progress_id` the steps can be followed (TI-14).",
         "operationId": "create_campaign_api_v1_campaigns_post",
+        "parameters": [
+          {
+            "name": "progress_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Chosen by the client; follow `GET /progress/{progress_id}/events` (TI-14).",
+              "title": "Progress Id"
+            },
+            "description": "Chosen by the client; follow `GET /progress/{progress_id}/events` (TI-14)."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/NewCampaign"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -3043,6 +3064,88 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Replace the calendar",
+        "description": "FP-070 (legacy PUT /api/calendar): the current day keeps its place in time under the new calendar. Needs the game master mode (403); a calendar without a season that a region's weather or an NPC routine uses is 422.",
+        "operationId": "set_calendar_api_v1_campaigns__campaign_id__calendar_put",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Calendar"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/campaigns/{campaign_id}/actors/{actor_id}": {
@@ -3082,6 +3185,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/actors/{actor_id}/points": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Free and total attribute and skill points",
+        "description": "FP-033: derived on the server from the campaign's formulas (legacy point totals of the character sheet and the NPC view); hidden characters are 404.",
+        "operationId": "get_points_api_v1_campaigns__campaign_id__actors__actor_id__points_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "actor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Actor Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointPools"
                 }
               }
             }
@@ -5001,7 +5168,7 @@
           "campaigns"
         ],
         "summary": "Move through an exit",
-        "description": "Only exits of the current location (FP-064). An unexplored destination is generated first (FP-062, 1-2 AI calls); party members come along; time advances by the travel time. An invalid exit changes nothing (422).",
+        "description": "Only exits of the current location (FP-064). An unexplored destination is generated first (FP-062, 1-2 AI calls); party members come along; time advances by the travel time. An invalid exit changes nothing (422). With `progress_id` the generation can be followed (TI-14).",
         "operationId": "move_api_v1_campaigns__campaign_id__move_post",
         "parameters": [
           {
@@ -5013,6 +5180,25 @@
               "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
               "title": "Campaign Id"
             }
+          },
+          {
+            "name": "progress_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Chosen by the client; follow `GET /progress/{progress_id}/events` (TI-14).",
+              "title": "Progress Id"
+            },
+            "description": "Chosen by the client; follow `GET /progress/{progress_id}/events` (TI-14)."
           }
         ],
         "requestBody": {
@@ -5909,7 +6095,7 @@
           "game master"
         ],
         "summary": "Run a game master tool",
-        "description": "FP-162 (legacy cheats `/awardxp`, `/heal`, `/kill`, `/incapacitate`, `/setlevel`, `/needbars`, `/refill_needs`, `/teleport`, `/time`, `/import_item`, `/set_last_seen`, `/respec_skills`, `/respec_abilities`). Needs the game master mode (403). Validated like every other change; an `admin` history entry records it.",
+        "description": "FP-162 (legacy cheats `/awardxp`, `/heal`, `/kill`, `/incapacitate`, `/setlevel`, `/needbars`, `/refill_needs`, `/teleport`, `/time`, `/import_item`, `/set_last_seen`, `/respec_skills`, `/respec_abilities`; `teleport_thing` = legacy POST /api/things/:id/teleport). `advance_time` resolves events that come due, like travel. Needs the game master mode (403). Validated like every other change; an `admin` history entry records it.",
         "operationId": "run_tool_api_v1_campaigns__campaign_id__admin_commands_post",
         "parameters": [
           {
@@ -5954,6 +6140,9 @@
                     "$ref": "#/components/schemas/TeleportTool"
                   },
                   {
+                    "$ref": "#/components/schemas/TeleportThingTool"
+                  },
+                  {
                     "$ref": "#/components/schemas/TimeTool"
                   },
                   {
@@ -5980,6 +6169,7 @@
                     "set_need": "#/components/schemas/SetNeedTool",
                     "refill_needs": "#/components/schemas/RefillNeedsTool",
                     "teleport": "#/components/schemas/TeleportTool",
+                    "teleport_thing": "#/components/schemas/TeleportThingTool",
                     "advance_time": "#/components/schemas/TimeTool",
                     "import_item": "#/components/schemas/ImportItemTool",
                     "set_last_seen": "#/components/schemas/SetLastSeenTool",
@@ -7327,7 +7517,7 @@
             }
           },
           "413": {
-            "description": "The upload is too large (`upload_too_large`).",
+            "description": "The upload (`upload_too_large`) or the request body (`payload_too_large`) is too large.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7382,6 +7572,56 @@
               "schema": {
                 "type": "string",
                 "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/progress/{progress_id}/events": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Generation progress (SSE)",
+        "description": "TI-14: `progress` events {step, name, chars} of the request that was sent with this `progress_id` (new game, move into unexplored land): `region`, `location`, `intro`, `receiving` (characters of a streaming answer), then `done` or `failed`. Earlier events are replayed; may be opened before the request starts.",
+        "operationId": "progress_events_api_v1_progress__progress_id__events_get",
+        "parameters": [
+          {
+            "name": "progress_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Progress Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -7989,6 +8229,11 @@
           "important": {
             "type": "boolean",
             "title": "Important",
+            "default": false
+          },
+          "sketch": {
+            "type": "boolean",
+            "title": "Sketch",
             "default": false
           },
           "last_offscreen": {
@@ -8975,6 +9220,9 @@
                   "$ref": "#/components/schemas/SetFavorite"
                 },
                 {
+                  "$ref": "#/components/schemas/SetCalendar"
+                },
+                {
                   "$ref": "#/components/schemas/AddHistory"
                 },
                 {
@@ -9057,6 +9305,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/IncreaseSkill"
+                },
+                {
+                  "$ref": "#/components/schemas/RaiseAttributes"
                 },
                 {
                   "$ref": "#/components/schemas/AddQuest"
@@ -9195,6 +9446,7 @@
                   "move_thing": "#/components/schemas/MoveThing",
                   "note_mystery": "#/components/schemas/NoteMystery",
                   "offscreen_update": "#/components/schemas/OffscreenUpdate",
+                  "raise_attributes": "#/components/schemas/RaiseAttributes",
                   "remove_exit": "#/components/schemas/RemoveExit",
                   "remove_faction": "#/components/schemas/RemoveFaction",
                   "remove_implant": "#/components/schemas/RemoveImplant",
@@ -9209,6 +9461,7 @@
                   "revive": "#/components/schemas/Revive",
                   "set_ability_options": "#/components/schemas/SetAbilityOptions",
                   "set_barter_session": "#/components/schemas/SetBarterSession",
+                  "set_calendar": "#/components/schemas/SetCalendar",
                   "set_combat": "#/components/schemas/SetCombat",
                   "set_condition": "#/components/schemas/SetCondition",
                   "set_favorite": "#/components/schemas/SetFavorite",
@@ -10229,6 +10482,12 @@
             "minimum": 1.0,
             "title": "Max Open Mysteries",
             "default": 3
+          },
+          "while_away": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "While Away",
+            "default": 30
           }
         },
         "additionalProperties": false,
@@ -11678,7 +11937,8 @@
           "game_master_mode_required",
           "upload_too_large",
           "unsupported_media",
-          "images_disabled"
+          "images_disabled",
+          "payload_too_large"
         ],
         "title": "ErrorCode",
         "description": "Stable error codes. Add new ones, never rename."
@@ -12661,7 +12921,8 @@
           "id",
           "role"
         ],
-        "title": "HistoryEntry"
+        "title": "HistoryEntry",
+        "description": "Immutable: the history only grows, and state copies share the entries."
       },
       "Holder": {
         "properties": {
@@ -13009,6 +13270,12 @@
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
             "title": "Skill Id"
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Amount",
+            "default": 1
           }
         },
         "additionalProperties": false,
@@ -13018,7 +13285,7 @@
           "skill_id"
         ],
         "title": "IncreaseSkill",
-        "description": "Spend one skill point (legacy `increaseSkill`, PROG-8)."
+        "description": "Spend skill points (legacy `increaseSkill`, PROG-8)."
       },
       "InstallImplant": {
         "properties": {
@@ -15861,6 +16128,44 @@
         "type": "object",
         "title": "PlotNotes"
       },
+      "PointPools": {
+        "properties": {
+          "attribute_total": {
+            "type": "number",
+            "title": "Attribute Total"
+          },
+          "attribute_remaining": {
+            "type": "integer",
+            "title": "Attribute Remaining"
+          },
+          "skill_total": {
+            "type": "number",
+            "title": "Skill Total"
+          },
+          "skill_remaining": {
+            "type": "integer",
+            "title": "Skill Remaining"
+          },
+          "max_attribute": {
+            "type": "number",
+            "title": "Max Attribute"
+          },
+          "max_skill": {
+            "type": "number",
+            "title": "Max Skill"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attribute_total",
+          "attribute_remaining",
+          "skill_total",
+          "skill_remaining",
+          "max_attribute",
+          "max_skill"
+        ],
+        "title": "PointPools"
+      },
       "Problem": {
         "properties": {
           "type": {
@@ -16169,6 +16474,44 @@
           "text"
         ],
         "title": "Quote"
+      },
+      "RaiseAttributes": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "raise_attributes",
+            "title": "Type",
+            "default": "raise_attributes"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "from_level": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "From Level"
+          },
+          "points": {
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9-]{0,63}$": {
+                "type": "integer"
+              }
+            },
+            "type": "object",
+            "title": "Points",
+            "default": {}
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "from_level"
+        ],
+        "title": "RaiseAttributes",
+        "description": "NPC level-up (B8-03): spends exactly the attribute pool's growth since `from_level`\n(legacy `computeNpcLevelUpAttributeBudget`); NPC attributes come from ratings, not the\npool, so their free points say nothing."
       },
       "RandomEventRules": {
         "properties": {
@@ -17602,6 +17945,17 @@
             },
             "type": "array",
             "title": "Exits"
+          },
+          "aboard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vehicle the player is in, also from any room of a huge one."
           }
         },
         "type": "object",
@@ -17791,6 +18145,18 @@
             "type": "array",
             "title": "Time Descriptions",
             "default": []
+          },
+          "vegetation": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Vegetation",
+            "default": ""
+          },
+          "interior": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Interior",
+            "default": ""
           }
         },
         "type": "object",
@@ -18009,6 +18375,26 @@
           "session"
         ],
         "title": "SetBarterSession"
+      },
+      "SetCalendar": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "set_calendar",
+            "title": "Type",
+            "default": "set_calendar"
+          },
+          "calendar": {
+            "$ref": "#/components/schemas/Calendar"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "calendar"
+        ],
+        "title": "SetCalendar",
+        "description": "FP-070, legacy `PUT /api/calendar`: the same day under another calendar. Refused when\na region's weather or an NPC routine relies on a season the new one lacks."
       },
       "SetCombat": {
         "properties": {
@@ -19545,6 +19931,32 @@
           "target_id"
         ],
         "title": "TargetPlan"
+      },
+      "TeleportThingTool": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "teleport_thing",
+            "title": "Type"
+          },
+          "thing_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Thing Id"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Holder",
+            "description": "A place, a character, a barter stock or a container."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "thing_id",
+          "target"
+        ],
+        "title": "TeleportThingTool"
       },
       "TeleportTool": {
         "properties": {
@@ -21109,11 +21521,16 @@
               }
             ],
             "title": "Exit Id"
+          },
+          "whole_region": {
+            "type": "boolean",
+            "title": "Whole Region",
+            "default": false
           }
         },
         "type": "object",
         "title": "VehicleInfo",
-        "description": "A location that is a vehicle (FP-068). Times are game times."
+        "description": "A location that is a vehicle (FP-068). Times are game times. `whole_region`: the\nentrance of a region that is the vehicle (legacy \"huge\", `Region.vehicleInfo`); its other\nrooms travel along."
       },
       "VisitLocation": {
         "properties": {
@@ -21127,6 +21544,16 @@
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
             "title": "Location Id"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "arrive",
+              "leave",
+              "teleport"
+            ],
+            "title": "Mode",
+            "default": "arrive"
           }
         },
         "additionalProperties": false,
@@ -21134,7 +21561,8 @@
         "required": [
           "location_id"
         ],
-        "title": "VisitLocation"
+        "title": "VisitLocation",
+        "description": "The player is here: marks the visit and who was seen. `arrive` at a place visited\nbefore first records what happened meanwhile (FP-028); `teleport` (FAST-6) only marks\nthe visit, like legacy `/teleport`."
       },
       "Weather": {
         "properties": {

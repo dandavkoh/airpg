@@ -225,3 +225,54 @@ async def test_the_player_is_never_locked_out_and_a_stale_job_result_is_dropped(
     _Slow.go.set()
     assert await job == 1
     assert service.state("c").scenes == []  # computed on the old state: dropped
+
+
+@pytest.mark.feature("FP-012")
+@pytest.mark.feature("FP-047")
+async def test_npcs_from_npc_appear_get_their_full_values_in_the_background(
+    tmp_path: Path,
+) -> None:
+    """B8-09: a character the story let appear is a sketch; a background call fills in class,
+    race, attributes, goals and belongings like a generated one, once."""
+    state = small_state()
+    mira = state.actors["mira"]
+    mira.sketch, mira.class_name, mira.attributes["wisdom"] = True, "", 10
+    answer = scripts.dumps(
+        {
+            "npcs": [
+                {
+                    "actor_id": "mira",
+                    "class_name": "Cook",
+                    "race": "Human",
+                    "attributes": {"wisdom": "excellent", "luck": "excellent"},
+                    "goals": ["Open an inn"],
+                    "currency": 12,
+                    "items": [{"name": "Ladle", "description": "A big ladle."}],
+                },
+                {"actor_id": "hero", "class_name": "Not asked"},
+            ]
+        }
+    )
+    one = CampaignRules(background_calls=1)
+    service = _service(tmp_path, FakeGateway({"background": [answer]}), state, one)
+    assert await BackgroundJobs(service).run("c") == 1
+    after = service.state("c")
+    cook = after.actors["mira"]
+    assert (cook.sketch, cook.class_name, cook.race, cook.currency) == (False, "Cook", "Human", 12)
+    assert cook.attributes["wisdom"] >= 15 and "luck" not in cook.attributes
+    assert cook.personality.goals == ["Open an inn"]
+    assert any(after.things[i].name == "Ladle" for i in cook.inventory)
+    assert after.actors["hero"].class_name == state.actors["hero"].class_name
+    assert not [a for a in after.actors.values() if a.sketch]  # done once
+
+
+@pytest.mark.feature("FP-012")
+def test_npc_appear_makes_a_sketch() -> None:
+    from app.ai.proposals import apply_changes
+    from app.ai.schemas.changes import NpcAppear
+
+    state = apply_changes(
+        small_state(), [NpcAppear(type="npc_appear", name="Tobin", description="A boy.")], RULES
+    ).state
+    (tobin,) = [a for a in state.actors.values() if a.name == "Tobin"]
+    assert tobin.sketch

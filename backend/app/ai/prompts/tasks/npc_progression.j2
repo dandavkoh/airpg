@@ -1,0 +1,20 @@
+{# B8-03/B8-04, after legacy npc-generate-abilities-levelup (levelup_abilities) and the NPC
+   skill respec (respecNpcSkillsForCharacter): abilities for new levels and the free points
+   (app/ai/schemas/generation.py NpcProgression). #}
+<task>{{ npc.name }}{% if npc.class_name or npc.race %} ({{ [npc.class_name, npc.race] | select | join(", ") }}){% endif %} is now level {{ npc.level }}. Decide how they grew.</task>
+
+<character>
+  <description>{{ npc.description }}</description>
+  <abilities>{% for a in npc.abilities %}{{ a.name }} (level {{ a.level }}){% if not loop.last %}, {% endif %}{% endfor %}</abilities>
+  <attributes>{% for k, v in npc.attributes.items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}</attributes>
+  <skills>{% for s in skills %}{{ s.id }} ({{ s.label }})={{ npc.skills.get(s.id, 1) }}{% if not loop.last %}, {% endif %}{% endfor %}</skills>
+</character>
+
+{% if levels %}
+- "abilities": exactly {{ required }} new abilities for each of the levels {{ levels | join(", ") }}, with that "level". Abilities are narrative: no numbers, no mechanics. "type" is "Active", "Passive" or "Triggered". Names are new, never one of the abilities above.
+{% else %}
+- "abilities": empty.
+{% endif %}
+- "attributes": attribute id -> points added; exactly {{ attribute_points }} attribute points in total{% if not attribute_points %} (empty){% endif %}.
+- "skills": skill id -> points added; exactly {{ skill_points }} skill points in total{% if not skill_points %} (empty){% endif %}. Only the skill ids listed above.
+- Spend the points where they fit the character's class, background and what they have been doing.

@@ -126,7 +126,21 @@ TASKS |= {
     "hostile_arrival": {"location": _STATE.locations["square"], "count": 2, "faction": None},
     "plot_analysis": {"entries": _STATE.history, "axes": {"grit": "Grit: How the world looks"}},
     "mystery_cleanup": {"boxes": list(_STATE.mystery_boxes.values()), "entries": _STATE.history},
-    "image_prompt": {"kind": "actor", "subject": "Mira", "description": "A cook with flour hands."},
+    "image_prompt": {
+        "kind": "location",
+        "subject": "Kitchen",
+        "description": "Pots and a hearth.",
+        "season": "Use warm artificial light and heavier textiles.",
+    },
+    "npc_details": {"npcs": [_STATE.actors["mira"]]},
+    "npc_progression": {
+        "npc": _STATE.actors["mira"],
+        "skills": list(_STATE.skills.values()),
+        "levels": [2],
+        "required": 3,
+        "attribute_points": 3,
+        "skill_points": 2,
+    },
     "slop_remover": {
         "prose": "The harmonic resonance hummed.",
         "words": ["harmonic", "resonance"],

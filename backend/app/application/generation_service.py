@@ -26,6 +26,7 @@ from app.ai.proposals import (
     thing_commands,
 )
 from app.ai.schemas.generation import LocationDetails, NewGamePlan, RegionPlan
+from app.core.progress import report
 from app.domain.characters.actor import Ability
 from app.domain.characters.attributes import default_attributes
 from app.domain.characters.gear import default_gear_slots
@@ -84,6 +85,7 @@ class GenerationService:
     async def new_world(self, skeleton: GameState) -> GameState:
         """Start region, the player's starting items and the expanded start location. The
         player is not placed yet (the caller moves them)."""
+        report("region")
         player = skeleton.actors[skeleton.player_id]
         new_factions = max(0, skeleton.world.default_faction_count - len(skeleton.factions))
 
@@ -169,6 +171,7 @@ class GenerationService:
             state = await self._expand_region(state, location.stub.region_stub_id)
             location = state.locations[location_id]
         origin_id = location.stub.origin_location_id if location.stub else None
+        report("location", name=location.name)
         existing = [
             (e, state.locations[e.to_location_id])
             for e in state.exits.values()
@@ -197,8 +200,11 @@ class GenerationService:
 
     async def _expand_region(self, state: GameState, stub_id: str) -> GameState:
         stub = state.region_stubs[stub_id]
+        report("region", name=stub.name)
         entrance = state.locations[stub.entrance_stub_id]
-        origin = state.locations[stub.exit_location_id]
+        # a vehicle region is entered where it stands now, not where it was generated
+        docked = entrance.vehicle.current_destination_id if entrance.vehicle else None
+        origin = state.locations[docked or stub.exit_location_id]
         plan = await self._plan(
             RegionPlan,
             "generate_region",
@@ -240,6 +246,7 @@ class GenerationService:
 
     async def intro(self, state: GameState) -> str:
         """Opening narration (FP-027)."""
+        report("intro")
         req = TextRequest(
             purpose="narration",
             system=system_prompt(state.world, state.language),

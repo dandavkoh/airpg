@@ -14,8 +14,8 @@ async def test_the_demo_campaign_is_generated_deterministically(tmp_path: Path) 
     for name in ("a", "b"):
         cid = await demo.build(tmp_path / name)
         _, state = JsonCampaignRepository(tmp_path / name).load(cid)
-        for entry in state.history:  # real timestamps are the only difference
-            entry.created_at = None
+        # real timestamps are the only difference
+        state.history = [e.model_copy(update={"created_at": None}) for e in state.history]
         states.append(state)
     assert states[0] == states[1]
     assert states[0].actors["player"].location_id == "old-mill"

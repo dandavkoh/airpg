@@ -57,9 +57,9 @@
 
 {% endfor %}
   </items>
-{% if location.vehicle %}
-{% set v = location.vehicle %}
-  <vehicle>{% if v.arrival %}Underway to [{{ v.pending_destination.location_id }}] {{ state.locations[v.pending_destination.location_id].name }}, arriving at day {{ v.arrival.day_index }} minute {{ v.arrival.minute }}.{% else %}Stands at [{{ v.current_destination_id }}].{% endif %} Destinations:{% for d in v.destination_ids %} [{{ d }}] {{ state.locations[d].name }}{% if not loop.last %},{% endif %}{% endfor %}</vehicle>
+{% if vehicle %}
+{% set v = vehicle.vehicle %}
+  <vehicle id="{{ vehicle.id }}" name="{{ vehicle.name }}">{% if v.arrival %}Underway to [{{ v.pending_destination.location_id }}] {{ state.locations[v.pending_destination.location_id].name }}, arriving at day {{ v.arrival.day_index }} minute {{ v.arrival.minute }}.{% else %}Stands at [{{ v.current_destination_id }}].{% endif %} Destinations:{% for d in v.destination_ids %} [{{ d }}] {{ state.locations[d].name }}{% if not loop.last %},{% endif %}{% endfor %}</vehicle>
 {% endif %}
 </location>
 {% endif %}

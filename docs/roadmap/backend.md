@@ -1,6 +1,6 @@
 # Backend-Roadmap
 
-> Status: **B0–B7 abgeschlossen (S01–S14, S22–S41, S43–S46, Stand 2026-10-14).** Als Nächstes B8 oder das Frontend (F0); S42 (F6) steht noch aus.
+> Status: **B0–B8 abgeschlossen (S01–S14, S22–S41, S43–S46, S49, Stand 2026-10-14).** Das Backend ist vollständig im Backend-Anteil; als Nächstes das Frontend ab F0 (S15), danach S42 (F6).
 > Grundlagen: [Architektur](../architecture.md) und [Feature-Parität](../feature-parity.md). Die Feature-IDs (FP/TI/NF) verweisen auf das Inventar.
 
 ## Reihenfolge und Begründung
@@ -640,6 +640,38 @@ Gesammelt aus allen Überträgen von B4 bis B7 (`docs/progress.md`, Berichte B6 
 - Volle Suite auch im Linux-Container (`docker build` + `pytest`), nicht nur unter Windows; Zahlen beider Läufe in README und Bericht.
 - **Nicht in B8:** externe Smoke-Tests (`external_ai`) brauchen eine eigene Freigabe (Nutzer, 2026-10-14), ebenso jeder echte Bild-Provider-Aufruf.
 - **Keine B8-Aufgabe:** die Modellwahl wegen Tempo (Entscheidung des Nutzers, `progress.md` „Offene Überträge“).
+
+### Ergebnis der Arbeitsliste (S49, 2026-10-14)
+
+| ID | Ergebnis | Nachweis |
+|---|---|---|
+| B8-01 | Erledigt. Rückkehr an einen besuchten Ort nach `CampaignRules.while_away` (30) Minuten: genau ein Verlaufseintrag `while-away` (JSON `WhileAway`: Minuten, gegangene und gekommene NPCs, Einträge dort). Story-Teleport ohne Bericht und Sichtung (FAST-6). | `test_returning_after_the_threshold_tells_once_what_happened_while_away`, `test_fast6_a_teleport_only_marks_the_visit` |
+| B8-02 | Erledigt. `PUT …/calendar` (Spielleitermodus, 403), 422 bei fehlender Wetter- oder Routine-Jahreszeit, Wetter neu bestimmt. | `test_the_game_master_replaces_the_calendar_while_dates_and_weather_stay_valid` |
+| B8-03 | Erledigt. NPC-Level-up per Admin-Werkzeug: Fähigkeiten für die neuen Level und Punkte per KI (`npc_progression`), geprüft, ein Reparaturversuch. | `test_prog9_an_npc_level_up_brings_abilities_and_spends_its_points` |
+| B8-04 | Erledigt. NPC-`/respec_skills` verteilt den Skill-Pool neu; ohne KI-Antwort 503 und nichts ändert sich (Legacy stellt wieder her). | dito, `test_an_npc_respec_without_an_answer_changes_nothing` |
+| B8-05 | Erledigt. Admin-Werkzeug `teleport_thing` (ganzer Stapel zu Ort, Figur, Handelsvorrat, Behälter; Ausgerüstetes abgelehnt). | `test_the_game_master_teleports_a_whole_stack_anywhere` |
+| B8-06 | Erledigt. `advance_time` löst fällige Ereignisse wie eine Reise auf. | `test_admin_time_resolves_events_that_come_due` |
+| B8-07 | Erledigt. `Season.vegetation`/`interior` (Legacy-Texte im gregorianischen Kalender, Kalendergenerator fordert sie), Ortsbild-Prompt nach Wetterlage. | `test_place_pictures_follow_the_season_outside_and_inside` |
+| B8-08 | Erledigt (wie Legacy `generateRegionExitStubs`). `LocationPlan.vehicles` mit `size` „large“ (angedockter Ort) oder „huge“ (ausstehende Region innerhalb der Region, deren Eingang mit `VehicleInfo.whole_region` andockt); Ziele in der Region, in geplanten Nachbarregionen (Eingangs-Stub, Generierung beim Betreten) oder bekannten Regionen; feste Routen beginnen am Halteort. An Bord eines „huge“-Fahrzeugs aus jedem Raum (`vehicles.aboard`, Szene `aboard`, Erzählkontext); ein Orts-Fahrzeug gehört nach der Ankunft zur Zielregion. | `test_a_generated_region_brings_large_and_huge_vehicles_with_their_routes`, `test_aboard_a_huge_vehicle_anywhere_in_its_region`, `test_a_vehicle_that_arrives_in_another_region_belongs_to_it` |
+| B8-09 | Erledigt. `npc_appear` erzeugt eine Skizze (`Actor.sketch`), der Hintergrundjob `flesh_out` ergänzt Klasse, Rasse, Attribute, Ziele, Geld und Besitz (fünf pro Aufruf, Budget wie alle Hintergrundjobs). | `test_npcs_from_npc_appear_get_their_full_values_in_the_background`, `test_npc_appear_makes_a_sketch` |
+| B8-10 | Erledigt (TI-14). `progress_id` an `POST /campaigns` und `…/move`, `GET /progress/{id}/events` (SSE, nachgespielt und live): Schritte `region`, `location`, `intro`, `receiving` (alle 1000 Zeichen eines Streams), `done`/`failed` (`app/core/progress.py`). Keine Wiederaufnahme: ein neues Spiel ist atomar. | `test_a_new_game_and_a_move_into_unexplored_land_report_their_steps`, `test_a_failed_generation_ends_its_progress_with_failed`, `test_a_streaming_answer_reports_progress_every_thousand_characters` |
+| B8-11 | Erledigt (seit B5): `stream_options.include_usage` wird gesendet, die Nutzung im letzten Chunk gelesen. Bestätigung gegen einen echten Provider braucht Freigabe. | `test_stream_requests_and_reports_usage` |
+| B8-12 | Erledigt. Die Jobliste liegt in `DATA_DIR/images/jobs.json`; was beim Ende des Prozesses lief, ist danach `failed` mit `interrupted` und kann neu angefordert werden. | `test_image_jobs_survive_a_restart_and_running_ones_end_as_interrupted` |
+| B8-13 | Geklärt (BELEGT `legacy/api.js:4795-4800`: Preise über `inventory` und `barterInventory`). Der Händler verkauft auch aus seinem Beutel, aber nichts Ausgerüstetes (sonst scheiterte die Übergabe). | `test_a_merchant_sells_from_its_bag_but_not_what_it_wears` |
+| B8-14 | Erledigt. Lange Zeitsprünge laufen Tagesabschnitt für Tagesabschnitt; drei Tage am Stück ergeben denselben Verlauf wie Stunde für Stunde. | `test_a_long_jump_walks_through_every_part_of_the_day` |
+| B8-15 | Bestätigt: Story-Teleport (FAST-6) = Admin-Werkzeug `teleport` (ohne Bericht, ohne Sichtung, Party kommt mit); EX-03 bleibt ausgeschlossen, auch die Inhalte; kein Abschluss-NPC-Zug nach dem Handel. | `test_fast6_a_teleport_only_marks_the_visit`, Parität EX-03 |
+| B8-16 | 16 `ponytail:`-Kommentare geprüft, alle reichen für die Parität (Tabelle im Bericht B8 §4). | Bericht B8 |
+
+**Abweichungen (B8), begründet:**
+
+- **B8-01 deterministisch statt KI:** Legacy ließ die KI einen Rückkehrbericht schreiben und NPC-Bedürfnisse anpassen. Die lebendige Welt (NF-14) simuliert die NPCs bereits; der Bericht stellt nur Fakten zusammen (IDs), die Oberfläche (S42) erzählt sie, die Erzählung sieht die genannten Einträge ohnehin. Dafür werden Sichtungen wie Legacy (`recordLastSeenByPlayer`) bei jedem Besuch und beim Verlassen eines Ortes festgehalten; `last_visited` ist die Zeit, zu der der Spieler zuletzt dort war (auch für die Gefahr bei Rückkehr, FP-073).
+- **B8-03 Attribut-Budget = Wachstum des Pools:** NPC-Attribute stammen aus Bewertungen, nicht aus dem Pool; ihre „freien Punkte“ sind oft negativ. Wie Legacy (`computeNpcLevelUpAttributeBudget`) zählt deshalb das Wachstum des Attribut-Pools seit dem alten Level (neuer Command `RaiseAttributes`); Skillpunkte sind die freien Punkte. Pro neuem Level genau `abilities_per_level` Fähigkeiten.
+- **B8-08 „huge“-Fahrzeuge ohne eigenes Regionsfeld:** Legacy speichert `vehicleInfo` an der Region. Hier trägt der Eingang der Fahrzeugregion die `VehicleInfo` (`whole_region`); nur er dockt an, die übrigen Räume reisen mit, `vehicles.py` bleibt ein Mechanismus für beide Größen. Eine Fahrzeugregion wird vom aktuellen Halteort aus generiert. Kleine und mittlere Fahrzeuge (Pferd, Rad) ignoriert die Generierung wie Legacy.
+- **B8-10 ohne Generierungsjob:** Die Anfrage bleibt synchron (wie bisher); der Fortschritt läuft über einen zweiten Kanal, den der Client vor der Anfrage öffnen kann. Kein Breaking Change.
+- **Sicherheitsfund Low behoben:** Körper über 16 MiB werden vor dem Parsen mit 413 `payload_too_large` abgewiesen (`test_oversized_request_bodies_are_refused_before_parsing`); gezählt wird die angegebene Länge (ponytail-Kommentar), der Reverse-Proxy begrenzt in Phase I zusätzlich.
+- **Performance:** `HistoryEntry` ist unveränderlich (frozen), Kopien des Spielstands teilen die Einträge; das JSON-Schema eines strukturierten Aufrufs wird pro Klasse einmal erzeugt. Ein Zug mit 2000 Verlaufseinträgen fiel damit von ~470 ms auf ~90 ms (ohne KI-Zeit).
+- **Neu, klein:** `GET …/actors/{id}/points` (FP-033): Die Oberfläche (Charakterbogen, Statistikseite) zeigt freie Punkte, ohne Formeln selbst auszuwerten.
+- Keine neue Abhängigkeit. Keine `schema_version`-Änderung: neue Felder additiv mit Standardwert (`Season.vegetation`/`interior`, `Actor.sketch`, `CampaignRules.while_away`, `VisitLocation.mode`, `IncreaseSkill.amount`, `VehicleInfo.whole_region`, `SceneView.aboard`).
 
 ---
 

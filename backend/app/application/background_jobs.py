@@ -1,6 +1,7 @@
 """Background jobs after a turn (architecture §10; FP-023, FP-079, FP-029, NF-14, TI-10).
 Source: legacy scene summaries (`api.js:15454`, config `summaries`),
-`/api/short-descriptions/process`, offscreen NPC activity (`api.js:30215`).
+`/api/short-descriptions/process`, offscreen NPC activity (`api.js:30215`), NPC details after
+`npc_appear` (B8-09).
 
 They run after the turn's commit as their own task: load under the lock, ask without it, then
 commit under the lock only if nothing was saved meanwhile (the player's next turn always wins;
@@ -20,8 +21,14 @@ from pydantic import BaseModel
 from app.ai.budget import BACKGROUND
 from app.ai.context import HIDDEN_KINDS, HISTORY_ENTRIES, system_prompt, user_prompt
 from app.ai.gateway import AIError, Message, StructuredRequest
-from app.ai.proposals import apply_all, apply_changes, history_command
-from app.ai.schemas.background import MysteryCleanup, PlotPlan, ScenePlan, ShortDescriptions
+from app.ai.proposals import apply_all, apply_changes, detail_commands, history_command
+from app.ai.schemas.background import (
+    MysteryCleanup,
+    NpcDetails,
+    PlotPlan,
+    ScenePlan,
+    ShortDescriptions,
+)
 from app.ai.schemas.changes import ProposedChange
 from app.ai.schemas.offscreen import OffscreenPlan
 from app.core.errors import AppError
@@ -266,6 +273,15 @@ class BackgroundJobs:
             state, answer, {c.id for c in candidates}, self.rules(state), self.campaigns.now()
         )
 
+    async def flesh_out(self, state: GameState) -> GameState | None:
+        """B8-09: characters from `npc_appear` get full values, five at a time."""
+        sketches = [a for _, a in sorted(state.actors.items()) if a.sketch and not a.is_dead][:5]
+        if not sketches:
+            return None
+        answer = await self._ask(NpcDetails, "npc_details", state, npcs=sketches)
+        asked = {a.id for a in sketches}
+        return self._apply_each(state, detail_commands(state, answer, asked, self.rules(state)))
+
     async def summarize(self, state: GameState) -> GameState | None:
         """FP-023: the oldest `summary_batch` entries beyond the raw window become a scene."""
         pending = unsummarized(state)
@@ -347,6 +363,7 @@ class BackgroundJobs:
             original, self.turn = state, campaign.last_turn
             jobs: list[Job] = [
                 self.offscreen,
+                self.flesh_out,
                 self.summarize,
                 self.describe,
                 self.plot,

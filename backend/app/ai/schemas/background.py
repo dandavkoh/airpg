@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.ai.schemas.generation import ThingPlan
+from app.domain.characters.attributes import Rating
 from app.domain.fields import Label, Name, Text
 from app.domain.ids import Id
 
@@ -50,3 +52,21 @@ class MysteryCleanup(_Schema):
     """FP-093: mysteries the story has answered meanwhile."""
 
     resolved: list[Id] = Field(default=[], max_length=20, description="Ids of solved mysteries.")
+
+
+class NpcDetail(_Schema):
+    """B8-09: what a generated NPC has and an `npc_appear` sketch lacks (legacy NPC generator
+    after `npc_appear`)."""
+
+    actor_id: Id
+    class_name: Label = ""
+    race: Label = ""
+    gender: Label = ""
+    attributes: dict[str, Rating] = Field(default={}, description="Attribute id -> rating.")
+    goals: list[Text] = Field(default=[], max_length=4)
+    currency: int = Field(0, ge=0, le=10_000)
+    items: list[ThingPlan] = Field(default=[], max_length=4, description="What they carry.")
+
+
+class NpcDetails(_Schema):
+    npcs: list[NpcDetail] = Field(max_length=5)

@@ -8,7 +8,7 @@ Format only. Places inside one plan refer to each other by name (nothing has an 
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 
 from app.domain.characters.attributes import Rating
 from app.domain.fields import Label, Minutes, Name, Text
@@ -70,6 +70,30 @@ class ExitPlan(_Plan):
     travel_minutes: Minutes = Field(ge=1)
 
 
+class VehicleStop(_Plan):
+    location: Name = Field(description="Exact name of a location.")
+    region: Name | None = Field(
+        None,
+        description="Exact name of one of your region exits or of a known region; null when "
+        "the location is in this region.",
+    )
+
+
+class VehiclePlan(_Plan):
+    """FP-068 (legacy region generator `<vehicles>`): a vehicle standing at its location.
+    "large" is one location, "huge" a region of its own (several rooms); smaller vehicles
+    (a horse, a bike) are not places and are left out."""
+
+    name: Name
+    description: Text
+    short_description: Text = ""
+    size: Literal["large", "huge"]
+    destinations: list[VehicleStop] = Field(
+        default=[], max_length=6, description="Its fixed route; empty when it has none."
+    )
+    icon: Label = Field("", description="One emoji.")
+
+
 class LocationPlan(_Plan):
     name: Name
     short_description: Text
@@ -78,6 +102,7 @@ class LocationPlan(_Plan):
     hostiles: int = Count
     weather: WeatherExposure
     exits: list[ExitPlan] = Field(default=[], max_length=6)
+    vehicles: list[VehiclePlan] = Field(default=[], max_length=2, description="Standing here.")
 
 
 class RegionExitPlan(_Plan):
@@ -200,6 +225,15 @@ class AbilityPlan(_Plan):
 
 class AbilityOptions(_Plan):
     abilities: list[AbilityPlan] = Field(max_length=12)
+
+
+class NpcProgression(_Plan):
+    """B8-03/B8-04 (legacy `levelup_abilities`, `respecNpcSkillsForCharacter`): abilities
+    for the new levels and where the free points go."""
+
+    abilities: list[AbilityPlan] = Field(default=[], max_length=60)
+    attributes: dict[str, PositiveInt] = Field(default={}, description="Attribute id -> points.")
+    skills: dict[str, PositiveInt] = Field(default={}, description="Skill id -> points.")
 
 
 class NewGamePlan(_Plan):

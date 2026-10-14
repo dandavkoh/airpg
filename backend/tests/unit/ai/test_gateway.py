@@ -37,6 +37,7 @@ from app.ai.gateway import (
 from app.ai.providers import parse_providers
 from app.ai.schemas.intent import Intent
 from app.core.logging import configure_logging
+from app.core.progress import ProgressHub
 
 pytestmark = pytest.mark.anyio
 CANARY = "selfhosted-canary-gw-4d2e8b1c"
@@ -488,6 +489,24 @@ async def test_stream_requests_and_reports_usage(transport: Transport) -> None:
     assert transport.bodies()[0]["stream_options"] == {"include_usage": True}
     assert isinstance(result, TextResult) and result.text == "Hello"
     assert result.usage is not None and result.usage.prompt_tokens == 7
+
+
+@pytest.mark.feature("TI-14")
+async def test_a_streaming_answer_reports_progress_every_thousand_characters(
+    transport: Transport,
+) -> None:
+    """A slow model stays visibly alive: inside a tracked request the stream reports what
+    arrived (`app/core/progress.py`); outside it nothing happens."""
+    transport.handler = streaming(*(sse("x" * 400) for _ in range(6)), b"data: [DONE]\n\n")
+    hub = ProgressHub()
+    with hub.track("gen-1"):
+        await collect(gateway(ONE).stream_text(REQ))
+    events = hub.channels["gen-1"].events
+    assert [(e.step, e.chars) for e in events] == [
+        ("receiving", 1200),
+        ("receiving", 2000),
+        ("done", 0),
+    ]
 
 
 async def test_max_tokens_default_applies_unless_the_request_sets_one(transport: Transport) -> None:

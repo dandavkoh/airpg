@@ -8,8 +8,12 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
+from app.ai.gateway import AIUnavailable
 from app.application.campaign_service import CampaignService
 from app.application.turn_service import Action, parse_action
+from app.domain.characters.actor import PointPools, attribute_growth, point_pools, set_level
+from app.domain.characters.skills import SkillRegistry
+from app.domain.rules.campaign import CampaignRules
 from tests import scripts
 from tests.api.test_turns import API, MakeApp, parse_sse, play, started, state
 
@@ -375,3 +379,139 @@ async def test_prog1_a_game_master_level_up_opens_the_next_ability_choice(
     selection = (await http.get(f"{API}/campaigns/{cid}/player/ability-selection")).json()
     assert selection["level"] == 2 and selection["options_ready"] is False
     assert len(fake.requests) == calls  # no options generated, nothing assigned
+
+
+# --- B8: teleporting things, time that brings events ----------------------------------
+
+
+@pytest.mark.feature("FP-081")
+async def test_the_game_master_teleports_a_whole_stack_anywhere(make_app: MakeApp) -> None:
+    """B8-05 (legacy POST /api/things/:id/teleport): to a place, a character or a container;
+    the count stays, equipped items and unknown targets are refused."""
+    app, http, cid, _ = await started(make_app)
+    await gm(http, cid)
+    await tool(http, cid, type="import_item", thing={"id": "nail", "name": "Nail"}, count=7)
+    where = {"kind": "location", "id": "village-green"}
+    moved = await tool(http, cid, type="teleport_thing", thing_id="nail", target=where)
+    assert moved.status_code == 200, moved.text
+    s = state(app, cid)
+    assert (
+        s.locations["village-green"].things["nail"] == 7
+        and "nail" not in s.actors["player"].inventory
+    )
+    back = {"kind": "actor", "id": "hedda-brook"}
+    assert (await tool(http, cid, type="teleport_thing", thing_id="nail", target=back)).is_success
+    assert state(app, cid).actors["hedda-brook"].inventory["nail"] == 7
+    nowhere = {"kind": "location", "id": "atlantis"}
+    refused = await tool(http, cid, type="teleport_thing", thing_id="nail", target=nowhere)
+    assert refused.status_code == 422
+    club = {"id": "club", "name": "Club", "gear_slot": "hands"}
+    await tool(http, cid, type="import_item", thing=club)
+    equip = await http.post(f"{API}/campaigns/{cid}/player/equip", json={"item_id": "club"})
+    assert equip.status_code == 200, equip.text
+    held = await tool(http, cid, type="teleport_thing", thing_id="club", target=where)
+    assert held.status_code == 422
+    assert state(app, cid).actors["hedda-brook"].inventory["nail"] == 7
+
+
+@pytest.mark.feature("FP-162")
+@pytest.mark.feature("FP-072")
+async def test_admin_time_resolves_events_that_come_due(make_app: MakeApp) -> None:
+    """B8-06: `/time` lets the world catch up like travel does."""
+    from tests.api.test_events_api import SCHEDULE
+    from tests.integration.test_events import resolution
+
+    app, http, cid, _ = await started(
+        make_app,
+        scripts.turn(
+            "Hedda mentions the bell.", scripts.intent(minutes=1), scripts.changes(SCHEDULE)
+        ),
+        {"scheduled_event": [resolution(True, "not shown", summary="Bell rung.")]},
+    )
+    await play(http, cid, "I chat with Hedda.", "t1")
+    await gm(http, cid)
+    response = await tool(http, cid, type="advance_time", minutes=10)
+    assert response.status_code == 200, response.text
+    (event,) = state(app, cid).scheduled_events.values()
+    assert event.status == "resolved"
+    kinds = [h.kind for h in state(app, cid).history]
+    assert "scheduled-event" in kinds and kinds[-1] == "admin"
+
+
+# --- NPC progression (B8-03, B8-04: FP-162, FP-034, PROG-9) -------------------------------
+
+
+def _free_points(app: Any, cid: str, npc_id: str, level: int | None = None) -> PointPools:
+    s = state(app, cid)
+    npc = s.actors[npc_id].model_copy(deep=True)
+    if level is not None:
+        set_level(npc, CampaignRules().character, level)
+    return point_pools(npc, CampaignRules().character, SkillRegistry(skills=s.skills))
+
+
+@pytest.mark.feature("FP-162")
+@pytest.mark.feature("FP-034")
+async def test_prog9_an_npc_level_up_brings_abilities_and_spends_its_points(
+    make_app: MakeApp,
+) -> None:
+    """PROG-9: the game master levels an NPC; the AI writes abilities for the new level and
+    spends exactly the free points, validated; the player gets no pending choice. A wrong
+    answer is repaired once; an NPC skill respec spends the whole skill pool again."""
+    app, http, cid, fake = await started(make_app)
+    await gm(http, cid)
+    before = state(app, cid)
+    hedda = before.actors["hedda-brook"]
+    level = hedda.level + 1
+    pools = _free_points(app, cid, "hedda-brook", level)
+    grown = hedda.model_copy(update={"level": level})
+    rules, registry = CampaignRules().character, SkillRegistry(skills=before.skills)
+    growth = attribute_growth(grown, rules, registry, hedda.level)
+    assert growth > 0 and pools.attribute_remaining < 0  # ratings, not the pool
+    (skill, *_) = sorted(before.skills)
+    plan = {
+        "abilities": [
+            {
+                "name": f"Harvest Sense {i}",
+                "description": "Knows the weather.",
+                "type": "Passive",
+                "level": level,
+            }
+            for i in range(3)
+        ],
+        "attributes": {"wisdom": growth},
+        "skills": {skill: pools.skill_remaining} if pools.skill_remaining else {},
+    }
+    greedy = plan | {"skills": {skill: pools.skill_remaining + 5}}
+    fake.add("abilities", scripts.dumps(greedy), scripts.dumps(plan))
+    response = await tool(http, cid, type="set_level", actor_id="hedda-brook", level=level)
+    assert response.status_code == 200, response.text
+    after = state(app, cid)
+    npc = after.actors["hedda-brook"]
+    assert npc.level == level and npc.experience == hedda.experience
+    assert len(npc.abilities) == len(hedda.abilities) + 3
+    assert [a.level for a in npc.abilities[-3:]] == [level] * 3
+    assert npc.attributes["wisdom"] == hedda.attributes["wisdom"] + growth
+    assert _free_points(app, cid, "hedda-brook").skill_remaining == 0
+    assert after.actors["player"] == before.actors["player"]  # no pending choice for anyone
+    prompts = [r.messages[-1].content for r in fake.requests if r.purpose == "abilities"]
+    assert len(prompts) == 2 and "skill points" in prompts[1]  # the greedy one was repaired
+
+    reset_pool = _free_points(app, cid, "hedda-brook").skill_total
+    fake.add("abilities", scripts.dumps({"skills": {skill: int(reset_pool)}}))
+    respec = await tool(http, cid, type="respec_skills", actor_id="hedda-brook")
+    assert respec.status_code == 200, respec.text
+    assert _free_points(app, cid, "hedda-brook").skill_remaining == 0
+    assert state(app, cid).actors["hedda-brook"].skills[skill] == 1 + int(reset_pool)
+    fake.assert_consumed()
+
+
+@pytest.mark.feature("FP-162")
+async def test_an_npc_respec_without_an_answer_changes_nothing(make_app: MakeApp) -> None:
+    """Legacy restores the skills when the AI fails; here the whole tool is refused (503)."""
+    app, http, cid, fake = await started(make_app)
+    await gm(http, cid)
+    before = state(app, cid)
+    fake.add("abilities", AIUnavailable("fake"))
+    respec = await tool(http, cid, type="respec_skills", actor_id="hedda-brook")
+    assert respec.status_code == 503
+    assert state(app, cid) == before

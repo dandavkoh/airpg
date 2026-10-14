@@ -6,11 +6,13 @@ script signatures anywhere are refused (polyglot files that a browser could run 
 It is stored under a generated id; the original name is never used.
 """
 
+import json
 import re
 import secrets
 import struct
 import zlib
 from pathlib import Path
+from typing import Any
 
 from app.core.errors import AppError, ErrorCode
 from app.persistence.json_store import atomic_write, check_id
@@ -92,6 +94,14 @@ class ImageStore:
         image_id = f"img-{secrets.token_hex(12)}"
         atomic_write(self.directory / f"{image_id}.{extension}", data)
         return image_id
+
+    def load_jobs(self) -> list[dict[str, Any]]:
+        """B8-12: the image job list (JSON objects; the service validates them)."""
+        path = self.directory / "jobs.json"
+        return list(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else []
+
+    def save_jobs(self, jobs: list[dict[str, Any]]) -> None:
+        atomic_write(self.directory / "jobs.json", json.dumps(jobs).encode())
 
     def find(self, image_id: str) -> tuple[Path, str] | None:
         check_id(image_id)

@@ -224,3 +224,20 @@ async def test_only_present_willing_traders_trade(change: str) -> None:
         tom.willing_to_trade = False
     with pytest.raises(RuleViolation):
         await barter()[0].start(state, "tom")
+
+
+@pytest.mark.feature("FP-084")
+async def test_a_merchant_sells_from_its_bag_but_not_what_it_wears() -> None:
+    """B8-13: like legacy (`api.js:4795-4800`: `inventory` and `barterInventory` in the price
+    prompt) the personal inventory is for sale too; worn gear is not, it could not be handed
+    over."""
+    state = _state()
+    state.things["knife"] = Thing(id="knife", name="Knife", value=3)
+    state.things["coat"] = Thing(id="coat", name="Coat", value=5, gear_slot="body")
+    tom = state.actors["tom"]
+    tom.inventory = {"knife": 1, "coat": 1}
+    tom.gear = {"body": "coat"}
+    service, fake = barter(prices(sells={"coat": 6}), prices(sells={"knife": 4}))
+    _, session = await service.start(state, "tom")
+    assert "'coat' is not theirs" in fake.requests[1].messages[-1].content
+    assert [o.thing.id for o in session.sells] == ["knife"]

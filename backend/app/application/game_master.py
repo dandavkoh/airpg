@@ -7,28 +7,47 @@ entry in the history, like the visible legacy replies.
 """
 
 import json
+import logging
+from collections import Counter
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.ai.context import system_prompt, user_prompt
+from app.ai.gateway import AIError, Message, StructuredRequest
 from app.ai.proposals import history_command
+from app.ai.schemas.generation import NpcProgression
 from app.application.campaign_service import (
     CampaignService,
     SceneView,
     require_game_master,
     scene,
 )
+from app.application.world_events import WorldEvents
 from app.core.errors import AppError, ErrorCode
-from app.domain.characters.actor import Actor, Personality, Sighting
+from app.domain.characters.abilities import missing_levels
+from app.domain.characters.actor import (
+    Ability,
+    Actor,
+    Personality,
+    Sighting,
+    attribute_growth,
+    point_pools,
+)
 from app.domain.characters.needs import default_need_bars
+from app.domain.characters.skills import SkillRegistry
 from app.domain.commands import (
     AddThing,
     AdvanceTime,
     AwardXp,
     Command,
     ForgetAbilities,
+    GrantAbilities,
     Holder,
+    IncreaseSkill,
     MoveActor,
+    MoveThing,
+    RaiseAttributes,
     ResetSkills,
     Revive,
     SetCondition,
@@ -38,15 +57,20 @@ from app.domain.commands import (
     SetRules,
     UpdateActor,
     VisitLocation,
+    held,
+    holder_of,
 )
 from app.domain.errors import RuleViolation
 from app.domain.fields import Count, Label, Level, Name, Text
 from app.domain.ids import Id
 from app.domain.items.thing import Thing
+from app.domain.naming import normalize
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState
 from app.domain.story.history import HistoryEntry, Role, SceneSummary
 from app.domain.world.time import GameTime
+
+log = logging.getLogger(__name__)
 
 
 class _Tool(BaseModel):
@@ -97,6 +121,12 @@ class TeleportTool(_Tool):
     location_id: Id = Field(description="The player and the party here go there; no time.")
 
 
+class TeleportThingTool(_Tool):
+    type: Literal["teleport_thing"]
+    thing_id: Id
+    target: Holder = Field(description="A place, a character, a barter stock or a container.")
+
+
 class TimeTool(_Tool):
     type: Literal["advance_time"]
     minutes: int = Field(gt=0, le=365 * 1440, description="Only forward (time is monotonic).")
@@ -133,6 +163,7 @@ AdminTool = Annotated[
     | SetNeedTool
     | RefillNeedsTool
     | TeleportTool
+    | TeleportThingTool
     | TimeTool
     | ImportItemTool
     | SetLastSeenTool
@@ -201,6 +232,39 @@ def _target(state: GameState, actor_id: str | None, *, npc: bool = False) -> Act
     return found
 
 
+def _progression_problems(
+    state: GameState, npc: Actor, ask: "_Progression", plan: NpcProgression
+) -> list[str]:
+    per_level = Counter(a.level for a in plan.abilities)
+    problems = [
+        f"level {lvl}: {per_level[lvl]} abilities, need {ask.required}"
+        for lvl in ask.levels
+        if per_level[lvl] != ask.required
+    ]
+    problems += [
+        f"ability {a.name!r}: level {a.level} is not one of {ask.levels}"
+        for a in plan.abilities
+        if a.level not in ask.levels
+    ]
+    names = [normalize(a.name) for a in npc.abilities] + [normalize(a.name) for a in plan.abilities]
+    if len(set(names)) != len(names):
+        problems.append("ability names must be new and unique")
+    problems += [f"unknown attribute {k!r}" for k in plan.attributes if k not in npc.attributes]
+    problems += [f"unknown skill {k!r}" for k in plan.skills if k not in state.skills]
+    if sum(plan.attributes.values()) != ask.attribute_points:
+        problems.append(f"spend exactly {ask.attribute_points} attribute points")
+    if sum(plan.skills.values()) != ask.skill_points:
+        problems.append(f"spend exactly {ask.skill_points} skill points")
+    return problems
+
+
+class _Progression(BaseModel):
+    levels: list[int]  # levels that get abilities
+    required: int
+    attribute_points: int
+    skill_points: int
+
+
 def _commands(state: GameState, tool: AdminTool) -> list[Command]:
     match tool:
         case AwardXpTool(amount=amount):
@@ -238,8 +302,14 @@ def _commands(state: GameState, tool: AdminTool) -> list[Command]:
             ]
             return [
                 *(MoveActor(actor_id=a, location_id=location_id) for a in [player.id, *party]),
-                VisitLocation(location_id=location_id),
+                VisitLocation(location_id=location_id, mode="teleport"),  # FAST-6
             ]
+        case TeleportThingTool(thing_id=thing_id, target=target):  # FP-081, the whole stack
+            if thing_id not in state.things:
+                raise RuleViolation("unknown_reference", f"unknown thing {thing_id!r}")
+            source = holder_of(state, thing_id)
+            count = held(state, source)[thing_id]
+            return [MoveThing(thing_id=thing_id, count=count, source=source, target=target)]
         case TimeTool(minutes=minutes):
             return [AdvanceTime(minutes=minutes)]
         case ImportItemTool(thing=thing, count=count):
@@ -293,7 +363,12 @@ class GameMaster:
                 commands = _commands(state, tool)
             except RuleViolation as exc:
                 raise AppError(ErrorCode.INVALID_ACTION, 422, "Invalid action", str(exc)) from exc
+            before = state
             state = campaigns.apply(state, commands)
+            state = await self._npc_progression(state, before, tool)
+            if isinstance(tool, TimeTool):  # the world catches up as after travel (FP-072)
+                events = WorldEvents(campaigns.gateway(), campaigns.rules_of(state), campaigns.now)
+                state, _ = await events.resolve_due(state)
             content = json.dumps(tool.model_dump(mode="json", exclude_none=True))
             note = history_command(
                 state, role=Role.SYSTEM, kind="admin", content=content, created_at=campaigns.now()
@@ -306,6 +381,77 @@ class GameMaster:
         ):
             changed = state.actors[tool.actor_id or state.player_id]
         return AdminResult(scene=scene(state), actor=changed)
+
+    async def _npc_progression(
+        self, state: GameState, before: GameState, tool: AdminTool
+    ) -> GameState:
+        """B8-03 (PROG-9): an NPC that went up a level gets abilities for its new levels and
+        spends its free points; without an answer the level stands, the points stay free.
+        B8-04: an NPC skill respec spends the skill pool again; without an answer the tool
+        fails and nothing changes (legacy restores the skills)."""
+        npc_id = getattr(tool, "actor_id", None)
+        npc = state.actors.get(npc_id or "")
+        if npc is None or not npc.is_npc:
+            return state
+        rules = self.campaigns.rules_of(state)
+        registry = SkillRegistry(skills=state.skills)
+        pools = point_pools(npc, rules.character, registry)
+        respec = isinstance(tool, RespecSkillsTool)
+        old = before.actors[npc.id].level
+        if not respec and npc.level <= old:
+            return state
+        required = rules.abilities_per_level
+        ask = _Progression(
+            levels=[] if respec else [n for n in missing_levels(npc, required) if n > old],
+            required=required,
+            attribute_points=0 if respec else attribute_growth(npc, rules.character, registry, old),
+            skill_points=max(0, pools.skill_remaining),
+        )
+
+        def check(plan: NpcProgression) -> list[str]:
+            return _progression_problems(state, npc, ask, plan)
+
+        req = StructuredRequest(
+            purpose="abilities",
+            system=system_prompt(state.world, state.language),
+            messages=[
+                Message(
+                    "user",
+                    user_prompt(
+                        "npc_progression",
+                        state,
+                        npc=npc,
+                        skills=sorted(state.skills.values(), key=lambda s: s.id),
+                        **ask.model_dump(),
+                    ),
+                )
+            ],
+            schema=NpcProgression,
+            check=check,
+        )
+        try:
+            plan = (await self.campaigns.gateway().complete_structured(req)).value
+        except AIError as exc:
+            if respec:
+                raise
+            log.info("npc_progression_skipped", extra={"code": exc.code})
+            return state
+        grant = GrantAbilities(
+            actor_id=npc.id,
+            abilities=[Ability(**a.model_dump()) for a in plan.abilities],
+            required=required,
+        )
+        return self.campaigns.apply(
+            state,
+            [
+                grant,
+                RaiseAttributes(actor_id=npc.id, from_level=old, points=plan.attributes),
+                *(
+                    IncreaseSkill(actor_id=npc.id, skill_id=k, amount=v)
+                    for k, v in plan.skills.items()
+                ),
+            ],
+        )
 
     async def edit_npc(self, campaign_id: str, actor_id: str, patch: ActorPatch) -> Actor:
         """FP-050: validated like any change (references, invariants); need bars are clamped

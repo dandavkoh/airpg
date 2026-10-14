@@ -67,18 +67,58 @@ def _block_network(
     assert not attempts, f"test tried to reach the network: {attempts}"
 
 
+# SEC-04 (architecture §12): every app of the suite that plays with a scripted gateway also
+# holds this key in AI_PROVIDERS; no response of any test may contain it.
+CANARY = "sk-or-v1-suite-canary-5f2e9a71c3d84b06"
+_LEAKS: list[str] = []
+
+
+class _CanaryWatch:
+    """Pure ASGI wrapper: scans status headers and every body chunk (SSE included)."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        tail = b""
+
+        async def watched(message: Any) -> None:
+            nonlocal tail
+            chunk = b"".join(b"".join(h) for h in message.get("headers", []))
+            chunk += message.get("body", b"")
+            seen = tail + chunk
+            if CANARY.encode() in seen:
+                _LEAKS.append(f"{scope.get('method')} {scope.get('path')}")
+                seen = b""
+            tail = seen[-len(CANARY) :]
+            await send(message)
+
+        await self.app(scope, receive, watched)
+
+
+@pytest.fixture(autouse=True)
+def canary_leaks() -> Iterator[list[str]]:
+    _LEAKS.clear()
+    yield _LEAKS
+    assert not _LEAKS, f"the canary key leaked into responses: {_LEAKS}"
+
+
 @pytest.fixture
 def make_app(tmp_path: Path) -> Callable[..., FastAPI]:
-    """App with isolated settings: no .env, data dir under tmp_path, no AI providers."""
+    """App with isolated settings: no .env, data dir under tmp_path. Without a gateway no AI
+    providers; with a scripted one, a provider entry that carries the canary key."""
 
     def factory(gateway: Any = None, budget: Any = None, **overrides: Any) -> FastAPI:
         # Background jobs are tested on their own (tests/integration/test_background.py).
+        canary = f'[{{"name":"canary","model":"openai/canary","api_key":"{CANARY}"}}]'
         values: dict[str, Any] = {
             "data_dir": tmp_path / "data",
-            "ai_providers": "",
+            "ai_providers": canary if gateway is not None else "",
             "ai_background_enabled": False,
         } | overrides
-        return create_app(Settings(_env_file=None, **values), gateway=gateway, budget=budget)
+        app = create_app(Settings(_env_file=None, **values), gateway=gateway, budget=budget)
+        app.add_middleware(_CanaryWatch)
+        return app
 
     return factory
 

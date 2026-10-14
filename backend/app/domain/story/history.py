@@ -9,7 +9,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.domain.fields import Label, Name, Text
 from app.domain.ids import Id
@@ -26,6 +26,10 @@ class Role(StrEnum):
 
 
 class HistoryEntry(BaseModel):
+    """Immutable: the history only grows, and state copies share the entries."""
+
+    model_config = ConfigDict(frozen=True)
+
     id: Id
     role: Role
     kind: Label | None = None  # legacy `type`: player-action, event-summary, quest-reward ...

@@ -17,6 +17,7 @@ from app.ai.proposals import apply_all, history_command
 from app.ai.schemas.barter import BarterPrices
 from app.application.crafting_service import created_thing
 from app.domain.characters.actor import Actor
+from app.domain.characters.gear import equipped_items
 from app.domain.combat import can_act, is_hostile
 from app.domain.commands import (
     AddThing,
@@ -82,7 +83,9 @@ def _value(thing: Thing) -> int:
 
 
 def _held(actor: Actor) -> dict[str, int]:
-    return {**actor.inventory, **actor.trade_inventory}
+    """What a merchant can sell: stock and bag, as in legacy (B8-13); worn gear stays on."""
+    worn = equipped_items(actor)
+    return {k: n for k, n in {**actor.inventory, **actor.trade_inventory}.items() if k not in worn}
 
 
 def view(state: GameState, session: BarterSession, **extra: object) -> SessionView:

@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, AbstractContextManager, nullcontext
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
@@ -21,6 +22,7 @@ from pydantic import BaseModel, ValidationError
 from app.ai.providers import ProviderConfig, Routes, fallback_chain
 from app.core.errors import AppError, ErrorCode
 from app.core.logging import redact, register_secret
+from app.core.progress import report
 
 # No download of the model price list on import: the app makes no calls the user did not configure.
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
@@ -229,14 +231,21 @@ def _problems(exc: ValidationError) -> list[str]:
     return [f"{'.'.join(map(str, e['loc'])) or '(root)'}: {e['msg']}" for e in exc.errors()]
 
 
+PROGRESS_CHARS = 1000  # a progress event per this many characters received
+
+
+@cache
+def _schema_json(schema: type[BaseModel]) -> str:
+    return json.dumps(schema.model_json_schema(), ensure_ascii=False)
+
+
 async def run_structured[T: BaseModel](
     complete_text: Callable[[TextRequest], Awaitable[TextResult]], req: StructuredRequest[T]
 ) -> StructuredResult[T]:
     """Schema in the system prompt, strict validation, then `repair_attempts` retries that show
     the model its errors (legacy `PromptRetryPolicy`). Strict mode rejects localized values
     such as "1.000" or "2 Stunden" for numbers (TI-15)."""
-    schema = json.dumps(req.schema.model_json_schema(), ensure_ascii=False)
-    instruction = _SCHEMA_INSTRUCTION.format(schema=schema)
+    instruction = _SCHEMA_INSTRUCTION.format(schema=_schema_json(req.schema))
     system = "\n\n".join(s for s in (req.system, instruction) if s)
     messages = list(req.messages)
     error: AIError | None = None
@@ -585,7 +594,7 @@ class LiteLLMGateway:
                     error = self._failed(req, p, exc)
                     attempts += 1 + self._router.num_retries
                     continue
-                chunks = []
+                chunks, received = [], 0
                 iterator = aiter(stream)
                 while True:
                     try:
@@ -599,6 +608,9 @@ class LiteLLMGateway:
                     chunks.append(chunk)
                     # the final usage chunk has no choices
                     if chunk.choices and (delta := chunk.choices[0].delta.content):
+                        received += len(delta)
+                        if received // PROGRESS_CHARS > (received - len(delta)) // PROGRESS_CHARS:
+                            report("receiving", chars=received)  # TI-14, for slow models
                         yield TextDelta(delta)
                 response: Any = litellm.stream_chunk_builder(chunks, messages=kwargs["messages"])
                 self._debug(req, kwargs["messages"], response.choices[0].message.content)
