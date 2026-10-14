@@ -17,7 +17,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.ai.context import system_prompt, user_prompt
+from app.ai.context import disposition_types, system_prompt, user_prompt
 from app.ai.gateway import (
     AICancelled,
     AIGateway,
@@ -28,14 +28,28 @@ from app.ai.gateway import (
     TextRequest,
     TextResult,
 )
-from app.ai.proposals import AppliedChange, RejectedChange, apply_changes, history_command
+from app.ai.proposals import (
+    AppliedChange,
+    RejectedChange,
+    apply_all,
+    apply_changes,
+    history_command,
+)
 from app.ai.schemas.changes import ChangeList, TimePassed
 from app.ai.schemas.intent import Intent, SkillCheck
-from app.application.campaign_service import CampaignService, busy
+from app.application.background_jobs import BackgroundJobs
+from app.application.campaign_service import CampaignService, busy, pending_choice
+from app.application.memories import Memories
+from app.application.npc_turns import NpcTurnRecord, NpcTurns
+from app.application.prose import deslop
+from app.application.upkeep import Upkeep, UpkeepRecord
+from app.application.world_events import EventRecord, WorldEvents
 from app.core.errors import AppError, ErrorCode
 from app.domain.characters.actor import Actor, check_side
 from app.domain.characters.skills import SkillRegistry
-from app.domain.commands import CountDownCorpses
+from app.domain.characters.spells import spell_cost
+from app.domain.combat import AttackOutcome, hostile_here, resolve
+from app.domain.commands import Command, CountDownCorpses, SetCombat, SpendNeed
 from app.domain.errors import RuleViolation
 from app.domain.fields import LongText
 from app.domain.ids import Id
@@ -50,8 +64,10 @@ from app.domain.rules.checks import (
     resolve_check,
     resolve_opposed_check,
 )
-from app.domain.state import GameState
+from app.domain.state import GameState, actors_named
 from app.domain.story.history import Role
+from app.domain.story.slop import Findings
+from app.domain.world.routes import fast_travel_route
 
 log = logging.getLogger(__name__)
 
@@ -86,13 +102,26 @@ class Roll(BaseModel):
     result: CheckResult
 
 
-class TravelSuggestion(BaseModel):
-    """The action sets out through this exit. The turn does not move anyone; the client
-    confirms with `POST …/move` (`exit_id`, `companion_ids`), like legacy travel metadata."""
+class SpellCast(BaseModel):
+    """FP-182: the cost is paid before the narration; `cast` is false without the mana."""
 
-    exit_id: Id
+    spell_id: Id
+    name: str
+    effect_summary: str
+    cost: float
+    cast: bool
+
+
+class TravelSuggestion(BaseModel):
+    """The action sets out through this exit, or (`fast_travel`) to a visited place further
+    away. The turn does not move anyone; the client confirms with `POST …/move` or
+    `POST …/fast-travel` (`companion_ids`), like legacy travel metadata (REG-3, FAST-3/4)."""
+
+    exit_id: Id | None
     destination_id: Id
     companion_ids: list[Id] = []
+    fast_travel: bool = False
+    travel_minutes: int = 0
 
 
 class TurnError(BaseModel):
@@ -118,6 +147,14 @@ class TurnRecord(BaseModel):
     applied: list[AppliedChange] = []
     rejected: list[RejectedChange] = []
     notes: list[str] = Field(default=[], description="Check details that were dropped.")
+    events: list[EventRecord] = Field(
+        default=[], description="Scheduled and random events resolved after the action."
+    )
+    attacks: list[AttackOutcome] = Field(default=[], description="Attacks of the action.")
+    spell: SpellCast | None = Field(None, description="The spell cast in the action.")
+    slop: Findings | None = Field(None, description="Overused language found (FP-021).")
+    upkeep: list[UpkeepRecord] = Field(default=[], description="Quest check, housekeeping.")
+    npc_turns: NpcTurnRecord | None = Field(None, description="What the NPCs did afterwards.")
     ai_calls: list[AICall] = []
     error: TurnError | None = None
 
@@ -150,11 +187,17 @@ def _attribute(actor: Actor, name: str | None) -> str | None:
 
 class TurnService:
     def __init__(
-        self, campaigns: CampaignService, end_budget: Callable[[str], None] | None = None
+        self,
+        campaigns: CampaignService,
+        end_budget: Callable[[str], None] | None = None,
+        *,
+        background: bool = False,
     ) -> None:
         self.campaigns = campaigns
         self.end_budget = end_budget  # Budget.end_turn
         self.live: dict[tuple[str, str], _Live] = {}
+        self.background = background  # AI_BACKGROUND_ENABLED: jobs after each turn
+        self.jobs: set[asyncio.Task[int]] = set()
 
     # --- API ---------------------------------------------------------------------------
 
@@ -169,7 +212,21 @@ class TurnService:
                     ErrorCode.CONFLICT, 409, "Conflict", f"turn {turn_id!r} has another text"
                 )
             return existing
-        campaign = self.campaigns.get(campaign_id)
+        campaign, current = self.campaigns.repo.load(campaign_id)
+        if current.actors[current.player_id].is_dead:  # game over: restore a snapshot
+            raise AppError(
+                ErrorCode.INVALID_ACTION, 422, "Invalid action", "player_dead: the player is dead"
+            )
+        text = request.text.lstrip()
+        if not text.startswith("#"):  # a comment is always allowed
+            pending_choice(current, self.campaigns.rules)
+        if text.startswith("!") and not self.campaigns.rules.game_master_mode:
+            raise AppError(
+                ErrorCode.INVALID_ACTION,
+                422,
+                "Invalid action",
+                "game_master_mode_required: creative mode (!) needs the game master mode",
+            )
         lock = self.campaigns.locks.setdefault(campaign_id, asyncio.Lock())
         if lock.locked():
             raise busy()
@@ -267,6 +324,10 @@ class TurnService:
                 self._write(campaign_id, live.record)
             finally:
                 lock.release()
+                if self.background and live.record.status is TurnStatus.COMPLETED:
+                    job = asyncio.create_task(BackgroundJobs(self.campaigns).run(campaign_id))
+                    self.jobs.add(job)  # keep a reference until it is done
+                    job.add_done_callback(self.jobs.discard)
                 async with live.changed:
                     live.events.append(self._final_event(live.record))
                     live.done = True
@@ -316,25 +377,38 @@ class TurnService:
             if a.location_id == here.id and a.id != player.id and not a.hidden_from_player
         ]
         calls: list[AICall] = []
+        prefix = record.text.lstrip()[:1]
+        if prefix == "#":  # FP-006: a comment, no AI call
+            return self._aside(campaign_id, state, campaign.version, record, "comment", None, calls)
+        if prefix == "?":  # FP-009: a question to the narrator, the story does not move
+            answer = await self._ask_narrator(gateway, state, record, budget_id, calls)
+            return self._aside(
+                campaign_id, state, campaign.version, record, "question", answer, calls
+            )
+        creative = prefix == "!"  # FP-007: authoritative, no plausibility and no check
 
         await live.emit("status", {"phase": "interpreting"})
-        intent = await self._structured(
-            gateway,
-            Intent,
-            "intent",
-            user_prompt(
+        if creative:
+            intent = Intent(reason="Creative mode.", type="trivial", minutes=0)
+        else:
+            intent = await self._structured(
+                gateway,
+                Intent,
                 "intent",
+                user_prompt(
+                    "intent",
+                    state,
+                    character_name=player.name,
+                    present=present,
+                    action=record.text,
+                    currency=f"{player.currency} {state.world.currency_name_plural}".strip(),
+                    skills=[s.label for s in state.skills.values()],
+                    spells=[s.name for s in player.spells],
+                ),
                 state,
-                character_name=player.name,
-                present=present,
-                action=record.text,
-                currency=f"{player.currency} {state.world.currency_name_plural}".strip(),
-                skills=[s.label for s in state.skills.values()],
-            ),
-            state,
-            budget_id,
-            calls,
-        )
+                budget_id,
+                calls,
+            )
         record = record.model_copy(update={"intent": intent, "ai_calls": calls})
         user_entry = history_command(
             state,
@@ -361,8 +435,13 @@ class TurnService:
 
         notes: list[str] = []
         travel = _travel(state, player, intent, notes)
+        state, spell = self._cast(state, intent, notes)
+        if spell is not None and not spell.cast:  # FP-182: no spell without the mana
+            intent = intent.model_copy(update={"check": None, "attacks": []})
         roll: Roll | None = None
-        if intent.check is not None:
+        if spell is not None and not spell.cast:
+            outcome = Degree.IMPLAUSIBLE_FAILURE
+        elif intent.check is not None:
             await live.emit("status", {"phase": "rolling"})
             roll = self._roll(state, player, intent.check, notes)
             result = roll.result
@@ -380,6 +459,22 @@ class TurnService:
         else:
             outcome = automatic_degree(Plausibility(intent.type)) or Degree.AUTOMATIC_SUCCESS
 
+        state, attacks = self._attacks(state, intent, notes)
+        for a in attacks:
+            await live.emit(
+                "attack",
+                {
+                    "attacker_id": a.attacker_id,
+                    "target_id": a.target_id,
+                    "die": a.result.die,
+                    "total": a.result.hit_total,
+                    "dc": a.result.hit_dc,
+                    "hit": a.result.hit,
+                    "damage": a.result.damage,
+                    "defeated": a.result.defeated,
+                },
+            )
+
         await live.emit("status", {"phase": "narrating"})
         narration_req = TextRequest(
             purpose="narration",
@@ -394,6 +489,10 @@ class TurnService:
                         action=record.text,
                         outcome=outcome.value,
                         writing_style_notes=state.world.writing_style_notes,
+                        attacks=attacks,
+                        actors=state.actors,
+                        spell=spell,
+                        creative=creative,
                     ),
                 )
             ],
@@ -408,13 +507,28 @@ class TurnService:
                 narration = item.text
                 calls.append(_call("narration", item, 1))
         narration = narration.strip()
+        narration, slop = await deslop(
+            gateway,
+            state,
+            narration,
+            rules,
+            turn_id=budget_id,
+            on_call=lambda p, r, n: calls.append(_call(p, r, n)),
+        )
 
         await live.emit("status", {"phase": "applying"})
         extracted = await self._structured(
             gateway,
             ChangeList,
             "extraction",
-            user_prompt("extract_changes", state, narration=narration),
+            user_prompt(
+                "extract_changes",
+                state,
+                narration=narration,
+                attacks=attacks,
+                actors=state.actors,
+                disposition_types=disposition_types(),
+            ),
             state,
             budget_id,
             calls,
@@ -430,7 +544,46 @@ class TurnService:
             content=narration,
             created_at=self.campaigns.now(),
         )
-        state = self.campaigns.apply(state, [story, CountDownCorpses()])
+        state = self.campaigns.apply(state, [story])
+
+        def on_call(purpose: str, result: TextResult, attempts: int) -> None:
+            calls.append(_call(purpose, result, attempts))
+
+        await live.emit("status", {"phase": "npc_turns"})
+        npcs = NpcTurns(gateway, rules, self.campaigns.now, turn_id=budget_id, on_call=on_call)
+        acted = {a.attacker_id for a in attacks}
+        state, npc_turns = await npcs.run(state, acted)
+        for a in npc_turns.attacks if npc_turns else []:
+            await live.emit(
+                "attack",
+                {
+                    "attacker_id": a.attacker_id,
+                    "target_id": a.target_id,
+                    "die": a.result.die,
+                    "total": a.result.hit_total,
+                    "dc": a.result.hit_dc,
+                    "hit": a.result.hit,
+                    "damage": a.result.damage,
+                    "defeated": a.result.defeated,
+                },
+            )
+
+        await live.emit("status", {"phase": "events"})
+        world = WorldEvents(gateway, rules, self.campaigns.now, turn_id=budget_id, on_call=on_call)
+        state, events = await world.resolve_due(state)
+        state = await Memories(gateway, rules, turn_id=budget_id, on_call=on_call).party_interval(
+            state, record.number
+        )
+        upkeep = Upkeep(gateway, rules, turn_id=budget_id, on_call=on_call)
+        state, checked = await upkeep.quest_check(state, record.number)
+        state, kept = await upkeep.housekeeping(state, record.number)
+        state, random_event = await world.random_event(state)
+        events += [random_event] if random_event else []
+        commands: list[Command] = [CountDownCorpses()]
+        scene = state.actors[state.player_id].location_id
+        if state.in_combat and (scene is None or not hostile_here(state, scene)):
+            commands.append(SetCombat(in_combat=False))  # nobody left to fight
+        state = self.campaigns.apply(state, commands)
         self._commit(campaign_id, state, campaign.version, record.number)
         return record.model_copy(
             update={
@@ -442,6 +595,12 @@ class TurnService:
                 "applied": applied.applied,
                 "rejected": applied.rejected,
                 "notes": notes,
+                "events": events,
+                "attacks": attacks,
+                "spell": spell,
+                "slop": slop,
+                "upkeep": [u for u in (checked, kept) if u],
+                "npc_turns": npc_turns,
                 "ai_calls": calls,
             }
         )
@@ -451,6 +610,104 @@ class TurnService:
         the atomic save with the version check."""
         self.campaigns.repo.snapshot(campaign_id, "autosave")
         self.campaigns.repo.save(campaign_id, state, version, last_turn=number)
+
+    def _aside(
+        self,
+        campaign_id: str,
+        state: GameState,
+        version: int,
+        record: TurnRecord,
+        kind: str,
+        answer: str | None,
+        calls: list[AICall],
+    ) -> TurnRecord:
+        """Comment or question: only the history changes (no time, events or NPC turns)."""
+        entry = history_command(
+            state, role=Role.USER, kind=kind, content=record.text, created_at=self.campaigns.now()
+        )
+        state = self.campaigns.apply(state, [entry])
+        if answer is not None:
+            reply = history_command(
+                state,
+                role=Role.ASSISTANT,
+                kind="question-answer",
+                content=answer,
+                created_at=self.campaigns.now(),
+            )
+            state = self.campaigns.apply(state, [reply])
+        self._commit(campaign_id, state, version, record.number)
+        return record.model_copy(
+            update={"status": TurnStatus.COMPLETED, "narration": answer or "", "ai_calls": calls}
+        )
+
+    async def _ask_narrator(
+        self,
+        gateway: AIGateway,
+        state: GameState,
+        record: TurnRecord,
+        budget_id: str,
+        calls: list[AICall],
+    ) -> str:
+        req = TextRequest(
+            purpose="narration",
+            system=system_prompt(state.world, state.language),
+            messages=[
+                Message("user", user_prompt("question", state, question=record.text[1:].strip()))
+            ],
+            turn_id=budget_id,
+        )
+        result = await gateway.complete_text(req)
+        calls.append(_call("narration", result, 1))
+        return result.text.strip()
+
+    def _cast(
+        self, state: GameState, intent: Intent, notes: list[str]
+    ) -> tuple[GameState, SpellCast | None]:
+        if intent.spell is None:
+            return state, None
+        player = state.actors[state.player_id]
+        known = [s for s in player.spells if normalize(s.name) == normalize(intent.spell)]
+        if len(known) != 1:
+            notes.append(f"spell {intent.spell!r} is not known")
+            return state, None
+        spell = known[0]
+        rules = self.campaigns.rules.spells
+        cost = spell_cost(spell, rules)
+        enough = player.need_bars.get(rules.need_bar, 0) >= cost
+        if not enough:
+            notes.append(f"not enough {rules.need_bar} for {spell.name!r} (costs {cost:g})")
+        else:
+            spend = SpendNeed(actor_id=player.id, bar_id=rules.need_bar, amount=cost)
+            state = apply_all(state, [spend], self.campaigns.rules)
+        cast = SpellCast(
+            spell_id=spell.id,
+            name=spell.name,
+            effect_summary=spell.effect_summary,
+            cost=cost,
+            cast=enough,
+        )
+        return state, cast
+
+    def _attacks(
+        self, state: GameState, intent: Intent, notes: list[str]
+    ) -> tuple[GameState, list[AttackOutcome]]:
+        """FP-095: the action's attacks, rolled with the campaign RNG; damage is applied at
+        once and combat starts. An invalid attack is dropped with a note."""
+        scene = state.actors[state.player_id].location_id
+        outcomes: list[AttackOutcome] = []
+        if scene is None or not intent.attacks:
+            return state, outcomes
+        candidate = state.model_copy(deep=True)
+        for plan in intent.attacks:
+            try:
+                rolled, commands = resolve(candidate, plan.spec(), self.campaigns.rules, scene)
+                candidate = apply_all(
+                    candidate, [*commands, SetCombat(in_combat=True)], self.campaigns.rules
+                )
+                outcomes += rolled
+            except RuleViolation as exc:
+                notes.append(f"attack by {plan.attacker_id!r} dropped: {exc}")
+        return candidate, outcomes
 
     def _roll(self, state: GameState, player: Actor, check: SkillCheck, notes: list[str]) -> Roll:
         """FP-003/FP-004 with the campaign RNG; the DC level is the location's level. Unknown
@@ -475,19 +732,15 @@ class TurnService:
         side = check_side(player, rules.character, skill=skill, attribute=attribute)
         opponent = None
         if check.opposed is not None:
-            opponent = next(
-                (
-                    a
-                    for a in state.actors.values()
-                    if a.location_id == player.location_id
-                    and a.id != player.id
-                    and normalize(check.opposed.opponent)
-                    in {normalize(n) for n in [a.name, *a.aliases]}
-                ),
-                None,
-            )
+            named = [
+                a
+                for a in actors_named(state, check.opposed.opponent, player.location_id)
+                if a.id != player.id
+            ]
+            opponent = named[0] if len(named) == 1 else None
             if opponent is None:
-                notes.append(f"opponent {check.opposed.opponent!r} is not here; medium DC used")
+                why = "is ambiguous here" if named else "is not here"
+                notes.append(f"opponent {check.opposed.opponent!r} {why}; medium DC used")
         if opponent is not None:
             other = check_side(
                 opponent,
@@ -536,28 +789,39 @@ def _travel(
         ),
         None,
     )
+    route = None
     if exit is None:
-        notes.append(f"travel destination {intent.travel.destination_id!r} is not an exit here")
-        return None
+        try:
+            route = fast_travel_route(state, intent.travel.destination_id)
+        except RuleViolation as exc:
+            notes.append(f"travel destination {intent.travel.destination_id!r}: {exc}")
+            return None
     companions: list[str] = []
     for name in intent.travel.companions:
-        found = next(
-            (
-                a.id
-                for a in state.actors.values()
-                if a.is_npc
-                and not a.is_dead
-                and a.location_id == player.location_id
-                and normalize(name) in {normalize(n) for n in [a.name, *a.aliases]}
-            ),
-            None,
-        )
+        named = [
+            a.id
+            for a in actors_named(state, name, player.location_id)
+            if a.is_npc and not a.is_dead
+        ]
+        found = named[0] if len(named) == 1 else None
         if found is None:
-            notes.append(f"companion {name!r} is not here")
+            notes.append(f"companion {name!r} {'is ambiguous' if named else 'is not here'}")
         elif found not in companions and found not in player.party_member_ids:
             companions.append(found)
+    if route is not None:
+        return TravelSuggestion(
+            exit_id=None,
+            destination_id=route.destination_id,
+            companion_ids=companions,
+            fast_travel=True,
+            travel_minutes=route.travel_minutes,
+        )
+    assert exit is not None
     return TravelSuggestion(
-        exit_id=exit.id, destination_id=exit.to_location_id, companion_ids=companions
+        exit_id=exit.id,
+        destination_id=exit.to_location_id,
+        companion_ids=companions,
+        travel_minutes=exit.travel_minutes,
     )
 
 

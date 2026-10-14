@@ -3,8 +3,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, status
 from pydantic import BaseModel, Field
 
+from app.ai.schemas.changes import TrackerChange
 from app.api.v1.deps import campaigns
+from app.application.barter_service import SessionView, TradeResult
 from app.application.campaign_service import (
+    CalendarView,
     CampaignService,
     EquipRequest,
     NewCampaign,
@@ -12,15 +15,25 @@ from app.application.campaign_service import (
     NewExitRequest,
     RegionView,
     SceneView,
+    ThingView,
 )
+from app.application.crafting_service import CraftOutcome, CraftRequest, OpenResult
 from app.core.errors import responses
+from app.domain.characters.abilities import Selection
 from app.domain.characters.actor import Actor
+from app.domain.commands import Holder
 from app.domain.fields import Name
 from app.domain.ids import ID_PATTERN, Id
+from app.domain.items.barter import Line
+from app.domain.story.factions import Faction
 from app.domain.story.history import HistoryEntry
 from app.domain.story.quests import Quest
+from app.domain.story.trackers import Tracker
 from app.domain.world.exits import Exit
 from app.domain.world.location import Location
+from app.domain.world.maps import RegionMap, WorldMap
+from app.domain.world.routes import Route
+from app.domain.world.scheduled_events import ScheduledEvent
 from app.persistence.repository import Campaign, SnapshotInfo
 
 router = APIRouter(prefix="/campaigns", tags=["campaigns"])
@@ -110,11 +123,344 @@ async def restore_snapshot(
 @router.get(
     "/{campaign_id}/scene",
     summary="Current scene",
-    description="Location, region, player, present characters, things and exits.",
+    description="Location, region, player, present characters, things, exits, time of day "
+    "and local weather.",
     responses=responses(404, 409),
 )
 def get_scene(service: Service, campaign_id: CampaignId) -> SceneView:
     return service.scene(campaign_id)
+
+
+class PartyRequest(BaseModel):
+    actor_id: Id
+
+
+class StandingRequest(BaseModel):
+    value: int = Field(ge=-1000, le=1000)
+
+
+@router.get("/{campaign_id}/party", summary="Party members", responses=responses(404))
+def get_party(service: Service, campaign_id: CampaignId) -> list[Actor]:
+    return service.party(campaign_id)
+
+
+@router.post(
+    "/{campaign_id}/party",
+    summary="Add a party member",
+    description="An NPC at the player's location joins the party (FP-041).",
+    responses=responses(404, 409, 422),
+)
+async def add_party_member(
+    service: Service, campaign_id: CampaignId, request: PartyRequest
+) -> list[Actor]:
+    return await service.set_party_member(campaign_id, request.actor_id, True)
+
+
+@router.delete(
+    "/{campaign_id}/party/{actor_id}",
+    summary="Remove a party member",
+    responses=responses(404, 409, 422),
+)
+async def remove_party_member(
+    service: Service, campaign_id: CampaignId, actor_id: EntityId
+) -> list[Actor]:
+    return await service.set_party_member(campaign_id, actor_id, False)
+
+
+@router.get("/{campaign_id}/factions", summary="Factions", responses=responses(404))
+def get_factions(service: Service, campaign_id: CampaignId) -> list[Faction]:
+    return service.factions(campaign_id)
+
+
+@router.post(
+    "/{campaign_id}/factions",
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a faction",
+    description="FP-092. Relations must name existing factions.",
+    responses=responses(404, 409, 422),
+)
+async def add_faction(service: Service, campaign_id: CampaignId, faction: Faction) -> Faction:
+    return await service.add_faction(campaign_id, faction)
+
+
+@router.put(
+    "/{campaign_id}/factions/{faction_id}",
+    summary="Replace a faction",
+    responses=responses(404, 409, 422),
+)
+async def update_faction(
+    service: Service, campaign_id: CampaignId, faction_id: EntityId, faction: Faction
+) -> Faction:
+    return await service.update_faction(campaign_id, faction_id, faction)
+
+
+@router.delete(
+    "/{campaign_id}/factions/{faction_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete an unused faction",
+    description="Refused (422) while characters, places, standings or relations refer to it.",
+    responses=responses(404, 409, 422),
+)
+async def delete_faction(service: Service, campaign_id: CampaignId, faction_id: EntityId) -> None:
+    await service.remove_faction(campaign_id, faction_id)
+
+
+@router.put(
+    "/{campaign_id}/player/factions/{faction_id}/standing",
+    summary="Set the player's standing with a faction",
+    description="FP-046 (legacy PUT /api/player/factions/:id/standing).",
+    responses=responses(404, 409, 422),
+)
+async def set_standing(
+    service: Service, campaign_id: CampaignId, faction_id: EntityId, request: StandingRequest
+) -> Actor:
+    return await service.set_standing(campaign_id, faction_id, request.value)
+
+
+class OpenRequest(BaseModel):
+    action: str = Field("", max_length=2000, description="How a locked container is opened.")
+
+
+class MoveThingRequest(BaseModel):
+    target: Holder = Field(description="actor (give), location (drop) or container (put in).")
+    count: int = Field(1, ge=1)
+
+
+class SplitRequest(BaseModel):
+    count: int = Field(ge=1)
+
+
+class MergeRequest(BaseModel):
+    keep_id: Id
+    merge_ids: list[Id] = Field(min_length=1, max_length=20)
+
+
+@router.post(
+    "/{campaign_id}/craft",
+    summary="Craft, process, salvage or harvest",
+    description="Two AI calls: plausibility and check, then the result for the rolled degree "
+    "(FP-083). Inputs must be within reach, unequipped and, if containers, empty.",
+    responses=responses(404, 409, 422, 429, 502, 503),
+)
+async def craft(service: Service, campaign_id: CampaignId, request: CraftRequest) -> CraftOutcome:
+    return await service.craft(campaign_id, request)
+
+
+@router.get("/{campaign_id}/things/{thing_id}", summary="A thing", responses=responses(404))
+def get_thing(service: Service, campaign_id: CampaignId, thing_id: EntityId) -> ThingView:
+    return service.thing(campaign_id, thing_id)
+
+
+@router.post(
+    "/{campaign_id}/things/{thing_id}/open",
+    summary="Open a container",
+    description="A locked container needs a check (one AI call); pending contents are "
+    "generated once with exactly the planned names and counts (FP-082).",
+    responses=responses(404, 409, 422, 429, 502, 503),
+)
+async def open_container(
+    service: Service, campaign_id: CampaignId, thing_id: EntityId, request: OpenRequest
+) -> OpenResult:
+    return await service.open_container(campaign_id, thing_id, request.action)
+
+
+@router.post(
+    "/{campaign_id}/things/{thing_id}/move",
+    summary="Give, drop, pick up, store or take out",
+    description="Moves a stack (or part of it) within reach to a character here, the "
+    "location or an opened container here (FP-081, FP-082).",
+    responses=responses(404, 409, 422),
+)
+async def move_thing(
+    service: Service, campaign_id: CampaignId, thing_id: EntityId, request: MoveThingRequest
+) -> SceneView:
+    return await service.move_thing(campaign_id, thing_id, request.target, request.count)
+
+
+@router.post(
+    "/{campaign_id}/things/{thing_id}/split",
+    summary="Split a stack",
+    responses=responses(404, 409, 422),
+)
+async def split_stack(
+    service: Service, campaign_id: CampaignId, thing_id: EntityId, request: SplitRequest
+) -> SceneView:
+    return await service.split_stack(campaign_id, thing_id, request.count)
+
+
+class ModuleRequest(BaseModel):
+    module_id: Id
+    slot_type: Id | None = Field(None, description="Slot type; default: the module's type.")
+
+
+class ImplantRequest(BaseModel):
+    item_id: Id
+
+
+@router.post(
+    "/{campaign_id}/things/{thing_id}/modules",
+    summary="Install a module",
+    description="Into a free slot of the item's type (FP-180). Stacks give up one piece; the "
+    "module moves to the item's holder; health keeps its ratio.",
+    responses=responses(404, 409, 422),
+)
+async def install_module(
+    service: Service, campaign_id: CampaignId, thing_id: EntityId, request: ModuleRequest
+) -> SceneView:
+    return await service.install_module(campaign_id, thing_id, request.module_id, request.slot_type)
+
+
+@router.delete(
+    "/{campaign_id}/things/{thing_id}/modules/{module_id}",
+    summary="Remove a module",
+    responses=responses(404, 409, 422),
+)
+async def remove_module(
+    service: Service, campaign_id: CampaignId, thing_id: EntityId, module_id: EntityId
+) -> SceneView:
+    return await service.remove_module(campaign_id, thing_id, module_id)
+
+
+@router.post(
+    "/{campaign_id}/player/implants",
+    summary="Install an implant",
+    description="An inventory item with an implant slot goes into the body slot (FP-181).",
+    responses=responses(404, 409, 422),
+)
+async def install_implant(
+    service: Service, campaign_id: CampaignId, request: ImplantRequest
+) -> Actor:
+    return await service.set_implant(campaign_id, request.item_id, True)
+
+
+@router.delete(
+    "/{campaign_id}/player/implants/{item_id}",
+    summary="Remove an implant",
+    responses=responses(404, 409, 422),
+)
+async def remove_implant(service: Service, campaign_id: CampaignId, item_id: EntityId) -> Actor:
+    return await service.set_implant(campaign_id, item_id, False)
+
+
+@router.post(
+    "/{campaign_id}/things/merge",
+    summary="Merge stacks",
+    description="Stacks of the same thing in the same place become one (FP-081).",
+    responses=responses(404, 409, 422),
+)
+async def merge_stacks(
+    service: Service, campaign_id: CampaignId, request: MergeRequest
+) -> SceneView:
+    return await service.merge_stacks(campaign_id, request.keep_id, request.merge_ids)
+
+
+class HaggleRequest(BaseModel):
+    offer: str = Field(min_length=1, max_length=2000)
+
+
+class TradeRequest(BaseModel):
+    player_items: list[Line] = Field(
+        default=[], max_length=50, description="What the player sells."
+    )
+    merchant_items: list[Line] = Field(
+        default=[], max_length=50, description="What the player buys."
+    )
+    accept_shortfall: bool = Field(
+        False, description="Accept that the merchant pays less than owed (all they have)."
+    )
+
+
+@router.post(
+    "/{campaign_id}/npcs/{npc_id}/trade",
+    summary="Start bartering",
+    description="Prices with one AI call; once a game day the stock is refreshed (FP-084). "
+    "The session is stored with the campaign and expires after 60 game minutes.",
+    responses=responses(404, 409, 422, 429, 502, 503),
+)
+async def start_trade(service: Service, campaign_id: CampaignId, npc_id: EntityId) -> SessionView:
+    return await service.start_trade(campaign_id, npc_id)
+
+
+@router.get(
+    "/{campaign_id}/trade/{session_id}",
+    summary="A barter session",
+    responses=responses(404),
+)
+def get_trade(service: Service, campaign_id: CampaignId, session_id: EntityId) -> SessionView:
+    return service.trade(campaign_id, session_id)
+
+
+@router.post(
+    "/{campaign_id}/trade/{session_id}/haggle",
+    summary="Haggle",
+    description="An opposed trade-skill roll, then one AI call reprices (or ends) the trade.",
+    responses=responses(404, 409, 422, 429, 502, 503),
+)
+async def haggle(
+    service: Service, campaign_id: CampaignId, session_id: EntityId, request: HaggleRequest
+) -> SessionView:
+    return await service.haggle(campaign_id, session_id, request.offer)
+
+
+@router.post(
+    "/{campaign_id}/trade/{session_id}/commit",
+    summary="Complete a trade",
+    description="Atomic: items change hands and currency is settled, never below zero; a "
+    "merchant short of currency needs `accept_shortfall` (422 `merchant_insufficient_funds`).",
+    responses=responses(404, 409, 422),
+)
+async def commit_trade(
+    service: Service, campaign_id: CampaignId, session_id: EntityId, request: TradeRequest
+) -> TradeResult:
+    return await service.commit_trade(
+        campaign_id,
+        session_id,
+        request.player_items,
+        request.merchant_items,
+        request.accept_shortfall,
+    )
+
+
+@router.post(
+    "/{campaign_id}/trade/{session_id}/conclude",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="End a barter session without trading",
+    responses=responses(404, 409, 422),
+)
+async def conclude_trade(service: Service, campaign_id: CampaignId, session_id: EntityId) -> None:
+    await service.conclude_trade(campaign_id, session_id)
+
+
+@router.get(
+    "/{campaign_id}/scheduled-events",
+    summary="Scheduled events",
+    description="Pending, resolved and skipped events in due order (FP-072). Resolution "
+    "summaries are game-master information; clients decide what to show.",
+    responses=responses(404),
+)
+def get_scheduled_events(service: Service, campaign_id: CampaignId) -> list[ScheduledEvent]:
+    return service.scheduled_events(campaign_id)
+
+
+@router.get(
+    "/{campaign_id}/calendar",
+    summary="Calendar and current date",
+    description="The campaign's calendar (names in the campaign language) and the current "
+    "date as indices into it (FP-070); clients format the date from both.",
+    responses=responses(404),
+)
+def get_calendar(service: Service, campaign_id: CampaignId) -> CalendarView:
+    return service.calendar(campaign_id)
+
+
+@router.get(
+    "/{campaign_id}/actors/{actor_id}",
+    summary="A character",
+    description="Including routine and journey (NF-14); hidden characters are 404.",
+    responses=responses(404),
+)
+def get_actor(service: Service, campaign_id: CampaignId, actor_id: EntityId) -> Actor:
+    return service.actor(campaign_id, actor_id)
 
 
 @router.get("/{campaign_id}/player", summary="The player character", responses=responses(404))
@@ -141,6 +487,233 @@ def get_region(service: Service, campaign_id: CampaignId, region_id: EntityId) -
 @router.get("/{campaign_id}/quests", summary="Quest journal", responses=responses(404))
 def get_quests(service: Service, campaign_id: CampaignId) -> list[Quest]:
     return service.quests(campaign_id)
+
+
+class AbilityChoice(BaseModel):
+    level: int = Field(ge=1)
+    selected: list[str] = Field(max_length=12, description="Exact option names, exactly 3.")
+    declined: list[str] = Field(default=[], max_length=12)
+
+
+class Suggestions(BaseModel):
+    actions: list[str]
+
+
+@router.get(
+    "/{campaign_id}/player/ability-selection",
+    summary="Pending ability selection",
+    description="null when nothing is pending; a pending selection blocks turns and moves "
+    "(409 `pending_choice`, FP-020).",
+    responses=responses(404),
+)
+def get_ability_selection(service: Service, campaign_id: CampaignId) -> Selection | None:
+    return service.ability_selection(campaign_id)
+
+
+@router.post(
+    "/{campaign_id}/player/ability-selection/options",
+    summary="Generate ability options",
+    description="One AI call for the pending level's options; no known or declined name.",
+    responses=responses(404, 409, 422, 429, 502, 503),
+)
+async def generate_ability_options(service: Service, campaign_id: CampaignId) -> Selection:
+    return await service.generate_ability_options(campaign_id)
+
+
+@router.post(
+    "/{campaign_id}/player/ability-selection",
+    summary="Choose abilities",
+    description="Exactly the required number from the options of the pending level; the "
+    "others are remembered as declined (FP-034). Invalid choices change nothing (422).",
+    responses=responses(404, 409, 422),
+)
+async def choose_abilities(
+    service: Service, campaign_id: CampaignId, choice: AbilityChoice
+) -> Actor:
+    return await service.choose_abilities(
+        campaign_id, choice.level, choice.selected, choice.declined
+    )
+
+
+@router.post(
+    "/{campaign_id}/player/skills/{skill_id}/increase",
+    summary="Spend a skill point",
+    responses=responses(404, 409, 422),
+)
+async def increase_skill(service: Service, campaign_id: CampaignId, skill_id: EntityId) -> Actor:
+    return await service.increase_skill(campaign_id, skill_id)
+
+
+@router.post(
+    "/{campaign_id}/action-suggestions",
+    summary="Three action suggestions",
+    description="One AI call; nothing changes (FP-015).",
+    responses=responses(404, 429, 502, 503),
+)
+async def action_suggestions(service: Service, campaign_id: CampaignId) -> Suggestions:
+    return Suggestions(actions=await service.action_suggestions(campaign_id))
+
+
+class Guidance(BaseModel):
+    text: str = Field(max_length=4000, description="Notes for the narrator; empty = none.")
+
+
+@router.get(
+    "/{campaign_id}/player/prompt-guidance",
+    summary="The player's prompt guidance",
+    responses=responses(404),
+)
+def get_guidance(service: Service, campaign_id: CampaignId) -> Guidance:
+    return Guidance(text=service.guidance(campaign_id))
+
+
+@router.put(
+    "/{campaign_id}/player/prompt-guidance",
+    summary="Set the player's prompt guidance",
+    description="Free text that every prompt's game state includes (FP-025).",
+    responses=responses(404, 409, 422),
+)
+async def set_guidance(service: Service, campaign_id: CampaignId, guidance: Guidance) -> Guidance:
+    return Guidance(text=await service.set_guidance(campaign_id, guidance.text))
+
+
+class FastTravelRequest(BaseModel):
+    destination_id: Id
+    companion_ids: list[Id] = Field(default=[], max_length=10)
+
+
+class FavoriteRequest(BaseModel):
+    favorite: bool
+
+
+@router.get(
+    "/{campaign_id}/fast-travel/preview",
+    summary="Fast-travel route",
+    description="Shortest known route to a visited place and its time; nothing changes "
+    "(FP-065). Unknown, unvisited or unreachable destinations are 422.",
+    responses=responses(404, 422),
+)
+def fast_travel_preview(service: Service, campaign_id: CampaignId, destination_id: Id) -> Route:
+    return service.fast_travel_preview(campaign_id, destination_id)
+
+
+@router.post(
+    "/{campaign_id}/fast-travel",
+    summary="Fast travel",
+    description="Checked on the server (BUG-08): the route's time passes, party members and "
+    "companions come along.",
+    responses=responses(404, 409, 422, 429, 502, 503),
+)
+async def fast_travel(
+    service: Service, campaign_id: CampaignId, request: FastTravelRequest
+) -> SceneView:
+    return await service.fast_travel(campaign_id, request.destination_id, request.companion_ids)
+
+
+@router.put(
+    "/{campaign_id}/locations/{location_id}/favorite",
+    summary="Mark a favorite place",
+    responses=responses(404, 409, 422),
+)
+async def set_favorite(
+    service: Service, campaign_id: CampaignId, location_id: EntityId, request: FavoriteRequest
+) -> Location:
+    return await service.set_favorite(campaign_id, location_id, request.favorite)
+
+
+@router.get(
+    "/{campaign_id}/map/region",
+    summary="Region map",
+    description="Locations and exits of a region (default: the player's) (FP-066).",
+    responses=responses(404),
+)
+def region_map(service: Service, campaign_id: CampaignId, region_id: Id | None = None) -> RegionMap:
+    return service.region_map(campaign_id, region_id)
+
+
+@router.get("/{campaign_id}/map/world", summary="World map", responses=responses(404))
+def world_map(service: Service, campaign_id: CampaignId) -> WorldMap:
+    return service.world_map(campaign_id)
+
+
+class OfferAnswer(BaseModel):
+    accept: bool
+
+
+class PauseRequest(BaseModel):
+    paused: bool
+
+
+@router.get(
+    "/{campaign_id}/quest-offers",
+    summary="Quest offers",
+    description="Offered quests wait for the player's answer (FP-090); stored with the game.",
+    responses=responses(404),
+)
+def get_quest_offers(service: Service, campaign_id: CampaignId) -> list[Quest]:
+    return service.quest_offers(campaign_id)
+
+
+@router.post(
+    "/{campaign_id}/quest-offers/{quest_id}",
+    summary="Accept or decline a quest offer",
+    responses=responses(404, 409, 422),
+)
+async def answer_quest_offer(
+    service: Service, campaign_id: CampaignId, quest_id: EntityId, answer: OfferAnswer
+) -> list[Quest]:
+    return await service.answer_offer(campaign_id, quest_id, answer.accept)
+
+
+@router.post(
+    "/{campaign_id}/quests/{quest_id}/objectives/{objective_id}/complete",
+    summary="Complete an objective",
+    description="Completing the last required objective gives the rewards, exactly once.",
+    responses=responses(404, 409, 422),
+)
+async def complete_objective(
+    service: Service, campaign_id: CampaignId, quest_id: EntityId, objective_id: EntityId
+) -> Quest:
+    return await service.complete_objective(campaign_id, quest_id, objective_id)
+
+
+@router.put(
+    "/{campaign_id}/quests/{quest_id}/paused",
+    summary="Pause or resume a quest",
+    responses=responses(404, 409, 422),
+)
+async def pause_quest(
+    service: Service, campaign_id: CampaignId, quest_id: EntityId, request: PauseRequest
+) -> Quest:
+    return await service.pause_quest(campaign_id, quest_id, request.paused)
+
+
+@router.delete(
+    "/{campaign_id}/quests/{quest_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Abandon a quest",
+    responses=responses(404, 409, 422),
+)
+async def abandon_quest(service: Service, campaign_id: CampaignId, quest_id: EntityId) -> None:
+    await service.abandon_quest(campaign_id, quest_id)
+
+
+@router.get("/{campaign_id}/trackers", summary="Trackers", responses=responses(404))
+def get_trackers(service: Service, campaign_id: CampaignId) -> list[Tracker]:
+    return service.trackers(campaign_id)
+
+
+@router.post(
+    "/{campaign_id}/trackers",
+    summary="Add, update or remove a tracker",
+    description="The same validated change the AI proposes (FP-053): typed values per kind, "
+    "countdowns store their deadline.",
+    responses=responses(404, 409, 422),
+)
+async def change_tracker(
+    service: Service, campaign_id: CampaignId, change: TrackerChange
+) -> list[Tracker]:
+    return await service.change_tracker(campaign_id, change)
 
 
 @router.get(

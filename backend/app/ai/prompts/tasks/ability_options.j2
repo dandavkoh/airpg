@@ -1,0 +1,10 @@
+{# Ported from legacy player ability cards (npc-generate-abilities*.njk, player branch):
+   options for one pending level (app/ai/schemas/generation.py AbilityOptions). #}
+<task>Offer {{ count }} new ability options for {{ player.name }} at level {{ level }}; the player picks {{ required }} of all options for this level.</task>
+
+- Abilities are narrative: no numbers, no mechanics. "type" is "Active", "Passive" or "Triggered"; "level" is {{ level }}.
+- Fit the character's class, race, background and what they have been doing in the story; some may synergize with what they have.
+- Every name is new: never one of these (known or declined before):
+{% for name in excluded %}
+  - {{ name }}
+{% endfor %}

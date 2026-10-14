@@ -1,0 +1,13 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Offer 6 new ability options for Hero at level 2; the player picks 3 of all options for this level.</task>
+
+- Abilities are narrative: no numbers, no mechanics. "type" is "Active", "Passive" or "Triggered"; "level" is 2.
+- Fit the character's class, race, background and what they have been doing in the story; some may synergize with what they have.
+- Every name is new: never one of these (known or declined before):
+  - Stove Mastery

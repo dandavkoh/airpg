@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.domain.fields import Text
 from app.domain.ids import Id
@@ -26,3 +26,4 @@ class ScheduledEvent(BaseModel):
     resolution_summary: Text = ""
     player_prose: Text = ""
     resolved: GameTime | None = None
+    failures: int = Field(0, ge=0)  # resolutions whose changes were rejected

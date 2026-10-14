@@ -1,0 +1,25 @@
+{# Ported from legacy/prompts/_includes/quest-check.njk, XML → JSON (QuestCheck). #}
+<task>Check the recent story and decide which objectives of the player's quests it completed.</task>
+
+- An objective is complete when the story describes the required action succeeding, even if nobody says it is done; planning or mentioning it does not count.
+- When an objective names a person, item or place, they must be present and the objective done there; a clearly equivalent item counts.
+- Only report an objective when you are confident; when the latest dialogue suggests it is not done, it is not.
+
+<quests>
+{% for q in quests %}
+  <quest id="{{ q.id }}" name="{{ q.name }}">
+    {{ q.description }}
+{% if q.secret_notes %}    Notes: {{ q.secret_notes }}
+{% endif %}
+{% for o in q.objectives if not o.completed %}
+    - [{{ o.id }}] {{ o.description }}
+{% endfor %}
+  </quest>
+{% endfor %}
+</quests>
+
+<recentStory>
+{% for h in entries %}
+  [{{ h.role }}] {{ h.content }}
+{% endfor %}
+</recentStory>

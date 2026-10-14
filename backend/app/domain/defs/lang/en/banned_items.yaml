@@ -1,0 +1,6 @@
+# Copied from legacy/defs/banned_items.yaml on 2026-10-11 (B1/S03), moved to lang/en/ in B6/S36. Edit here, not in legacy/.
+banned_items:
+  - N/A
+  - provenance
+banned_item_regexes:
+  - /[Ll]eather-?bound [Jj]ournal/

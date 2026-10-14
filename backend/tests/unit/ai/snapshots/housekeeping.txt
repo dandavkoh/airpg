@@ -1,0 +1,22 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Look at the recent story and keep the game's bookkeeping current. It is fine to change nothing; too many entries clutter the game.</task>
+
+<recentStory>
+  [assistant] You arrive.
+</recentStory>
+
+<trackers>
+  - [noon] Noon (countdown): 
+  - [bowls] Bowls (progress): 
+</trackers>
+
+1. Quests: something the player is clearly pursuing that is not a quest yet becomes a "quest_received" offer (name, description, objectives, fitting rewards).
+2. Trackers ("tracker" changes): long-term things worth watching — deadlines (countdown with minutes until the deadline), progress (value of total, or percentage), counts, short statuses. Not health, needs, status effects, relationships, objects or ongoing combat. At most 15 in total. Hidden when the player does not know that it matters.
+3. Remove trackers that are done, missed, redundant or unimportant; update those whose progress changed. Countdowns count down by themselves.
+4. Relationships between non-player characters ("relationship" changes) that the story established or changed, from the first character's point of view.

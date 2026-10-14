@@ -19,5 +19,7 @@ Guidelines:
 - The number of NPCs and hostiles should reflect the type of location: an upscale tavern might have 3-4 NPCs and 0 hostiles, a deserted cave 0 NPCs and 1-3 hostiles.
 - Travel times are whole minutes and realistic: at least 1 minute for tiny adjacent spaces, at least 5 in small towns, at least 15 in large cities, 30 or more in wild terrain.
 - "weather" is "exposed" when outdoors, "sheltered" when outside weather stays visible from a protected space, "none" when no outdoor weather is visible.
+- Region "weather": dynamic true for regions that are outdoors, false (or null to use the surrounding region's weather) for interiors. For dynamic weather give each season ({{ seasons | join(', ') }}) its weather types, including some rare ones; durations are whole minutes. Weather names must not imply a time of day ("Clear", not "Sunny").
+- "random_events": up to 5 short story events (1-2 sentences each) specific to this region that could happen at random: some favorable, some unfavorable, some neutral.
 - Every exit "to" and every region exit "from_location" is the exact name of a location in your list.
 - Follow the writing style notes and the tone of the setting.

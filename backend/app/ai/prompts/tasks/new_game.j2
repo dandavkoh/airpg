@@ -18,4 +18,15 @@ Starting location instructions: {{ world.starting_location_instructions }}
 
 {% include "tasks/generate_region.j2" %}
 
+Starting abilities: {{ abilities_per_level }} narrative abilities for each level from 1 to {{ player.level }} ("Active", "Passive" or "Triggered"), fitting the character's class and background; they have no numbers.
+
 Starting items: 2-6 items that fit the character and the setting, nothing overpowered. Valid gear_slot values: {{ gear_slots | join(', ') }}, or null.
+
+{% if new_factions %}
+
+Factions: create {{ new_factions }} new factions that shape this setting (name, a one-sentence short description, goals, tags, a violence level from 0 peaceful to 5 brutal, and relations to the other factions by exact name).
+{% endif %}
+{% if factions or new_factions %}
+
+Starting reputation: give the player one "faction_standings" entry per faction{% if factions %} ({% for f in factions %}{{ f.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% if new_factions %} and the new ones{% endif %}){% endif %}, an integer from {{ reputation_range[0] }} (hated) to {{ reputation_range[1] }} (well liked) that fits the character's background; 0 is unknown.
+{% endif %}

@@ -1,0 +1,10 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>The player opens [chest] Chest. Describe what is inside: exactly one thing for each entry below, with exactly this name and count.</task>
+  - Old map x1
+Give each a description that fits the container and the setting. Valid gear_slot values: hands, or null.

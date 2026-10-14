@@ -1,0 +1,282 @@
+"""Background jobs after a turn (architecture §10; FP-023, FP-079, FP-029, NF-14, TI-10).
+Source: legacy scene summaries (`api.js:15454`, config `summaries`),
+`/api/short-descriptions/process`, offscreen NPC activity (`api.js:30215`).
+
+They run after the turn's commit as their own task with their own lock pass (load → propose →
+validate → commit) and never while another writer holds the campaign. Calls go through the
+background lane (purpose `background`): the budget refuses them when background prompts are
+disabled or a foreground call is in flight, and at most `background_calls` run per turn.
+Any AI error skips the job; the story is not affected.
+"""
+
+import logging
+from collections.abc import Awaitable, Callable
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from pydantic import BaseModel
+
+from app.ai.budget import BACKGROUND
+from app.ai.context import HISTORY_ENTRIES, system_prompt, user_prompt
+from app.ai.gateway import AIError, Message, StructuredRequest
+from app.ai.proposals import apply_all, apply_changes, history_command
+from app.ai.schemas.background import ScenePlan, ShortDescriptions
+from app.ai.schemas.changes import ProposedChange
+from app.ai.schemas.offscreen import OffscreenPlan
+from app.core.errors import AppError
+from app.domain.characters.actor import Actor
+from app.domain.commands import (
+    AddSceneSummary,
+    CheckOffscreen,
+    Command,
+    OffscreenUpdate,
+    SetShortDescription,
+)
+from app.domain.errors import RuleViolation
+from app.domain.items.thing import Thing
+from app.domain.rules.campaign import CampaignRules
+from app.domain.state import GameState
+from app.domain.story.history import HistoryEntry, Quote, Role, SceneSummary
+from app.domain.world.living import plan
+from app.domain.world.location import Location
+from app.domain.world.time import MINUTES_PER_DAY
+
+if TYPE_CHECKING:
+    from app.application.campaign_service import CampaignService
+
+log = logging.getLogger(__name__)
+
+OFFSCREEN_CHECKPOINTS = (7 * 60, 19 * 60)  # legacy: 07:00 and 19:00
+# What a character may change offscreen: its own surroundings, never the player's lot.
+OFFSCREEN_CHANGES = {
+    "item_appear",
+    "pick_up",
+    "drop",
+    "transfer",
+    "consume",
+    "damage",
+    "heal",
+    "status_gained",
+    "status_lost",
+    "condition",
+    "relationship",
+    "schedule_event",
+    "description",
+    "npc_appear",
+}
+
+Job = Callable[[GameState], Awaitable[GameState | None]]
+
+
+def unsummarized(state: GameState) -> list[HistoryEntry]:
+    entries = state.history
+    if state.scenes:
+        ids = [h.id for h in entries]
+        end = state.scenes[-1].end_entry_id
+        if end in ids:
+            entries = entries[ids.index(end) + 1 :]
+    return entries
+
+
+def missing_short_descriptions(
+    state: GameState, limit: int = 10
+) -> list[tuple[str, Actor | Location | Thing]]:
+    found: list[tuple[str, Actor | Location | Thing]] = []
+    found += [
+        ("location", loc)
+        for loc in state.locations.values()
+        if not loc.is_stub and not loc.short_description and loc.description
+    ]
+    found += [
+        ("actor", a)
+        for a in state.actors.values()
+        if a.is_npc and not a.short_description and a.description
+    ]
+    found += [
+        ("thing", t) for t in state.things.values() if not t.short_description and t.description
+    ]
+    return found[:limit]
+
+
+def offscreen_due(state: GameState) -> bool:
+    """A checkpoint (07:00, 19:00) passed since the last check; the first check only notes
+    the time."""
+    last, now = state.offscreen_checked, state.time.total_minutes
+    if last is None:
+        return False
+    for day in range(last.day_index, state.time.day_index + 1):
+        for minute in OFFSCREEN_CHECKPOINTS:
+            if last.total_minutes < day * MINUTES_PER_DAY + minute <= now:
+                return True
+    return False
+
+
+def _touches_player(
+    state: GameState, change: ProposedChange, rules: CampaignRules, at: str
+) -> bool:
+    """Offscreen nothing may reach the player (health, inventory, effects): tried alone first."""
+    trial = apply_changes(state, [change], rules, at=at).state
+    if touches := trial.actors[state.player_id] != state.actors[state.player_id]:
+        log.info("offscreen_change_rejected", extra={"code": "affects_player"})
+    return touches
+
+
+def apply_offscreen(
+    state: GameState,
+    answer: OffscreenPlan,
+    allowed: set[str],
+    rules: CampaignRules,
+    created_at: datetime,
+) -> GameState:
+    """Each action on its own: changes validated at the character's place (same rules as the
+    player's; the player is elsewhere, so nothing reaches them), then goals, errand and a
+    history note. Bad parts are dropped."""
+    allowed = set(allowed)
+    for action in answer.actions:
+        npc = state.actors.get(action.actor_id)
+        if action.actor_id not in allowed or npc is None or npc.location_id is None:
+            log.info("offscreen_action_dropped", extra={"actor_id": action.actor_id})
+            continue
+        allowed.discard(action.actor_id)
+        changes = [
+            c
+            for c in action.changes
+            if c.type in OFFSCREEN_CHANGES and not _touches_player(state, c, rules, npc.location_id)
+        ]
+        state = apply_changes(state, changes, rules, at=npc.location_id).state
+        npc = state.actors[action.actor_id]
+        errand = None
+        if action.travel_to and action.travel_to in state.locations and npc.location_id:
+            errand = plan(state, npc, action.travel_to, state.time, errand=True)
+        update = OffscreenUpdate(
+            actor_id=npc.id,
+            goals=list(action.goals) if action.goals is not None else None,
+            errand=errand,
+        )
+        note = history_command(
+            state,
+            role=Role.SYSTEM,
+            kind="offscreen",
+            content=action.summary,
+            created_at=created_at,
+            location_id=npc.location_id,
+        )
+        state = apply_all(state, [update, note], rules)
+    return state
+
+
+class BackgroundJobs:
+    def __init__(self, campaigns: "CampaignService") -> None:
+        self.campaigns = campaigns
+        self.calls = 0  # AI calls of the current run
+
+    @property
+    def rules(self) -> CampaignRules:
+        return self.campaigns.rules
+
+    async def _ask[T: BaseModel](
+        self, schema: type[T], task: str, state: GameState, **ctx: object
+    ) -> T:
+        req = StructuredRequest(
+            purpose=BACKGROUND,
+            system=system_prompt(state.world, state.language),
+            messages=[Message("user", user_prompt(task, state, **ctx))],
+            schema=schema,
+        )
+        answer = (await self.campaigns.gateway().complete_structured(req)).value
+        self.calls += 1  # answered calls; a failure ends the run anyway
+        return answer
+
+    def _apply_each(self, state: GameState, commands: list[Command]) -> GameState:
+        for command in commands:
+            try:
+                state = apply_all(state, [command], self.rules)
+            except RuleViolation as exc:
+                log.info("background_change_rejected", extra={"code": exc.code})
+        return state
+
+    async def offscreen(self, state: GameState) -> GameState | None:
+        """NF-14 / FP-029: at 07:00 and 19:00 important characters away from the player act."""
+        if state.offscreen_checked is None:
+            return apply_all(state, [CheckOffscreen()], self.rules)  # no call: first note
+        if not offscreen_due(state):
+            return None
+        here = state.actors[state.player_id].location_id
+        candidates = sorted(
+            (
+                a
+                for a in state.actors.values()
+                if a.is_npc and a.important and not a.is_dead and a.location_id not in (None, here)
+            ),
+            key=lambda a: (a.last_offscreen.total_minutes if a.last_offscreen else -1, a.id),
+        )[: self.rules.offscreen_npcs]
+        state = apply_all(state, [CheckOffscreen()], self.rules)
+        if not candidates:
+            return state
+        answer = await self._ask(
+            OffscreenPlan,
+            "offscreen",
+            state,
+            candidates=candidates,
+            places=[loc for loc in state.locations.values() if not loc.is_stub],
+            count=len(candidates),
+        )
+        return apply_offscreen(
+            state, answer, {c.id for c in candidates}, self.rules, self.campaigns.now()
+        )
+
+    async def summarize(self, state: GameState) -> GameState | None:
+        """FP-023: the oldest `summary_batch` entries beyond the raw window become a scene."""
+        pending = unsummarized(state)
+        if len(pending) - HISTORY_ENTRIES < self.rules.summary_batch:
+            return None
+        chunk = pending[: self.rules.summary_batch]
+        answer = await self._ask(
+            ScenePlan, "scene_summary", state, entries=[h for h in chunk if h.content]
+        )
+        scene = SceneSummary(
+            start_entry_id=chunk[0].id,
+            end_entry_id=chunk[-1].id,
+            summary=answer.summary,
+            details=list(answer.details),
+            quotes=[Quote(character=q.character, text=q.text) for q in answer.quotes],
+        )
+        return self._apply_each(state, [AddSceneSummary(scene=scene)])
+
+    async def describe(self, state: GameState) -> GameState | None:
+        """FP-079: missing short descriptions, ten at a time; only the asked ones count."""
+        wanted = missing_short_descriptions(state)
+        if not wanted:
+            return None
+        answer = await self._ask(ShortDescriptions, "short_descriptions", state, entities=wanted)
+        asked = {(kind, e.id) for kind, e in wanted}
+        commands: list[Command] = [
+            SetShortDescription(kind=i.kind, id=i.id, text=i.short_description)
+            for i in answer.items
+            if (i.kind, i.id) in asked
+        ]
+        return self._apply_each(state, commands)
+
+    async def run(self, campaign_id: str) -> int:
+        """Runs the jobs that are due; returns the number of AI calls made."""
+        self.calls = 0
+        try:
+            async with self.campaigns.exclusive(campaign_id):
+                campaign, state = self.campaigns.repo.load(campaign_id)
+                original = state
+                jobs: list[Job] = [self.offscreen, self.summarize, self.describe]
+                for job in jobs:
+                    if self.calls >= self.rules.background_calls:
+                        break
+                    try:
+                        state = await job(state) or state
+                    except AIError as exc:
+                        log.info(
+                            "background_job_skipped", extra={"job": job.__name__, "code": exc.code}
+                        )
+                        break  # disabled, busy foreground or provider trouble: next turn
+                if state != original:
+                    self.campaigns.repo.save(campaign_id, state, campaign.version)
+        except AppError as exc:  # busy (409) or campaign gone: nothing to do now
+            log.info("background_jobs_skipped", extra={"code": exc.code})
+        return self.calls

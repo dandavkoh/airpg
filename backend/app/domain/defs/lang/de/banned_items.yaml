@@ -1,0 +1,6 @@
+# Created in B6/S36 (NF-12): German version of lang/en/banned_items.yaml.
+banned_items:
+  - N/A
+  - Provenienz
+banned_item_regexes:
+  - /[Ll]edergebundenes? [Tt]agebuch/

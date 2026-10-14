@@ -8,18 +8,14 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.domain.fields import Label, Minutes, Name
+from app.ai.schemas.combat import AttackPlan, CircumstanceModifier
+from app.domain.fields import Label, Minutes, Name, Text
 from app.domain.ids import Id
 from app.domain.rules.checks import Difficulty
 
 
 class _Schema(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-
-
-class CircumstanceModifier(_Schema):
-    amount: int = Field(ge=-10, le=10)  # legacy prompt range; CheckRules caps it further
-    reason: Label
 
 
 class OpposedCheck(_Schema):
@@ -60,9 +56,24 @@ class Intent(_Schema):
     items_mentioned: list[Name] = Field(default=[], max_length=20)
     abilities_mentioned: list[Name] = Field(default=[], max_length=20)
     travel: Travel | None = None
+    spell: Name | None = Field(
+        None, description="Exact name of one of the player's spells cast in this action."
+    )
+    attacks: list[AttackPlan] = Field(
+        default=[],
+        max_length=4,
+        description="Attacks the action makes now: the player's, and those of companions who "
+        "act at once. Empty when nobody attacks.",
+    )
 
     @model_validator(mode="after")
     def _check_only_when_plausible(self) -> Self:
         if self.check is not None and self.type != "plausible":
             raise ValueError("only a plausible action has a check")
         return self
+
+
+class ActionSuggestions(_Schema):
+    """FP-015: exactly three actions."""
+
+    actions: list[Text] = Field(min_length=3, max_length=3)

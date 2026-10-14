@@ -1,0 +1,42 @@
+{# Ported from legacy/prompts/_includes/barter-prices.njk, XML → JSON (BarterPrices). #}
+<barterContext>
+  <merchant id="{{ npc.id }}">{{ npc.name }}: {{ npc.description }} (currency {{ npc.currency }})</merchant>
+  <player>{{ player.name }} (currency {{ player.currency }})</player>
+  <stockGeneration minimum="0" maximum="{{ max_new_stock if refreshing else 0 }}" refreshing="{{ 'true' if refreshing else 'false' }}"/>
+{% if haggle %}
+  <haggle>
+    <playerOffer>{{ haggle.offer }}</playerOffer>
+    <checkResult player_total="{{ haggle.check.player_total }}" merchant_total="{{ haggle.check.merchant_total }}" margin="{{ haggle.check.margin }}" outcome="{{ haggle.check.outcome }}"/>
+{% for line in haggle.history %}
+    <entry speaker="{{ line.speaker }}">{{ line.text }}</entry>
+{% endfor %}
+  </haggle>
+{% endif %}
+</barterContext>
+
+<playerInventory>
+{% for t, count, value in player_items %}
+  - [{{ t.id }}] {{ t.name }} x{{ count }}, standard value {{ value }}{% if t.short_description %}: {{ t.short_description }}{% endif %}
+
+{% endfor %}
+</playerInventory>
+
+<merchantItems>
+{% for t, count, value in merchant_items %}
+  - [{{ t.id }}] {{ t.name }} x{{ count }}, standard value {{ value }}{% if t.short_description %}: {{ t.short_description }}{% endif %}
+
+{% endfor %}
+</merchantItems>
+
+<task>
+Assign this character's barter prices, per unit, in whole currency. "buys": only player items they are willing to buy, with what they pay. "sells": only their own items they are willing to sell, with what they charge. Leave out everything else.
+{% if refreshing %}
+Their stock is refreshed: add up to {{ max_new_stock }} "new_stock" items they would sell now (merchants usually more, other characters few or none), each with count and unit_price, and give their current "merchant_currency" after the refresh, based on their role and wealth.
+{% else %}
+Do not add new stock and leave "merchant_currency" null.
+{% endif %}
+{% if haggle %}
+This is a haggle: react to the player's offer and the opposed check in "haggle_response" (in character), and reprice both sides. A good result improves the prices for the player, a poor one can worsen them; a major failure can make the character refuse further trade for now ("continue_trading": false).
+{% endif %}
+Merchants tend to buy low and sell high. Other characters price by their attitude toward the player, their needs and their situation. Use your judgement: barter should be interesting and personal.
+</task>

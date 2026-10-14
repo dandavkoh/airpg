@@ -1,12 +1,15 @@
-"""Learned spells (FP-182, data part). Source: `legacy/modding/ActorActivatableSystem.js`
-`#normalizeRecord`. Cost formula and casting follow with the spell rules (B6)."""
+"""Learned spells (FP-182). Source: `legacy/modding/ActorActivatableSystem.js`
+(`#normalizeRecord`, `getCost`, `activate`): the cost is a formula of the base cost of the
+usage and the spell level, paid from a need bar (mana); too little mana, no spell."""
 
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.errors import RuleViolation
 from app.domain.fields import Level, Name, Text
 from app.domain.ids import Id
+from app.domain.rules.formulas import evaluate
 
 
 class ManaUsage(StrEnum):
@@ -22,3 +25,37 @@ class Spell(BaseModel):
     level: Level = 1
     mana_usage: ManaUsage
     effect_summary: Text = Field(min_length=1)
+
+
+USAGE_RANK = {ManaUsage.LOW: 1, ManaUsage.MEDIUM: 2, ManaUsage.HIGH: 3}
+
+
+class SpellRules(BaseModel):
+    """Legacy defaults of the spells mod (`manaUsageBaseCosts`, `manaCostFormula`)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    base_costs: dict[ManaUsage, float] = {
+        ManaUsage.LOW: 10,
+        ManaUsage.MEDIUM: 25,
+        ManaUsage.HIGH: 50,
+    }
+    cost_formula: str = "baseCost * level"
+    need_bar: Id = "mana"
+
+
+def spell_cost(spell: Spell, rules: SpellRules) -> float:
+    """Variables: `baseCost`, `level`, `usageRank` (1-3; legacy also `manaUsage`)."""
+    rank = USAGE_RANK[spell.mana_usage]
+    cost = evaluate(
+        rules.cost_formula,
+        {
+            "baseCost": rules.base_costs[spell.mana_usage],
+            "level": spell.level,
+            "usageRank": rank,
+            "manaUsage": rank,
+        },
+    )
+    if cost <= 0:
+        raise RuleViolation("invalid_cost", f"spell cost must be positive, got {cost}")
+    return cost

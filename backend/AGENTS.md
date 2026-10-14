@@ -1,6 +1,6 @@
 # backend/AGENTS.md – Regeln für das Backend
 
-> **Stand 2026-10-12:** B0–B5 abgeschlossen. Vorhanden sind Gerüst, Domänenkern, `GameState` mit Dateipersistenz und das KI-Gateway (B4 extern bestätigt). Dazu kommen Commands und `ProposedChange`-Validierung (`ai/proposals.py`), Generierung, Kampagnen-, Welt- und Zug-API mit SSE (B5). OpenAPI-Export: `backend/openapi.json`, neu erzeugen mit `uv run python -m tests.api.test_openapi`.
+> **Stand 2026-10-14:** B0–B6 abgeschlossen. Vorhanden sind Gerüst, Domänenkern, `GameState` mit Dateipersistenz und das KI-Gateway (B4 extern bestätigt). Dazu kommen Commands und `ProposedChange`-Validierung (`ai/proposals.py`), Generierung, Kampagnen-, Welt- und Zug-API mit SSE (B5) sowie die Spielsysteme, die lebendige Welt (`domain/world/living.py`) und Hintergrundjobs (`application/background_jobs.py`, B6). OpenAPI-Export: `backend/openapi.json`, neu erzeugen mit `uv run python -m tests.api.test_openapi`.
 > Übergeordnete Regeln stehen in [/AGENTS.md](../AGENTS.md), die Architektur in [docs/architecture.md](../docs/architecture.md) §5, §7, §8 und §9.
 
 ## 1. Python-Konventionen
@@ -46,7 +46,7 @@ app/core/        Settings, Fehler, Logging, IDs, RNG, Clock.
 - IDs entsprechen `^[a-z0-9][a-z0-9-]{0,63}$`. Freitextfelder haben Längenbegrenzungen.
 - Grenzwerte für KI-Vorschläge stehen in `CampaignRules` (Architektur §7.4), nicht als Zahlen im Code verstreut.
 - **Sprachneutralität (Architektur §7.6):** KI-Schemas nutzen nur JSON-Zahlen, ganzzahlige Minuten, `{day_index, minute}`, ISO 8601 UTC und englische Enum-Schlüssel. Kein Freitext-Parsing von Datum, Zeit oder Zahl. Pro Schema gibt es einen Test, der lokalisierte Werte (z. B. `"2 Stunden"`, `"1.000"`) ablehnt.
-- Sprachabhängige Listen (Slopwords, Namenssperren, Tropen) werden pro Sprache aus `defs/lang/<code>/` geladen. Fehlt eine Liste, ist der Detektor aus und das wird geloggt. Englisch dient nicht als stiller Fallback.
+- Sprachabhängige Listen (Slopwords, Namenssperren, Tropen) werden pro Sprache aus `app/domain/defs/lang/<code>/` geladen (`defs.load_lang`, seit S36: `en`, `de`). Fehlt eine Liste, ist der Detektor aus und das wird geloggt. Englisch dient nicht als stiller Fallback.
 
 ## 5. Fehlerbehandlung
 

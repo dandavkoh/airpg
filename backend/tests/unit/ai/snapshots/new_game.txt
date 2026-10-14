@@ -28,7 +28,16 @@ Guidelines:
 - The number of NPCs and hostiles should reflect the type of location: an upscale tavern might have 3-4 NPCs and 0 hostiles, a deserted cave 0 NPCs and 1-3 hostiles.
 - Travel times are whole minutes and realistic: at least 1 minute for tiny adjacent spaces, at least 5 in small towns, at least 15 in large cities, 30 or more in wild terrain.
 - "weather" is "exposed" when outdoors, "sheltered" when outside weather stays visible from a protected space, "none" when no outdoor weather is visible.
+- Region "weather": dynamic true for regions that are outdoors, false (or null to use the surrounding region's weather) for interiors. For dynamic weather give each season (Winter, Spring) its weather types, including some rare ones; durations are whole minutes. Weather names must not imply a time of day ("Clear", not "Sunny").
+- "random_events": up to 5 short story events (1-2 sentences each) specific to this region that could happen at random: some favorable, some unfavorable, some neutral.
 - Every exit "to" and every region exit "from_location" is the exact name of a location in your list.
 - Follow the writing style notes and the tone of the setting.
 
+Starting abilities: 3 narrative abilities for each level from 1 to 1 ("Active", "Passive" or "Triggered"), fitting the character's class and background; they have no numbers.
+
 Starting items: 2-6 items that fit the character and the setting, nothing overpowered. Valid gear_slot values: hands, head, or null.
+
+
+Factions: create 2 new factions that shape this setting (name, a one-sentence short description, goals, tags, a violence level from 0 peaceful to 5 brutal, and relations to the other factions by exact name).
+
+Starting reputation: give the player one "faction_standings" entry per faction (Hearth, Guild and the new ones), an integer from -80 (hated) to 20 (well liked) that fits the character's background; 0 is unknown.

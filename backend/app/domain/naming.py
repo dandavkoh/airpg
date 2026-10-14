@@ -1,9 +1,9 @@
 """Name bans and duplicates for generated names (FP-089). Source: `defs/banned_*.yaml`,
 `DuplicateNameUtils.js`, `server.js` `getBannedNpcWords`.
 
-The lists are English (copied from legacy); for any other campaign language there is no list
-and the ban check is off (backend/AGENTS.md §4: no silent English fallback). Duplicates are
-checked in every language.
+The lists are per language (`defs/lang/<code>/`, NF-12); for a language without a list the ban
+check is off (backend/AGENTS.md §4: no silent English fallback). Duplicates are checked in
+every language.
 """
 
 import re
@@ -33,10 +33,10 @@ def banned_patterns(
     kind: NameKind, language: str
 ) -> tuple[tuple[str, re.Pattern[str]], ...] | None:
     """(entry, whole-word pattern) pairs, or None when no list exists for the language."""
-    if language.split("-")[0].lower() != "en":
-        return None
     file, key = _LISTS[kind]
-    raw = defs.load(file)
+    raw = defs.load_lang(file, language)
+    if raw is None:
+        return None
     assert isinstance(raw, dict)
     words = [w for w in raw.get(key) or [] if isinstance(w, str) and w.strip()]
     patterns = [(w, re.compile(rf"\b{re.escape(w.strip())}\b", re.IGNORECASE)) for w in words]

@@ -1,0 +1,10 @@
+{# Resolved attacks for narration prompts: the rules decided hit, damage and defeat. #}
+{% if attacks | default([]) %}
+<resolvedAttacks>
+{% for a in attacks %}
+  - {{ actors[a.attacker_id].name }} [{{ a.attacker_id }}] → {{ actors[a.target_id].name }} [{{ a.target_id }}]{% if a.area %} (area, {{ a.position }}){% endif %}: {% if a.result.hit %}hit, {{ a.result.damage | round | int }} damage, {{ a.result.remaining_health | round | int }} health left{% if a.result.defeated %}, defeated{% endif %}{% else %}miss{% endif %}
+
+{% endfor %}
+</resolvedAttacks>
+The game rules resolved these attacks; narrate exactly these results. The damage is already applied: do not report it again as a change.
+{% endif %}

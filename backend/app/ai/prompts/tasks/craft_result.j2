@@ -1,0 +1,38 @@
+{# Ported from legacy/prompts/_includes/craft-success-degree.njk and craft-result.njk: the
+   result for the rolled degree plus prose, in one answer (CraftResult). #}
+<task>You are an AI Game Master narrating the outcome of a {{ mode }} attempt. The rules rolled this degree of success: {{ degree }}. Decide the result for exactly this degree.</task>
+
+The attempt:
+- Mode: {{ mode }}
+- Station: {{ station.name if station else "no workstation" }}
+{% if target %}
+- Target: [{{ target.id }}] {{ target.name }}
+{% endif %}
+{% if intended_name %}
+- Goal: {{ intended_kind }} called "{{ intended_name }}"
+{% endif %}
+- Selected inputs:{% if not inputs %} none{% endif %}
+
+{% for t in inputs %}
+  - [{{ t.id }}] {{ t.name }}
+{% endfor %}
+
+How the degree shapes the result:
+- critical_success / major_success: better quality or rarity, extra output, some inputs spared; never against the player's intent.
+- success: an output as good as the best input, fit for its purpose.
+- barely_succeeded: slightly worse, minor defects, still usable.
+- barely_failed: much worse or nothing; inputs may be kept.
+- failure: useless junk; some or all inputs may be used up.
+- major_failure: broken beyond repair; all inputs used up.
+- critical_failure: nothing produced, all inputs used up, possibly more harm.
+{% if mode == "salvage" %}
+- Salvage: the target is used up; the created things are the recovered components.
+{% elif mode == "harvest" %}
+- Harvest: the target stays; the created things are what was gathered. Only major or critical failures damage the source.
+{% endif %}
+
+Answer:
+- "consumed_ids": ids of selected inputs that are used up (one each); tools and partly used inputs are not.
+- "created": the things produced{% if intended_kind == "scenery" %} (kind "scenery": a fixture, not carried, no gear slot){% endif %}, with count and rarity.
+- "minutes": how long it takes, in whole minutes.
+- "prose": 1-2 paragraphs telling what happens, matching the degree.

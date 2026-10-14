@@ -1,0 +1,24 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>
+These characters witnessed the story below. For each of them, decide what sticks.
+</task>
+
+Characters:
+  - [mira] Mira:  Goals: Feed the village.
+
+What happened:
+  [assistant] You arrive.
+<dispositionTypes>
+How NPCs feel about the player; report a "disposition" change when the text clearly moves one:
+  - platonic: Represents a character's level of friendship or camaraderie with the player character. Up: friendly conversation; helped by character; shared a personal story; complimented; gave a gift; acted in a way they approve of. Down: insulted; ignored; betrayed (could include things like loss of respect or not being who they thought you were); lied to; acted selfishly; acted in a way they don't approve of; physically harmed; caused significant emotional distress; stole from; endangered; committed serious crime they don't approve of.
+</dispositionTypes>
+
+For each character:
+- "memory": one concise sentence, from the character's point of view, of what they will remember about this; leave it empty when nothing notable happened for them.
+- "dispositions": how their feelings toward the player changed because of what they saw, one step per axis and only when the story clearly supports it; usually none.

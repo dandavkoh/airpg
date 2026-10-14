@@ -6,19 +6,21 @@ Produktvision: [docs/vision.md](docs/vision.md)
 
 ## Status
 
-> **Stand 2026-10-12: Backend-Phasen B0–B5 abgeschlossen (S01–S14). Das Spiel ist über die HTTP-API spielbar** (siehe „Spielen über die API“). Die API umfasst:
+> **Stand 2026-10-14: Backend-Phasen B0–B6 abgeschlossen (S01–S14, S22–S41). Das Spiel ist über die HTTP-API spielbar** (siehe „Spielen über die API“). Die API umfasst:
 > - neues Spiel aus einem Weltprofil, mit KI-generierter Startregion und Intro;
-> - Züge mit Deutung, Probe, Erzählung und validierten Zustandsänderungen;
-> - Bewegung mit Stub-Expansion, Speichern, Laden und Snapshots.
+> - Züge mit Präfixen, Deutung, Probe, Erzählung, Kampf, NPC-Zügen, Ereignissen und validierten Zustandsänderungen;
+> - Bewegung, Schnellreise, Karten, Party, Dispositionen, Fraktionen, Handel, Crafting, Module, Implantate, Zauber, Quests, Fähigkeitswahl;
+> - Kalender und Wetter, eine lebendige Welt (Tagesabläufe, Offscreen-Aktionen wichtiger NPCs) und Hintergrundjobs mit Budget;
+> - Speichern, Laden und Snapshots.
 >
-> Getestet ist das offline mit Fake-KI und mit einem Smoke-Test gegen den echten Provider (neues Spiel, Zug, Bewegung: grün). Mit dem Testmodell ist das sehr langsam (neues Spiel 26 min, Zug 5 min); siehe [Bericht B5 §6](docs/reports/2026-10-13-B5-kernschleife-api.md). `frontend/` enthält nur Regeldateien. Befehle für Frontend und Docker Compose sind **geplant** und **noch nicht getestet**.
+> B6 ist nur offline mit Fake-KI getestet; gegen den echten Provider bestätigt ist der Stand von B5 (neues Spiel, Zug, Bewegung). Mit dem Testmodell ist das sehr langsam (neues Spiel 26 min, Zug 5 min); siehe [Bericht B5 §6](docs/reports/2026-10-13-B5-kernschleife-api.md). `frontend/` enthält nur Regeldateien. Befehle für Frontend und Docker Compose sind **geplant** und **noch nicht getestet**.
 
 | Bereich | Stand |
 |---|---|
 | Altprojekt `legacy/` | vorhanden und unverändert; Legacy-Tests: 2235 von 2290 grün (Lauf in einer Scratch-Kopie) |
 | Feature-Inventar | erstellt: 149 Funktionen (FP-001 bis FP-182, nicht lückenlos nummeriert; FP-180 bis FP-182 nach Legacy-Doku rekonstruiert), dazu EX, TI, NF und BUG ([feature-parity.md](docs/feature-parity.md)) |
 | Architektur und Roadmaps | erstellt, Entscheidungen eingearbeitet, freigegeben |
-| Backend | B0–B5 fertig: Gerüst, Domänenkern, Spielzustand und Persistenz (Legacy-Korpus 28/28), KI-Gateway (B4 extern bestätigt), Kernschleife und API v1 (B5, mit Fake-KI). `uv run pytest` 630 grün |
+| Backend | B0–B6 fertig: Gerüst, Domänenkern, Spielzustand und Persistenz (Legacy-Korpus 28/28), KI-Gateway (B4 extern bestätigt), Kernschleife und API v1 (B5), Spielsysteme und lebendige Welt (B6, mit Fake-KI; [Bericht](docs/reports/2026-10-14-B6-spielsysteme-lebendige-welt.md)). `uv run pytest` 885 grün |
 | Frontend | nicht begonnen |
 | Docker | nur `backend/Dockerfile` (baut, `/health` im Container 200); Compose folgt in Phase I |
 
@@ -239,8 +241,8 @@ AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:fre
 
 | Was | Befehl | Netz? | Stand |
 |---|---|---|---|
-| Backend, alles offline | `cd backend && uv run pytest` | nein (DNS und Verbindungen gesperrt; jeder Versuch lässt den Test scheitern) | 630 grün, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`) (B5, 2026-10-13), davon 59 im Legacy-Testkorpus (liest `legacy/tests/…` nur lesend) |
-| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (B5, 2026-10-13) |
+| Backend, alles offline | `cd backend && uv run pytest` | nein (DNS und Verbindungen gesperrt; jeder Versuch lässt den Test scheitern) | 885 grün, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`) (B6, 2026-10-14), davon 59 im Legacy-Testkorpus (liest `legacy/tests/…` nur lesend) |
+| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (B6, 2026-10-14) |
 | Demo-Kampagne (NF-13) | `cd backend && uv run python -m tests.demo <data_dir>` | nein (Fake-KI) | deterministisch (S14) |
 | Externe KI-Smoke-Tests | `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai` | **ja**, konfigurierter Provider, ggf. Kosten | grün (S10, `z-ai/glm-5.3-flash`: 6 bestanden), siehe [docs/ai-provider-notes.md](docs/ai-provider-notes.md) |
 | Frontend | `cd frontend && npm test && npm run typecheck && npm run lint` | nein | geplant |
@@ -272,10 +274,12 @@ Das Ergebnis und die Fehlerursachen stehen in [feature-parity.md §0.3](docs/fea
 
 - Spielbar ist die neue Anwendung nur über die API, noch ohne Oberfläche. Gegen den echten Provider ist der Ablauf per Smoke-Test bestätigt, mit dem Testmodell aber sehr langsam (neues Spiel 26 min, Zug 5 min).
 - Ein Zug braucht 3 KI-Aufrufe, ein neues Spiel ebenfalls 3, das Betreten eines unerkundeten Orts 1, einer unerkundeten Region 2. Mit dem B4-Testmodell (22–78 s pro Aufruf) dauert ein Zug also mehrere Minuten. Im Stream fehlt die Token-Zählung. Für `ollama/…` fragt LiteLLM beim Bau des Gateways (erster KI-Bedarf) den Modellserver. Der Import von LiteLLM dauert ca. 8 s.
-- Ein Zug bewegt den Spieler nicht: Er liefert ein erkanntes Reiseziel als Vorschlag (`travel`), bewegt wird über `POST …/move`. Neue NPCs aus einem Zug sind schlicht, ohne eigenen Generator-Aufruf. Tod kommt nur als ausdrückliche Änderung; der Tod des Spielers und Kampf folgen in B6.
-- Ein neues Spiel und das Betreten unerkundeter Orte dauern mit dem B4-Testmodell mehrere Minuten pro KI-Aufruf (Startregion: 227 s). Die Anfrage bleibt so lange offen; Fortschritt per SSE für die Generierung (TI-14) folgt in B6.
+- Ein Zug bewegt den Spieler nicht: Er liefert ein erkanntes Reiseziel als Vorschlag (`travel`), bewegt wird über `POST …/move`. Neue NPCs aus einem Zug sind schlicht, ohne eigenen Generator-Aufruf. Schnellreise (`POST …/fast-travel`) bewegt in einem Schritt.
+- Ein neues Spiel und das Betreten unerkundeter Orte dauern mit dem B4-Testmodell mehrere Minuten pro KI-Aufruf (Startregion: 227 s). Die Anfrage bleibt so lange offen; Fortschritt per SSE für die Generierung (TI-14) ist aus B6 übertragen und noch offen.
 - Kampagnenregeln (`CampaignRules`) gelten für alle Kampagnen gleich und sind noch nicht editierbar (FP-105).
-- Namenssperrlisten gibt es nur auf Englisch; in anderen Kampagnensprachen ist dieser Detektor aus.
+- Sprachlisten (Slopwords, Namen, Tropen) gibt es auf Englisch und Deutsch; in anderen Kampagnensprachen sind diese Detektoren aus (Warnung im Log).
+- B6-Systeme sind nur mit Fake-KI getestet. Ein Zug kann jetzt bis zu 6 KI-Aufrufe brauchen (Budget `AI_MAX_CALLS_PER_TURN`), dazu höchstens 2 Hintergrundaufrufe (abschaltbar).
+- Die lebendige Welt ist noch nicht sichtbar („während du weg warst“, Gerüchte: S42); bei langen Zeitsprüngen zählt nur der Tagesabschnitt am Ende.
 - Persistenz: genau ein Backend-Prozess pro Datenverzeichnis (Lock pro Kampagne im Prozess, kein Datei-Lock). Ein zweiter gleichzeitiger Schreiber bekommt 409.
 - Der Papierkorb (`trash/`) wird nie automatisch geleert; aus der Rotation gefallene Snapshots landen ebenfalls dort.
 

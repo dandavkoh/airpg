@@ -9,8 +9,12 @@ from pathlib import Path
 import pytest
 from jinja2 import UndefinedError
 
-from app.ai.context import game_state
+from app.ai.context import disposition_types, game_state
 from app.ai.prompts import render
+from app.ai.schemas.combat import NpcAction
+from app.domain.combat import AttackOutcome
+from app.domain.rules.combat import AttackResult
+from app.domain.world.region import SeasonWeather, Weather, WeatherState, WeatherType
 from tests.factories import small_state
 
 pytestmark = pytest.mark.feature("FP-115")
@@ -39,12 +43,16 @@ TASKS = {
         "writing_style_notes": "Short sentences.",
         "mystery_capacity_full": True,
     },
-    "extract_changes": {"narration": "Mara slips the hairpin into her sleeve and steps inside."},
+    "extract_changes": {
+        "narration": "Mara slips the hairpin into her sleeve and steps inside.",
+        "disposition_types": disposition_types()[:1],
+    },
     "intro": {},
     "generate_region": {
         "region_name": "Store Interior",
         "region_description": "A cramped general store.",
         "entered_from": "Square",
+        "seasons": ["Winter", "Spring"],
     },
 }
 _STATE = small_state()
@@ -64,13 +72,139 @@ TASKS |= {
         "region_name": "the starting region",
         "region_description": "A village by the sea.",
         "entered_from": None,
+        "seasons": ["Winter", "Spring"],
+        "factions": list(_STATE.factions.values()),
+        "new_factions": 2,
+        "reputation_range": (-80, 20),
+        "abilities_per_level": 3,
+    },
+    "generate_calendar": {"world": _STATE.world},
+    "scheduled_event": {"event": _STATE.scheduled_events["bell"], "player_present": False},
+    "random_event": {"seed": "Two NPCs banter.", "writing_style_notes": "Short sentences."},
+    "craft_check": {
+        "mode": "craft",
+        "station": None,
+        "target": None,
+        "inputs": [_STATE.things["tea"]],
+        "intended_name": "Tea Brick",
+        "intended_kind": "item",
+        "notes": "Pressed hard.",
+        "skills": ["Crafting"],
+    },
+    "craft_result": {
+        "mode": "salvage",
+        "station": None,
+        "target": _STATE.things["sword"],
+        "inputs": [],
+        "intended_name": None,
+        "intended_kind": "item",
+        "degree": "barely_failed",
+    },
+    "container_contents": {"container": _STATE.things["chest"], "gear_slots": ["hands"]},
+    "open_container": {
+        "container": _STATE.things["chest"],
+        "action": "I pry the lid.",
+        "character_name": "Hero",
+        "skills": ["Lockpicking"],
+    },
+    "barter_prices": {
+        "npc": _STATE.actors["mira"],
+        "player": _STATE.actors["hero"],
+        "refreshing": True,
+        "max_new_stock": 16,
+        "haggle": {
+            "offer": "Five coins?",
+            "check": {"player_total": 14, "merchant_total": 9, "margin": 5, "outcome": "success"},
+            "history": [],
+        },
+        "player_items": [(_STATE.things["tea"], 3, 0)],
+        "merchant_items": [],
+    },
+    "question": {"question": "Who owns the mill?"},
+    "slop_remover": {
+        "prose": "The harmonic resonance hummed.",
+        "words": ["harmonic", "resonance"],
+        "ngrams": ["took deep breath"],
+        "regexes": ["Ban use of 'a beat' in prose."],
+        "tropes": ["Adds nothing. Always omit."],
+    },
+    "scene_summary": {"entries": _STATE.history},
+    "short_descriptions": {"entities": [("location", _STATE.locations["kitchen"])]},
+    "offscreen": {
+        "candidates": [_STATE.actors["mira"]],
+        "places": list(_STATE.locations.values()),
+        "count": 1,
+    },
+    "ability_options": {
+        "player": _STATE.actors["hero"],
+        "level": 2,
+        "count": 6,
+        "required": 3,
+        "excluded": ["Stove Mastery"],
+    },
+    "action_suggestions": {},
+    "quest_check": {"quests": list(_STATE.quests.values()), "entries": _STATE.history},
+    "housekeeping": {
+        "entries": _STATE.history,
+        "trackers": list(_STATE.trackers.values()),
+        "max_trackers": 15,
+    },
+    "npc_memories": {
+        "npcs": [_STATE.actors["mira"]],
+        "entries": _STATE.history,
+        "disposition_types": disposition_types()[:1],
+    },
+    "npc_turns": {
+        "actors": [_STATE.actors["mira"]],
+        "hostile": [],
+        "in_combat": True,
+        "max_friendly": 2,
+        "max_hostile": 2,
+    },
+    "npc_narration": {
+        "actions": [NpcAction(actor_id="mira", action="Mira ducks behind the stall.")],
+        "attacks": [
+            AttackOutcome(
+                attacker_id="mira",
+                target_id="hero",
+                weapon_id=None,
+                result=AttackResult(
+                    die=14,
+                    hit_total=18,
+                    hit_dc=12,
+                    defense=0,
+                    hit=True,
+                    hit_degree=1.2,
+                    damage=7,
+                    remaining_health=13,
+                    defeated=False,
+                ),
+            )
+        ],
+        "actors": _STATE.actors,
+        "writing_style_notes": "",
     },
 }
 
 
 def rendered() -> dict[str, str]:
-    out = {"system": render("system.j2", **SYSTEM), "game_state": game_state(small_state())}
+    weathered = small_state()
+    snow = WeatherType(name="Snow", min_minutes=60, max_minutes=60)
+    weathered.regions["village"].weather = Weather(
+        seasons=[SeasonWeather(season="Winter", weather_types=[snow])]
+    )
+    weathered.regions["village"].weather_state = WeatherState(
+        season="Winter",
+        name="Snow",
+        description="Fine snow.",
+        duration_minutes=60,
+        next_change_minutes=4000,
+    )
+    out = {"system": render("system.j2", **SYSTEM), "game_state": game_state(weathered)}
+    out["generate_calendar"] = render("tasks/generate_calendar.j2", world=_STATE.world)
     for task, context in TASKS.items():
+        if task == "generate_calendar":
+            continue
         out[task] = render("base_context.j2", task=f"tasks/{task}.j2", **BASE, **context)
     return out
 

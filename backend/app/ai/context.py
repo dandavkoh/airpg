@@ -6,17 +6,27 @@ from typing import Any
 from app.ai.prompts import render
 from app.domain import defs
 from app.domain.characters.actor import Actor, max_health
+from app.domain.characters.dispositions import dispositions, label
 from app.domain.characters.needs import default_need_bars, is_active, threshold
+from app.domain.characters.spells import spell_cost
+from app.domain.combat import is_hostile
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState
+from app.domain.story.factions import ReputationTier
+from app.domain.story.history import HistoryEntry
 from app.domain.world.clock import clock
+from app.domain.world.location import WeatherExposure
 from app.domain.world.profile import WorldProfile
+from app.domain.world.weather import LocalWeather, local_weather
 
-HISTORY_ENTRIES = 12  # ponytail: fixed recent window; summaries replace it in B6 (FP-023)
+HISTORY_ENTRIES = 12  # raw entries in the prompt; older story comes as scene summaries (FP-023)
 
 
-def banned_tropes() -> list[str]:
-    raw = defs.load("banned_tropes")
+def banned_tropes(language: str) -> list[str]:
+    """FP-022 in the campaign language; none without a list for it (NF-12)."""
+    raw = defs.load_lang("banned_tropes", language)
+    if raw is None:
+        return []
     assert isinstance(raw, dict)
     return [str(t) for t in raw.get("banned_tropes") or []]
 
@@ -27,17 +37,22 @@ def system_prompt(world: WorldProfile, language: str) -> str:
         genre=world.genre,
         tone=world.tone,
         language=language,
-        banned_tropes=banned_tropes(),
+        banned_tropes=banned_tropes(language),
         extra_instructions=world.writing_style_notes,
     )
 
 
 def user_prompt(task: str, state: GameState, **context: Any) -> str:
+    return scene_prompt(task, state, None, **context)
+
+
+def scene_prompt(task: str, state: GameState, at: str | None, **context: Any) -> str:
+    """`at`: show this location as the scene instead of the player's (offscreen events)."""
     return render(
         "base_context.j2",
         task=f"tasks/{task}.j2",
         preamble=state.world.context_preamble,
-        game_state=game_state(state),
+        game_state=game_state(state, at=at),
         **context,
     )
 
@@ -64,10 +79,10 @@ def _needs(player: Actor) -> list[dict[str, object]]:
     return views
 
 
-def game_state(state: GameState, rules: CampaignRules | None = None) -> str:
+def game_state(state: GameState, rules: CampaignRules | None = None, at: str | None = None) -> str:
     rules = rules or CampaignRules()
     player = state.actors[state.player_id]
-    here = state.locations.get(player.location_id or "")
+    here = state.locations.get(at or player.location_id or "")
     present = [
         a
         for a in state.actors.values()
@@ -88,10 +103,67 @@ def game_state(state: GameState, rules: CampaignRules | None = None) -> str:
         location=here,
         region=state.regions.get(here.region_id) if here else None,
         present=present,
+        hostile={a.id for a in present if is_hostile(state, a)},
+        feelings={a.id: _feelings(a, player.id) for a in present},
+        recall=rules.max_memories_to_recall,
+        standing_labels={
+            f.id: _tier(f.reputation_tiers, player.faction_standings.get(f.id, 0))
+            for f in state.factions.values()
+        },
         exits=exits,
         equipped=equipped,
-        history=state.history[-HISTORY_ENTRIES:],
+        installed={m for t in state.things.values() for m in t.installed_module_ids},
+        implanted={i for ids in player.implants.values() for i in ids},
+        spell_costs={sp.id: spell_cost(sp, rules.spells) for sp in player.spells},
+        mana_bar=rules.spells.need_bar,
+        history=recent_history(state),
+        summaries=state.scenes[-rules.max_scene_summaries :],
+        guidance=state.player_guidance,
         clock=clock(state.calendar, state.time),
+        weather=local_weather(state.regions, here)
+        if here
+        else LocalWeather(exposure=WeatherExposure.NONE),
         needs=_needs(player),
         open_quests=[q for q in state.quests.values() if not q.completed],
     )
+
+
+def recent_history(state: GameState) -> list[HistoryEntry]:
+    """The newest entries not yet covered by a scene summary, at most `HISTORY_ENTRIES`."""
+    entries = state.history
+    if state.scenes:
+        end = state.scenes[-1].end_entry_id
+        ids = [h.id for h in entries]
+        if end in ids:
+            entries = entries[ids.index(end) + 1 :]
+    return entries[-HISTORY_ENTRIES:]
+
+
+def _feelings(actor: Actor, target_id: str) -> list[str]:
+    """Non-neutral disposition axes as their threshold labels (FP-040)."""
+    values = actor.dispositions.get(target_id, {})
+    return [
+        f"{kind}: {label(kind, v)}"
+        for kind, v in values.items()
+        if v and kind in dispositions().types
+    ]
+
+
+def _tier(tiers: list[ReputationTier], standing: int) -> str:
+    reached = [t for t in sorted(tiers, key=lambda t: t.threshold) if standing >= t.threshold]
+    return reached[-1].label if reached else ""
+
+
+def disposition_types() -> list[dict[str, object]]:
+    """For the extraction prompt: what moves each axis (legacy `npc-memories`, events)."""
+    raw = defs.load("dispositions")
+    assert isinstance(raw, dict)
+    return [
+        {
+            "key": key,
+            "description": conf.get("description", ""),
+            "up": conf.get("move_up", []),
+            "down": [*conf.get("move_down", []), *conf.get("move_way_down", [])],
+        }
+        for key, conf in raw["dispositions"].items()
+    ]

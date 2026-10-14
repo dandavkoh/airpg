@@ -86,7 +86,11 @@ def create_app(
         (lambda: gateway) if gateway else cache(lambda: build_gateway(settings, app.state.budget)),
         generation_timeout=settings.ai_generation_timeout_seconds,
     )
-    app.state.turns = TurnService(app.state.campaigns, app.state.budget.end_turn)
+    app.state.turns = TurnService(
+        app.state.campaigns,
+        app.state.budget.end_turn,
+        background=app.state.budget.background_enabled,
+    )
     install_error_handlers(app)
 
     @app.exception_handler(RuleViolation)

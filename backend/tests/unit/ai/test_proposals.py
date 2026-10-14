@@ -14,11 +14,21 @@ from pydantic import TypeAdapter, ValidationError
 
 from app.ai.proposals import apply_changes
 from app.ai.schemas.changes import AnyChange, ChangeList
+from app.domain.items.thing import Thing
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState
 from tests.factories import small_state
 
 RULES = CampaignRules()
+LEARN = {
+    "type": "spell_learned",
+    "actor_id": "hero",
+    "name": "Frost Touch",
+    "description": "Cold.",
+    "level": 1,
+    "mana_usage": "low",
+    "effect_summary": "Chills.",
+}
 CHANGE = TypeAdapter(AnyChange)
 State = GameState
 Check = Callable[[State, State], object]
@@ -145,11 +155,95 @@ VALID: dict[str, tuple[dict[str, Any], Check]] = {
     ),
     "quest_received": (
         {"type": "quest_received", "name": "Find the Cat", "objectives": ["Search the square"]},
-        lambda b, a: a.quests["find-the-cat"].objectives[0].id == "o1",
+        lambda b, a: (
+            a.quest_offers["find-the-cat"].objectives[0].id == "o1"
+            and "find-the-cat" not in a.quests
+        ),
     ),
     "objective_completed": (
         {"type": "objective_completed", "quest_id": "broth", "objective_id": "obj-1"},
         lambda b, a: a.quests["broth"].completed,
+    ),
+    "disposition": (
+        {"type": "disposition", "actor_id": "mira", "kind": "platonic", "direction": "increase"},
+        lambda b, a: a.actors["mira"].dispositions["hero"] == {"trust": 16, "platonic": 4},
+    ),
+    "hostile_to_friendly": (
+        {"type": "hostile_to_friendly", "actor_id": "mira"},
+        lambda b, a: not a.actors["mira"].is_hostile,
+    ),
+    "relationship": (
+        {"type": "relationship", "actor_id": "mira", "target_id": "tom", "label": "trusts him"},
+        lambda b, a: (
+            a.actors["mira"].relationships["tom"] == "trusts him"
+            and "mira" not in a.actors["tom"].relationships
+        ),
+    ),
+    "faction_reputation": (
+        {
+            "type": "faction_reputation",
+            "faction_id": "hearth",
+            "direction": "increase",
+            "size": "large",
+        },
+        lambda b, a: a.actors["hero"].faction_standings["hearth"] == 9,
+    ),
+    "party": (
+        {"type": "party", "actor_id": "mira", "action": "leave"},
+        lambda b, a: a.actors["hero"].party_member_ids == [],
+    ),
+    "module_installed": (
+        {"type": "module_installed", "actor_id": "hero", "base_id": "sword", "module_id": "shard"},
+        lambda b, a: "shard" in a.things["sword"].installed_module_ids,
+    ),
+    "module_removed": (
+        {
+            "type": "module_removed",
+            "actor_id": "hero",
+            "base_id": "sword",
+            "module_id": "ember-crystal",
+        },
+        lambda b, a: a.things["sword"].installed_module_ids == [],
+    ),
+    "implant_installed": (
+        {"type": "implant_installed", "actor_id": "hero", "item_id": "eye"},
+        lambda b, a: a.actors["hero"].implants == {"ocular": ["eye"]},
+    ),
+    "implant_removed": (
+        {"type": "implant_removed", "actor_id": "hero", "item_id": "eye"},
+        lambda b, a: a.actors["hero"].implants == {},
+    ),
+    "spell_learned": (
+        LEARN,
+        lambda b, a: [sp.name for sp in a.actors["hero"].spells] == ["Spark", "Frost Touch"],
+    ),
+    "tracker": (
+        {"type": "tracker", "action": "add", "name": "Flood", "kind": "countdown", "minutes": 90},
+        lambda b, a: a.trackers["flood"].until == b.time.plus(90),
+    ),
+    "combat": (
+        {"type": "combat", "state": "started"},
+        lambda b, a: a.in_combat and not b.in_combat,
+    ),
+    "description": (
+        {"type": "description", "target_id": "chest", "description": "Its lid is smashed."},
+        lambda b, a: a.things["chest"].description == "Its lid is smashed.",
+    ),
+    "schedule_event": (
+        {
+            "type": "schedule_event",
+            "event": "The gate opens.",
+            "location_id": "square",
+            "in_minutes": 30,
+        },
+        lambda b, a: (
+            [
+                (e.location_id, e.due.total_minutes, e.region_id)
+                for e in a.scheduled_events.values()
+                if e.event == "The gate opens."
+            ]
+            == [("square", b.time.total_minutes + 30, "village")]
+        ),
     ),
 }
 
@@ -198,12 +292,55 @@ INVALID_REFERENCE: dict[str, dict[str, Any]] = {
         "quest_id": "broth",
         "objective_id": "ghost",
     },
+    "description": {"type": "description", "target_id": "ghost-item", "description": "x"},
+    "disposition": {
+        "type": "disposition",
+        "actor_id": "ghost",
+        "kind": "trust",
+        "direction": "decrease",
+    },
+    "hostile_to_friendly": {"type": "hostile_to_friendly", "actor_id": "ghost"},
+    "relationship": {
+        "type": "relationship",
+        "actor_id": "mira",
+        "target_id": "ghost",
+        "label": "x",
+    },
+    "faction_reputation": {
+        "type": "faction_reputation",
+        "faction_id": "ghost-faction",
+        "direction": "increase",
+        "size": "small",
+    },
+    "party": {"type": "party", "actor_id": "ghost", "action": "join"},
+    "module_installed": {
+        "type": "module_installed",
+        "actor_id": "hero",
+        "base_id": "ghost-item",
+        "module_id": "tea",
+    },
+    "module_removed": {
+        "type": "module_removed",
+        "actor_id": "hero",
+        "base_id": "sword",
+        "module_id": "ghost-item",
+    },
+    "implant_installed": {"type": "implant_installed", "actor_id": "ghost", "item_id": "eye"},
+    "implant_removed": {"type": "implant_removed", "actor_id": "ghost", "item_id": "eye"},
+    "spell_learned": LEARN | {"actor_id": "ghost"},
+    "tracker": {"type": "tracker", "action": "update", "tracker_id": "ghost", "value": 1},
+    "schedule_event": {
+        "type": "schedule_event",
+        "event": "x",
+        "location_id": "ghost-place",
+        "in_minutes": 5,
+    },
 }
 
 BOUND_VIOLATION: dict[str, dict[str, Any]] = {
     "item_used": {"type": "item_used", "thing_id": "sword", "target_actor_id": "mira"},  # no effect
     "defeated_enemy": {"type": "defeated_enemy", "actor_id": "mira"},  # a party member
-    "condition": {"type": "condition", "actor_id": "hero", "outcome": "dead"},  # player death: B6
+    "condition": {"type": "condition", "actor_id": "mira", "outcome": "dead"},  # already dead
     "new_skill": {"type": "new_skill", "name": "Stealth"},  # exists
     "item_appear": {"type": "item_appear", "name": "Coin", "quantity": 101},
     "pick_up": {"type": "pick_up", "actor_id": "hero", "thing_id": "chest", "quantity": 2},
@@ -239,6 +376,50 @@ BOUND_VIOLATION: dict[str, dict[str, Any]] = {
         "type": "objective_completed",
         "quest_id": "broth",
         "objective_id": "obj-1",
+    },
+    "description": {"type": "description", "target_id": "kitchen", "description": "x"},  # away
+    "disposition": {  # only NPCs have dispositions here
+        "type": "disposition",
+        "actor_id": "hero",
+        "kind": "trust",
+        "direction": "decrease",
+    },
+    "hostile_to_friendly": {"type": "hostile_to_friendly", "actor_id": "mira"},  # not hostile
+    "relationship": {"type": "relationship", "actor_id": "mira", "target_id": "hero", "label": "x"},
+    "faction_reputation": {  # nobody of the guild saw it
+        "type": "faction_reputation",
+        "faction_id": "guild",
+        "direction": "increase",
+        "size": "small",
+    },
+    "party": {"type": "party", "actor_id": "mira", "action": "join"},  # already a member
+    "module_installed": {  # already installed
+        "type": "module_installed",
+        "actor_id": "hero",
+        "base_id": "sword",
+        "module_id": "ember-crystal",
+    },
+    "module_removed": {  # not installed
+        "type": "module_removed",
+        "actor_id": "hero",
+        "base_id": "sword",
+        "module_id": "tea",
+    },
+    "implant_installed": {"type": "implant_installed", "actor_id": "hero", "item_id": "eye"},
+    "implant_removed": {"type": "implant_removed", "actor_id": "hero", "item_id": "tea"},
+    "spell_learned": LEARN | {"name": "Spark"},  # already known
+    "tracker": {"type": "tracker", "action": "update", "tracker_id": "bowls", "value": 51},
+    "quest_received": {
+        "type": "quest_received",
+        "name": "Q",
+        "objectives": ["x"],
+        "reward_xp": 1001,
+    },
+    "schedule_event": {
+        "type": "schedule_event",
+        "event": "x",
+        "location_id": "square",
+        "in_minutes": 30 * 1440 + 1,
     },
 }
 
@@ -283,6 +464,40 @@ TYPE_ERRORS: dict[str, dict[str, Any]] = {
     "time_passed": {"type": "time_passed", "minutes": -5},
     "quest_received": {"type": "quest_received", "name": "Q", "objectives": []},
     "objective_completed": {"type": "objective_completed", "quest_id": "broth", "objective_id": 1},
+    "description": {"type": "description", "target_id": "chest"},
+    "combat": {"type": "combat", "state": "begonnen"},
+    "disposition": {
+        "type": "disposition",
+        "actor_id": "mira",
+        "kind": "Freundschaft",
+        "direction": "increase",
+    },
+    "hostile_to_friendly": {"type": "hostile_to_friendly", "actor_id": None},
+    "relationship": {"type": "relationship", "actor_id": "mira", "target_id": "tom"},
+    "faction_reputation": {
+        "type": "faction_reputation",
+        "faction_id": "hearth",
+        "direction": "increase",
+        "size": "mittel",
+    },
+    "party": {"type": "party", "actor_id": "mira", "action": "beitreten"},
+    "module_installed": {"type": "module_installed", "actor_id": "hero", "module_id": "x"},
+    "module_removed": {
+        "type": "module_removed",
+        "actor_id": "hero",
+        "base_id": "sword",
+        "module_id": 5,
+    },
+    "implant_installed": {"type": "implant_installed", "actor_id": "hero", "item_id": None},
+    "implant_removed": {"type": "implant_removed", "actor_id": "hero"},
+    "spell_learned": LEARN | {"mana_usage": "viel"},
+    "tracker": {"type": "tracker", "action": "add", "name": "T", "kind": "Zähler"},
+    "schedule_event": {
+        "type": "schedule_event",
+        "event": "x",
+        "location_id": "square",
+        "in_minutes": "eine Stunde",
+    },
 }
 
 
@@ -303,6 +518,21 @@ def test_valid_change_is_applied(kind: str) -> None:
     if kind == "defeated_enemy":
         state = small_state()
         state.actors["hero"].party_member_ids = []
+    if kind == "module_installed":
+        state = small_state()
+        state.things["shard"] = Thing(id="shard", name="Shard", module_type="crystal")
+        state.actors["hero"].inventory["shard"] = 1
+    if kind == "implant_installed":
+        state = small_state()
+        state.actors["hero"].implants = {}
+    if kind == "hostile_to_friendly":
+        state = small_state()
+        state.actors["mira"].is_hostile = True
+    if kind == "relationship":
+        state = small_state()
+        state.actors["tom"] = state.actors["mira"].model_copy(
+            update={"id": "tom", "name": "Tom", "dispositions": {}, "relationships": {}}
+        )
     before, result = run(change, state=state)
     assert result.rejected == [] and len(result.applied) == 1
     assert check(before, result.state)
@@ -323,6 +553,8 @@ def test_invalid_reference_is_rejected_without_change(kind: str) -> None:
 def test_bound_violation_is_rejected_without_change(kind: str) -> None:
     state = small_state()
     state.quests["broth"].objectives[0].completed = True  # completing it again is an error
+    if kind == "condition":
+        state.actors["mira"].is_dead = True
     before, result = run(BOUND_VIOLATION[kind], state=state)
     assert result.applied == [] and len(result.rejected) == 1, result.applied
     assert result.state == before
@@ -340,13 +572,19 @@ def test_every_change_type_has_all_four_cases() -> None:
     assert set(VALID) == types
     assert set(TYPE_ERRORS) == types
     # Changes without a reference or without a bound of their own:
-    assert types - set(INVALID_REFERENCE) == {"currency", "xp", "npc_appear", "time_passed"}
+    assert types - set(INVALID_REFERENCE) == {
+        "currency",
+        "xp",
+        "npc_appear",
+        "time_passed",
+        "combat",
+    }
     assert types - set(BOUND_VIOLATION) == {
         "damage",
         "heal",
         "status_lost",
         "npc_appear",
-        "quest_received",
+        "combat",
     }
 
 

@@ -96,6 +96,8 @@ async def test_a_turn_streams_rolls_narration_and_commits_its_changes(make_app: 
         "rolling",
         "narrating",
         "applying",
+        "npc_turns",
+        "events",
     ]
     assert "".join(d["text"] for e, d in events if e == "narration_delta") == turn["narration"]
     assert events[-1][1]["turn"] == turn
@@ -295,6 +297,12 @@ async def test_quests_are_received_and_completed_through_turns(make_app: MakeApp
         ),
     )
     await play(http, cid, "I talk to Hedda.", "t1")
+    offers = (await http.get(f"{API}/campaigns/{cid}/quest-offers")).json()
+    assert [o["id"] for o in offers] == ["mend-the-fence"]  # FP-090: offered, not given
+    accepted = await http.post(
+        f"{API}/campaigns/{cid}/quest-offers/mend-the-fence", json={"accept": True}
+    )
+    assert [q["id"] for q in accepted.json()] == ["mend-the-fence"]
     await play(http, cid, "I look for planks.", "t2")
     quests = (await http.get(f"{API}/campaigns/{cid}/quests")).json()
     assert [(q["id"], q["completed"]) for q in quests] == [("mend-the-fence", False)]
@@ -358,6 +366,7 @@ async def test_reg3_travel_prose_suggests_the_move_and_the_companion_comes_along
         make_app,
         scripts.turn("You set off together.", intent),
         {"generation": [scripts.dumps(scripts.details("Mill Keeper"))]},
+        scripts.memories(),
     )
     service: CampaignService = app.state.campaigns
     campaign, s = service.repo.load(cid)
@@ -369,6 +378,8 @@ async def test_reg3_travel_prose_suggests_the_move_and_the_companion_comes_along
         "exit_id": "village-green-to-old-mill",
         "destination_id": "old-mill",
         "companion_ids": ["old-tam"],
+        "fast_travel": False,
+        "travel_minutes": 5,
     }
     assert "companion 'Nobody' is not here" in turn["notes"]
     mid = state(app, cid)

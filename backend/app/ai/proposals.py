@@ -15,16 +15,25 @@ from pydantic import BaseModel, ValidationError
 
 from app.ai.schemas.changes import (
     AnyChange,
+    Combat,
     Condition,
     Consume,
     Currency,
     Damage,
     DefeatedEnemy,
+    Description,
+    DispositionChange,
     Drop,
     Experience,
+    FactionReputation,
     Heal,
+    HostileToFriendly,
+    ImplantInstalled,
+    ImplantRemoved,
     ItemAppear,
     ItemUsed,
+    ModuleInstalled,
+    ModuleRemoved,
     NeedChange,
     NewExit,
     NewSkill,
@@ -32,57 +41,86 @@ from app.ai.schemas.changes import (
     NpcArrival,
     NpcDeparture,
     ObjectiveCompleted,
+    Party,
     PickUp,
     QuestReceived,
+    Relationship,
+    ScheduleEvent,
+    SpellLearned,
     StatusGained,
     StatusLost,
     TimePassed,
+    TrackerChange,
     Transfer,
 )
 from app.ai.schemas.generation import (
     LocationDetails,
+    NewGamePlan,
     NpcPlan,
     RegionPlan,
     ThingPlan,
 )
-from app.domain.characters.actor import Actor, max_health, new_actor
+from app.domain.characters.actor import Actor, Routine, max_health, new_actor
 from app.domain.characters.attributes import Rating, default_attributes, rating_value
+from app.domain.characters.dispositions import dispositions
 from app.domain.characters.gear import default_gear_slots
 from app.domain.characters.needs import default_need_bars, init_need_bars
 from app.domain.characters.skills import SkillDefinition, SkillRegistry
+from app.domain.characters.spells import ManaUsage, Spell
 from app.domain.characters.status_effects import StatusEffect
+from app.domain.combat import is_hostile
 from app.domain.commands import (
     AddActor,
     AddExit,
+    AddFaction,
     AddHistory,
     AddLocation,
-    AddQuest,
+    AddQuestOffer,
     AddRegion,
     AddRegionStub,
+    AddScheduledEvent,
     AddSkill,
     AddStatusEffect,
     AddThing,
+    AdjustDisposition,
     AdvanceTime,
     AwardXp,
+    Befriend,
     ChangeCurrency,
+    ChangeDisposition,
     ChangeHealth,
     ChangeNeed,
+    ChangeStanding,
+    ClaimQuestReward,
     Command,
     CompleteObjective,
     Equip,
     Holder,
+    InstallImplant,
+    InstallModule,
+    LearnSpell,
     MoveActor,
     MoveThing,
+    RemoveImplant,
+    RemoveModule,
     RemoveStatusEffect,
     RemoveThing,
+    RemoveTracker,
+    SetCombat,
     SetCondition,
+    SetPartyMember,
+    SetRelationship,
+    SetTracker,
     UpdateLocation,
+    UpdateThing,
     actor,
     apply,
     held,
+    holder_of,
 )
 from app.domain.errors import RuleViolation
 from app.domain.ids import new_id, slugify
+from app.domain.items.handling import scene_of
 from app.domain.items.rarity import roll_rarity
 from app.domain.items.thing import Thing, ThingKind
 from app.domain.naming import name_problems, normalize
@@ -90,11 +128,31 @@ from app.domain.rules.campaign import CampaignRules
 from app.domain.rules.dice import Rng
 from app.domain.rules.progression import defeat_xp
 from app.domain.state import GameState, invariant_violations
+from app.domain.story.factions import Faction, FactionRelation
 from app.domain.story.history import HistoryEntry, Role
-from app.domain.story.quests import Objective, Quest
+from app.domain.story.quests import DispositionChange as QuestDispositionChange
+from app.domain.story.quests import (
+    DispositionReward,
+    Objective,
+    Quest,
+    QuestRewards,
+    completes,
+    disposition_reward_delta,
+)
+from app.domain.story.trackers import Tracker, TrackerKind
+from app.domain.world.clock import Segment
 from app.domain.world.exits import Exit
 from app.domain.world.location import GenerationHints, Location, StubInfo
-from app.domain.world.region import Region, RegionRelation, RegionStub
+from app.domain.world.region import (
+    Region,
+    RegionRelation,
+    RegionStub,
+    SeasonWeather,
+    Weather,
+    WeatherType,
+)
+from app.domain.world.scheduled_events import ScheduledEvent
+from app.domain.world.time import GameTime
 
 log = logging.getLogger(__name__)
 
@@ -129,16 +187,20 @@ def _bounded(value: int, limit: int, what: str) -> None:
         raise _reject("out_of_range", f"{what} {value} exceeds the limit of {limit}")
 
 
-def _here(state: GameState) -> str:
-    location_id = state.actors[state.player_id].location_id
+def _here(state: GameState, at: str | None) -> str:
+    """The scene the changes happen in: `at` (an event or offscreen action elsewhere), else
+    the player's location."""
+    location_id = at or state.actors[state.player_id].location_id
     if location_id is None:
         raise _reject("no_location", "the player is nowhere")
+    if location_id not in state.locations:
+        raise _reject("unknown_reference", f"unknown location {location_id!r}")
     return location_id
 
 
-def _present(state: GameState, actor_id: str) -> Actor:
+def _present(state: GameState, actor_id: str, at: str | None) -> Actor:
     a = actor(state, actor_id)
-    if a.location_id != _here(state):
+    if a.location_id != _here(state, at):
         raise _reject("not_present", f"{actor_id!r} is not at the current location")
     return a
 
@@ -150,17 +212,151 @@ def _npc(state: GameState, actor_id: str) -> Actor:
     return a
 
 
-def _holder_of(state: GameState, thing_id: str) -> Holder:
-    for a in state.actors.values():
-        if thing_id in a.inventory:
-            return Holder(kind="actor", id=a.id)
-    for loc in state.locations.values():
-        if thing_id in loc.things:
-            return Holder(kind="location", id=loc.id)
-    for t in state.things.values():
-        if thing_id in t.contents:
-            return Holder(kind="container", id=t.id)
-    raise _reject("unknown_reference", f"unknown thing {thing_id!r}")
+def module_command(
+    state: GameState, base_id: str, module_id: str, slot_type: str | None = None
+) -> InstallModule:
+    """Install with fresh ids for the pieces split off stacked items."""
+    taken = set(state.things)
+    ids = []
+    for thing_id in (base_id, module_id):
+        name = state.things[thing_id].name if thing_id in state.things else thing_id
+        ids.append(new_id(name, taken, "thing"))
+        taken.add(ids[-1])
+    return InstallModule(
+        base_id=base_id,
+        module_id=module_id,
+        slot_type=slot_type,
+        base_split_id=ids[0],
+        module_split_id=ids[1],
+    )
+
+
+def _offer(state: GameState, change: QuestReceived, rules: CampaignRules) -> Quest:
+    """FP-090: an offer with validated rewards; ids stay unique even for equal names
+    (BUG-13)."""
+    if change.giver_id is not None:
+        actor(state, change.giver_id)
+    _bounded(change.reward_currency, rules.max_currency_change, "reward currency")
+    _bounded(change.reward_xp, rules.max_quest_xp, "reward XP")
+    for rep in change.reward_reputation:
+        if rep.faction_id not in state.factions:
+            raise _reject("unknown_reference", f"unknown faction {rep.faction_id!r}")
+    for disp in change.reward_dispositions:
+        _npc(state, disp.actor_id)
+    by_actor: dict[str, list[QuestDispositionChange]] = {}
+    for disp in change.reward_dispositions:
+        by_actor.setdefault(disp.actor_id, []).append(
+            QuestDispositionChange(type=disp.kind, intensity=disp.intensity)
+        )
+    return Quest(
+        id=new_id(change.name, {*state.quests, *state.quest_offers}, "quest"),
+        name=change.name,
+        description=change.description,
+        giver_id=change.giver_id,
+        secret_notes=change.secret_notes,
+        objectives=[
+            Objective(id=f"o{i}", description=text) for i, text in enumerate(change.objectives, 1)
+        ],
+        rewards=QuestRewards(
+            currency=change.reward_currency,
+            xp=change.reward_xp,
+            items=list(change.reward_items),
+            faction_reputation={r.faction_id: r.amount for r in change.reward_reputation},
+            dispositions=[DispositionReward(actor_id=a, changes=c) for a, c in by_actor.items()],
+        ),
+    )
+
+
+def reward_commands(state: GameState, quest: Quest) -> list[Command]:
+    """The rewards of a quest that is being completed, given exactly once: the claim marks
+    the quest and refuses a second time. Characters and factions that are gone are skipped
+    (legacy warned and skipped)."""
+    player = state.player_id
+    rewards = quest.rewards
+    commands: list[Command] = [ClaimQuestReward(quest_id=quest.id)]
+    if rewards.currency:
+        commands.append(ChangeCurrency(actor_id=player, delta=rewards.currency))
+    if rewards.xp:
+        commands.append(AwardXp(actor_id=player, amount=rewards.xp, capped=False))
+    taken = set(state.things)
+    for name in rewards.items:
+        thing_id = new_id(name, taken, "thing")
+        taken.add(thing_id)
+        thing = Thing(id=thing_id, name=name[:80], description=name)
+        commands.append(AddThing(thing=thing, holder=Holder(kind="actor", id=player)))
+    commands += [
+        ChangeStanding(faction_id=f, delta=amount)
+        for f, amount in rewards.faction_reputation.items()
+        if f in state.factions
+    ]
+    d = dispositions()
+    for reward in rewards.dispositions:
+        if reward.actor_id not in state.actors:
+            continue
+        for c in reward.changes:
+            delta = disposition_reward_delta(c.intensity, d.typical_step, d.big_step)
+            if delta:
+                commands.append(
+                    AdjustDisposition(
+                        actor_id=reward.actor_id, target_id=player, kind=c.type, delta=delta
+                    )
+                )
+    return commands
+
+
+def _tracker(state: GameState, change: TrackerChange, rules: CampaignRules) -> Command:
+    """FP-053: typed values; a countdown stores its deadline (legacy displayed remaining
+    time from an absolute deadline as well)."""
+    fields: dict[str, object] = {
+        k: v
+        for k, v in {
+            "value": change.value,
+            "total": change.total,
+            "text": change.text,
+            "hidden_from_player": change.hidden_from_player,
+            "description": change.description,
+            "note": change.note,
+        }.items()
+        if v is not None
+    }
+    if change.minutes is not None:
+        fields["until"] = state.time.plus(change.minutes)
+    if change.action == "remove" or change.action == "update":
+        if change.tracker_id is None or change.tracker_id not in state.trackers:
+            raise _reject("unknown_reference", f"unknown tracker {change.tracker_id!r}")
+        if change.action == "remove":
+            return RemoveTracker(tracker_id=change.tracker_id)
+        current = state.trackers[change.tracker_id]
+        data = current.model_dump() | fields | {"updated": state.time}
+    else:
+        if change.name is None or change.kind is None:
+            raise _reject("invalid", "a new tracker needs a name and a kind")
+        if len(state.trackers) >= rules.max_trackers:
+            raise _reject("too_many_trackers", f"at most {rules.max_trackers} trackers")
+        if any(normalize(t.name) == normalize(change.name) for t in state.trackers.values()):
+            raise _reject("duplicate", f"a tracker {change.name!r} exists")
+        data = fields | {
+            "id": new_id(change.name, state.trackers, "tracker"),
+            "name": change.name,
+            "kind": change.kind,
+            "updated": state.time,
+        }
+    tracker = Tracker.model_validate(data)
+    if tracker.kind is TrackerKind.PERCENTAGE and not 0 <= (tracker.value or 0) <= 100:
+        raise _reject("out_of_range", "a percentage is 0..100")
+    if tracker.kind is TrackerKind.PROGRESS and (tracker.value or 0) > (tracker.total or 0):
+        raise _reject("out_of_range", "progress cannot exceed its total")
+    return SetTracker(tracker=tracker)
+
+
+def _witnesses(state: GameState, at: str | None) -> set[str]:
+    """Factions that saw what happened (legacy `faction_reputation_change`): the player's,
+    the party's and those of the characters at the scene."""
+    player = state.actors[state.player_id]
+    here = _here(state, at)
+    seen = [player, *(state.actors[m] for m in player.party_member_ids)]
+    seen += [a for a in state.actors.values() if a.location_id == here and not a.is_dead]
+    return {a.faction_id for a in seen if a.faction_id}
 
 
 def _move(state: GameState, thing_id: str, count: int, source: Holder, target: Holder) -> Command:
@@ -186,19 +382,22 @@ def _damage(state: GameState, a: Actor, severity: str) -> int:
     ]
 
 
-def to_commands(state: GameState, change: Change, rules: CampaignRules) -> list[Command]:
-    """Checks references and bounds; raises `RuleViolation` with a stable code."""
+def to_commands(
+    state: GameState, change: Change, rules: CampaignRules, at: str | None = None
+) -> list[Command]:
+    """Checks references and bounds; raises `RuleViolation` with a stable code. `at` is the
+    scene location when it is not the player's (events, offscreen actions)."""
     player = state.player_id
     match change:
         case ItemAppear():
             _bounded(change.quantity, rules.max_item_quantity, "quantity")
             if change.actor_id is not None:
-                _present(state, change.actor_id)
+                _present(state, change.actor_id, at)
                 if change.kind is ThingKind.SCENERY:
                     raise _reject("invalid_holder", "scenery cannot be carried")
                 holder = Holder(kind="actor", id=change.actor_id)
             else:
-                holder = Holder(kind="location", id=_here(state))
+                holder = Holder(kind="location", id=_here(state, at))
             thing = Thing(
                 id=new_id(change.name, state.things, "thing"),
                 name=change.name,
@@ -207,23 +406,23 @@ def to_commands(state: GameState, change: Change, rules: CampaignRules) -> list[
             )
             return [AddThing(thing=thing, count=change.quantity, holder=holder)]
         case PickUp():
-            _present(state, change.actor_id)
-            source = Holder(kind="location", id=_here(state))
+            _present(state, change.actor_id, at)
+            source = Holder(kind="location", id=_here(state, at))
             target = Holder(kind="actor", id=change.actor_id)
             return [_move(state, change.thing_id, change.quantity, source, target)]
         case Drop():
-            _present(state, change.actor_id)
+            _present(state, change.actor_id, at)
             source = Holder(kind="actor", id=change.actor_id)
-            target = Holder(kind="location", id=_here(state))
+            target = Holder(kind="location", id=_here(state, at))
             return [_move(state, change.thing_id, change.quantity, source, target)]
         case Transfer():
-            _present(state, change.from_actor_id)
-            _present(state, change.to_actor_id)
+            _present(state, change.from_actor_id, at)
+            _present(state, change.to_actor_id, at)
             source = Holder(kind="actor", id=change.from_actor_id)
             target = Holder(kind="actor", id=change.to_actor_id)
             return [_move(state, change.thing_id, change.quantity, source, target)]
         case Consume():
-            holder = _holder_of(state, change.thing_id)
+            holder = holder_of(state, change.thing_id)
             return [RemoveThing(thing_id=change.thing_id, count=change.quantity, holder=holder)]
         case Damage():
             amount = _damage(state, actor(state, change.actor_id), change.severity)
@@ -263,13 +462,13 @@ def to_commands(state: GameState, change: Change, rules: CampaignRules) -> list[
             _bounded(change.amount, int(rules.character.max_xp_per_event), "XP")
             return [AwardXp(actor_id=player, amount=change.amount)]
         case ItemUsed():
-            user = _present(state, change.target_actor_id)
+            user = _present(state, change.target_actor_id, at)
             if user.is_dead:
                 raise _reject("actor_dead", f"{user.id!r} is dead")
-            holder = _holder_of(state, change.thing_id)
+            holder = holder_of(state, change.thing_id)
             if holder.kind == "actor":
-                _present(state, holder.id)
-            elif holder.kind == "location" and holder.id != _here(state):
+                _present(state, holder.id, at)
+            elif holder.kind == "location" and holder.id != _here(state, at):
                 raise _reject("not_present", f"{change.thing_id!r} is not here")
             effects = state.things[change.thing_id].effects_on_target
             if not effects:
@@ -283,17 +482,88 @@ def to_commands(state: GameState, change: Change, rules: CampaignRules) -> list[
         case DefeatedEnemy():
             enemy = _npc(state, change.actor_id)
             if (
-                enemy.location_id not in (_here(state), None)
+                enemy.location_id not in (_here(state, at), None)
                 or enemy.id in state.actors[player].party_member_ids
             ):
                 raise _reject("invalid_action", f"{enemy.id!r} is no enemy here")
             return [AwardXp(actor_id=player, amount=defeat_xp(enemy.level), capped=False)]
         case Condition():
             subject = actor(state, change.actor_id)
-            if change.outcome == "dead" and not subject.is_npc:
-                # ponytail: the player's death needs a game-over flow; it comes with combat (B6)
-                raise _reject("player_death", "the player cannot die through a story change")
             return [SetCondition(actor_id=subject.id, outcome=change.outcome)]
+        case Combat():
+            return [SetCombat(in_combat=change.state == "started")]
+        case DispositionChange():
+            npc = _npc(state, change.actor_id)
+            return [
+                ChangeDisposition(
+                    actor_id=npc.id,
+                    target_id=player,
+                    kind=change.kind,
+                    direction=change.direction.value,
+                )
+            ]
+        case HostileToFriendly():
+            npc = _npc(state, change.actor_id)
+            if not is_hostile(state, npc):
+                raise _reject("invalid_action", f"{npc.id!r} is not hostile")
+            return [Befriend(actor_id=npc.id)]
+        case Relationship():
+            return [
+                SetRelationship(
+                    actor_id=change.actor_id, target_id=change.target_id, label=change.label
+                )
+            ]
+        case FactionReputation():
+            if change.faction_id not in state.factions:
+                raise _reject("unknown_reference", f"unknown faction {change.faction_id!r}")
+            if change.faction_id not in _witnesses(state, at):
+                raise _reject("not_witnessed", f"nobody of {change.faction_id!r} saw it")
+            amount = rules.faction_reputation_steps[change.size]
+            delta = amount if change.direction.value == "increase" else -amount
+            return [ChangeStanding(faction_id=change.faction_id, delta=delta)]
+        case ModuleInstalled() | ModuleRemoved():
+            owner = _present(state, change.actor_id, at)
+            for thing_id in (change.base_id, change.module_id):
+                holder = holder_of(state, thing_id)
+                mine = holder in (
+                    Holder(kind="actor", id=owner.id),
+                    Holder(kind="location", id=_here(state, at)),
+                )
+                if not mine:
+                    raise _reject("not_held", f"{owner.id!r} cannot reach {thing_id!r}")
+            if isinstance(change, ModuleRemoved):
+                return [RemoveModule(base_id=change.base_id, module_id=change.module_id)]
+            return [module_command(state, change.base_id, change.module_id)]
+        case ImplantInstalled():
+            _present(state, change.actor_id, at)
+            return [
+                InstallImplant(
+                    actor_id=change.actor_id,
+                    item_id=change.item_id,
+                    capacity=rules.implant_capacity,
+                )
+            ]
+        case ImplantRemoved():
+            _present(state, change.actor_id, at)
+            return [RemoveImplant(actor_id=change.actor_id, item_id=change.item_id)]
+        case SpellLearned():
+            learner = _present(state, change.actor_id, at)
+            spell = Spell(
+                id=new_id(change.name, {s.id for s in learner.spells}, "spell"),
+                name=change.name,
+                description=change.description,
+                level=min(change.level, rules.character.max_level),
+                mana_usage=ManaUsage(change.mana_usage),
+                effect_summary=change.effect_summary,
+            )
+            return [LearnSpell(actor_id=learner.id, spell=spell)]
+        case Party():
+            npc = _npc(state, change.actor_id)
+            if change.action == "join":
+                _present(state, npc.id, at)
+                if is_hostile(state, npc):
+                    raise _reject("invalid_action", f"{npc.id!r} is hostile")
+            return [SetPartyMember(actor_id=npc.id, member=change.action == "join")]
         case NewSkill():
             if change.attribute is not None and change.attribute not in default_attributes():
                 raise _reject("unknown_reference", f"unknown attribute {change.attribute!r}")
@@ -305,7 +575,7 @@ def to_commands(state: GameState, change: Change, rules: CampaignRules) -> list[
             )
             return [AddSkill(skill=skill)]
         case NpcAppear():
-            here = _here(state)
+            here = _here(state, at)
             npc = new_actor(
                 rules.character,
                 SkillRegistry(skills=state.skills),
@@ -315,43 +585,73 @@ def to_commands(state: GameState, change: Change, rules: CampaignRules) -> list[
                 level=min(state.locations[here].base_level, rules.character.max_level),
             )
             npc.description, npc.short_description = change.description, change.short_description
+            npc.aliases = _aliases(change.name, change.aliases)
             npc.is_hostile, npc.location_id = change.is_hostile, here
             init_need_bars(npc, default_need_bars())
             return [AddActor(actor=npc)]
         case NpcArrival():
             npc = _npc(state, change.actor_id)
-            if npc.is_dead or npc.location_id == _here(state):
+            if npc.is_dead or npc.location_id == _here(state, at):
                 raise _reject("invalid_action", f"{npc.id!r} cannot arrive here")
-            return [MoveActor(actor_id=npc.id, location_id=_here(state))]
+            return [MoveActor(actor_id=npc.id, location_id=_here(state, at))]
         case NpcDeparture():
-            npc = _present(state, change.actor_id)
+            npc = _present(state, change.actor_id, at)
             _npc(state, npc.id)
-            if change.location_id == _here(state):
+            if change.location_id == _here(state, at):
                 raise _reject("invalid_action", "a departure needs another destination")
             if change.location_id is not None and change.location_id not in state.locations:
                 raise _reject("unknown_reference", f"unknown location {change.location_id!r}")
             return [MoveActor(actor_id=npc.id, location_id=change.location_id)]
         case NewExit():
-            return _new_exit(state, change, rules)
+            return _new_exit(state, change, rules, at)
         case TimePassed():
             _bounded(change.minutes, rules.max_minutes_per_turn, "minutes")
             return [AdvanceTime(minutes=change.minutes)]
         case QuestReceived():
-            if change.giver_id is not None:
-                actor(state, change.giver_id)
-            quest = Quest(
-                id=new_id(change.name, state.quests, "quest"),
-                name=change.name,
-                description=change.description,
-                giver_id=change.giver_id,
-                objectives=[
-                    Objective(id=f"o{i}", description=text)
-                    for i, text in enumerate(change.objectives, 1)
-                ],
-            )
-            return [AddQuest(quest=quest)]
+            return [AddQuestOffer(quest=_offer(state, change, rules))]
         case ObjectiveCompleted():
-            return [CompleteObjective(quest_id=change.quest_id, objective_id=change.objective_id)]
+            done = CompleteObjective(quest_id=change.quest_id, objective_id=change.objective_id)
+            quest = state.quests.get(change.quest_id)
+            if quest and not quest.completed and completes(quest, change.objective_id):
+                return [done, *reward_commands(state, quest)]
+            return [done]
+        case TrackerChange():
+            return [_tracker(state, change, rules)]
+        case Description():
+            here = _here(state, at)
+            if change.target_id == here:
+                loc = state.locations[here]
+                return [
+                    UpdateLocation(
+                        location=loc.model_copy(update={"description": change.description})
+                    )
+                ]
+            if scene_of(state, holder_of(state, change.target_id)) != here:
+                raise _reject("not_present", f"{change.target_id!r} is not here")
+            thing = state.things[change.target_id]
+            return [UpdateThing(thing=thing.model_copy(update={"description": change.description}))]
+        case ScheduleEvent():
+            if (change.in_minutes is None) == (change.at is None):
+                raise _reject("invalid", "give exactly one of in_minutes and at")
+            now = state.time.total_minutes
+            due = now + change.in_minutes if change.in_minutes is not None else 0
+            if change.at is not None:
+                due = change.at.total_minutes
+            if due <= now:
+                raise _reject("not_in_future", "a scheduled event must be in the future")
+            _bounded(due - now, rules.max_schedule_minutes, "minutes ahead")
+            place = state.locations.get(change.location_id)
+            if place is None or place.is_stub:
+                raise _reject("unknown_reference", f"no explored location {change.location_id!r}")
+            event = ScheduledEvent(
+                id=new_id(f"event-{change.event[:30]}", state.scheduled_events, "event"),
+                event=change.event,
+                location_id=place.id,
+                region_id=place.region_id if place.region_id in state.regions else None,
+                due=GameTime.from_total_minutes(due),
+                created=state.time,
+            )
+            return [AddScheduledEvent(event=event)]
     raise AssertionError(f"unhandled change {change!r}")  # pragma: no cover
 
 
@@ -365,9 +665,11 @@ def exit_between(state: GameState, origin: str, target: str, name: str, minutes:
     )
 
 
-def _new_exit(state: GameState, change: NewExit, rules: CampaignRules) -> list[Command]:
+def _new_exit(
+    state: GameState, change: NewExit, rules: CampaignRules, at: str | None
+) -> list[Command]:
     _bounded(change.travel_minutes, rules.max_travel_minutes, "travel minutes")
-    here = _here(state)
+    here = _here(state, at)
     origin = state.locations[here]
     target_id = change.to_location_id
     if target_id is None:
@@ -403,8 +705,11 @@ def _new_exit(state: GameState, change: NewExit, rules: CampaignRules) -> list[C
     return commands
 
 
-def apply_changes(state: GameState, changes: Sequence[Change], rules: CampaignRules) -> ApplyResult:
-    """Applies what is valid, one proposal at a time on a copy; never mutates `state`."""
+def apply_changes(
+    state: GameState, changes: Sequence[Change], rules: CampaignRules, at: str | None = None
+) -> ApplyResult:
+    """Applies what is valid, one proposal at a time on a copy; never mutates `state`. `at`:
+    the scene location when it is not the player's."""
     result = ApplyResult(state=state)
     created = 0
     defeated: set[str] = set()
@@ -426,7 +731,7 @@ def apply_changes(state: GameState, changes: Sequence[Change], rules: CampaignRu
                     raise _reject("too_many_new_entities", "new-entity limit per turn reached")
             # ponytail: one deep copy per proposal; batch per turn if large states make it slow
             candidate = result.state.model_copy(deep=True)
-            commands = to_commands(candidate, change, rules)
+            commands = to_commands(candidate, change, rules, at)
             for command in commands:
                 apply(candidate, command, rules)
             if problems := invariant_violations(candidate):
@@ -456,6 +761,17 @@ class _Ids:
         fresh = new_id(name, self.taken, fallback)
         self.taken.add(fresh)
         return fresh
+
+
+def _aliases(name: str, aliases: Sequence[str]) -> list[str]:
+    """Distinct aliases other than the name itself (legacy `npc-generate-aliases`)."""
+    seen = {normalize(name)}
+    kept = []
+    for alias in aliases:
+        if normalize(alias) not in seen:
+            seen.add(normalize(alias))
+            kept.append(alias)
+    return kept
 
 
 def _level(base: int, relative: int, rules: CampaignRules) -> int:
@@ -514,12 +830,30 @@ def _new_npc(
         npc.attributes[attribute] = rating_value(rating, state.rng)
     npc.health = max_health(npc, rules.character)
     npc.description, npc.short_description = plan.description, plan.short_description
+    npc.aliases = _aliases(plan.name, plan.aliases)
     npc.class_name, npc.race, npc.gender = plan.class_name, plan.race, plan.gender
     npc.faction_id, npc.is_hostile = _faction(state, plan.faction), plan.is_hostile
     npc.currency, npc.location_id = plan.currency, location_id
     npc.personality.goals = list(plan.goals)
+    npc.important = plan.important
+    if plan.routine:
+        places = _region_places(state, state.locations[location_id].region_id, location_id)
+        npc.routine = Routine(
+            schedule={Segment(seg): places[normalize(name)] for seg, name in plan.routine.items()}
+        )
     init_need_bars(npc, default_need_bars())
     return npc
+
+
+def _region_places(state: GameState, region_id: str, here: str) -> dict[str, str]:
+    """Normalized name -> id of the places a routine may name (NF-14)."""
+    places = {
+        normalize(loc.name): loc.id
+        for loc in state.locations.values()
+        if loc.region_id == region_id
+    }
+    places[normalize(state.locations[here].name)] = here
+    return places
 
 
 def _exit(ids: _Ids, origin: Location, target: Location, minutes: int) -> Exit:
@@ -578,6 +912,71 @@ def _region_entry(
     return [AddRegionStub(stub=stub), AddLocation(location=entrance)]
 
 
+def faction_problems(
+    state: GameState, plan: NewGamePlan, wanted: int, rules: CampaignRules
+) -> list[str]:
+    """New factions (at most `wanted`), their relations and the player's starting standings
+    (legacy `InitialFactionStandings`: every value within `starting_reputation`)."""
+    problems = []
+    if len(plan.factions) > wanted:
+        problems.append(f"create at most {wanted} new factions")
+    known = {normalize(f.name) for f in state.factions.values()}
+    for f in plan.factions:
+        if normalize(f.name) in known:
+            problems.append(f"faction name {f.name!r} is already used; choose a different name")
+        known.add(normalize(f.name))
+    for f in plan.factions:
+        for r in f.relations:
+            if normalize(r.faction) not in known or normalize(r.faction) == normalize(f.name):
+                problems.append(f"faction {f.name!r}: unknown related faction {r.faction!r}")
+    low, high = rules.starting_reputation
+    seen: set[str] = set()
+    for standing in plan.faction_standings:
+        key = normalize(standing.faction)
+        if key not in known:
+            problems.append(f"standing for unknown faction {standing.faction!r}")
+        elif key in seen:
+            problems.append(f"standing for {standing.faction!r} given twice")
+        if not low <= standing.reputation <= high:
+            problems.append(f"standing for {standing.faction!r} must be within {low}..{high}")
+        seen.add(key)
+    return problems
+
+
+def faction_commands(state: GameState, plan: NewGamePlan) -> list[Command]:
+    """AddFaction for the new factions, then the player's starting standings."""
+    ids = _Ids(state.factions)
+    by_name = {normalize(f.name): f.id for f in state.factions.values()}
+    for f in plan.factions:
+        by_name[normalize(f.name)] = ids(f.name, "faction")
+    commands: list[Command] = []
+    for f in plan.factions:
+        commands.append(
+            AddFaction(
+                faction=Faction(
+                    id=by_name[normalize(f.name)],
+                    name=f.name,
+                    short_description=f.short_description,
+                    description=f.description,
+                    home_region=f.home_region,
+                    violence_level=f.violence_level,
+                    tags=list(f.tags),
+                    goals=list(f.goals),
+                    relations={
+                        by_name[normalize(r.faction)]: FactionRelation(status=r.status)
+                        for r in f.relations
+                    },
+                )
+            )
+        )
+    commands += [
+        ChangeStanding(faction_id=by_name[normalize(s.faction)], delta=s.reputation)
+        for s in plan.faction_standings
+        if s.reputation
+    ]
+    return commands
+
+
 def region_problems(state: GameState, plan: RegionPlan, entrance_id: str | None) -> list[str]:
     """Content checks for the repair prompt (names resolve, no banned or duplicate names)."""
     names = [lp.name for lp in plan.locations]
@@ -596,7 +995,38 @@ def region_problems(state: GameState, plan: RegionPlan, entrance_id: str | None)
     for rp in plan.region_exits:
         if normalize(rp.from_location) not in known:
             problems.append(f"region exit {rp.name!r}: unknown from_location {rp.from_location!r}")
+    return problems + _weather_problems(state, plan)
+
+
+def _weather_problems(state: GameState, plan: RegionPlan) -> list[str]:
+    if plan.weather is None:
+        return []
+    seasons = [s.name for s in state.calendar.seasons]
+    problems = []
+    if plan.weather.dynamic and not plan.weather.seasons:
+        problems.append("weather: dynamic weather needs at least one season")
+    for sw in plan.weather.seasons:
+        if normalize(sw.season) not in {normalize(n) for n in seasons}:
+            problems.append(f"weather: unknown season {sw.season!r}, use one of {seasons}")
+        for wt in sw.weather_types:
+            if wt.min_minutes > wt.max_minutes:
+                problems.append(f"weather {wt.name!r}: min_minutes is above max_minutes")
     return problems
+
+
+def _weather(plan: RegionPlan) -> Weather:
+    if plan.weather is None:
+        return Weather(dynamic=False)
+    return Weather(
+        dynamic=plan.weather.dynamic,
+        seasons=[
+            SeasonWeather(
+                season=sw.season,
+                weather_types=[WeatherType(**wt.model_dump()) for wt in sw.weather_types],
+            )
+            for sw in plan.weather.seasons
+        ],
+    )
 
 
 def region_commands(
@@ -674,11 +1104,15 @@ def region_commands(
         controlling_faction_id=faction_id,
         average_level=level,
         entrance_location_id=by_name[normalize(plan.locations[0].name)].id,
+        weather=_weather(plan),
+        random_events=list(plan.random_events),
     )
     return [AddRegion(region=region), *commands]
 
 
-def location_problems(state: GameState, details: LocationDetails, region_id: str) -> list[str]:
+def location_problems(
+    state: GameState, details: LocationDetails, region_id: str, location_id: str | None = None
+) -> list[str]:
     actors = [a.name for a in state.actors.values()]
     problems = name_problems("npc", [n.name for n in details.npcs], actors, state.language)
     items = name_problems("item", [t.name for t in details.things], [], state.language)
@@ -688,7 +1122,13 @@ def location_problems(state: GameState, details: LocationDetails, region_id: str
     problems += name_problems(
         "location", [e.name for e in details.new_exits], places, state.language
     )
+    homes = _region_places(state, region_id, location_id) if location_id else {}
     for npc in details.npcs:
+        for segment, name in npc.routine.items():
+            if normalize(name) not in homes:
+                problems.append(
+                    f"npc {npc.name!r}: routine {segment} {name!r} is not a place of this region"
+                )
         try:
             _faction(state, npc.faction)
         except RuleViolation as exc:
@@ -718,6 +1158,7 @@ def location_commands(
             "is_stub": False,
             "stub": None,
             "has_generated_stubs": bool(details.new_exits),
+            "random_events": list(details.random_events),
             "generation_hints": GenerationHints(
                 weather=details.weather,
                 npcs=len(details.npcs) - hostiles,

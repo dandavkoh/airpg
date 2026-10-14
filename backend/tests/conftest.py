@@ -63,7 +63,12 @@ def make_app(tmp_path: Path) -> Callable[..., FastAPI]:
     """App with isolated settings: no .env, data dir under tmp_path, no AI providers."""
 
     def factory(gateway: Any = None, budget: Any = None, **overrides: Any) -> FastAPI:
-        values: dict[str, Any] = {"data_dir": tmp_path / "data", "ai_providers": ""} | overrides
+        # Background jobs are tested on their own (tests/integration/test_background.py).
+        values: dict[str, Any] = {
+            "data_dir": tmp_path / "data",
+            "ai_providers": "",
+            "ai_background_enabled": False,
+        } | overrides
         return create_app(Settings(_env_file=None, **values), gateway=gateway, budget=budget)
 
     return factory

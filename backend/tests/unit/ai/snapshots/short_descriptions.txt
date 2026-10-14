@@ -1,0 +1,9 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Write a short description (one sentence, 5-12 words, without repeating the name) for each of these.</task>
+  - kind "location", id "kitchen": Kitchen: 

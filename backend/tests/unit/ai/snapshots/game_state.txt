@@ -5,10 +5,11 @@
 <time day_index="2" minute_of_day="600" clock="10:00" segment="day">
   <date>Oneday, Frost 3, Common Era 1</date>
   <season>Winter</season>
+  <weather>Snow: Fine snow.</weather>
 </time>
 <factions>
-  - Hearth
-  - Guild
+  - [hearth] Hearth (player reputation 5, Outcast)
+  - [guild] Guild (player reputation 0)
 </factions>
 <region id="village">
   <name>Village</name>
@@ -38,19 +39,23 @@
     - [food] Food 800/1000: Hero is not feeling hungry. (No effect)
   </needBars>
   <inventory>
-    - [sword] Sword x1 (equipped)
-    - [ember-crystal] Ember Crystal x1
-    - [eye] Optic Implant x1
+    - [sword] Sword x1 (equipped) [modules: [ember-crystal] Ember Crystal]
+    - [eye] Optic Implant x1 (implant)
     - [tea] Tea x3
   </inventory>
+  <spells>
+    - [spark] Spark (level 1, costs 10 mana): Lights a fire.
+  </spells>
 </player>
 <characters>
-  - [mira] Mira:  (party)
+  - [mira] Mira:  (party) [faction: Hearth]
+    Toward the player: trust: mildly trusting of you (+1 to relevant circumstance modifier)
+    About Hero [hero]: friendly cook
 </characters>
 <quests>
   - [broth] Broth
     - [obj-1] Make 50 bowls
 </quests>
-<recentHistory>
-  [assistant] You arrive.
-</recentHistory>
+<storySoFar>
+  - Arrival. Mira: "Welcome."
+</storySoFar>

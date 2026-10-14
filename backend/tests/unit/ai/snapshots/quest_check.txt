@@ -1,0 +1,23 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Check the recent story and decide which objectives of the player's quests it completed.</task>
+
+- An objective is complete when the story describes the required action succeeding, even if nobody says it is done; planning or mentioning it does not count.
+- When an objective names a person, item or place, they must be present and the objective done there; a clearly equivalent item counts.
+- Only report an objective when you are confident; when the latest dialogue suggests it is not done, it is not.
+
+<quests>
+  <quest id="broth" name="Broth">
+    
+    - [obj-1] Make 50 bowls
+  </quest>
+</quests>
+
+<recentStory>
+  [assistant] You arrive.
+</recentStory>

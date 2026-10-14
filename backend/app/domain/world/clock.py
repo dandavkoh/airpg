@@ -1,5 +1,6 @@
-"""Time of day and calendar date (FP-069, FP-070 basics). Source: `Globals.js`
-`getCalendarDate`, `getTimeSegment`, `getLightLevelDescription`, config `time.segmentBoundaries`.
+"""Time of day and calendar date (FP-069, FP-070). Source: `Globals.js` `getCalendarDate`,
+`getTimeSegment`, `getLightLevelDescription`, config `time.segmentBoundaries`
+(`Calendar.segments`).
 
 Everything is an index: names and texts are world data the client formats (F-04). Day 0 is the
 first day of the first month of year 1, on the first weekday, like legacy.
@@ -9,7 +10,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
-from app.domain.world.calendar import Calendar
+from app.domain.world.calendar import Calendar, DaySegments
 from app.domain.world.time import GameTime
 
 
@@ -18,10 +19,6 @@ class Segment(StrEnum):
     DAY = "day"
     DUSK = "dusk"
     NIGHT = "night"
-
-
-# Legacy `config.default.yaml` `time.segmentBoundaries` (start minute of each segment).
-SEGMENT_STARTS = {Segment.DAWN: 360, Segment.DAY: 480, Segment.DUSK: 1080, Segment.NIGHT: 1200}
 
 
 class CalendarDate(BaseModel):
@@ -40,9 +37,10 @@ class Clock(BaseModel):
     lighting: str | None  # the season's time description (world data), if it has one
 
 
-def segment_of(minute: int) -> Segment:
+def segment_of(minute: int, segments: DaySegments | None = None) -> Segment:
     """The last segment that started at or before `minute` (before dawn it is still night)."""
-    started = [s for s, start in SEGMENT_STARTS.items() if minute >= start]
+    starts = (segments or DaySegments()).model_dump()
+    started = [s for s in Segment if minute >= starts[s.value]]
     return started[-1] if started else Segment.NIGHT
 
 
@@ -73,4 +71,6 @@ def clock(calendar: Calendar, time: GameTime) -> Clock:
     lighting = next((t.description for t in reversed(entries) if time.minute >= t.minute), None)
     if lighting is None and entries:
         lighting = entries[0].description  # legacy: before the first entry, the first one
-    return Clock(time=time, segment=segment_of(time.minute), date=date, lighting=lighting)
+    return Clock(
+        time=time, segment=segment_of(time.minute, calendar.segments), date=date, lighting=lighting
+    )

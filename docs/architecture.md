@@ -516,14 +516,29 @@ Die Felder werden in Phase B5 festgelegt.
 
 Abweichungen sind begründet in der [Backend-Roadmap B5](roadmap/backend.md). Ein zweiter Schreiber bekommt 409, statt zu warten.
 
+**Umsetzung B6 (ab S22):**
+- S22: `GET …/calendar`, `GET /world-profiles/calendar/default`, `POST /world-profiles/calendar/generate`; die Szene enthält `weather`.
+- S23: `GET …/scheduled-events`; der Zug enthält `events` (geplante und Zufallsereignisse), SSE-Phase `events`.
+- S25: Der Zug enthält `attacks` und `npc_turns`; SSE-Ereignis `attack` (`attacker_id`, `target_id`, `die`, `total`, `dc`, `hit`, `damage`, `defeated`), Phase `npc_turns`; `POST …/turns` antwortet 422 `player_dead`, wenn der Spieler tot ist.
+- S27: `GET/POST …/party`, `DELETE …/party/{aid}`, `GET/POST …/factions`, `PUT/DELETE …/factions/{fid}`, `PUT …/player/factions/{fid}/standing`.
+- S29: `POST …/craft`, `GET …/things/{tid}`, `POST …/things/{tid}/open|move|split`, `POST …/things/merge`.
+- S30: `POST …/npcs/{aid}/trade`, `GET …/trade/{sid}`, `POST …/trade/{sid}/haggle|commit|conclude`.
+- S32: `POST …/things/{tid}/modules`, `DELETE …/things/{tid}/modules/{mid}`, `POST …/player/implants`, `DELETE …/player/implants/{iid}`; der Zug enthält `spell`.
+- S34: `GET …/quest-offers`, `POST …/quest-offers/{qid}`, `POST …/quests/{qid}/objectives/{oid}/complete`, `PUT …/quests/{qid}/paused`, `DELETE …/quests/{qid}`, `GET/POST …/trackers`; der Zug enthält `upkeep`.
+- S35: `GET/POST …/player/ability-selection`, `POST …/player/ability-selection/options`, `POST …/player/skills/{sid}/increase`, `POST …/action-suggestions`; Präfixe `#`, `?`, `!` im Zugtext; 409 `pending_choice`.
+- S36: `GET/PUT …/player/prompt-guidance`; der Zug enthält `slop`; Hintergrundjobs nach dem Zug (§10).
+- S38: `GET …/fast-travel/preview`, `POST …/fast-travel`, `PUT …/locations/{lid}/favorite`, `GET …/map/region`, `GET …/map/world`; `travel` im Zug mit `fast_travel` und `travel_minutes`.
+- S40: `GET …/actors/{aid}` (mit `routine` und `journey`).
+
 ### 9.3 SSE-Protokoll (Zug)
 
 `GET /api/v1/campaigns/{id}/turns/{tid}/events` liefert `text/event-stream` mit diesen Ereignissen:
 
 | Ereignis | Inhalt |
 |---|---|
-| `status` | `{phase: "interpreting" \| "rolling" \| "narrating" \| "applying" \| "background"}` |
+| `status` | `{phase: "interpreting" \| "rolling" \| "narrating" \| "applying" \| "npc_turns" \| "events" \| "background"}` (`events` seit S23, `npc_turns` seit S25) |
 | `roll` | `{check, die, total, dc, outcome}` |
+| `attack` | `{attacker_id, target_id, die, total, dc, hit, damage, defeated}` (seit S25) |
 | `narration_delta` | `{text}` |
 | `awaiting_input` | `{kind: "roll" \| "question", prompt}` |
 | `turn_completed` | `{turn}`, entspricht der Antwort von `GET …/turns/{tid}` |
@@ -543,11 +558,11 @@ Weitere Regeln:
   - Langlaufende Generierung meldet ihren Fortschritt per SSE über denselben Mechanismus wie Züge.
   - Abgebrochene Generierung hinterlässt **keine** halb angelegte Kampagne: Sie bleibt im Status `draft` und kann fortgesetzt oder gelöscht werden.
 - **Bewegung:** `POST …/move` → Domäne prüft den Ausgang → ein Stub wird ggf. per Generierung expandiert (KI) → Zeit, Begleiter, fällige Ereignisse (deterministisch) → Commit.
-- **Welt-Tick (NF-14, geplant für S40/S41):**
+- **Welt-Tick (NF-14, S40 umgesetzt: Tagesabläufe und Bewegung in `AdvanceTime`, `app/domain/world/living.py`; S41: Offscreen-Job in `app/application/background_jobs.py`):**
   - Bei jedem Zeitfortschritt rechnet die Domäne deterministisch weiter: Tagesabläufe, NPC-Bewegung, fällige Ereignisse, Bedürfnisse.
   - Die KI kommt nur für ausgewählte wichtige NPCs ins Spiel, und zwar als Vorschlag. Das läuft über die Hintergrund-Lane, mit Budget und derselben Validierung wie beim Spieler.
   - Ohne KI bleibt die Welt trotzdem lebendig, nur weniger erzählerisch.
-- **Hintergrundjobs:** nach dem Commit eines Zuges als `asyncio`-Task mit eigenem Lock-Durchlauf (Laden → Vorschlag → Validierung → Commit). Sie sind **nie** zeitgleich mit einem Zug derselben Kampagne aktiv.
+- **Hintergrundjobs:** nach dem Commit eines Zuges als `asyncio`-Task mit eigenem Lock-Durchlauf (Laden → Vorschlag → Validierung → Commit). Sie sind **nie** zeitgleich mit einem Zug derselben Kampagne aktiv. Umgesetzt seit S36: Szenenzusammenfassungen und Kurzbeschreibungen; seit S41 zuerst die Offscreen-Aktionen wichtiger NPCs (`app/application/background_jobs.py`). Gezählt werden beantwortete Aufrufe, höchstens `background_calls` pro Zug.
 
 ---
 

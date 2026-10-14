@@ -1,0 +1,30 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<barterContext>
+  <merchant id="mira">Mira:  (currency 0)</merchant>
+  <player>Hero (currency 0)</player>
+  <stockGeneration minimum="0" maximum="16" refreshing="true"/>
+  <haggle>
+    <playerOffer>Five coins?</playerOffer>
+    <checkResult player_total="14" merchant_total="9" margin="5" outcome="success"/>
+  </haggle>
+</barterContext>
+
+<playerInventory>
+  - [tea] Tea x3, standard value 0
+</playerInventory>
+
+<merchantItems>
+</merchantItems>
+
+<task>
+Assign this character's barter prices, per unit, in whole currency. "buys": only player items they are willing to buy, with what they pay. "sells": only their own items they are willing to sell, with what they charge. Leave out everything else.
+Their stock is refreshed: add up to 16 "new_stock" items they would sell now (merchants usually more, other characters few or none), each with count and unit_price, and give their current "merchant_currency" after the refresh, based on their role and wealth.
+This is a haggle: react to the player's offer and the opposed check in "haggle_response" (in character), and reprice both sides. A good result improves the prices for the player, a poor one can worsen them; a major failure can make the character refuse further trade for now ("continue_trading": false).
+Merchants tend to buy low and sell high. Other characters price by their attitude toward the player, their needs and their situation. Use your judgement: barter should be interesting and personal.
+</task>

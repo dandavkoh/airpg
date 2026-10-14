@@ -1,0 +1,18 @@
+{# Ported from legacy/prompts/_includes/scheduled-event-resolution.njk, XML + tool calls →
+   JSON (app/ai/schemas/events.py EventResolution). The game state above shows the event's
+   location, even when the player is elsewhere. #}
+<scheduledEvent id="{{ event.id }}" location="{{ event.location_id }}" due_day_index="{{ event.due.day_index }}" due_minute="{{ event.due.minute }}">
+{{ event.event }}
+</scheduledEvent>
+<playerPresent>{{ 'true' if player_present else 'false' }}</playerPresent>
+
+This scheduled event is now due. Decide whether it still makes sense in the current game state.
+- Judge the event from the current state at its location, which the game state above shows. Player presence controls only whether you write prose for the player; it does not decide whether the event can occur. Do not reject it merely because the player is absent or an affected entity is not with the player.
+- If it no longer makes sense (for example, the people or things it needs are gone), answer with happened false and nothing else.
+- Otherwise decide what happens now. List every change to the game state in "changes", using the ids in square brackets; changes happen at the event's location.
+- Always give a concise summary of what happened.
+{% if player_present %}
+- The player is present: also write prose_for_player, describing what the player perceives.
+{% else %}
+- The player is not present: leave prose_for_player empty.
+{% endif %}

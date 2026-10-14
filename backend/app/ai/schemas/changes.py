@@ -14,6 +14,7 @@ from app.domain.characters.needs import Direction, Magnitude
 from app.domain.fields import Count, Label, Minutes, Name, Text
 from app.domain.ids import Id
 from app.domain.items.thing import ThingKind
+from app.domain.world.time import GameTime
 
 
 class _Change(BaseModel):
@@ -152,6 +153,7 @@ class NpcAppear(_Change):
 
     type: Literal["npc_appear"]
     name: Name
+    aliases: list[Name] = Field(default=[], max_length=3, description="Short name forms.")
     description: Text = ""
     short_description: Text = ""
     is_hostile: bool = False
@@ -178,12 +180,166 @@ class NewExit(_Change):
     to_location_id: Id | None = Field(None, description="Known destination; null = new place.")
 
 
+DispositionKind = Literal["platonic", "romantic", "lust", "respect", "comfort_fear", "trust"]
+
+
+class ReputationReward(_Change):
+    faction_id: Id
+    amount: int = Field(ge=-50, le=50)
+
+
+class DispositionReward(_Change):
+    actor_id: Id
+    kind: DispositionKind
+    intensity: int = Field(ge=-10, le=10, description="-10 (betrayal) .. 10 (lifelong gratitude).")
+
+
 class QuestReceived(_Change):
+    """A quest is offered to the player; the player accepts or declines it."""
+
     type: Literal["quest_received"]
     name: Name
     description: Text = ""
     giver_id: Id | None = None
     objectives: list[Text] = Field(min_length=1, max_length=10)
+    secret_notes: Text = Field("", description="Game-master notes the player does not see.")
+    reward_currency: int = Field(0, ge=0)
+    reward_xp: int = Field(0, ge=0)
+    reward_items: list[Name] = Field(default=[], max_length=5)
+    reward_reputation: list[ReputationReward] = Field(default=[], max_length=5)
+    reward_dispositions: list[DispositionReward] = Field(default=[], max_length=5)
+
+
+class TrackerChange(_Change):
+    """Add, update or remove a long-term tracker (deadline, progress, status). Values by
+    kind: countdown `minutes` until the deadline; count `value`; progress `value` of `total`;
+    percentage `value` 0-100; text `text` (4 words or fewer)."""
+
+    type: Literal["tracker"]
+    action: Literal["add", "update", "remove"]
+    tracker_id: Id | None = Field(None, description="Existing tracker (update, remove).")
+    name: Name | None = Field(None, description="New tracker's name (add).")
+    kind: Literal["countdown", "count", "progress", "percentage", "text"] | None = None
+    value: float | None = None
+    total: float | None = Field(None, gt=0)
+    text: Label | None = None
+    minutes: Minutes | None = None
+    hidden_from_player: bool | None = None
+    description: Text | None = None
+    note: Text | None = None
+
+
+class Description(_Change):
+    """A thing or the location itself changes visibly (broken, painted, flooded)."""
+
+    type: Literal["description"]
+    target_id: Id = Field(description="Id of a thing here or of the location.")
+    description: Text = Field(description="The full new description.")
+
+
+class ScheduleEvent(_Change):
+    """Something that will happen later at a location: a meeting, a delivery, an attack.
+    Give exactly one of `in_minutes` (from now) and `at`."""
+
+    type: Literal["schedule_event"]
+    event: Text = Field(description="What will happen, for the game master.")
+    location_id: Id
+    in_minutes: Minutes | None = Field(None, ge=1)
+    at: GameTime | None = Field(None, description="Absolute game time {day_index, minute}.")
+
+
+class Combat(_Change):
+    """Combat starts (someone is about to fight the player or the party) or is over."""
+
+    type: Literal["combat"]
+    state: Literal["started", "ended"]
+
+
+class DispositionChange(_Change):
+    """How an NPC feels about the player changes by one step on one axis (see the
+    disposition types in the game state)."""
+
+    type: Literal["disposition"]
+    actor_id: Id
+    kind: DispositionKind
+    direction: Direction
+    reason: Label = ""
+
+
+class HostileToFriendly(_Change):
+    """A hostile character stops being hostile toward the player."""
+
+    type: Literal["hostile_to_friendly"]
+    actor_id: Id
+
+
+class Relationship(_Change):
+    """How one NPC sees another NPC now (directed; the other side is unchanged)."""
+
+    type: Literal["relationship"]
+    actor_id: Id
+    target_id: Id
+    label: Text = Field(description="Short phrase in the campaign language, e.g. 'trusts him'.")
+
+
+class FactionReputation(_Change):
+    """The player's reputation with a faction changes; only counts when the faction saw it."""
+
+    type: Literal["faction_reputation"]
+    faction_id: Id
+    direction: Direction
+    size: Literal["small", "large"]
+    reason: Label = ""
+
+
+class Party(_Change):
+    """A character joins or leaves the player's party."""
+
+    type: Literal["party"]
+    actor_id: Id
+    action: Literal["join", "leave"]
+
+
+class ModuleInstalled(_Change):
+    """A module item is fitted into a free slot of an equippable item (both carried)."""
+
+    type: Literal["module_installed"]
+    actor_id: Id
+    base_id: Id
+    module_id: Id
+
+
+class ModuleRemoved(_Change):
+    type: Literal["module_removed"]
+    actor_id: Id
+    base_id: Id
+    module_id: Id
+
+
+class ImplantInstalled(_Change):
+    """An implant item from the actor's inventory goes into its body slot."""
+
+    type: Literal["implant_installed"]
+    actor_id: Id
+    item_id: Id
+
+
+class ImplantRemoved(_Change):
+    type: Literal["implant_removed"]
+    actor_id: Id
+    item_id: Id
+
+
+class SpellLearned(_Change):
+    """A character learns a new spell (from a teacher, a book, a revelation)."""
+
+    type: Literal["spell_learned"]
+    actor_id: Id
+    name: Name
+    description: Text = Field(min_length=1)
+    level: int = Field(ge=1, le=20)
+    mana_usage: Literal["low", "medium", "high"]
+    effect_summary: Text = Field(min_length=1, description="What the spell does, briefly.")
 
 
 class ObjectiveCompleted(_Change):
@@ -214,7 +370,21 @@ ProposedChange = Annotated[
     | NpcDeparture
     | NewExit
     | QuestReceived
-    | ObjectiveCompleted,
+    | ObjectiveCompleted
+    | Description
+    | ScheduleEvent
+    | Combat
+    | DispositionChange
+    | HostileToFriendly
+    | Relationship
+    | FactionReputation
+    | Party
+    | ModuleInstalled
+    | ModuleRemoved
+    | ImplantInstalled
+    | ImplantRemoved
+    | SpellLearned
+    | TrackerChange,
     Field(discriminator="type"),
 ]
 

@@ -1,0 +1,24 @@
+{# Ported from legacy/prompts/calendar-generator.xml.njk, XML → JSON
+   (app/domain/world/calendar.py Calendar). Image-only season texts are not ported. #}
+Create a calendar for this setting:
+<setting>
+  <name>{{ world.name }}</name>
+  <description>{{ world.description }}</description>
+  <theme>{{ world.theme }}</theme>
+  <genre>{{ world.genre }}</genre>
+  <tone>{{ world.tone }}</tone>
+  <magicLevel>{{ world.magic_level }}</magicLevel>
+  <techLevel>{{ world.tech_level }}</techLevel>
+  <startingLocationType>{{ world.starting_location_type }}</startingLocationType>
+</setting>
+
+Requirements:
+1. 12 months with a positive number of days each.
+2. 7 weekdays.
+3. 4 seasons, each with a description (1-2 concise sentences about climate, atmosphere and typical conditions), its first month and day, the minutes of daylight, and time descriptions.
+4. Exactly 10 holidays, each with a description (1-2 sentences about what it commemorates and how it is observed).
+5. References are indices starting at 0: a month's "season" is the index of its season, a season's "start_month" and a holiday's "month" are month indices; days of the month start at 1.
+6. Time descriptions: "minute" is the minute of the day (0-1439) from which the description applies until the next one; always start with minute 0. Describe only how light it is ("very dark", "dawn", "bright daylight", "late twilight"), not the weather.
+7. If the setting can reasonably be assumed to be on Earth (modern, historical or near-future), use the Gregorian calendar: January (31), February (28), March (31), April (30), May (31), June (30), July (31), August (31), September (30), October (31), November (30), December (31); Monday to Sunday; Spring, Summer, Autumn, Winter.
+8. Otherwise keep the names thematically appropriate to the setting, in the language of the setting.
+9. Everything must be coherent with the setting and internally consistent.

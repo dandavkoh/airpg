@@ -1,0 +1,28 @@
+{# Ported from legacy slop remover (api.js applySlopRemoval, slop_remover prompt): rewrite
+   the prose without the overused words, phrases and patterns. #}
+<task>Rewrite the story text below so that it no longer uses the overused words, phrases and patterns listed. Keep every event, line of dialogue, name and fact; keep the language, tense, point of view and length. Change only what is needed.</task>
+
+{% if words %}
+Overused words: {{ words | join(', ') }}
+{% endif %}
+{% if ngrams %}
+Overused phrases (shown without small words): {{ ngrams | join('; ') }}
+{% endif %}
+{% if regexes %}
+Patterns to avoid:
+{% for r in regexes %}
+  - {{ r }}
+{% endfor %}
+{% endif %}
+{% if tropes %}
+Also avoid these tropes:
+{% for t in tropes %}
+  - {{ t }}
+{% endfor %}
+{% endif %}
+
+<text>
+{{ prose }}
+</text>
+
+Reply with the rewritten text only.

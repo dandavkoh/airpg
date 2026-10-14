@@ -1,0 +1,15 @@
+{# Ported from legacy/prompts next-npc-list (npcActionInfo) and the NPC action prompt,
+   XML → JSON (app/ai/schemas/combat.py NpcTurnPlan). #}
+<task>
+The player has just acted. Decide which of the characters below act now, and what each one does. {% if in_combat %}Combat is under way: hostile characters attack or press the fight, allies fight alongside the player or protect themselves.{% else %}Characters act only when they have a reason to: a reaction, an errand, something they want.{% endif %}
+
+Characters who may act (nobody else):
+{% for a in actors %}
+  - [{{ a.id }}] {{ a.name }}{% if a.id in hostile %} (hostile){% endif %}: {{ a.short_description or a.description }}
+{% endfor %}
+
+Rules:
+- At most {{ max_hostile }} hostile and {{ max_friendly }} other characters act. Each acts at most once. It is fine if nobody acts.
+- "action" says in 1-2 sentences what the character does now, in character.
+- If a character attacks, add "attack": the attacker is the acting character, targets are ids in the game state, "weapon_id" is an item the attacker carries or null for barehanded. Several targets only for an area attack ("area": true) with one roll. Do not decide hits or damage; the rules do.
+</task>

@@ -1,0 +1,28 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Some time has passed in the world. Decide what up to 1 of these important characters, who are not with the player, have been doing.</task>
+
+<candidates>
+  <character id="mira" at="square">
+    Mira: 
+    Goals: Feed the village
+  </character>
+</candidates>
+
+<places>
+  - [square] Square
+  - [kitchen] Kitchen
+  - [store-door] Store Door
+  - [cellar] Cellar
+</places>
+
+For each chosen character:
+- "summary": what they did, concrete, 1-3 sentences, following the setting's tone and writing style.
+- "goals": their goals now if they changed (pursued, achieved, given up, new); otherwise null.
+- "travel_to": a place id from the list if they set out somewhere; the journey takes its real time.
+- "changes": what changed in the world where they are (things gained, lost or given, relationships, injuries, planned events at a place). Only what they could do there; nothing about the player.

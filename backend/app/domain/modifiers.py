@@ -2,7 +2,7 @@
 `Player.getModifiedAttribute` adds besides the actor's own status effects.
 
 - equipped items: `attribute_bonuses` and `effects_on_equipper`;
-- modules installed in equipped items: `attribute_bonuses`;
+- modules installed in equipped items: `attribute_bonuses` and `effects_on_equipper`;
 - implants: `attribute_bonuses` and `effects_on_equipper`;
 - the current location: its `status_effects`.
 """
@@ -33,7 +33,10 @@ def external_modifiers(state: GameState, actor: Actor) -> list[Modifier]:
             thing.effects_on_equipper, ModifierSource.EQUIPPER_EFFECT
         )
         for module_id in thing.installed_module_ids:
-            mods += _bonuses(state.things[module_id])
+            module = state.things[module_id]
+            mods += _bonuses(module) + _effects(
+                module.effects_on_equipper, ModifierSource.EQUIPPER_EFFECT
+            )
     for implant_id in (i for ids in actor.implants.values() for i in ids):
         implant = state.things[implant_id]
         mods += _bonuses(implant) + _effects(

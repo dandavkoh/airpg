@@ -27,6 +27,31 @@ NEW_GAME = {
     "region": {
         "description": "A farming hamlet where the river road meets the mill race.",
         "short_description": "Farming hamlet on the river road.",
+        "weather": {
+            "dynamic": True,
+            "seasons": [
+                {
+                    "season": season,
+                    "weather_types": [
+                        {
+                            "name": "Clear",
+                            "description": "Open sky over the fields.",
+                            "relative_frequency": 3,
+                            "min_minutes": 120,
+                            "max_minutes": 480,
+                        },
+                        {
+                            "name": "Rain",
+                            "description": "Steady rain on thatched roofs.",
+                            "relative_frequency": 1,
+                            "min_minutes": 60,
+                            "max_minutes": 240,
+                        },
+                    ],
+                }
+                for season in ("Winter", "Spring", "Summer", "Autumn")
+            ],
+        },
         "locations": [
             location("Village Green", ("Old Mill", 5), ("River Dock", 4), npcs=2),
             location("Old Mill", weather="sheltered"),
@@ -42,6 +67,14 @@ NEW_GAME = {
             }
         ],
     },
+    "player_abilities": [
+        {"name": n, "description": f"{n}, learned on the road.", "type": t, "level": 1}
+        for n, t in (
+            ("Trail Sense", "Passive"),
+            ("Quick Draw", "Active"),
+            ("Second Wind", "Triggered"),
+        )
+    ],
     "player_items": [
         {
             "name": "Walking Staff",
@@ -139,3 +172,8 @@ def changes(*items: dict[str, Any]) -> str:
 def turn(narration: str, intent_json: str, changes_json: str = changes()) -> dict[str, list[Any]]:
     """Answers for one normal turn (three calls)."""
     return {"intent": [intent_json], "narration": [narration], "extraction": [changes_json]}
+
+
+def memories(*npcs: dict[str, Any]) -> dict[str, list[str]]:
+    """Answer of the NPC memory pass when the player leaves a place with witnesses."""
+    return {"npc_memories": [dumps({"npcs": list(npcs)})]}

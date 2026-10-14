@@ -1,0 +1,17 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>
+The player has just acted. Decide which of the characters below act now, and what each one does. Combat is under way: hostile characters attack or press the fight, allies fight alongside the player or protect themselves.
+Characters who may act (nobody else):
+  - [mira] Mira: 
+
+Rules:
+- At most 2 hostile and 2 other characters act. Each acts at most once. It is fine if nobody acts.
+- "action" says in 1-2 sentences what the character does now, in character.
+- If a character attacks, add "attack": the attacker is the acting character, targets are ids in the game state, "weapon_id" is an item the attacker carries or null for barehanded. Several targets only for an area attack ("area": true) with one roll. Do not decide hits or damage; the rules do.
+</task>

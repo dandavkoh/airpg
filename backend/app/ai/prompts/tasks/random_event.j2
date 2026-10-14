@@ -1,0 +1,13 @@
+{# Ported from legacy/prompts/_includes/random-event.njk; the event's changes come in the same
+   answer (app/ai/schemas/events.py NarratedChanges) instead of a second extraction call. #}
+<task>You are an AI Game Master writing the following event into the story. In 1-4 sentences, narrate the event. Optionally, if any NPCs react to the event, add a paragraph that advances the story while respecting the characters' personalities and current situation.</task>
+<eventText>{{ seed }}</eventText>
+
+Narrate the event in prose. Be creative, and be sure to include the event itself and not just reactions to it.
+{% if writing_style_notes %}
+
+Writing style notes:
+{{ writing_style_notes }}
+{% endif %}
+
+Then list every change to the game state the prose describes in "changes", using the ids in square brackets in the game state; a new character or item has no id yet. Do not report time passing or the player moving.

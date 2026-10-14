@@ -7,43 +7,84 @@ saves with the optimistic version check. A failed step saves nothing.
 import asyncio
 import logging
 import secrets
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
-from app.ai.gateway import AIGateway, AIUnavailable
-from app.ai.proposals import apply_all, exit_between, history_command
+from app.ai.context import system_prompt, user_prompt
+from app.ai.gateway import AIGateway, AIUnavailable, Message, StructuredRequest
+from app.ai.proposals import apply_all, exit_between, history_command, to_commands
+from app.ai.schemas.changes import ObjectiveCompleted, TrackerChange
+from app.ai.schemas.generation import AbilityOptions
+from app.ai.schemas.intent import ActionSuggestions
+from app.application.barter_service import Barter, SessionView, TradeResult
+from app.application.barter_service import view as barter_view
+from app.application.crafting_service import (
+    CraftOutcome,
+    CraftRequest,
+    Items,
+    OpenResult,
+    install_module,
+    remove_module,
+    set_implant,
+)
 from app.application.generation_service import GenerationService
+from app.application.memories import Memories
+from app.application.world_events import WorldEvents
 from app.application.world_profiles import get_profile
 from app.core.errors import AppError, ErrorCode
-from app.domain.characters.actor import Actor
+from app.domain.characters import abilities
+from app.domain.characters.actor import Ability, Actor
 from app.domain.characters.spec import CharacterSpec
 from app.domain.commands import (
     AddExit,
+    AddFaction,
     AdvanceTime,
+    AnswerQuestOffer,
+    ChangeStanding,
+    ChooseAbilities,
     Command,
     Equip,
+    Holder,
+    IncreaseSkill,
     MoveActor,
     RemoveExit,
+    RemoveFaction,
+    RemoveQuest,
+    SetAbilityOptions,
+    SetFavorite,
+    SetGuidance,
+    SetPartyMember,
+    SetQuestPaused,
     Unequip,
+    UpdateFaction,
     VisitLocation,
 )
 from app.domain.errors import RuleViolation
 from app.domain.fields import Language, Name
 from app.domain.ids import Id, new_id
+from app.domain.items.barter import Line
 from app.domain.items.thing import Thing
 from app.domain.new_game import skeleton
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState
+from app.domain.story.factions import Faction
 from app.domain.story.history import HistoryEntry, Role
 from app.domain.story.quests import Quest
+from app.domain.story.trackers import Tracker
+from app.domain.world.calendar import Calendar
 from app.domain.world.clock import Clock, clock
 from app.domain.world.exits import Exit
 from app.domain.world.location import Location
+from app.domain.world.maps import RegionMap, WorldMap, region_map, world_map
+from app.domain.world.profile import WorldProfile
 from app.domain.world.region import Region
+from app.domain.world.routes import Route, fast_travel_route
+from app.domain.world.scheduled_events import ScheduledEvent
 from app.domain.world.time import GameTime
+from app.domain.world.weather import LocalWeather, local_weather
 from app.persistence.repository import (
     Campaign,
     CampaignRepository,
@@ -88,6 +129,7 @@ class ThingStack(BaseModel):
 class SceneView(BaseModel):
     time: GameTime
     clock: Clock = Field(description="Segment, calendar date (indices) and lighting text.")
+    weather: LocalWeather = Field(description="Exposure and the current regional weather.")
     location: Location
     region: Region | None
     player: Actor
@@ -107,6 +149,16 @@ class NewExitRequest(BaseModel):
 class EquipRequest(BaseModel):
     item_id: Id
     slot: Id | None = Field(None, description="Gear slot id; default: first free of its type.")
+
+
+class ThingView(BaseModel):
+    thing: Thing
+    contents: list[ThingStack] = Field(description="A container's opened contents.")
+
+
+class CalendarView(BaseModel):
+    calendar: Calendar
+    clock: Clock
 
 
 class RegionView(BaseModel):
@@ -132,6 +184,7 @@ def scene(state: GameState) -> SceneView:
     return SceneView(
         time=state.time,
         clock=clock(state.calendar, state.time),
+        weather=local_weather(state.regions, location),
         location=location,
         region=state.regions.get(location.region_id),
         player=player,
@@ -154,6 +207,23 @@ def scene(state: GameState) -> SceneView:
             if e.from_location_id == location.id
         ],
     )
+
+
+def as_abilities(answer: AbilityOptions, pending: abilities.Selection) -> list[Ability]:
+    return [Ability(**a.model_dump() | {"level": pending.level}) for a in answer.abilities]
+
+
+def pending_choice(state: GameState, rules: CampaignRules) -> None:
+    """FP-020: an open ability selection or quest offer blocks turns and moves (409)."""
+    player = state.actors[state.player_id]
+    if abilities.selection(player, rules.abilities_per_level, rules.ability_options_per_level):
+        raise AppError(
+            ErrorCode.PENDING_CHOICE, 409, "Choice pending", "ability_selection: choose abilities"
+        )
+    if state.quest_offers:
+        raise AppError(
+            ErrorCode.PENDING_CHOICE, 409, "Choice pending", "quest_offer: answer the quest offers"
+        )
 
 
 def _not_found(what: str) -> AppError:
@@ -293,6 +363,337 @@ class CampaignService:
         members = [loc for loc in state.locations.values() if loc.region_id == region_id]
         return RegionView(region=state.regions[region_id], locations=members)
 
+    def calendar(self, campaign_id: str) -> CalendarView:
+        state = self.state(campaign_id)
+        return CalendarView(calendar=state.calendar, clock=clock(state.calendar, state.time))
+
+    async def generate_calendar(self, world: WorldProfile) -> Calendar:
+        """A calendar that fits the world profile, by AI (FP-070)."""
+        return await self.generation().calendar(world)
+
+    # --- party and factions (FP-041, FP-046, FP-092) ----------------------------------
+
+    async def _change(
+        self, campaign_id: str, commands: Callable[[GameState], list[Command]]
+    ) -> GameState:
+        """Load, apply, save under the lock; a broken rule changes nothing (422)."""
+        async with self.exclusive(campaign_id):
+            campaign, state = self.repo.load(campaign_id)
+            state = self.apply(state, commands(state))
+            self.repo.save(campaign_id, state, campaign.version)
+            return state
+
+    def party(self, campaign_id: str) -> list[Actor]:
+        state = self.state(campaign_id)
+        return [state.actors[m] for m in state.actors[state.player_id].party_member_ids]
+
+    async def set_party_member(self, campaign_id: str, actor_id: str, member: bool) -> list[Actor]:
+        state = await self._change(
+            campaign_id, lambda _: [SetPartyMember(actor_id=actor_id, member=member)]
+        )
+        return [state.actors[m] for m in state.actors[state.player_id].party_member_ids]
+
+    def factions(self, campaign_id: str) -> list[Faction]:
+        return list(self.state(campaign_id).factions.values())
+
+    async def add_faction(self, campaign_id: str, faction: Faction) -> Faction:
+        await self._change(campaign_id, lambda _: [AddFaction(faction=faction)])
+        return faction
+
+    async def update_faction(self, campaign_id: str, faction_id: str, faction: Faction) -> Faction:
+        if faction.id != faction_id:
+            raise AppError(ErrorCode.VALIDATION_ERROR, 422, "Validation failed", "id mismatch")
+        await self._change(campaign_id, lambda _: [UpdateFaction(faction=faction)])
+        return faction
+
+    async def remove_faction(self, campaign_id: str, faction_id: str) -> None:
+        """Only an unused faction can go: references make the state invalid (422)."""
+        await self._change(campaign_id, lambda _: [RemoveFaction(faction_id=faction_id)])
+
+    async def set_standing(self, campaign_id: str, faction_id: str, value: int) -> Actor:
+        def commands(state: GameState) -> list[Command]:
+            current = state.actors[state.player_id].faction_standings.get(faction_id, 0)
+            return [ChangeStanding(faction_id=faction_id, delta=value - current)]
+
+        state = await self._change(campaign_id, commands)
+        return state.actors[state.player_id]
+
+    # --- items (FP-081, FP-082, FP-083) ------------------------------------------------
+
+    def items(self) -> Items:
+        return Items(self.gateway, self.rules, self.now)
+
+    async def _with_state[T](
+        self, campaign_id: str, change: Callable[[GameState], Awaitable[tuple[GameState, T]]]
+    ) -> T:
+        """Load, change (domain rules raise 422), save under the lock."""
+        async with self.exclusive(campaign_id):
+            campaign, state = self.repo.load(campaign_id)
+            try:
+                state, result = await change(state)
+            except RuleViolation as exc:
+                raise invalid(exc) from exc
+            self.repo.save(campaign_id, state, campaign.version)
+            return result
+
+    async def craft(self, campaign_id: str, request: CraftRequest) -> CraftOutcome:
+        return await self._with_state(campaign_id, lambda s: self.items().craft(s, request))
+
+    async def open_container(self, campaign_id: str, thing_id: str, action: str) -> OpenResult:
+        return await self._with_state(campaign_id, lambda s: self.items().open(s, thing_id, action))
+
+    async def _sync(self, campaign_id: str, change: Callable[[GameState], GameState]) -> SceneView:
+        async def run(state: GameState) -> tuple[GameState, SceneView]:
+            changed = change(state)
+            return changed, scene(changed)
+
+        return await self._with_state(campaign_id, run)
+
+    async def move_thing(
+        self, campaign_id: str, thing_id: str, target: Holder, count: int
+    ) -> SceneView:
+        return await self._sync(
+            campaign_id, lambda s: self.items().move(s, thing_id, target, count)
+        )
+
+    async def split_stack(self, campaign_id: str, thing_id: str, count: int) -> SceneView:
+        return await self._sync(campaign_id, lambda s: self.items().split(s, thing_id, count))
+
+    async def merge_stacks(self, campaign_id: str, keep_id: str, merge_ids: list[str]) -> SceneView:
+        return await self._sync(campaign_id, lambda s: self.items().merge(s, keep_id, merge_ids))
+
+    async def install_module(
+        self, campaign_id: str, base_id: str, module_id: str, slot_type: str | None
+    ) -> SceneView:
+        return await self._sync(
+            campaign_id, lambda s: install_module(s, base_id, module_id, slot_type, self.rules)
+        )
+
+    async def remove_module(self, campaign_id: str, base_id: str, module_id: str) -> SceneView:
+        return await self._sync(
+            campaign_id, lambda s: remove_module(s, base_id, module_id, self.rules)
+        )
+
+    async def set_implant(self, campaign_id: str, item_id: str, install: bool) -> Actor:
+        view = await self._sync(campaign_id, lambda s: set_implant(s, item_id, install, self.rules))
+        return view.player
+
+    def thing(self, campaign_id: str, thing_id: str) -> ThingView:
+        state = self.state(campaign_id)
+        found = state.things.get(thing_id)
+        if found is None:
+            raise _not_found(f"thing {thing_id!r}")
+        return ThingView(
+            thing=found,
+            contents=[
+                ThingStack(thing=state.things[i], count=n) for i, n in found.contents.items()
+            ],
+        )
+
+    # --- barter (FP-084) -------------------------------------------------------------
+
+    def barter(self) -> Barter:
+        return Barter(self.gateway, self.rules, self.now)
+
+    async def start_trade(self, campaign_id: str, npc_id: str) -> SessionView:
+        return await self._with_state(campaign_id, lambda s: self.barter().start(s, npc_id))
+
+    async def haggle(self, campaign_id: str, session_id: str, offer: str) -> SessionView:
+        return await self._with_state(
+            campaign_id, lambda s: self.barter().haggle(s, session_id, offer)
+        )
+
+    async def commit_trade(
+        self,
+        campaign_id: str,
+        session_id: str,
+        gives: list[Line],
+        takes: list[Line],
+        accept_shortfall: bool,
+    ) -> TradeResult:
+        async def run(state: GameState) -> tuple[GameState, TradeResult]:
+            return self.barter().commit(
+                state, session_id, gives, takes, accept_shortfall=accept_shortfall
+            )
+
+        return await self._with_state(campaign_id, run)
+
+    async def conclude_trade(self, campaign_id: str, session_id: str) -> None:
+        async def run(state: GameState) -> tuple[GameState, None]:
+            return self.barter().conclude(state, session_id), None
+
+        await self._with_state(campaign_id, run)
+
+    def trade(self, campaign_id: str, session_id: str) -> SessionView:
+        state = self.state(campaign_id)
+        session = state.barter_sessions.get(session_id)
+        if session is None:
+            raise _not_found(f"barter session {session_id!r}")
+        return barter_view(state, session)
+
+    def scheduled_events(self, campaign_id: str) -> list[ScheduledEvent]:
+        events = self.state(campaign_id).scheduled_events.values()
+        return sorted(events, key=lambda e: (e.due.total_minutes, e.id))
+
+    # --- abilities, skills, suggestions (FP-034, FP-033, FP-015) -----------------------
+
+    def ability_selection(self, campaign_id: str) -> abilities.Selection | None:
+        state = self.state(campaign_id)
+        player = state.actors[state.player_id]
+        return abilities.selection(
+            player, self.rules.abilities_per_level, self.rules.ability_options_per_level
+        )
+
+    async def generate_ability_options(self, campaign_id: str) -> abilities.Selection:
+        """One AI call for the pending level's missing options (legacy generated them while
+        resolving the selection state); stored with the campaign until chosen."""
+
+        async def run(state: GameState) -> tuple[GameState, abilities.Selection]:
+            player = state.actors[state.player_id]
+            pending = abilities.selection(
+                player, self.rules.abilities_per_level, self.rules.ability_options_per_level
+            )
+            if pending is None:
+                raise RuleViolation("nothing_pending", "no ability selection is pending")
+            if not pending.options_ready:
+
+                def check(answer: AbilityOptions) -> list[str]:
+                    return abilities.option_problems(player, pending, as_abilities(answer, pending))
+
+                req = StructuredRequest(
+                    purpose="abilities",
+                    system=system_prompt(state.world, state.language),
+                    messages=[
+                        Message(
+                            "user",
+                            user_prompt(
+                                "ability_options",
+                                state,
+                                player=player,
+                                level=pending.level,
+                                count=pending.options_to_generate,
+                                required=pending.required,
+                                excluded=abilities.excluded_names(player),
+                            ),
+                        )
+                    ],
+                    schema=AbilityOptions,
+                    check=check,
+                )
+                answer = (await self.gateway().complete_structured(req)).value
+                command = SetAbilityOptions(
+                    actor_id=player.id, level=pending.level, options=as_abilities(answer, pending)
+                )
+                state = apply_all(state, [command], self.rules)
+            ready = abilities.selection(
+                state.actors[state.player_id],
+                self.rules.abilities_per_level,
+                self.rules.ability_options_per_level,
+            )
+            assert ready is not None
+            return state, ready
+
+        return await self._with_state(campaign_id, run)
+
+    async def choose_abilities(
+        self, campaign_id: str, level: int, selected: list[str], declined: list[str]
+    ) -> Actor:
+        state = await self._change(
+            campaign_id,
+            lambda s: [
+                ChooseAbilities(
+                    actor_id=s.player_id,
+                    level=level,
+                    selected=selected,
+                    declined=declined,
+                    required=self.rules.abilities_per_level,
+                    options_per_level=self.rules.ability_options_per_level,
+                )
+            ],
+        )
+        return state.actors[state.player_id]
+
+    async def increase_skill(self, campaign_id: str, skill_id: str) -> Actor:
+        state = await self._change(
+            campaign_id, lambda s: [IncreaseSkill(actor_id=s.player_id, skill_id=skill_id)]
+        )
+        return state.actors[state.player_id]
+
+    async def action_suggestions(self, campaign_id: str) -> list[str]:
+        """FP-015: exactly three suggestions, nothing changes."""
+        state = self.state(campaign_id)
+        req = StructuredRequest(
+            purpose="suggestions",
+            system=system_prompt(state.world, state.language),
+            messages=[Message("user", user_prompt("action_suggestions", state))],
+            schema=ActionSuggestions,
+        )
+        return list((await self.gateway().complete_structured(req)).value.actions)
+
+    def guidance(self, campaign_id: str) -> str:
+        return self.state(campaign_id).player_guidance
+
+    async def set_guidance(self, campaign_id: str, text: str) -> str:
+        """FP-025: free text for the narrator, part of every prompt's game state."""
+        state = await self._change(campaign_id, lambda _: [SetGuidance(text=text)])
+        return state.player_guidance
+
+    # --- quests and trackers (FP-090, FP-053) -------------------------------------------
+
+    def quest_offers(self, campaign_id: str) -> list[Quest]:
+        return list(self.state(campaign_id).quest_offers.values())
+
+    async def answer_offer(self, campaign_id: str, quest_id: str, accept: bool) -> list[Quest]:
+        state = await self._change(
+            campaign_id, lambda _: [AnswerQuestOffer(quest_id=quest_id, accept=accept)]
+        )
+        return list(state.quests.values())
+
+    async def complete_objective(self, campaign_id: str, quest_id: str, objective_id: str) -> Quest:
+        """By hand (legacy quest editor): same path as a turn, rewards exactly once."""
+
+        def commands(state: GameState) -> list[Command]:
+            change = ObjectiveCompleted(
+                type="objective_completed", quest_id=quest_id, objective_id=objective_id
+            )
+            try:
+                return to_commands(state, change, self.rules)
+            except RuleViolation as exc:
+                raise invalid(exc) from exc
+
+        state = await self._change(campaign_id, commands)
+        return state.quests[quest_id]
+
+    async def pause_quest(self, campaign_id: str, quest_id: str, paused: bool) -> Quest:
+        state = await self._change(
+            campaign_id, lambda _: [SetQuestPaused(quest_id=quest_id, paused=paused)]
+        )
+        return state.quests[quest_id]
+
+    async def abandon_quest(self, campaign_id: str, quest_id: str) -> None:
+        await self._change(campaign_id, lambda _: [RemoveQuest(quest_id=quest_id)])
+
+    def trackers(self, campaign_id: str) -> list[Tracker]:
+        return list(self.state(campaign_id).trackers.values())
+
+    async def change_tracker(self, campaign_id: str, change: TrackerChange) -> list[Tracker]:
+        def commands(state: GameState) -> list[Command]:
+            try:
+                return to_commands(state, change, self.rules)
+            except (RuleViolation, ValidationError) as exc:
+                rule = exc if isinstance(exc, RuleViolation) else RuleViolation("invalid", str(exc))
+                raise invalid(rule) from exc
+
+        state = await self._change(campaign_id, commands)
+        return list(state.trackers.values())
+
+    def actor(self, campaign_id: str, actor_id: str) -> Actor:
+        state = self.state(campaign_id)
+        found = state.actors.get(actor_id)
+        if found is None or found.hidden_from_player:
+            raise _not_found(f"actor {actor_id!r}")
+        return found
+
     def quests(self, campaign_id: str) -> list[Quest]:
         return list(self.state(campaign_id).quests.values())
 
@@ -373,30 +774,93 @@ class CampaignService:
                 raise invalid(
                     RuleViolation("no_such_exit", f"{exit_id!r} is not an exit from here")
                 )
-            if player.is_dead:
-                raise invalid(RuleViolation("actor_dead", "the player is dead"))
-            for cid in companion_ids:
-                c = state.actors.get(cid)
-                if c is None or not c.is_npc or c.is_dead or c.location_id != player.location_id:
-                    raise invalid(RuleViolation("invalid_companion", f"{cid!r} cannot come along"))
-            target = exit.to_location_id
-            state = await self.generation().expand(state, target)
-            party = [
-                m
-                for m in player.party_member_ids
-                if state.actors[m].location_id == player.location_id
-            ]
-            commands: list[Command] = [MoveActor(actor_id=player.id, location_id=target)]
-            followers = list(dict.fromkeys([*party, *companion_ids]))
-            commands += [MoveActor(actor_id=m, location_id=target) for m in followers]
-            commands += [
-                AdvanceTime(minutes=exit.travel_minutes),
-                VisitLocation(location_id=target),
-            ]
-            state = self.apply(state, commands)
-            entry = history_command(
-                state, role=Role.SYSTEM, kind="move", created_at=self.now(), location_id=target
+            self._may_travel(state, companion_ids)
+            state = await self.generation().expand(state, exit.to_location_id)
+            state = await self._arrive(
+                state, exit.to_location_id, exit.travel_minutes, companion_ids, "move"
             )
-            state = self.apply(state, [entry])
             self.repo.save(campaign_id, state, campaign.version)
             return scene(state)
+
+    def fast_travel_preview(self, campaign_id: str, destination_id: str) -> Route:
+        """FP-065, FAST-1: the shortest known route; nothing changes."""
+        try:
+            return fast_travel_route(self.state(campaign_id), destination_id)
+        except RuleViolation as exc:
+            raise invalid(exc) from exc
+
+    async def fast_travel(
+        self, campaign_id: str, destination_id: str, companion_ids: Sequence[str] = ()
+    ) -> SceneView:
+        """FP-065 (BUG-08 fixed): the server checks visited and reachable, travel takes the
+        route's time, party and companions come along exactly once (FAST-2..4, FAST-7)."""
+        async with self.exclusive(campaign_id):
+            campaign, state = self.repo.load(campaign_id)
+            try:
+                route = fast_travel_route(state, destination_id)
+            except RuleViolation as exc:
+                raise invalid(exc) from exc
+            self._may_travel(state, companion_ids)
+            state = await self._arrive(
+                state, destination_id, route.travel_minutes, companion_ids, "fast-travel"
+            )
+            self.repo.save(campaign_id, state, campaign.version)
+            return scene(state)
+
+    def _may_travel(self, state: GameState, companion_ids: Sequence[str]) -> None:
+        player = state.actors[state.player_id]
+        if player.is_dead:
+            raise invalid(RuleViolation("actor_dead", "the player is dead"))
+        pending_choice(state, self.rules)
+        for cid in companion_ids:
+            c = state.actors.get(cid)
+            if c is None or not c.is_npc or c.is_dead or c.location_id != player.location_id:
+                raise invalid(RuleViolation("invalid_companion", f"{cid!r} cannot come along"))
+
+    async def _arrive(
+        self,
+        state: GameState,
+        target: str,
+        minutes: int,
+        companion_ids: Sequence[str],
+        kind: str,
+    ) -> GameState:
+        """Leave (memories of those staying), move with the party and companions, let the
+        time pass, visit, record, resolve events that came due on the way."""
+        player = state.actors[state.player_id]
+        origin = player.location_id or ""
+        party = [m for m in player.party_member_ids if state.actors[m].location_id == origin]
+        followers = list(dict.fromkeys([*party, *companion_ids]))
+        # FP-044: who stays behind remembers what happened here
+        state = await Memories(self.gateway(), self.rules).on_leave(state, origin, followers)
+        commands: list[Command] = [MoveActor(actor_id=player.id, location_id=target)]
+        commands += [MoveActor(actor_id=m, location_id=target) for m in followers]
+        commands += [AdvanceTime(minutes=minutes), VisitLocation(location_id=target)]
+        state = self.apply(state, commands)
+        entry = history_command(
+            state, role=Role.SYSTEM, kind=kind, created_at=self.now(), location_id=target
+        )
+        state = self.apply(state, [entry])
+        # ponytail: events due during travel resolve on arrival, without a turn budget;
+        # `max_event_resolutions` bounds the calls.
+        state, _ = await WorldEvents(self.gateway(), self.rules, self.now).resolve_due(state)
+        return state
+
+    async def set_favorite(self, campaign_id: str, location_id: str, favorite: bool) -> Location:
+        """FP-067."""
+        state = await self._change(
+            campaign_id, lambda _: [SetFavorite(location_id=location_id, favorite=favorite)]
+        )
+        return state.locations[location_id]
+
+    def region_map(self, campaign_id: str, region_id: str | None) -> RegionMap:
+        state = self.state(campaign_id)
+        if region_id is None:
+            here = state.actors[state.player_id].location_id
+            region_id = state.locations[here].region_id if here else None
+        if region_id not in state.regions:
+            raise _not_found(f"region {region_id!r}")
+        return region_map(state, region_id)
+
+    def world_map(self, campaign_id: str) -> WorldMap:
+        return world_map(self.state(campaign_id))

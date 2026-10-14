@@ -1,0 +1,15 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Narrate what these characters do now, in order, as a continuation of the story. Write 1-2 short paragraphs; do not narrate the player's actions or decisions.</task>
+- Mira [mira]: Mira ducks behind the stall.
+<resolvedAttacks>
+  - Mira [mira] → Hero [hero]: hit, 7 damage, 13 health left
+</resolvedAttacks>
+The game rules resolved these attacks; narrate exactly these results. The damage is already applied: do not report it again as a change.
+
+Then list every other change to the game state the prose describes in "changes", using the ids in square brackets; a new character or item has no id yet. Do not report time passing or the player moving.

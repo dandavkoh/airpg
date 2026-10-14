@@ -1,0 +1,21 @@
+{# Ported from legacy/prompts/_includes/npc-memories.njk (memory and dispositions; goals
+   follow with the living world, S41), all NPCs in one answer (application/memories.py). #}
+<task>
+These characters witnessed the story below. For each of them, decide what sticks.
+</task>
+
+Characters:
+{% for npc in npcs %}
+  - [{{ npc.id }}] {{ npc.name }}: {{ npc.short_description or npc.description }}{% if npc.personality.goals %} Goals: {{ npc.personality.goals | join('; ') }}.{% endif %}
+
+{% endfor %}
+
+What happened:
+{% for entry in entries %}
+  [{{ entry.role }}] {{ entry.content }}
+{% endfor %}
+{% include "dispositions.j2" %}
+
+For each character:
+- "memory": one concise sentence, from the character's point of view, of what they will remember about this; leave it empty when nothing notable happened for them.
+- "dispositions": how their feelings toward the player changed because of what they saw, one step per axis and only when the story clearly supports it; usually none.

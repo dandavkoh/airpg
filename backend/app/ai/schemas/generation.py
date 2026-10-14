@@ -40,6 +40,9 @@ class NpcPlan(_Plan):
     """Items with a gear slot are worn automatically (FP-043)."""
 
     name: Name
+    aliases: list[Name] = Field(
+        default=[], max_length=3, description="Short name forms used in dialogue, e.g. Sam."
+    )
     description: Text
     short_description: Text = ""
     class_name: Label = ""
@@ -53,6 +56,12 @@ class NpcPlan(_Plan):
         default={}, description="Attribute id -> rating; missing ones are average."
     )
     goals: list[Text] = Field(default=[], max_length=4)
+    important: bool = Field(False, description="A character the story will come back to.")
+    routine: dict[Literal["dawn", "day", "dusk", "night"], Name] = Field(
+        default={},
+        description="Where they are in each part of the day: exact names of places in this "
+        "region (this place included); empty for visitors and wanderers.",
+    )
     items: list[ThingPlan] = Field(default=[], max_length=4, description="What they carry.")
 
 
@@ -82,11 +91,39 @@ class RegionExitPlan(_Plan):
     travel_minutes: Minutes = Field(ge=1)
 
 
+class WeatherTypePlan(_Plan):
+    name: Name = Field(description='e.g. "Clear", "Rain", "Fog"; never a time of day.')
+    description: Text = Field(description="Ten words or fewer.")
+    relative_frequency: int = Field(ge=1, le=10, description="How common, 1-10.")
+    min_minutes: Minutes = Field(ge=1)
+    max_minutes: Minutes = Field(ge=1)
+
+
+class SeasonWeatherPlan(_Plan):
+    season: Name = Field(description="Exact season name of the calendar.")
+    weather_types: list[WeatherTypePlan] = Field(min_length=1, max_length=8)
+
+
+class RegionWeatherPlan(_Plan):
+    """Dynamic weather per season (legacy region `<weather>`); generally true outdoors."""
+
+    dynamic: bool
+    seasons: list[SeasonWeatherPlan] = Field(default=[], max_length=12)
+
+
 class RegionPlan(_Plan):
     """The first location is the entrance."""
 
     description: Text
     short_description: Text = ""
+    weather: RegionWeatherPlan | None = Field(
+        None, description="null = the weather of the surrounding region applies."
+    )
+    random_events: list[Text] = Field(
+        default=[],
+        max_length=5,
+        description="1-2 sentence story events that could happen here at random (FP-018).",
+    )
     locations: list[LocationPlan] = Field(min_length=1, max_length=8)
     region_exits: list[RegionExitPlan] = Field(default=[], max_length=4)
 
@@ -108,9 +145,60 @@ class LocationDetails(_Plan):
     npcs: list[NpcPlan] = Field(default=[], max_length=4)
     things: list[ThingPlan] = Field(default=[], max_length=8)
     new_exits: list[NewExitPlan] = Field(default=[], max_length=4)
+    random_events: list[Text] = Field(
+        default=[],
+        max_length=5,
+        description="1-2 sentence story events that could happen here at random (FP-018).",
+    )
+
+
+class FactionRelationPlan(_Plan):
+    faction: Name = Field(description="Exact name of another faction.")
+    status: Label = Field(description="allied, friendly, neutral, rival, hostile, ...")
+
+
+class FactionPlan(_Plan):
+    """Legacy `faction-generator.xml.njk`, condensed."""
+
+    name: Name
+    short_description: Text
+    description: Text = ""
+    home_region: Label = ""
+    violence_level: int = Field(1, ge=0, le=5)
+    tags: list[Label] = Field(default=[], max_length=6)
+    goals: list[Text] = Field(default=[], max_length=4)
+    relations: list[FactionRelationPlan] = Field(default=[], max_length=10)
+
+
+class StandingPlan(_Plan):
+    faction: Name = Field(description="Exact faction name.")
+    reputation: int = Field(description="The player's starting reputation with it.")
+
+
+class AbilityPlan(_Plan):
+    """A narrative ability (legacy ability cards): no mechanics of its own (FP-034)."""
+
+    name: Name
+    description: Text
+    short_description: Text = ""
+    type: Literal["Active", "Passive", "Triggered"]
+    level: int = Field(1, ge=1, le=20)
+
+
+class AbilityOptions(_Plan):
+    abilities: list[AbilityPlan] = Field(max_length=12)
 
 
 class NewGamePlan(_Plan):
     region_name: Name
     region: RegionPlan
     player_items: list[ThingPlan] = Field(default=[], max_length=6)
+    factions: list[FactionPlan] = Field(
+        default=[], max_length=10, description="New factions, only when asked for."
+    )
+    player_abilities: list[AbilityPlan] = Field(
+        default=[], max_length=60, description="Starting abilities: 3 for each level."
+    )
+    faction_standings: list[StandingPlan] = Field(
+        default=[], max_length=20, description="One per faction (FP-046)."
+    )

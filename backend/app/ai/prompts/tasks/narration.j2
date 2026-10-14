@@ -36,4 +36,16 @@ Character acting: {{ character_name }}
 {{ action }}
 </playerAction>
 
+{% if creative | default(false) %}
+This is an authoritative creative-mode action: it happens exactly as written. Describe it in 3-5 sentences.
+{% else %}
 The game rules resolved the attempt as: {{ outcome }}. Narrate exactly this result; do not change it.
+{% endif %}
+{% if spell | default(none) %}
+{% if spell.cast %}
+{{ character_name }} casts {{ spell.name }}: {{ spell.effect_summary }}
+{% else %}
+{{ character_name }} tries to cast {{ spell.name }}, but lacks the energy for it: the spell fails.
+{% endif %}
+{% endif %}
+{% include "attacks.j2" %}

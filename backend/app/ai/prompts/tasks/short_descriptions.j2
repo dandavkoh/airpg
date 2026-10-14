@@ -1,0 +1,5 @@
+{# Ported from legacy/prompts/short-description.xml.njk (batch, FP-079). #}
+<task>Write a short description (one sentence, 5-12 words, without repeating the name) for each of these.</task>
+{% for kind, e in entities %}
+  - kind "{{ kind }}", id "{{ e.id }}": {{ e.name }}: {{ e.description }}
+{% endfor %}

@@ -1,0 +1,23 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>You are an AI Game Master deciding whether a player's craft attempt is plausible and which skill check decides how well it goes.</task>
+
+Guidelines:
+- Do not judge whether it is a good idea, silly, illegal or immoral; only whether it is plausible.
+- Assume the tools a station needs are present at the station (a carpentry bench has woodworking tools), unless stated otherwise.
+- Judge whether the selected inputs, the station and the stated goal can produce the result. Completely inappropriate inputs (an axe from a cucumber and a cotton ball) are implausible.
+- The difficulty ("trivial", "easy", "medium", "hard", "very_hard", "legendary") reflects the appropriateness and quality of the inputs, not the player's state; the player's state goes into circumstance modifiers (-10 to 10, each with a reason).
+- "skill" is one of: Crafting, or null.
+
+The attempt:
+- Mode: craft
+- Station: no workstation
+- Goal: item called "Tea Brick"
+- Selected inputs:
+  - [tea] Tea: 
+- The player's notes: "Pressed hard."

@@ -1,0 +1,15 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>The container [chest] Chest is closed and needs effort to open. Decide whether the player's way of opening it is trivial, plausible or implausible, and for a plausible one the unopposed skill check.</task>
+- "skill" is one of: Lockpicking, or null.
+- Difficulty is one of "trivial", "easy", "medium", "hard", "very_hard", "legendary".
+
+Hero tries:
+<playerAction>
+I pry the lid.
+</playerAction>

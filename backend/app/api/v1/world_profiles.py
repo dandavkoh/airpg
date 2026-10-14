@@ -2,12 +2,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, status
 
-from app.api.v1.deps import profiles
+from app.api.v1.deps import campaigns, profiles
 from app.application import world_profiles as service
+from app.application.campaign_service import CampaignService
 from app.application.world_profiles import WorldProfileEntry, WorldProfileList
 from app.core.errors import responses
+from app.domain.content import default_calendar
 from app.domain.ids import ID_PATTERN
-from app.domain.world.profile import StartProfile
+from app.domain.world.calendar import Calendar
+from app.domain.world.profile import StartProfile, WorldProfile
 from app.persistence.repository import SettingsRepository
 
 router = APIRouter(prefix="/world-profiles", tags=["world profiles"])
@@ -18,6 +21,28 @@ ProfileId = Annotated[str, Path(pattern=ID_PATTERN)]
 @router.get("", summary="List world profiles", description="Shipped (read-only) and own ones.")
 def list_profiles(repo: Repo) -> WorldProfileList:
     return service.list_profiles(repo)
+
+
+@router.get(
+    "/calendar/default",
+    summary="Default calendar",
+    description="The Gregorian calendar, a starting point for a world profile (FP-070).",
+)
+def get_default_calendar() -> Calendar:
+    return default_calendar()
+
+
+@router.post(
+    "/calendar/generate",
+    summary="Generate a calendar",
+    description="One AI call: a calendar that fits the given world profile (FP-070). Nothing "
+    "is stored; put it into a world profile to keep it.",
+    responses=responses(422, 429, 502, 503),
+)
+async def generate_calendar(
+    service: Annotated[CampaignService, Depends(campaigns)], world: WorldProfile
+) -> Calendar:
+    return await service.generate_calendar(world)
 
 
 @router.get("/{profile_id}", summary="Get a world profile", responses=responses(404))

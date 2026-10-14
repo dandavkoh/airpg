@@ -1,0 +1,9 @@
+{# Ported from legacy player-action-open-container: only the check, the rules roll it. #}
+<task>The container [{{ container.id }}] {{ container.name }} is closed and needs effort to open. Decide whether the player's way of opening it is trivial, plausible or implausible, and for a plausible one the unopposed skill check.</task>
+- "skill" is one of: {{ skills | join(', ') }}, or null.
+- Difficulty is one of "trivial", "easy", "medium", "hard", "very_hard", "legendary".
+
+{{ character_name }} tries:
+<playerAction>
+{{ action }}
+</playerAction>

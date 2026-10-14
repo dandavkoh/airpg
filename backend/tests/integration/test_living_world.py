@@ -1,0 +1,216 @@
+"""Living world, part one (NF-14): routines and NPC movement over exits with travel time.
+The fixture: Mira (not in the party here) lives in the kitchen and works at the square;
+square ↔ kitchen takes 7 minutes."""
+
+from pathlib import Path
+
+import pytest
+
+from app.ai.budget import Budget
+from app.ai.fake import FakeGateway
+from app.ai.proposals import apply_all, apply_changes
+from app.ai.schemas.changes import PickUp
+from app.application.background_jobs import BackgroundJobs
+from app.application.campaign_service import CampaignService
+from app.application.generation_service import GenerationService
+from app.domain.characters.actor import Routine
+from app.domain.commands import AdvanceTime, MoveActor
+from app.domain.rules.campaign import CampaignRules
+from app.domain.state import GameState, invariant_violations
+from app.domain.world.clock import Segment
+from app.domain.world.living import departure_offset
+from app.domain.world.time import GameTime
+from tests import scripts
+from tests.factories import small_state
+from tests.integration.test_background import _service
+from tests.integration.test_generation import _world
+
+RULES = CampaignRules()
+NIGHT = GameTime(day_index=3, minute=23 * 60)  # 23:00
+
+
+def _state(at: GameTime = NIGHT) -> GameState:
+    state = small_state()
+    state.time = at
+    for e in state.exits.values():
+        e.travel_minutes = 7
+    hero, mira = state.actors["hero"], state.actors["mira"]
+    hero.party_member_ids = []
+    mira.location_id = "kitchen"
+    mira.routine = Routine(
+        schedule={
+            Segment.NIGHT: "kitchen",
+            Segment.DAWN: "kitchen",
+            Segment.DAY: "square",
+            Segment.DUSK: "square",
+        }
+    )
+    hero.location_id = "square"
+    return state
+
+
+def _advance(state: GameState, minutes: int) -> GameState:
+    return apply_all(state, [AdvanceTime(minutes=minutes)], RULES)
+
+
+@pytest.mark.feature("NF-14")
+def test_home_at_night_at_work_by_day_and_the_walk_takes_its_time() -> None:
+    state = _advance(_state(), 60)  # 00:00: night, at home
+    assert state.actors["mira"].location_id == "kitchen"
+    morning = _advance(state, 8 * 60)  # 08:00: day begins
+    offset = departure_offset("mira", 4)
+    mira = morning.actors["mira"]
+    # the day began at 08:00 exactly: she leaves after her offset and walks 7 minutes
+    assert mira.location_id == "kitchen" and mira.journey is not None
+    assert mira.journey.legs[0].arrives == GameTime(day_index=4, minute=480 + offset + 7)
+    later = _advance(morning, 60)
+    assert later.actors["mira"].location_id == "square" and later.actors["mira"].journey is None
+    evening = _advance(later, 13 * 60)  # 22:00: night again
+    assert evening.actors["mira"].location_id == "kitchen"
+    assert invariant_violations(evening) == []
+
+
+@pytest.mark.feature("NF-14")
+def test_the_simulation_is_reproducible_and_leaves_the_rng_alone() -> None:
+    a, b = _advance(_state(), 10 * 60), _advance(_state(), 10 * 60)
+    assert a.actors == b.actors and a.history == b.history
+    assert a.rng == _state().rng  # no draw from the campaign RNG
+    assert len({departure_offset("mira", d) for d in range(20)}) > 1  # varies by day
+
+
+@pytest.mark.feature("NF-14")
+def test_comings_and_goings_where_the_player_is_are_recorded() -> None:
+    day = _advance(_state(), 10 * 60)  # 09:00
+    arrived = [h for h in day.history if h.kind == "npc-arrived"]
+    assert [(h.content, h.location_id) for h in arrived] == [("Mira ← Kitchen", "square")]
+    night = _advance(day, 13 * 60)
+    assert [h.content for h in night.history if h.kind == "npc-departed"] == ["Mira → Kitchen"]
+
+
+@pytest.mark.feature("NF-14")
+def test_party_members_the_dead_and_story_moves_take_precedence() -> None:
+    state = _state()
+    state.actors["hero"].party_member_ids = ["mira"]
+    state.actors["mira"].location_id = "square"
+    assert _advance(state, 2 * 60).actors["mira"].location_id == "square"  # follows the player
+    dead = _state()
+    dead.actors["mira"].is_dead = True
+    assert _advance(dead, 10 * 60).actors["mira"].location_id == "kitchen"
+    walking = _advance(_state(GameTime(day_index=4, minute=479)), 2)
+    assert walking.actors["mira"].journey is not None
+    moved = apply_all(walking, [MoveActor(actor_id="mira", location_id="cellar")], RULES)
+    assert moved.actors["mira"].journey is None  # the story moved her: plans start over
+
+
+@pytest.mark.feature("NF-14")
+@pytest.mark.anyio
+async def test_generated_residents_get_routines_with_place_ids() -> None:
+    state = await _world()
+    plan = scripts.details("Mill Keeper")
+    plan["npcs"][0]["routine"] = {"night": "Village Green", "day": "Old Mill"}
+    bad = scripts.details("Mill Keeper")
+    bad["npcs"][0]["routine"] = {"day": "Atlantis"}
+    fake = FakeGateway({"generation": [scripts.dumps(bad), scripts.dumps(plan)]})
+    expanded = await GenerationService(fake).expand(state, "old-mill")
+    assert (
+        "routine day 'Atlantis' is not a place of this region"
+        in fake.requests[1].messages[-1].content
+    )
+    routine = expanded.actors["mill-keeper"].routine
+    assert routine is not None
+    assert routine.schedule == {Segment.NIGHT: "village-green", Segment.DAY: "old-mill"}
+
+
+# --- offscreen actions of important characters (S41: NF-14 II, FP-029) ----------------------
+
+
+def _offscreen_world(tmp_path: Path, answer: str | None, **rules: int) -> CampaignService:
+    state = _state(GameTime(day_index=3, minute=7 * 60 + 30))  # 07:30: the 07:00 mark passed
+    state.offscreen_checked = GameTime(day_index=3, minute=6 * 60)
+    state.actors["mira"].important = True
+    fake = FakeGateway({"background": [answer]} if answer else {})
+    return _service(tmp_path, fake, state, CampaignRules(background_calls=1, **rules))
+
+
+OFFSCREEN = scripts.dumps(
+    {
+        "actions": [
+            {
+                "actor_id": "mira",
+                "summary": "Mira baked bread and set out to sell it.",
+                "goals": ["Sell the bread"],
+                "travel_to": "square",
+                "changes": [
+                    {"type": "item_appear", "name": "Bread"},
+                    {"type": "damage", "actor_id": "hero", "severity": "high"},  # not there
+                    {"type": "xp", "amount": 50},
+                    {
+                        "type": "pick_up",
+                        "actor_id": "mira",
+                        "thing_id": "ghost",
+                    },  # invalid  # not allowed offscreen
+                ],
+            },
+            {"actor_id": "hero", "summary": "The player acts?"},  # not a candidate: dropped
+        ]
+    }
+)
+
+
+@pytest.mark.feature("NF-14")
+@pytest.mark.feature("FP-029")
+@pytest.mark.anyio
+async def test_important_characters_act_at_the_checkpoints_through_the_same_validation(
+    tmp_path: Path,
+) -> None:
+    service = _offscreen_world(tmp_path, OFFSCREEN)
+    before = service.state("c")
+    assert await BackgroundJobs(service).run("c") == 1
+    after = service.state("c")
+    mira, hero = after.actors["mira"], after.actors["hero"]
+    assert [t.name for t in after.things.values() if t.name == "Bread"] == ["Bread"]
+    assert hero == before.actors["hero"]  # nothing reaches the player
+    assert mira.personality.goals == ["Sell the bread"] and mira.last_offscreen == after.time
+    assert mira.journey is not None and mira.journey.errand  # she walks; arrival takes time
+    note = after.history[-1]
+    assert (note.kind, note.location_id) == ("offscreen", "kitchen")
+    assert after.offscreen_checked == after.time
+    # the invalid one fails the player's validation at that place, too (and was dropped)
+    same = apply_changes(
+        before, [PickUp(type="pick_up", actor_id="mira", thing_id="ghost")], RULES, at="kitchen"
+    )
+    assert same.rejected and not same.applied
+    assert await BackgroundJobs(service).run("c") == 0  # no new checkpoint: no call
+    walked = _advance(after, 10)
+    assert walked.actors["mira"].location_id == "square" and walked.actors["mira"].journey is None
+    home = _advance(walked, 15 * 60)  # errand done: her routine (night: kitchen) resumes
+    assert home.actors["mira"].location_id == "kitchen"
+
+
+@pytest.mark.feature("NF-14")
+@pytest.mark.feature("TI-10")
+@pytest.mark.anyio
+async def test_offscreen_respects_the_background_budget_and_is_reproducible(
+    tmp_path: Path,
+) -> None:
+    disabled = _offscreen_world(tmp_path / "off", None)
+    disabled.gateway = lambda: FakeGateway(  # type: ignore[method-assign]
+        {}, budget=Budget(max_calls_per_turn=6, background_enabled=False)
+    )
+    assert await BackgroundJobs(disabled).run("c") == 0
+    assert disabled.state("c").offscreen_checked == GameTime(day_index=3, minute=6 * 60)
+    nobody = _offscreen_world(tmp_path / "none", None, offscreen_npcs=0)
+    assert await BackgroundJobs(nobody).run("c") == 0  # nobody to ask: only the mark moves
+    assert nobody.state("c").offscreen_checked == nobody.state("c").time
+    first = _offscreen_world(tmp_path / "first", None)
+    s = first.state("c")
+    campaign, _ = first.repo.load("c")
+    s.offscreen_checked = None
+    first.repo.save("c", s, campaign.version)
+    assert await BackgroundJobs(first).run("c") == 0  # first sight: only the mark
+    runs = []
+    for name in ("a", "b"):
+        service = _offscreen_world(tmp_path / name, OFFSCREEN)
+        await BackgroundJobs(service).run("c")
+        runs.append(service.state("c"))
+    assert runs[0].actors == runs[1].actors and runs[0].things == runs[1].things

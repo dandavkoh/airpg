@@ -1,0 +1,12 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Answer the player's question to the game master, out of character, based on the context above. Only use what the player's character could know; do not reveal secrets, hidden characters or plans. Nothing happens in the story.</task>
+
+<question>
+Who owns the mill?
+</question>

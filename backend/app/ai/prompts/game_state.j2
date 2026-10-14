@@ -22,12 +22,16 @@
 {% if clock.lighting %}
   <lighting>{{ clock.lighting }}</lighting>
 {% endif %}
+{% if weather.exposure == "none" %}
+  <weather>None here: no outdoor weather is visible.</weather>
+{% elif weather.weather %}
+  <weather>{{ weather.weather.name }}{% if weather.weather.description %}: {{ weather.weather.description }}{% endif %}{% if weather.exposure == "sheltered" %} (seen from shelter){% endif %}</weather>
+{% endif %}
 </time>
 {% if state.factions %}
 <factions>
 {% for f in state.factions.values() %}
-  - {{ f.name }}{% if f.short_description %}: {{ f.short_description }}{% endif %}
-
+  - [{{ f.id }}] {{ f.name }}{% if f.short_description %}: {{ f.short_description }}{% endif %} (player reputation {{ player.faction_standings.get(f.id, 0) }}{% if standing_labels[f.id] %}, {{ standing_labels[f.id] }}{% endif %})
 {% endfor %}
 </factions>
 {% endif %}
@@ -73,16 +77,35 @@
 {% endfor %}
   </needBars>
   <inventory>
-{% for id, count in player.inventory.items() %}
-    - [{{ id }}] {{ state.things[id].name }} x{{ count }}{% if id in equipped %} (equipped){% endif %}
+{% for id, count in player.inventory.items() if id not in installed %}
+    - [{{ id }}] {{ state.things[id].name }} x{{ count }}{% if id in equipped %} (equipped){% endif %}{% if id in implanted %} (implant){% endif %}{% for m in state.things[id].installed_module_ids %}{% if loop.first %} [modules:{% endif %} [{{ m }}] {{ state.things[m].name }}{% if loop.last %}]{% endif %}{% endfor %}
 
 {% endfor %}
   </inventory>
+{% if player.spells %}
+  <spells>
+{% for sp in player.spells %}
+    - [{{ sp.id }}] {{ sp.name }} (level {{ sp.level }}, costs {{ spell_costs[sp.id] | round | int }} {{ mana_bar }}): {{ sp.effect_summary }}
+{% endfor %}
+  </spells>
+{% endif %}
 </player>
+{% if state.in_combat %}
+<combat>Combat is under way.</combat>
+{% endif %}
 <characters>
 {% for a in present %}
-  - [{{ a.id }}] {{ a.name }}: {{ a.short_description or a.description }}{% if a.is_hostile %} (hostile){% endif %}{% if a.is_dead %} (dead){% endif %}{% if a.id in player.party_member_ids %} (party){% endif %}
+  - [{{ a.id }}] {{ a.name }}{% if a.aliases %} (also: {{ a.aliases | join(', ') }}){% endif %}: {{ a.short_description or a.description }}{% if a.id in hostile %} (hostile){% endif %}{% if a.is_dead %} (dead){% endif %}{% if a.id in player.party_member_ids %} (party){% endif %}{% if a.faction_id and a.faction_id in state.factions %} [faction: {{ state.factions[a.faction_id].name }}]{% endif %}
 
+{% if feelings[a.id] %}
+    Toward the player: {{ feelings[a.id] | join('; ') }}
+{% endif %}
+{% for other, text in a.relationships.items() if other in state.actors %}
+    About {{ state.actors[other].name }} [{{ other }}]: {{ text }}
+{% endfor %}
+{% for memory in a.important_memories[-recall:] if recall %}
+    Remembers: {{ memory }}
+{% endfor %}
 {% endfor %}
 </characters>
 {% if open_quests %}
@@ -95,6 +118,19 @@
 {% endfor %}
 {% endfor %}
 </quests>
+{% endif %}
+{% if summaries %}
+<storySoFar>
+{% for sc in summaries %}
+  - {{ sc.summary }}{% for q in sc.quotes %} {{ q.character }}: "{{ q.text }}"{% endfor %}
+
+{% endfor %}
+</storySoFar>
+{% endif %}
+{% if guidance %}
+<playerGuidance>
+{{ guidance }}
+</playerGuidance>
 {% endif %}
 {% if history %}
 <recentHistory>

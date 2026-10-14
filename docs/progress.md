@@ -7,12 +7,336 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S14 + B5-Restarbeiten** (2026-10-13): **Phase B5 abgeschlossen**, Smoke-Test gegen den echten Provider grün |
-| Nächste Session | **S15** – F0: Frontend-Gerüst (oder B6 nach Wahl des Nutzers). Vorher offen zur Entscheidung: Tempo mit dem Testmodell (Bericht B5 §6). |
-| Tests | Backend: 630 bestanden, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (strict, 83 Dateien) grün; Docker-Image baut. Legacy: 2235 von 2290 grün (Referenzlauf 2026-10-11) |
-| Offene Überträge | **Entscheidung:** Tempo mit `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min): Reasoning drosseln, anderes Modell oder Startplan in kleinere Aufrufe teilen. **B6:** Tod des Spielers und Kampf; NPCs aus `npc_appear` nachgenerieren; Fortschritt der Generierung per SSE (TI-14); Quests vollständig (FP-090); Sprachlisten pro Sprache (NF-12); Kalender und Tagesabschnitte konfigurierbar; Weltprofil-Felder per KI ausfüllen (FP-076); Handelsfelder (FP-084); Party-API; Module/Implantate/Zauber (FP-180–182); BUG-10. **B7:** `<N>`/`<f>` nur mit Spielleiterfreigabe (FP-005); `CampaignRules` editierbar (FP-105). **F0:** TS-Typen aus `backend/openapi.json` (TI-07); E2E-Backend mit Fake-KI (`tests/demo.py`). **Später:** Werkzeug zum Leeren des Papierkorbs. |
+| Letzte abgeschlossene Session | **S41** (2026-10-14): NPC-Simulation II; **Phase B6 abgeschlossen** |
+| Nächste Session | **S43** – B7: Spielleitermodus, Admin-Commands (oder Frontend ab F0) |
+| Tests | 885 bestanden, 7 übersprungen (2026-10-14) |
+| Offene Überträge | **Entscheidung:** Tempo mit `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min): Reasoning drosseln, anderes Modell oder Startplan in kleinere Aufrufe teilen. **Aus B6:** Fortschritt der Generierung per SSE (TI-14); optionale Bedürfnis-Overlays (EX-03); NPCs aus `npc_appear` nachgenerieren; kein Provider-Smoke-Test der B6-Prompts (braucht Freigabe). **S42:** „Während du weg warst“, Gerüchte (FAST-5/6, TIME-6). **B7:** `<N>`/`<f>` nur mit Spielleiterfreigabe (FP-005); `CampaignRules` editierbar (FP-105); Spielleitermodus schaltbar, PROG-1, NPC-Level-ups (PROG-9); Story-Teleport; Kalender ersetzen; FP-086; BUG-10 (S44). **F0:** TS-Typen aus `backend/openapi.json` (TI-07); E2E-Backend mit Fake-KI (`tests/demo.py`). **Später:** Werkzeug zum Leeren des Papierkorbs. |
 
 ## Einträge
+
+### 2026-10-14 – S41: NPC-Simulation II – Ziele und Offscreen-Aktionen (B6 l, NF-14, FP-029) und Abschluss B6
+
+**Erledigt**
+- `Actor.important` (aus der Generierung), `Actor.last_offscreen`, `Journey.errand`, `GameState.offscreen_checked` (alle additiv); Commands `OffscreenUpdate`, `CheckOffscreen`; Regel `offscreen_npcs` (5, wie Legacy).
+- Hintergrundjob `offscreen` (zuerst, vor Zusammenfassungen und Kurzbeschreibungen): um 07:00 und 19:00 handeln bis zu 5 wichtige NPCs abseits des Spielers in einem Aufruf (`tasks/offscreen.j2`, Schema `ai/schemas/offscreen.py`). Änderungen über `apply_changes` am Ort des NPCs, Positivliste, nichts erreicht den Spieler; Reiseziel → Besorgung mit Reisezeit, danach wieder Tagesablauf; Verlaufseintrag `offscreen`.
+- Hintergrundjobs vereinfacht: Jeder Job liefert den neuen Zustand oder `None`; gezählt werden beantwortete Aufrufe.
+- Phasenabschluss B6: README-Status, `AGENTS.md`-Phasentabelle, `backend/AGENTS.md`, Roadmap-Status, Parität (Überträge FP-026, FP-048, TI-14, EX-03 begründet), Bericht `docs/reports/2026-10-14-B6-spielsysteme-lebendige-welt.md`.
+
+**Tests**
+- Backend: `uv run pytest -q` → 885 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); unit 583, integration 143, api 100; ruff, format (165 Dateien), mypy (109 Dateien) grün.
+- Abnahme S41: `test_important_characters_act_at_the_checkpoints_through_the_same_validation`, `test_offscreen_respects_the_background_budget_and_is_reproducible`; Prompt-Snapshot `offscreen`.
+- Ein Zwischenlauf meldete 1 Fehler, weil während des Laufs Doku geändert wurde (Wächter „tests wrote outside tmp_path“); der Wiederholungslauf ohne Änderungen ist grün.
+
+**Paritätsstatus geändert:** FP-029 → MIGRATED; NF-14 Teil II erledigt (bleibt PLANNED bis S42).
+
+**Abweichungen von der Planung:** Roadmap B6, S41-Punkt; Architektur §10. NPC-Level-ups (PROG-9) wurden nicht mit S41 umgesetzt → B7.
+
+**Offen / Übertrag:** siehe Bericht §5 (TI-14, EX-03, S42, B7-Punkte, kein Provider-Smoke-Test für B6).
+
+**Commit-Vorschlag:** `feat(world): S41 offscreen actions of important NPCs – goals, errands with travel time, validated changes, background budget` (oder ein Sammelcommit für B6, siehe Bericht)
+
+**Nächste Session:** S43 (B7) oder Frontend ab F0 nach Wahl des Nutzers
+
+---
+
+### 2026-10-14 – S40: NPC-Simulation I – Tagesabläufe und Bewegung (B6 l, NF-14)
+
+**Erledigt**
+- `Actor.routine`, `Actor.journey`; Invarianten für Routinen- und Reiseziele.
+- `app/domain/world/living.py`: Welt-Tick in `AdvanceTime`, Abfahrt mit stabilem Versatz ohne Kampagnen-RNG, Bewegung Ausgang für Ausgang mit Reisezeit, Verlaufseinträge am Ort des Spielers.
+- Routen auch über Stubs für NPCs (`shortest_route(explored_only=False)`).
+- Tagesabläufe aus der Ortsgenerierung (Namen der Region geprüft); `GET …/actors/{aid}`.
+
+**Tests**
+- Backend: `uv run pytest -q` → 882 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (108 Dateien) grün.
+- Abnahme: nachts zu Hause, tagsüber bei der Arbeit, Weg kostet Reisezeit, reproduzierbar ohne RNG-Verbrauch in `tests/integration/test_living_world.py` (5).
+
+**Paritätsstatus geändert:** NF-14 Teil I erledigt (bleibt PLANNED bis S41/S42).
+
+**Abweichungen von der Planung:** Roadmap B6, S40-Punkt; Architektur §9.2, §10.
+
+**Offen / Übertrag:** Zwischenabschnitte bei langen Zeitsprüngen (ponytail-Kommentar), Ziele und Offscreen-Aktionen (S41), Anzeige (S42).
+
+**Commit-Vorschlag:** `feat(world): S40 living world – NPC routines and deterministic movement over exits with travel time`
+
+**Nächste Session:** S41
+
+---
+
+### 2026-10-14 – S38: Schnellreise, Favoriten, Karten-Endpunkte (B6 i)
+
+**Erledigt**
+- `app/domain/world/routes.py`: kürzeste Route (Dijkstra) über erkundete Orte; Schnellreise nur zu besuchten, erreichbaren Zielen (BUG-08).
+- `POST …/fast-travel` und Vorschau; gemeinsamer Ankunftsablauf mit `/move` (Erinnerungen, Party, Begleiter, Zeit, Besuch, Ereignisse).
+- Reiseprosa im Zug schlägt Schnellreise zu entfernten Zielen vor (`travel.fast_travel`).
+- Favoriten (`SetFavorite`), Karten-Daten `app/domain/world/maps.py` (Region, Welt).
+
+**Tests**
+- Backend: `uv run pytest -q` → 877 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (107 Dateien) grün.
+- `tests/api/test_fast_travel.py` (8): FAST-1, -2, -3/-4, -7, BUG-08, Karten und Favoriten.
+
+**Paritätsstatus geändert:** FP-065, FP-066 (Endpunkte), FP-067 → MIGRATED; BUG-08 behoben.
+
+**Abweichungen von der Planung:** Roadmap B6, S38-Punkt; Architektur §9.2.
+
+**Offen / Übertrag:** FAST-5/FAST-6/TIME-6 („Während du weg warst“) → S42; Story-Teleport → B7; Kartendarstellung → S39.
+
+**Commit-Vorschlag:** `feat(world): S38 server-checked fast travel with shortest routes, favorites, region and world map data`
+
+**Nächste Session:** S40
+
+---
+
+### 2026-10-14 – S36: Erzählqualität, Sprachlisten, Hintergrundjobs (B6 g, k)
+
+**Erledigt**
+- Sprachlisten unter `app/domain/defs/lang/en|de/` (`defs.load_lang`); Namenssperren, Tropen und Slop-Erkennung pro Kampagnensprache; fehlende Sprache → Detektor aus, Warnung `language_list_missing`.
+- `app/domain/story/slop.py` (Wörter, N-Gramme mit Stoppwörtern, Regexe, ppm) und `app/application/prose.py` (Rewrite mit Versuchsobergrenze, immer Text); im Zug nach der Erzählung.
+- Prompt-Guidance (`GameState.player_guidance`, API) und Szenenzusammenfassungen im Prompt (`storySoFar`, Rohverlauf ab dem letzten Szenenende).
+- `app/application/background_jobs.py`: Szenenzusammenfassungen und Kurzbeschreibungen nach jedem Zug, Lane `background` mit Deckel.
+- Prompts `slop_remover`, `scene_summary`, `short_descriptions` mit Snapshots.
+
+**Tests**
+- Backend: `uv run pytest -q` → 869 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (105 Dateien) grün.
+- `tests/integration/test_background.py` (12) inklusive Budget-Test der Hintergrundjobs und Sprach-Fallback.
+
+**Paritätsstatus geändert:** FP-021, FP-022, FP-023, FP-025, FP-079 → MIGRATED; NF-12 Backend-Teil erledigt (UI offen).
+
+**Abweichungen von der Planung:** Roadmap B6, S36-Punkte; Architektur §9.2, §10; `backend/AGENTS.md` §4.
+
+**Offen / Übertrag:** TI-14 (Generierungsfortschritt per SSE) weiter offen; Slop-Pass für Ereignis-, NPC- und Intro-Prosa bei Bedarf.
+
+**Commit-Vorschlag:** `feat(prose): S36 per-language lists (en/de), slop detection and capped rewrite, scene summaries and short descriptions as budgeted background jobs, prompt guidance`
+
+**Nächste Session:** S38
+
+---
+
+### 2026-10-14 – S35: Präfixe, Zug-Sperren, Aktionsvorschläge, Fähigkeitsauswahl (B6 a, h)
+
+**Erledigt**
+- Präfixe `#` (Kommentar), `?` (Frage an den Erzähler), `!` (Kreativmodus, nur mit Spielleitermodus) im Zug.
+- Zug-Sperren: offene Fähigkeitswahl oder Quest-Angebote → 409 `pending_choice` für Züge und Bewegung.
+- `app/domain/characters/abilities.py`, Commands `SetAbilityOptions`, `ChooseAbilities`, `GrantAbilities`, `IncreaseSkill`; Startfähigkeiten im Plan des neuen Spiels; Optionen per KI mit Reparatur-Retry.
+- Aktionsvorschläge (genau drei). Prompts `question`, `ability_options`, `action_suggestions` mit Snapshots.
+
+**Tests**
+- Backend: `uv run pytest -q` → 854 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (101 Dateien) grün.
+- `tests/api/test_progression_api.py` (16): ALT-1, ALT-2, PROG-2 bis PROG-8, Sperren, Vorschläge.
+
+**Paritätsstatus geändert:** FP-006, FP-007, FP-009, FP-015, FP-020, FP-034 → MIGRATED.
+
+**Abweichungen von der Planung:** Roadmap B6, S35-Punkte; Architektur §9.2.
+
+**Offen / Übertrag:** Spielleitermodus schaltbar und Levelaufstieg per Spielleiter (B7, PROG-1); NPC-Level-ups (PROG-9) mit S41; UI (S37).
+
+**Commit-Vorschlag:** `feat(play): S35 prefixes, pending-choice gates, action suggestions, ability selection per level`
+
+**Nächste Session:** S36
+
+---
+
+### 2026-10-14 – S34: Quests vollständig, Quest-Checks, Housekeeping, Tracker (B6 f)
+
+**Erledigt**
+- Quest-Angebote (`GameState.quest_offers`), annehmen/ablehnen; Belohnungen im Angebot (Währung, XP, Items, Ruf, Dispositionen mit Legacy-Intensitätsformel und erstem Eindruck), vergeben genau einmal beim Abschluss (`ClaimQuestReward`); Pause, Aufgeben, Ziel per Hand.
+- Tracker als Vorschlag `tracker` und per API, typisiert pro Art, Countdown mit Fälligkeit, höchstens 15.
+- `app/application/upkeep.py`: Quest-Check alle 5 und Housekeeping alle 4 Züge mit je einem Aufruf aus dem Zugbudget; Ergebnisse als gewöhnliche Vorschläge.
+- Prompts `quest_check.j2`, `housekeeping.j2` mit Snapshots; API: Angebote, Ziel abschließen, Pause, Aufgeben, Tracker.
+
+**Tests**
+- Backend: `uv run pytest -q` → 835 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (100 Dateien) grün.
+- `tests/integration/test_quests.py` (17), Vorschläge `quest_received`/`tracker` je vier Fälle, API-Fluss mit Annahme in `tests/api/test_turns.py`.
+
+**Paritätsstatus geändert:** FP-014, FP-053, FP-090, FP-091 → MIGRATED; BUG-13 Regressionstest.
+
+**Abweichungen von der Planung:** Roadmap B6, S34-Punkte; Architektur §9.2.
+
+**Hinweis:** Bei der Fehlersuche habe ich `git checkout` auf `tests/integration/test_play.py` ausgeführt und dabei eine eigene, nicht committete S27-Zeile verworfen; sie ist wiederhergestellt (Diff geprüft). Fremde Änderungen waren nicht betroffen.
+
+**Offen / Übertrag:** Quest-UI vollständig (S37).
+
+**Commit-Vorschlag:** `feat(story): S34 quest offers with exactly-once rewards, quest checks, housekeeping, typed trackers`
+
+**Nächste Session:** S35
+
+---
+
+### 2026-10-14 – S32: Item-Module, Implantate, Zauber mit Mana (B6 j)
+
+**Erledigt**
+- Commands `InstallModule`, `RemoveModule`, `InstallImplant`, `RemoveImplant`, `SpendNeed`, `LearnSpell`; `holder_of` liegt jetzt in `commands.py` (eine Quelle).
+- Module: alle Ablehnungsregeln aus `modules.md`, Vereinzeln gestapelter Teile, Modul wandert zum Halter des Basis-Items, Gesundheitsverhältnis bleibt, Module reisen beim Übergeben mit, Ausrüster-Effekte zählen, Ziel-Effekte von Waffe und Modulen bei Treffern.
+- Implantate: Slot, Duplikat, Kapazität (`CampaignRules.implant_capacity`), Bereinigung beim Verlassen des Inventars.
+- Zauber: `SpellRules`/`spell_cost` (Formelparser, 10/25/50 × Level), Lernen per Vorschlag, Wirken im Zug (`Intent.spell`, Manaabzug vor der Erzählung, ohne Mana scheitert die Aktion).
+- Prompt-Kontext: Zauber mit Kosten, Implantate, eingesetzte Module (nicht als lose Items).
+- API: Module ein-/ausbauen, Implantate ein-/ausbauen.
+
+**Tests**
+- Backend: `uv run pytest -q` → 811 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (98 Dateien) grün.
+- Tabellentests in `tests/integration/test_attachments.py` (19), API `tests/api/test_attachments_api.py`, je vier Fälle für die fünf neuen Vorschläge in `tests/unit/ai/test_proposals.py`.
+
+**Paritätsstatus geändert:** FP-180, FP-181, FP-182 → MIGRATED.
+
+**Abweichungen von der Planung:** Roadmap B6, S32-Punkte; Architektur §9.2.
+
+**Offen / Übertrag:** Werkbank-, Implantat- und Zauber-UI (S33).
+
+**Commit-Vorschlag:** `feat(items): S32 item modules, implants with slot capacity, spells with mana cost formula`
+
+**Nächste Session:** S34
+
+---
+
+### 2026-10-14 – S30: Handel und Feilschen (B6 e, Teil 2)
+
+**Erledigt**
+- `app/domain/items/barter.py`: Sitzung, Abrechnung (`settle`), Feilsch-Wurf, tägliche Bestandsauffrischung mit Kampagnen-RNG.
+- `GameState.barter_sessions`, Actor-Felder `trade_refused_until`, `barter_stock_updated`, Halter `trade` (Handelsbestand); Commands `SetBarterSession`, `EndBarterSession`, `SetTradeState`.
+- `app/application/barter_service.py`: Start (Preise, ggf. neuer Bestand und Händlergeld), Feilschen, Abschluss, Beenden; Prompt `barter_prices.j2` mit Snapshot.
+- API: `POST …/npcs/{aid}/trade`, `GET …/trade/{sid}`, `POST …/trade/{sid}/haggle|commit|conclude`.
+
+**Tests**
+- Backend: `uv run pytest -q` → 770 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (98 Dateien) grün.
+- `tests/integration/test_barter.py` (14), API `test_trade_endpoints_and_a_session_in_a_fresh_app`.
+
+**Paritätsstatus geändert:** FP-084 → MIGRATED; BUG-12 behoben.
+
+**Abweichungen von der Planung:** Roadmap B6, S30-Punkt.
+
+**Offen / Übertrag:** Abschluss-NPC-Zug nach dem Handel entfällt (kann mit S41 als Offscreen-Reaktion kommen).
+
+**Commit-Vorschlag:** `feat(barter): S30 persisted barter sessions, haggling with seeded rolls, atomic settlement, daily stock refresh`
+
+**Nächste Session:** S32
+
+---
+
+### 2026-10-13 – S29: Behälter, Stapel, Crafting (B6 e, Teil 1)
+
+**Erledigt**
+- `app/domain/items/handling.py`: Halter, Reichweite, nutzbare Dinge (nicht ausgerüstet, leer, ohne Module); `proposals.py` nutzt dieselben Funktionen.
+- Commands `SplitStack`, `MergeStacks`; ein Bewegungsweg für geben, ablegen, aufnehmen, ein- und auslagern.
+- `app/application/crafting_service.py`: Crafting in vier Modi mit zwei Aufrufen (Plausibilität/Probe, Ergebnis für den Grad mit Prosa), Behälter öffnen mit Probe und Inhalten aus Seeds.
+- Prompts `craft_check`, `craft_result`, `container_contents`, `open_container` mit Snapshots; API `POST …/craft`, `GET …/things/{id}`, `POST …/things/{id}/open|move|split`, `POST …/things/merge`.
+
+**Tests**
+- Backend: `uv run pytest -q` → 754 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (95 Dateien) grün.
+- Crafting-Tests pro Modus und Ablehnungen, Behälter, Stapel und Property-Test in `tests/integration/test_crafting.py`; API in `tests/api/test_social_api.py`.
+
+**Paritätsstatus geändert:** FP-081, FP-082, FP-083 → MIGRATED.
+
+**Abweichungen von der Planung:** Roadmap B6, S29-Punkte; Architektur §9.2.
+
+**Offen / Übertrag:** Dinge teleportieren (Spielleitung, B7); Item in Währung (FP-086, B7).
+
+**Commit-Vorschlag:** `feat(items): S29 stacks, containers with seeded contents, crafting in four modes`
+
+**Nächste Session:** S30
+
+---
+
+### 2026-10-13 – S27: Party, Dispositionen, Beziehungen, Fraktionen, Aliase, Erinnerungen (B6 c)
+
+**Erledigt**
+- `app/domain/characters/dispositions.py`: Schritt, Bereich, erster Eindruck ×3, Schwellen-Labels, Feindseligkeit aus Dispositionen (auch für Kampf und NPC-Züge), `hostile_to_friendly`.
+- Neue Vorschläge `disposition`, `hostile_to_friendly`, `relationship`, `faction_reputation` (nur mit Zeugen), `party`; Commands dazu sowie `AddFaction`, `UpdateFaction`, `RemoveFaction`, `AddMemory`.
+- Neues Spiel: neue Fraktionen und Startwerte des Spielers im Startplan (geprüft gegen −80..20).
+- Aliase für generierte NPCs; eindeutige Namensauflösung (`actors_named`) für Begleiter und vergleichende Proben.
+- `app/application/memories.py`: Erinnerungen und Dispositionsänderungen beim Verlassen eines Orts (`/move`) und im Party-Intervall (Zug).
+- Prompt-Kontext: Gefühle gegenüber dem Spieler, Beziehungen, Erinnerungen, Fraktionsruf mit Rufstufe, Aliase; Extraktion kennt die Dispositionsachsen.
+- API: Party, Fraktionen (CRUD), Fraktionsruf des Spielers.
+
+**Tests**
+- Backend: `uv run pytest -q` → 724 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (92 Dateien) grün.
+- Szenarien REL-1 bis REL-6, REL-8 in `tests/integration/test_relationships.py`; API in `tests/api/test_social_api.py`; Vorschläge in `tests/unit/ai/test_proposals.py` (je vier Fälle).
+
+**Paritätsstatus geändert:** FP-040, FP-041, FP-044, FP-045, FP-046, FP-054, FP-092 → MIGRATED.
+
+**Abweichungen von der Planung:** Roadmap B6, S27-Punkte; Architektur §9.2.
+
+**Offen / Übertrag:** FAST-4 mit der Schnellreise (S38); NPC-Ziele aus Erinnerungen (S41); Fraktionsembleme (FP-130).
+
+**Commit-Vorschlag:** `feat(social): S27 dispositions, directed relationships, witnessed faction reputation, factions and party API, NPC aliases and memories`
+
+**Nächste Session:** S29
+
+---
+
+### 2026-10-13 – S25: Kampf und NPC-Züge (B6 b)
+
+**Erledigt**
+- `app/domain/combat.py`: Angriffe zwischen Akteuren mit Kampagnen-RNG (Skill, Attribut, Waffe mit Seltenheit, Abwehrskills, Zähigkeit, Wirksamkeit), Flächenangriff mit einem gemeinsamen Wurf und Positionen (Legacy-Tabelle), Schaden als `ChangeHealth`; `can_act`, `hostile_here`.
+- `Intent.attacks` (Spieler und sofort mithandelnde Begleiter), Ergebnisse in Erzählung und Extraktion (`attacks.j2`), SSE-Ereignis `attack`.
+- `app/application/npc_turns.py`: Plan- und Prosa-Aufruf, Doppelte und Mitangreifer werden aussortiert, Grenzen freundlich/feindlich getrennt (BUG-14), Häufigkeit per RNG, Budget- und KI-Fehler überspringen die NPC-Züge.
+- Kampfstatus `GameState.in_combat`, Vorschlag `combat`, automatisches Ende ohne kampffähige Feinde; Tod des Spielers per `condition`, danach 422 `player_dead`.
+- `CampaignRules`: `combat`, `npc_turns`, `combat_npc_turns`. Prompts `npc_turns.j2`, `npc_narration.j2` mit Snapshots.
+
+**Tests**
+- Backend: `uv run pytest -q` → 687 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (90 Dateien) grün.
+- Szenarien COMBAT-1/2/3 in `tests/api/test_combat_turns.py`; BUG-14 und Regeln in `tests/unit/rules/test_combat_actors.py`; Budget `test_npc_turns_never_exceed_the_turn_budget`.
+
+**Paritätsstatus geändert:** FP-095, FP-096, FP-097 → MIGRATED; FP-037 ergänzt (Tod des Spielers); BUG-14 behoben.
+
+**Abweichungen von der Planung:** Roadmap B6, S25-Punkte (Angriffe aus der Deutung, zwei Aufrufe für NPC-Züge, Kampfstatus pro Kampagne, Spielende, Abwehr-Standard `Dodge`); Architektur §9.2/§9.3.
+
+**Offen / Übertrag:** Feindseligkeit aus Dispositionen (S27); Initiative und Runden bleiben NF-01.
+
+**Commit-Vorschlag:** `feat(combat): S25 attacks from the intent with seeded rolls, area attacks, NPC turns with separate limits (BUG-14), combat state and game over`
+
+**Nächste Session:** S27
+
+---
+
+### 2026-10-13 – S23: Geplante Ereignisse und Zufallsereignisse (B6 d, Teil 2)
+
+**Erledigt**
+- Vorschläge `schedule_event` (in Minuten oder als Spielzeit, nur explorierte Orte, höchstens 30 Tage voraus) und `description` (Ding oder Ort ändert sich sichtbar); Commands `AddScheduledEvent`, `SettleScheduledEvent`, `UpdateThing`, `UseRandomEventSeed`.
+- `apply_changes`/`to_commands` mit Szenenort `at`: Ereignisse (und später Offscreen-NPCs, S41) laufen durch dieselbe Validierung wie Spieleraktionen, nur an einem anderen Ort.
+- `app/application/world_events.py`: fällige Ereignisse in Fälligkeitsreihenfolge, ein Aufruf pro Ereignis (`EventResolution`), alles oder nichts pro Ereignis, Protokoll- und Prosa-Eintrag; Zufallsereignisse mit Seed-RNG (`app/domain/story/random_events.py`), ein Aufruf (`RandomEvent`). Verdrahtet im Zug (Phase `events`, Budget des Zuges) und bei `/move`.
+- Generierung liefert Orts- und Regions-Seeds; Datei-Seeds als `defs/random_events.yaml`.
+- Prompts `tasks/scheduled_event.j2`, `tasks/random_event.j2` mit Snapshots; Endpunkt `GET …/scheduled-events`.
+
+**Tests**
+- Backend: `uv run pytest -q` → 670 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (87 Dateien) grün.
+- Szenarien: TIME-4, EVENT-3, EVENT-4 `test_time4_two_events_in_one_advance_resolve_in_due_order_and_never_replay`; EVENT-5 (angepasst) `test_event5_an_action_that_crosses_a_local_event_resolves_it_in_the_same_turn`; EVENT-6, EVENT-7, EVENT-8/TIME-7, EVENT-1, EVENT-2 in `tests/integration/test_events.py`; BUG-09; Budget `test_events_never_exceed_the_turn_budget`.
+
+**Paritätsstatus geändert:** FP-018, FP-072 → MIGRATED; BUG-09 behoben.
+
+**Abweichungen von der Planung:** Roadmap B6, S23-Punkte (keine Tool-Schleife, EVENT-5 als eigener Eintrag, Fehlversuche begrenzt, ein Aufruf pro Zufallsereignis); Architektur §9.2 und §9.3 (Phase `events`).
+
+**Offen / Übertrag:** Ereignisse aus Spielleiter-Zeitsprüngen (`/time`, B7) nutzen denselben `WorldEvents.resolve_due`.
+
+**Commit-Vorschlag:** `feat(world): S23 scheduled and random events through validated proposals at the event location`
+
+**Nächste Session:** S25
+
+---
+
+### 2026-10-13 – S22: Kalender, Tagesabschnitte, Wetter (B6 d, Teil 1)
+
+**Erledigt**
+- `app/domain/world/weather.py`: Wetter pro Region und Jahreszeit, gewichtet nach Häufigkeit, Dauer aus dem Bereich des Typs, Kampagnen-RNG; Region ohne eigenes Wetter erbt von der Elternregion; Exposition pro Ort (`exposed`/`sheltered`/`none`). Gewürfelt wird in `AdvanceTime` und beim Anlegen einer Region, nie beim Lesen.
+- `Calendar.segments` (Tagesabschnitte pro Kalender, Standard = Legacy-Grenzen).
+- Regionsgenerierung liefert `weather` (Jahreszeiten per Name, geprüft gegen den Kalender, Reparatur-Retry bei unbekannter Jahreszeit oder `min > max`).
+- Szene (`weather`) und Prompt (`<weather>` im `<time>`-Block) zeigen das lokale Wetter.
+- Endpunkte: `GET …/calendar`, `GET /world-profiles/calendar/default`, `POST /world-profiles/calendar/generate` (KI, Prompt `tasks/generate_calendar.j2` aus `calendar-generator.xml.njk`).
+
+**Tests**
+- Backend: `uv run pytest -q` → 643 bestanden, 7 übersprungen (externe Smoke-Tests, Grund: ohne `RUN_EXTERNAL_AI_TESTS`); ruff, format, mypy (84 Dateien) grün.
+- Szenarien: TIME-1 (auf die Zeitmechanik reduziert) `test_time1_eight_hours_of_sleep_in_one_step`, TIME-3 `test_time3_crossing_into_spring_recomputes_the_weather_exactly_once`; TIME-2 seit B5.
+
+**Paritätsstatus geändert:** FP-070, FP-071 → MIGRATED.
+
+**Abweichungen von der Planung:** Roadmap B6 „Abweichungen (B6)“, S22-Punkte; Architektur §9.2 „Umsetzung B6“.
+
+**Offen / Übertrag:** Kalender einer laufenden Kampagne ersetzen (B7); Jahreszeiten-Bildtexte (FP-130); TIME-4/TIME-7 → S23, TIME-5 → S44, TIME-6 → S38/S42.
+
+**Commit-Vorschlag:** `feat(world): S22 calendar segments, regional weather with seeded rolls and inheritance, calendar endpoints`
+
+**Nächste Session:** S23
+
+---
 
 ### 2026-10-13 – B5-Restarbeiten und Abschlussbericht
 

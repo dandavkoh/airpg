@@ -1,0 +1,21 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Rewrite the story text below so that it no longer uses the overused words, phrases and patterns listed. Keep every event, line of dialogue, name and fact; keep the language, tense, point of view and length. Change only what is needed.</task>
+
+Overused words: harmonic, resonance
+Overused phrases (shown without small words): took deep breath
+Patterns to avoid:
+  - Ban use of 'a beat' in prose.
+Also avoid these tropes:
+  - Adds nothing. Always omit.
+
+<text>
+The harmonic resonance hummed.
+</text>
+
+Reply with the rewritten text only.

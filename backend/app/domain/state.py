@@ -14,9 +14,11 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from app.domain.characters.actor import Actor
 from app.domain.characters.gear import default_gear_slots
 from app.domain.characters.skills import SkillDefinition
-from app.domain.fields import Language
+from app.domain.fields import Language, LongText
 from app.domain.ids import Id
+from app.domain.items.barter import BarterSession
 from app.domain.items.thing import Thing
+from app.domain.naming import normalize
 from app.domain.rules.dice import Rng
 from app.domain.story.factions import Faction
 from app.domain.story.history import HistoryEntry, SceneSummary
@@ -42,6 +44,7 @@ class GameState(BaseModel):
     world: WorldProfile
     calendar: Calendar
     time: GameTime = GameTime()
+    in_combat: bool = False  # FP-097: legacy `Globals.inCombat`
     rng: Rng
     player_id: Id
     actors: dict[Id, Actor]
@@ -53,12 +56,16 @@ class GameState(BaseModel):
     factions: dict[Id, Faction] = {}
     skills: dict[Id, SkillDefinition] = {}
     quests: dict[Id, Quest] = {}  # the player's quest journal
+    quest_offers: dict[Id, Quest] = {}  # FP-090: offered, waiting for the player's answer
     trackers: dict[Id, Tracker] = {}
     scheduled_events: dict[Id, ScheduledEvent] = {}
+    barter_sessions: dict[Id, BarterSession] = {}  # FP-084, persisted (BUG-12)
     mystery_boxes: dict[Id, MysteryBox] = {}
     mystery_threads: dict[Id, MysteryThread] = {}
     history: list[HistoryEntry] = []
     scenes: list[SceneSummary] = []
+    player_guidance: LongText = ""  # FP-025: the player's notes for the narrator
+    offscreen_checked: GameTime | None = None  # NF-14: last offscreen checkpoint handled
 
     @model_validator(mode="after")
     def _invariants(self) -> Self:
@@ -77,6 +84,17 @@ class _Problems(list[str]):
         self.extend(
             f"{owner}: unknown {what} {r!r}" for r in ids if r is not None and r not in known
         )
+
+
+def actors_named(state: GameState, name: str, location_id: str | None) -> list[Actor]:
+    """FP-054: characters at a location whose name or alias matches (case, spacing and
+    punctuation ignored). More than one means the name is ambiguous there."""
+    key = normalize(name)
+    return [
+        a
+        for a in state.actors.values()
+        if a.location_id == location_id and key in {normalize(n) for n in [a.name, *a.aliases]}
+    ]
 
 
 def invariant_violations(state: GameState) -> list[str]:
@@ -112,6 +130,13 @@ def _actors(state: GameState, problems: _Problems) -> None:
         problems.missing(owner, "faction", [a.faction_id, *a.faction_standings], state.factions)
         problems.missing(owner, "actor", [*a.dispositions, *a.relationships], state.actors)
         problems.missing(owner, "skill", a.skills, state.skills)
+        if a.routine:
+            places = [*a.routine.schedule.values()]
+            places += [p for s in a.routine.seasons.values() for p in s.values()]
+            problems.missing(owner, "routine location", places, state.locations)
+        if a.journey:
+            problems.missing(owner, "exit", [leg.exit_id for leg in a.journey.legs], state.exits)
+            problems.missing(owner, "location", [a.journey.destination_id], state.locations)
         problems.missing(owner, "item", [*a.inventory, *a.trade_inventory], state.things)
         for slot, item_id in a.gear.items():
             thing = state.things.get(item_id)
@@ -240,9 +265,11 @@ def _world(state: GameState, problems: _Problems) -> None:
 
 
 def _story(state: GameState, problems: _Problems) -> None:
+    for b in state.barter_sessions.values():
+        problems.missing(f"barter session {b.id}", "actor", [b.npc_id], state.actors)
     for f in state.factions.values():
         problems.missing(f"faction {f.id}", "faction", f.relations, state.factions)
-    for q in state.quests.values():
+    for q in [*state.quests.values(), *state.quest_offers.values()]:
         owner = f"quest {q.id}"
         problems.missing(owner, "actor", [q.giver_id], state.actors)
         problems.missing(owner, "faction", q.rewards.faction_reputation, state.factions)

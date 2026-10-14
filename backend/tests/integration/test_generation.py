@@ -164,3 +164,52 @@ async def test_generation_requests_are_streamed() -> None:
     fake = FakeGateway({"generation": scripts.new_game_script()})
     await GenerationService(fake).new_world(_skeleton())
     assert all(r.stream for r in fake.requests)
+
+
+@pytest.mark.feature("FP-071")
+async def test_a_generated_region_brings_its_weather_and_rolls_the_first_one() -> None:
+    state = await _world()
+    region = state.regions["millbrook-hamlet"]
+    assert [s.season for s in region.weather.seasons] == ["Winter", "Spring", "Summer", "Autumn"]
+    assert (
+        region.weather_state is not None and region.weather_state.season == "Spring"
+    )  # profile start: April
+    assert region.weather_state.name in {"Clear", "Rain"}
+
+
+@pytest.mark.feature("FP-071")
+async def test_weather_for_an_unknown_season_is_repaired() -> None:
+    plan = dict(scripts.NEW_GAME, region=dict(scripts.NEW_GAME["region"]))
+    plan["region"]["weather"] = {
+        "dynamic": True,
+        "seasons": [
+            {
+                "season": "Monsoon",
+                "weather_types": [
+                    {
+                        "name": "Rain",
+                        "description": "Rain.",
+                        "relative_frequency": 1,
+                        "min_minutes": 90,
+                        "max_minutes": 30,
+                    },
+                ],
+            }
+        ],
+    }
+    fake = FakeGateway({"generation": [scripts.dumps(plan), *scripts.new_game_script()]})
+    await GenerationService(fake).new_world(_skeleton())
+    repair = fake.requests[1].messages[-1].content
+    assert "unknown season 'Monsoon'" in repair and "min_minutes is above max_minutes" in repair
+
+
+@pytest.mark.feature("FP-018")
+async def test_generated_regions_and_locations_bring_random_event_seeds() -> None:
+    plan = dict(scripts.NEW_GAME, region=dict(scripts.NEW_GAME["region"]))
+    plan["region"]["random_events"] = ["A flock of geese crosses the road."]
+    start = scripts.details("Hedda Brook")
+    start["random_events"] = ["The mill wheel jams."]
+    fake = FakeGateway({"generation": [scripts.dumps(plan), scripts.dumps(start)]})
+    state = await GenerationService(fake).new_world(_skeleton())
+    assert state.regions["millbrook-hamlet"].random_events == ["A flock of geese crosses the road."]
+    assert state.locations["village-green"].random_events == ["The mill wheel jams."]

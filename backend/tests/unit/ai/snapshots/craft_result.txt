@@ -1,0 +1,30 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>You are an AI Game Master narrating the outcome of a salvage attempt. The rules rolled this degree of success: barely_failed. Decide the result for exactly this degree.</task>
+
+The attempt:
+- Mode: salvage
+- Station: no workstation
+- Target: [sword] Sword
+- Selected inputs: none
+
+How the degree shapes the result:
+- critical_success / major_success: better quality or rarity, extra output, some inputs spared; never against the player's intent.
+- success: an output as good as the best input, fit for its purpose.
+- barely_succeeded: slightly worse, minor defects, still usable.
+- barely_failed: much worse or nothing; inputs may be kept.
+- failure: useless junk; some or all inputs may be used up.
+- major_failure: broken beyond repair; all inputs used up.
+- critical_failure: nothing produced, all inputs used up, possibly more harm.
+- Salvage: the target is used up; the created things are the recovered components.
+
+Answer:
+- "consumed_ids": ids of selected inputs that are used up (one each); tools and partly used inputs are not.
+- "created": the things produced, with count and rarity.
+- "minutes": how long it takes, in whole minutes.
+- "prose": 1-2 paragraphs telling what happens, matching the degree.

@@ -27,7 +27,7 @@ def script() -> dict[str, list[Any]]:
     )
     answers = scripts.new_game_answers()
     answers["generation"].append(scripts.dumps(scripts.details("Mill Keeper")))
-    for purpose, entries in turn.items():
+    for purpose, entries in [*turn.items(), *scripts.memories().items()]:
         answers.setdefault(purpose, []).extend(entries)
     return answers
 
@@ -35,7 +35,9 @@ def script() -> dict[str, list[Any]]:
 async def build(data_dir: Path) -> str:
     """Creates the demo campaign and returns its id."""
     app = create_app(
-        Settings(_env_file=None, data_dir=data_dir, ai_providers=""),  # type: ignore[call-arg]
+        Settings(  # type: ignore[call-arg]
+            _env_file=None, data_dir=data_dir, ai_providers="", ai_background_enabled=False
+        ),
         gateway=FakeGateway(script()),
     )
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://demo") as http:

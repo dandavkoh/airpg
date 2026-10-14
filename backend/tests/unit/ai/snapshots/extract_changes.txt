@@ -11,10 +11,14 @@ Read the narration below and list every change to the game state it describes. T
 1. Go through each kind of change and make a private list of any events in the text that qualify. If unsure whether something is an event, include it. Some events must be inferred from the text rather than explicitly stated.
 2. For any events that you listed more than once, keep the best fit. Err on the side of keeping events rather than omitting them entirely; just remove duplicates.
 3. Refer to characters, items and places by the IDs given in square brackets in the game state. A new item, character or route has no ID yet: describe it with its name instead.
-4. Do not report time passing or the player moving to another location; both are handled elsewhere.
+4. Do not report time passing or the player moving to another location; both are handled elsewhere. Do not report damage from the resolved attacks listed below; it is already applied.
 5. Output only the JSON object with the changes in chronological order. Do not include commentary, markdown fences, or any text outside the JSON.
 </task>
 
+<dispositionTypes>
+How NPCs feel about the player; report a "disposition" change when the text clearly moves one:
+  - platonic: Represents a character's level of friendship or camaraderie with the player character. Up: friendly conversation; helped by character; shared a personal story; complimented; gave a gift; acted in a way they approve of. Down: insulted; ignored; betrayed (could include things like loss of respect or not being who they thought you were); lied to; acted selfishly; acted in a way they don't approve of; physically harmed; caused significant emotional distress; stole from; endangered; committed serious crime they don't approve of.
+</dispositionTypes>
 <narration>
 Mara slips the hairpin into her sleeve and steps inside.
 </narration>

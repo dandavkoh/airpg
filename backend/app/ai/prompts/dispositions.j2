@@ -1,0 +1,9 @@
+{# Disposition axes for change prompts (legacy dispositionTypes block). #}
+{% if disposition_types | default([]) %}
+<dispositionTypes>
+How NPCs feel about the player; report a "disposition" change when the text clearly moves one:
+{% for d in disposition_types %}
+  - {{ d.key }}: {{ d.description }} Up: {{ d.up | join('; ') }}. Down: {{ d.down | join('; ') }}.
+{% endfor %}
+</dispositionTypes>
+{% endif %}

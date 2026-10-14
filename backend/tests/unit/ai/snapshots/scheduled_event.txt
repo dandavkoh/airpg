@@ -1,0 +1,18 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<scheduledEvent id="bell" location="square" due_day_index="2" due_minute="630">
+The bell rings.
+</scheduledEvent>
+<playerPresent>false</playerPresent>
+
+This scheduled event is now due. Decide whether it still makes sense in the current game state.
+- Judge the event from the current state at its location, which the game state above shows. Player presence controls only whether you write prose for the player; it does not decide whether the event can occur. Do not reject it merely because the player is absent or an affected entity is not with the player.
+- If it no longer makes sense (for example, the people or things it needs are gone), answer with happened false and nothing else.
+- Otherwise decide what happens now. List every change to the game state in "changes", using the ids in square brackets; changes happen at the event's location.
+- Always give a concise summary of what happened.
+- The player is not present: leave prose_for_player empty.

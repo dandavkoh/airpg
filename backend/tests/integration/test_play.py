@@ -37,6 +37,7 @@ async def test_new_game_turns_move_reload_and_play_on(make_app: Callable[..., Fa
             scripts.changes({"type": "consume", "thing_id": "bread-loaf"}),
         ),
         {"generation": [scripts.dumps(scripts.details("Mill Keeper"))]},
+        scripts.memories(),
     )
     app = make_app(gateway=FakeGateway(script))
     http = client(app)
@@ -63,6 +64,7 @@ async def test_new_game_turns_move_reload_and_play_on(make_app: Callable[..., Fa
     assert saved.actors["player"].currency == 30 and "bread-loaf" not in saved.things
 
     later = scripts.turn("The keeper nods.", scripts.intent(), scripts.changes())
+    later["housekeeping"] = [scripts.dumps({"changes": []})]  # every fourth turn (FP-014)
     fresh = make_app(gateway=FakeGateway(later))  # a new process on the same data dir
     http2 = client(fresh)
     assert fresh.state.campaigns.state(cid) == saved

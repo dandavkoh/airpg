@@ -1,0 +1,13 @@
+{# Ported from legacy scene summaries (SceneSummaies.js, config summaries): older story is
+   condensed so the prompt stays small (FP-023). #}
+<task>Summarize this part of the story so it can replace the full text in later prompts.</task>
+
+<story>
+{% for h in entries %}
+  [{{ h.role }}{% if h.kind %} {{ h.kind }}{% endif %}] {{ h.content }}
+{% endfor %}
+</story>
+
+- "summary": what happened, a few sentences in the past tense, in the campaign language.
+- "details": up to five facts later scenes may need (promises, names, places, debts, open threads).
+- "quotes": up to three memorable lines with the speaker's name.

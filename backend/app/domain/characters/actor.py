@@ -19,6 +19,7 @@ from app.domain.fields import Count, Label, Level, Name, Text
 from app.domain.ids import Id
 from app.domain.rules.checks import CheckSide
 from app.domain.rules.formulas import evaluate, normalize_variable_key
+from app.domain.world.clock import Segment
 from app.domain.world.time import GameTime
 
 ATTRIBUTE_BASELINE = 10
@@ -62,6 +63,31 @@ class Personality(BaseModel):
     short_term_arc: Text = ""
     long_term_arc: Text = ""
     ai_notes: Text = ""
+
+
+class Routine(BaseModel):
+    """NF-14: where an NPC wants to be in each part of the day (segment -> location id);
+    a season index may override it. Missing segments: stay where they are."""
+
+    schedule: dict[Segment, Id] = {}
+    seasons: dict[int, dict[Segment, Id]] = {}
+
+    def target(self, segment: Segment, season: int) -> str | None:
+        return self.seasons.get(season, {}).get(segment) or self.schedule.get(segment)
+
+
+class Leg(BaseModel):
+    """One exit of a journey and when the NPC reaches its end."""
+
+    exit_id: Id
+    to_location_id: Id
+    arrives: GameTime
+
+
+class Journey(BaseModel):
+    destination_id: Id
+    legs: list[Leg]
+    errand: bool = False  # an own goal (NF-14 offscreen): the routine waits until it is done
 
 
 class Sighting(BaseModel):
@@ -110,6 +136,8 @@ class Actor(BaseModel):
     currency: int = Field(0, ge=0)
     willing_to_trade: bool = True
     trade_inventory: dict[Id, Count] = {}  # FP-084: stock offered for barter
+    trade_refused_until: GameTime | None = None  # FP-084: no trading before this time
+    barter_stock_updated: GameTime | None = None  # FP-084: last daily stock refresh
     location_id: Id | None = None
     previous_location_id: Id | None = None
     last_seen: Sighting | None = None
@@ -124,6 +152,10 @@ class Actor(BaseModel):
     is_incapacitated: bool = False
     persist_when_dead: bool = False
     corpse_countdown: int | None = Field(default=None, ge=0)
+    routine: Routine | None = None  # NF-14: daily schedule
+    important: bool = False  # NF-14: acts offscreen with its own goals (legacy important NPCs)
+    last_offscreen: GameTime | None = None  # NF-14: when it last acted offscreen
+    journey: Journey | None = None  # NF-14: on the way (still at `location_id` until a leg ends)
 
 
 def new_actor(

@@ -1,0 +1,27 @@
+{# Ported from legacy/prompts/_includes/offscreen-npc-activity-daily.njk and extended for
+   NF-14: goals, errands and changes that go through the normal validation. #}
+<task>Some time has passed in the world. Decide what up to {{ count }} of these important characters, who are not with the player, have been doing.</task>
+
+<candidates>
+{% for c in candidates %}
+  <character id="{{ c.id }}" at="{{ c.location_id }}">
+    {{ c.name }}: {{ c.short_description or c.description }}
+{% if c.personality.goals %}    Goals: {{ c.personality.goals | join('; ') }}
+{% endif %}
+{% for m in c.important_memories[-3:] %}    Remembers: {{ m }}
+{% endfor %}
+  </character>
+{% endfor %}
+</candidates>
+
+<places>
+{% for p in places %}
+  - [{{ p.id }}] {{ p.name }}
+{% endfor %}
+</places>
+
+For each chosen character:
+- "summary": what they did, concrete, 1-3 sentences, following the setting's tone and writing style.
+- "goals": their goals now if they changed (pursued, achieved, given up, new); otherwise null.
+- "travel_to": a place id from the list if they set out somewhere; the journey takes its real time.
+- "changes": what changed in the world where they are (things gained, lost or given, relationships, injuries, planned events at a place). Only what they could do there; nothing about the player.

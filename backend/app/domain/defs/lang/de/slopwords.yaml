@@ -1,0 +1,68 @@
+# Created in B6/S36 (NF-12): German counterpart of lang/en/slopwords.yaml (legacy/defs/slopwords.yaml).
+# Not a translation word by word: phrases German model output overuses. ppm as in English.
+default: 200
+ngram_default: 5
+
+forbidden_tropes:
+  - "„Sie sagte nichts. Sie musste nichts sagen.“ – fügt nichts hinzu, immer weglassen."
+  - "„Ein Herzschlag.“ / „Einen Atemzug lang.“ als Pause"
+  - "„Nicht [X]. Sondern [Y].“"
+  - "„Er [verb]te nicht. Er [verb]te.“"
+  - "„Der Mund öffnet sich. Schließt sich. Öffnet sich wieder.“"
+  - Figuren, die alles protokollieren oder in Notizbücher schreiben
+
+regexes:
+  - pattern: "/(protokoll|logbuch|notizbuch|kontobuch|hauptbuch|tagebuch)/i"
+    name: "Figuren protokollieren nicht ständig alles; keine Schulden-Plots. Weglassen."
+    ppm: 0
+  - pattern: "/[Ee]inen? (Herzschlag|Atemzug) lang/"
+    name: "Keine Herzschlag-Pausen."
+    ppm: 0
+
+slopwords:
+  flüstern: default
+  flüsterte: default
+  resonanz: default
+  unwillkürlich: default
+  plötzlich: default
+  kaum: default
+  beinahe: default
+  fast: default
+  irgendwie: default
+  schien: default
+  schienen: default
+  gewissermaßen: default
+  zutiefst: default
+  unergründlich: default
+  ungeahnt: default
+  schicksalhaft: default
+  wispern: default
+  wisperte: default
+  vibrierte: default
+  schimmerte: default
+  schimmernd: default
+  tanzten: default
+  durchdringend: default
+  bedeutungsschwer: default
+  kryptisch: default
+  rätselhaft: default
+  transaktion: default
+  einvernehmlich: default
+
+ngrams:
+  "schauer lief rücken": default
+  "lief schauer rücken": default
+  "stimme kaum flüstern": default
+  "atem stockte": default
+  "herz schlug bis hals": default
+  "lange schatten": default
+  "luft knisterte": default
+  "kaum hörbar": default
+  "funkeln augen": default
+  "atmete tief durch": default
+  "unausgesprochene frage": default
+  "schwer luft": default
+  "hauch lächeln": default
+
+# Words ignored when n-grams are matched.
+stopwords: [der, die, das, den, dem, des, ein, eine, einen, einem, einer, eines, und, oder, aber, als, auch, an, am, auf, aus, bei, bis, durch, für, gegen, im, in, ins, mit, nach, ohne, um, unter, über, von, vom, vor, zu, zum, zur, ich, du, er, sie, es, wir, ihr, mich, dich, sich, ihn, ihm, ihnen, uns, euch, mein, dein, sein, ihre, ihren, ihrem, ihrer, seine, seinen, seinem, seiner, ist, war, waren, sind, bin, bist, hat, hatte, hatten, haben, wird, wurde, wurden, werden, nicht, kein, keine, so, wie, wenn, dann, dass, da, dort, hier, noch, nur, schon, sehr, wer, was, wo, warum, ihm, ihr]

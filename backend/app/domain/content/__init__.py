@@ -7,6 +7,7 @@ import json
 from functools import cache
 from importlib.resources import files
 
+from app.domain.world.calendar import Calendar
 from app.domain.world.profile import StartProfile
 
 
@@ -27,3 +28,8 @@ def start_profiles() -> dict[str, StartProfile]:
             profile = StartProfile.model_validate(raw)
             profiles[profile.profile.id] = profile
     return profiles
+
+
+def default_calendar() -> Calendar:
+    """The Gregorian calendar (legacy `Globals.generateCalendarDefinition`)."""
+    return Calendar.model_validate(_read("calendar_gregorian"))

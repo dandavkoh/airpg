@@ -82,6 +82,7 @@ def resolve_attack(
     effectiveness: int | None = None,
     defender_health: float | None = None,
     die: int | None = None,
+    position_modifier: int = 0,
 ) -> AttackResult:
     """Hit: `d20 + skill + ceil(level/2) + attribute mod + circumstances` vs
     `10 + defender level + min(best defense, defender level + 5)`.
@@ -98,7 +99,9 @@ def resolve_attack(
     best = max((d.value + (defense_bonus if d.level_bonus else 0) for d in defenses), default=0)
     defense = min(max(best, 0), defender_level + rules.defense_cap_over_level)
     hit_dc = 10 + defender_level + defense
-    hit_total = die + attack_skill + level_bonus + attack_attribute_modifier + circumstance
+    hit_total = (
+        die + attack_skill + level_bonus + attack_attribute_modifier + circumstance
+    ) + position_modifier  # area position: a rule value, outside the circumstance bound
     degree = (hit_total - hit_dc) / 5
     hit = hit_total >= hit_dc
     damage = 0.0

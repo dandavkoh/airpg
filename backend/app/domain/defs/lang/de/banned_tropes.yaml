@@ -1,0 +1,13 @@
+# Created in B6/S36 (NF-12): German version of lang/en/banned_tropes.yaml (legacy/defs/banned_tropes.yaml).
+banned_tropes:
+  - Handlungen um das Begleichen von Schulden und Kontobüchern
+  - Geheimnisvolles Klopfen
+  - Figuren, die alles in Notizbüchern festhalten
+  - Selbsternannte Beschützerfiguren
+  - Figuren, deren einziger Zweck kryptische Ratschläge sind
+  - Romanzen, in denen die Spielfigur als persönliche Retterin oder einzige Person gilt, der jemals etwas lag
+  - NPCs, die die Spielfigur grundlos als besonders oder ehrfurchtswürdig behandeln
+  - Alltägliche Leistungen der Spielfigur, die als Wunder bestaunt werden
+  - Erfundene Geheimnisse, Probleme oder Ziele, nur damit ein NPC eine Motivation hat
+  - Willkürliche Hindernisse oder Opfer, nur um ein Dilemma zu erzeugen
+  - Rätsel-Aufhänger ohne vorher festgelegte Auflösung

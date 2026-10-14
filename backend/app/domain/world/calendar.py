@@ -1,7 +1,7 @@
 """Calendar (FP-070). Source: `calendarDefinition.json`, `Globals.js` calendar helpers.
 
 Names are world data in the campaign language; every cross-reference is an index (legacy
-referenced months and seasons by name). Date arithmetic belongs to B6.
+referenced months and seasons by name). Date arithmetic: `app/domain/world/clock.py`.
 """
 
 from typing import Self
@@ -39,12 +39,28 @@ class Holiday(BaseModel):
     day: int = Field(ge=1)
 
 
+class DaySegments(BaseModel):
+    """Start minute of each time-of-day segment (legacy config `time.segmentBoundaries`)."""
+
+    dawn: int = Field(360, ge=0, lt=MINUTES_PER_DAY)
+    day: int = Field(480, ge=0, lt=MINUTES_PER_DAY)
+    dusk: int = Field(1080, ge=0, lt=MINUTES_PER_DAY)
+    night: int = Field(1200, ge=0, lt=MINUTES_PER_DAY)
+
+    @model_validator(mode="after")
+    def _ascending(self) -> Self:
+        if not self.dawn < self.day < self.dusk < self.night:
+            raise ValueError("segments must start in the order dawn < day < dusk < night")
+        return self
+
+
 class Calendar(BaseModel):
     year_name: Label = ""
     months: list[Month] = Field(min_length=1)
     weekdays: list[Name] = Field(min_length=1)
     seasons: list[Season] = Field(min_length=1)
     holidays: list[Holiday] = []
+    segments: DaySegments = DaySegments()
 
     @model_validator(mode="after")
     def _references_exist(self) -> Self:

@@ -11,12 +11,16 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.characters import abilities, dispositions
 from app.domain.characters.actor import (
+    Ability,
     Actor,
+    Journey,
     add_status_effect,
     change_health,
     finalize_turn,
     incapacitate,
+    increase_skill,
     kill,
     max_health,
     preserve_health_ratio,
@@ -31,21 +35,30 @@ from app.domain.characters.needs import (
     default_need_bars,
 )
 from app.domain.characters.skills import SkillDefinition, SkillRegistry
+from app.domain.characters.spells import Spell
 from app.domain.characters.status_effects import StatusEffect
 from app.domain.characters.ticks import advance_time
 from app.domain.errors import RuleViolation
 from app.domain.fields import Count
 from app.domain.ids import Id
+from app.domain.items.barter import BarterSession
 from app.domain.items.thing import Thing
 from app.domain.modifiers import external_modifiers
+from app.domain.naming import normalize
 from app.domain.rules.campaign import CampaignRules
 from app.domain.rules.progression import award_experience
 from app.domain.state import GameState
-from app.domain.story.history import HistoryEntry
+from app.domain.story.factions import Faction
+from app.domain.story.history import HistoryEntry, SceneSummary
 from app.domain.story.quests import Quest
+from app.domain.story.trackers import Tracker
+from app.domain.world import living
 from app.domain.world.exits import Exit
 from app.domain.world.location import Location
 from app.domain.world.region import Region, RegionStub
+from app.domain.world.scheduled_events import EventStatus, ScheduledEvent
+from app.domain.world.time import GameTime
+from app.domain.world.weather import update_weather
 
 
 class _Command(BaseModel):
@@ -53,7 +66,10 @@ class _Command(BaseModel):
 
 
 class Holder(_Command):
-    kind: Literal["actor", "location", "container"]
+    """Who holds things: an actor's inventory, an actor's barter stock (`trade`), a
+    location or a container."""
+
+    kind: Literal["actor", "trade", "location", "container"]
     id: Id
 
 
@@ -73,6 +89,78 @@ class MoveThing(_Command):
     source: Holder
     target: Holder
     new_id: Id | None = None
+
+
+class SplitStack(_Command):
+    """Part of a stack becomes its own stack `new_id` (a copy) at the same holder."""
+
+    type: Literal["split_stack"] = "split_stack"
+    thing_id: Id
+    count: Count
+    holder: Holder
+    new_id: Id
+
+
+class MergeStacks(_Command):
+    """Stacks of the same thing at one holder become one (`keep_id`); the others are gone."""
+
+    type: Literal["merge_stacks"] = "merge_stacks"
+    keep_id: Id
+    merge_ids: list[Id] = Field(min_length=1)
+    holder: Holder
+
+
+class InstallModule(_Command):
+    """FP-180 (legacy `ItemModuleSystem` install): a module into a free slot of its type of an
+    equippable base item. Stacked base or module items give up one piece (`*_split_id`);
+    a module held elsewhere moves to the base item's holder."""
+
+    type: Literal["install_module"] = "install_module"
+    base_id: Id
+    module_id: Id
+    slot_type: Id | None = None
+    base_split_id: Id | None = None
+    module_split_id: Id | None = None
+
+
+class RemoveModule(_Command):
+    """The module stays with the base item's holder as a loose thing."""
+
+    type: Literal["remove_module"] = "remove_module"
+    base_id: Id
+    module_id: Id
+
+
+class InstallImplant(_Command):
+    """FP-181 (legacy `ActorAttachmentSystem.install`); `capacity` per slot closes the legacy
+    gap of unlimited slots."""
+
+    type: Literal["install_implant"] = "install_implant"
+    actor_id: Id
+    item_id: Id
+    slot: Id | None = None
+    capacity: int = Field(1, ge=1)
+
+
+class RemoveImplant(_Command):
+    type: Literal["remove_implant"] = "remove_implant"
+    actor_id: Id
+    item_id: Id
+
+
+class SpendNeed(_Command):
+    """An exact cost from a need bar, e.g. mana for a spell (FP-182); never below zero."""
+
+    type: Literal["spend_need"] = "spend_need"
+    actor_id: Id
+    bar_id: Id
+    amount: float = Field(gt=0)
+
+
+class LearnSpell(_Command):
+    type: Literal["learn_spell"] = "learn_spell"
+    actor_id: Id
+    spell: Spell
 
 
 class RemoveThing(_Command):
@@ -211,6 +299,14 @@ class RemoveRegionStub(_Command):
     stub_id: Id
 
 
+class SetFavorite(_Command):
+    """FP-067."""
+
+    type: Literal["set_favorite"] = "set_favorite"
+    location_id: Id
+    favorite: bool
+
+
 class VisitLocation(_Command):
     type: Literal["visit_location"] = "visit_location"
     location_id: Id
@@ -224,6 +320,257 @@ class AddHistory(_Command):
 class AdvanceTime(_Command):
     type: Literal["advance_time"] = "advance_time"
     minutes: int = Field(ge=0)
+
+
+class UpdateThing(_Command):
+    """Replace a thing's record (same id), e.g. a changed description. Holding and stacks
+    stay as they are."""
+
+    type: Literal["update_thing"] = "update_thing"
+    thing: Thing
+
+
+class AddScheduledEvent(_Command):
+    type: Literal["add_scheduled_event"] = "add_scheduled_event"
+    event: ScheduledEvent
+
+
+class SettleScheduledEvent(_Command):
+    """A due event happened (resolved), did not make sense (skipped) or its changes were
+    rejected (failed: stays pending until `max_failures`, then skipped)."""
+
+    type: Literal["settle_scheduled_event"] = "settle_scheduled_event"
+    event_id: Id
+    outcome: Literal["resolved", "skipped", "failed"]
+    summary: str = ""
+    player_prose: str = ""
+    max_failures: int = Field(3, ge=1)
+
+
+class UseRandomEventSeed(_Command):
+    """A location or region seed is used up when drawn (FP-018)."""
+
+    type: Literal["use_random_event_seed"] = "use_random_event_seed"
+    kind: Literal["location", "region"]
+    id: Id
+    seed: str
+
+
+class SetCombat(_Command):
+    type: Literal["set_combat"] = "set_combat"
+    in_combat: bool
+
+
+class ChangeDisposition(_Command):
+    """One `typical_step` on one axis (FP-040)."""
+
+    type: Literal["change_disposition"] = "change_disposition"
+    actor_id: Id
+    target_id: Id
+    kind: Id
+    direction: Literal["increase", "decrease"]
+
+
+class Befriend(_Command):
+    """Legacy `hostile_to_friendly`."""
+
+    type: Literal["befriend"] = "befriend"
+    actor_id: Id
+
+
+class SetRelationship(_Command):
+    """A directed NPC → NPC relationship label (FP-045); `None` removes it."""
+
+    type: Literal["set_relationship"] = "set_relationship"
+    actor_id: Id
+    target_id: Id
+    label: str | None
+
+
+class ChangeStanding(_Command):
+    """The player's standing with a faction (FP-046)."""
+
+    type: Literal["change_standing"] = "change_standing"
+    faction_id: Id
+    delta: int
+
+
+class SetPartyMember(_Command):
+    """An NPC joins or leaves the player's party (FP-041)."""
+
+    type: Literal["set_party_member"] = "set_party_member"
+    actor_id: Id
+    member: bool
+
+
+class AddFaction(_Command):
+    type: Literal["add_faction"] = "add_faction"
+    faction: Faction
+
+
+class UpdateFaction(_Command):
+    type: Literal["update_faction"] = "update_faction"
+    faction: Faction
+
+
+class RemoveFaction(_Command):
+    """Only when nothing refers to it any more."""
+
+    type: Literal["remove_faction"] = "remove_faction"
+    faction_id: Id
+
+
+class AddMemory(_Command):
+    """An important memory of an NPC (FP-044); the oldest beyond `keep` are dropped."""
+
+    type: Literal["add_memory"] = "add_memory"
+    actor_id: Id
+    memory: str
+    keep: int = Field(30, ge=1)
+
+
+class SetBarterSession(_Command):
+    type: Literal["set_barter_session"] = "set_barter_session"
+    session: BarterSession
+
+
+class EndBarterSession(_Command):
+    type: Literal["end_barter_session"] = "end_barter_session"
+    session_id: Id
+
+
+class SetTradeState(_Command):
+    """Refusal to trade until a time; the time of the last stock refresh."""
+
+    type: Literal["set_trade_state"] = "set_trade_state"
+    actor_id: Id
+    refused_until: GameTime | None
+    stock_updated: GameTime | None
+
+
+class AddQuestOffer(_Command):
+    type: Literal["add_quest_offer"] = "add_quest_offer"
+    quest: Quest
+
+
+class AnswerQuestOffer(_Command):
+    """Accepting moves the offer into the journal (legacy `resolveConfirmation`)."""
+
+    type: Literal["answer_quest_offer"] = "answer_quest_offer"
+    quest_id: Id
+    accept: bool
+
+
+class ClaimQuestReward(_Command):
+    """Marks the reward as given; a second claim is a rule violation (exactly once)."""
+
+    type: Literal["claim_quest_reward"] = "claim_quest_reward"
+    quest_id: Id
+
+
+class AdjustDisposition(_Command):
+    """A computed disposition change (quest rewards), clamped to the range."""
+
+    type: Literal["adjust_disposition"] = "adjust_disposition"
+    actor_id: Id
+    target_id: Id
+    kind: Id
+    delta: int
+
+
+class SetQuestPaused(_Command):
+    type: Literal["set_quest_paused"] = "set_quest_paused"
+    quest_id: Id
+    paused: bool
+
+
+class RemoveQuest(_Command):
+    """The player abandons a quest."""
+
+    type: Literal["remove_quest"] = "remove_quest"
+    quest_id: Id
+
+
+class SetTracker(_Command):
+    """Add or replace a tracker (FP-053)."""
+
+    type: Literal["set_tracker"] = "set_tracker"
+    tracker: Tracker
+
+
+class RemoveTracker(_Command):
+    type: Literal["remove_tracker"] = "remove_tracker"
+    tracker_id: Id
+
+
+class SetAbilityOptions(_Command):
+    """Generated options for a pending ability level (FP-034)."""
+
+    type: Literal["set_ability_options"] = "set_ability_options"
+    actor_id: Id
+    level: int = Field(ge=1)
+    options: list[Ability]
+
+
+class ChooseAbilities(_Command):
+    type: Literal["choose_abilities"] = "choose_abilities"
+    actor_id: Id
+    level: int = Field(ge=1)
+    selected: list[str]
+    declined: list[str] = []
+    required: int = Field(3, ge=1)
+    options_per_level: int = Field(6, ge=1)
+
+
+class GrantAbilities(_Command):
+    """Starting abilities of a new character; at most `required` per level."""
+
+    type: Literal["grant_abilities"] = "grant_abilities"
+    actor_id: Id
+    abilities: list[Ability]
+    required: int = Field(3, ge=1)
+
+
+class IncreaseSkill(_Command):
+    """Spend one skill point (legacy `increaseSkill`, PROG-8)."""
+
+    type: Literal["increase_skill"] = "increase_skill"
+    actor_id: Id
+    skill_id: Id
+
+
+class AddSceneSummary(_Command):
+    """FP-023: covers the history from the end of the previous summary to `end_entry_id`."""
+
+    type: Literal["add_scene_summary"] = "add_scene_summary"
+    scene: SceneSummary
+
+
+class SetGuidance(_Command):
+    type: Literal["set_guidance"] = "set_guidance"
+    text: str = Field(max_length=4000)
+
+
+class SetShortDescription(_Command):
+    """FP-079: fills a missing short description (an existing one is never overwritten)."""
+
+    type: Literal["set_short_description"] = "set_short_description"
+    kind: Literal["actor", "location", "thing"]
+    id: Id
+    text: str = Field(min_length=1, max_length=500)
+
+
+class OffscreenUpdate(_Command):
+    """NF-14: an important NPC's own doings: new goals, an errand with travel time."""
+
+    type: Literal["offscreen_update"] = "offscreen_update"
+    actor_id: Id
+    goals: list[str] | None = None
+    errand: Journey | None = None
+
+
+class CheckOffscreen(_Command):
+    type: Literal["check_offscreen"] = "check_offscreen"
 
 
 class AddQuest(_Command):
@@ -240,6 +587,14 @@ class CompleteObjective(_Command):
 Command = Annotated[
     AddThing
     | MoveThing
+    | SplitStack
+    | MergeStacks
+    | InstallModule
+    | RemoveModule
+    | InstallImplant
+    | RemoveImplant
+    | SpendNeed
+    | LearnSpell
     | RemoveThing
     | ChangeHealth
     | AddStatusEffect
@@ -262,9 +617,44 @@ Command = Annotated[
     | AddRegionStub
     | RemoveRegionStub
     | VisitLocation
+    | SetFavorite
     | AddHistory
     | AdvanceTime
+    | UpdateThing
+    | AddScheduledEvent
+    | SettleScheduledEvent
+    | UseRandomEventSeed
+    | SetCombat
+    | ChangeDisposition
+    | Befriend
+    | SetRelationship
+    | ChangeStanding
+    | SetPartyMember
+    | AddFaction
+    | UpdateFaction
+    | RemoveFaction
+    | AddMemory
+    | SetBarterSession
+    | EndBarterSession
+    | SetTradeState
+    | OffscreenUpdate
+    | CheckOffscreen
+    | AddSceneSummary
+    | SetGuidance
+    | SetShortDescription
+    | SetAbilityOptions
+    | ChooseAbilities
+    | GrantAbilities
+    | IncreaseSkill
     | AddQuest
+    | AddQuestOffer
+    | AnswerQuestOffer
+    | ClaimQuestReward
+    | AdjustDisposition
+    | SetQuestPaused
+    | RemoveQuest
+    | SetTracker
+    | RemoveTracker
     | CompleteObjective,
     Field(discriminator="type"),
 ]
@@ -284,6 +674,8 @@ def held(state: GameState, holder: Holder) -> dict[str, int]:
     """The id -> count mapping of a holder."""
     if holder.kind == "actor":
         return actor(state, holder.id).inventory
+    if holder.kind == "trade":
+        return actor(state, holder.id).trade_inventory
     if holder.kind == "location":
         if holder.id not in state.locations:
             raise _missing("location", holder.id)
@@ -292,6 +684,72 @@ def held(state: GameState, holder: Holder) -> dict[str, int]:
     if thing is None or not thing.is_container:
         raise _missing("container", holder.id)
     return thing.contents
+
+
+def holder_of(state: GameState, thing_id: str) -> Holder:
+    """Who holds a thing (each thing has exactly one holder, see the state invariants)."""
+    for a in state.actors.values():
+        if thing_id in a.inventory:
+            return Holder(kind="actor", id=a.id)
+        if thing_id in a.trade_inventory:
+            return Holder(kind="trade", id=a.id)
+    for loc in state.locations.values():
+        if thing_id in loc.things:
+            return Holder(kind="location", id=loc.id)
+    for t in state.things.values():
+        if thing_id in t.contents:
+            return Holder(kind="container", id=t.id)
+    raise RuleViolation("unknown_reference", f"unknown thing {thing_id!r}")
+
+
+def _single(state: GameState, holder: Holder, thing_id: str, split_id: str | None) -> str:
+    """The id of one piece of a stack: the thing itself, or a split-off copy."""
+    items = held(state, holder)
+    if items[thing_id] == 1:
+        return thing_id
+    if split_id is None:
+        raise RuleViolation("new_id_required", f"{thing_id!r} is stacked; one piece needs an id")
+    _new(state.things, split_id, "thing")
+    state.things[split_id] = state.things[thing_id].model_copy(update={"id": split_id}, deep=True)
+    items[thing_id] -= 1
+    items[split_id] = 1
+    return split_id
+
+
+def _owner_health(
+    state: GameState, holder: Holder, rules: CampaignRules
+) -> tuple[Actor | None, int]:
+    if holder.kind != "actor":
+        return None, 0
+    owner = state.actors[holder.id]
+    return owner, max_health(owner, rules.character, external_modifiers(state, owner))
+
+
+def _keep_ratio(state: GameState, owner: Actor | None, before: int, rules: CampaignRules) -> None:
+    if owner is not None:
+        after = max_health(owner, rules.character, external_modifiers(state, owner))
+        preserve_health_ratio(owner, before, after)
+
+
+def _record_moves(state: GameState, moves: list[living.Movement]) -> None:
+    """NF-14: comings and goings where the player is become history entries."""
+    here = state.actors[state.player_id].location_id
+    for move in moves:
+        if here not in (move.from_location_id, move.to_location_id):
+            continue
+        npc = state.actors[move.actor_id]
+        leaving = move.from_location_id == here
+        other = state.locations[move.to_location_id if leaving else move.from_location_id]
+        state.history.append(
+            HistoryEntry(
+                id=f"h-world-{len(state.history) + 1}-{npc.id}"[:64],
+                role="system",
+                kind="npc-departed" if leaving else "npc-arrived",
+                content=f"{npc.name} {'→' if leaving else '←'} {other.name}",
+                location_id=here,
+                time=move.at,
+            )
+        )
 
 
 def in_party(state: GameState, actor_id: str) -> bool:
@@ -325,6 +783,14 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
             target_items = held(state, target)
             if source_items is target_items:
                 raise RuleViolation("same_holder", "source and target are the same")
+            whole = count == source_items.get(thing_id)
+            for module_id in state.things[thing_id].installed_module_ids if whole else []:
+                target_items[module_id] = source_items.pop(module_id)  # modules come along
+            if whole and source.kind == "actor":  # legacy inventory sync: implants let go
+                owner = state.actors[source.id]
+                owner.implants = {
+                    slot: [i for i in ids if i != thing_id] for slot, ids in owner.implants.items()
+                }
             if nid is not None and count < source_items.get(thing_id, 0):
                 _new(state.things, nid, "thing")
                 state.things[nid] = state.things[thing_id].model_copy(update={"id": nid})
@@ -336,6 +802,120 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                 new_id=nid,
                 equipped=_equipped(state, source),
             )
+        case SplitStack(thing_id=thing_id, count=count, holder=holder, new_id=nid):
+            items = held(state, holder)
+            stack = items.get(thing_id, 0)
+            if not 0 < count < stack:
+                raise RuleViolation("invalid_quantity", f"split 1..{stack - 1} of {thing_id!r}")
+            _new(state.things, nid, "thing")
+            if state.things[thing_id].is_container:
+                raise RuleViolation("invalid_action", "containers are not split")
+            state.things[nid] = state.things[thing_id].model_copy(update={"id": nid}, deep=True)
+            items[thing_id] = stack - count
+            items[nid] = count
+        case MergeStacks(keep_id=keep_id, merge_ids=merge_ids, holder=holder):
+            items = held(state, holder)
+            keep = state.things.get(keep_id)
+            if keep is None or keep_id not in items or keep_id in merge_ids:
+                raise _missing("stack", keep_id)
+            if len(set(merge_ids)) != len(merge_ids):
+                raise RuleViolation("duplicate_id", "each stack only once")
+            equipped = _equipped(state, holder)
+            for mid in merge_ids:
+                other = state.things.get(mid)
+                if other is None or mid not in items:
+                    raise _missing("stack", mid)
+                if normalize(other.name) != normalize(keep.name) or other.kind != keep.kind:
+                    raise RuleViolation("different_things", f"{mid!r} is not {keep.name!r}")
+                if mid in equipped or keep_id in equipped:
+                    raise RuleViolation("equipped", "equipped items cannot be merged")
+                if other.is_container or keep.is_container or other.installed_module_ids:
+                    raise RuleViolation("invalid_action", "containers and fitted items stay apart")
+                items[keep_id] += items.pop(mid)
+                del state.things[mid]
+        case InstallModule(base_id=base_id, module_id=module_id, slot_type=slot_type):
+            base, module = state.things.get(base_id), state.things.get(module_id)
+            if base is None or module is None:
+                raise _missing("thing", base_id if base is None else module_id)
+            if base_id == module_id:
+                raise RuleViolation("invalid_action", "a thing cannot hold itself as a module")
+            if module.module_type is None:
+                raise RuleViolation("not_a_module", f"{module.name!r} is not a module")
+            if not base.module_slots:
+                raise RuleViolation("no_module_slots", f"{base.name!r} has no module slots")
+            if slot_type is not None and slot_type != module.module_type:
+                raise RuleViolation("wrong_slot", f"{module.name!r} fits {module.module_type!r}")
+            if any(module_id in t.installed_module_ids for t in state.things.values()):
+                raise RuleViolation("already_installed", f"{module.name!r} is installed")
+            if module.installed_module_ids or module.module_slots:
+                raise RuleViolation("invalid_action", "a module cannot carry modules")
+            used = [state.things[i].module_type for i in base.installed_module_ids]
+            slots = [s.type for s in base.module_slots]
+            if slots.count(module.module_type) <= used.count(module.module_type):
+                raise RuleViolation("slots_full", f"no free {module.module_type!r} slot")
+            base_holder, module_holder = holder_of(state, base_id), holder_of(state, module_id)
+            if module_id in _equipped(state, module_holder):
+                raise RuleViolation("item_equipped", f"unequip {module.name!r} first")
+            module_owner, before = _owner_health(state, base_holder, rules)
+            piece = _single(state, module_holder, module_id, command.module_split_id)
+            base_piece = _single(state, base_holder, base_id, command.base_split_id)
+            if module_holder != base_holder:
+                held(state, base_holder)[piece] = held(state, module_holder).pop(piece)
+            state.things[base_piece].installed_module_ids.append(piece)
+            _keep_ratio(state, module_owner, before, rules)
+        case RemoveModule(base_id=base_id, module_id=module_id):
+            base = state.things.get(base_id)
+            if base is None or module_id not in base.installed_module_ids:
+                raise RuleViolation("not_installed", f"{module_id!r} is not in {base_id!r}")
+            module_owner, before = _owner_health(state, holder_of(state, base_id), rules)
+            base.installed_module_ids.remove(module_id)
+            _keep_ratio(state, module_owner, before, rules)
+        case InstallImplant(actor_id=actor_id, item_id=item_id, slot=slot, capacity=capacity):
+            body = actor(state, actor_id)
+            item = state.things.get(item_id)
+            if item is None or item_id not in body.inventory:
+                raise RuleViolation("not_held", f"{actor_id!r} does not carry {item_id!r}")
+            if item.implant_slot is None:
+                raise RuleViolation("not_an_implant", f"{item.name!r} is not an implant")
+            if slot is not None and slot != item.implant_slot:
+                raise RuleViolation("wrong_slot", f"{item.name!r} fits {item.implant_slot!r}")
+            if any(item_id in ids for ids in body.implants.values()):
+                raise RuleViolation("already_installed", f"{item.name!r} is implanted")
+            if item_id in equipped_items(body):
+                raise RuleViolation("item_equipped", f"unequip {item.name!r} first")
+            if len(body.implants.get(item.implant_slot, [])) >= capacity:
+                raise RuleViolation("slots_full", f"slot {item.implant_slot!r} is full")
+            if body.inventory[item_id] > 1:
+                raise RuleViolation("stacked", "split one piece off the stack first")
+            before = max_health(body, character, external_modifiers(state, body))
+            body.implants.setdefault(item.implant_slot, []).append(item_id)
+            after = max_health(body, character, external_modifiers(state, body))
+            preserve_health_ratio(body, before, after)
+        case RemoveImplant(actor_id=actor_id, item_id=item_id):
+            body = actor(state, actor_id)
+            slot_of = next((s for s, ids in body.implants.items() if item_id in ids), None)
+            if slot_of is None:
+                raise RuleViolation("not_installed", f"{item_id!r} is not implanted")
+            before = max_health(body, character, external_modifiers(state, body))
+            body.implants[slot_of].remove(item_id)
+            if not body.implants[slot_of]:
+                del body.implants[slot_of]
+            after = max_health(body, character, external_modifiers(state, body))
+            preserve_health_ratio(body, before, after)
+        case SpendNeed(actor_id=actor_id, bar_id=bar_id, amount=amount):
+            target_actor = actor(state, actor_id)
+            current = target_actor.need_bars.get(bar_id)
+            if current is None:
+                raise RuleViolation("unknown_need_bar", f"{actor_id!r} has no {bar_id!r}")
+            if current < amount:
+                raise RuleViolation("not_enough", f"{bar_id} {current:g} is less than {amount:g}")
+            target_actor.need_bars[bar_id] = current - amount
+        case LearnSpell(actor_id=actor_id, spell=spell):
+            learner = actor(state, actor_id)
+            if any(normalize(s.name) == normalize(spell.name) for s in learner.spells):
+                raise RuleViolation("already_known", f"{learner.name} knows {spell.name!r}")
+            _new({s.id for s in learner.spells}, spell.id, "spell")
+            learner.spells.append(spell)
         case RemoveThing(thing_id=thing_id, count=count, holder=holder):
             items = held(state, holder)
             available = items.get(thing_id)
@@ -453,6 +1033,7 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
             if target_actor.location_id != location_id:
                 target_actor.previous_location_id = target_actor.location_id
                 target_actor.location_id = location_id
+                target_actor.journey = None  # the story moved them: plans start over
             player = state.actors[state.player_id]
             if location_id != player.location_id and actor_id in player.party_member_ids:
                 player.party_member_ids.remove(actor_id)
@@ -478,6 +1059,7 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
         case AddRegion(region=region):
             _new(state.regions, region.id, "region")
             state.regions[region.id] = region
+            update_weather({region.id: region}, state.calendar, state.time, state.rng)
         case AddRegionStub(stub=stub):
             _new(state.region_stubs, stub.id, "region stub")
             _new(state.regions, stub.id, "region")
@@ -490,12 +1072,18 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                 raise _missing("location", location_id)
             visited = state.locations[location_id]
             visited.visited, visited.last_visited = True, state.time
+        case SetFavorite(location_id=location_id, favorite=favorite):
+            if location_id not in state.locations:
+                raise _missing("location", location_id)
+            state.locations[location_id].favorite = favorite
         case AddHistory(entry=entry):
             if any(h.id == entry.id for h in state.history):
                 raise RuleViolation("duplicate_id", f"history entry {entry.id!r} exists")
             state.history.append(entry)
         case AdvanceTime(minutes=minutes):
-            state.time = state.time.plus(minutes)
+            started, state.time = state.time, state.time.plus(minutes)
+            update_weather(state.regions, state.calendar, state.time, state.rng)
+            _record_moves(state, living.tick(state, started, state.time))
             needs = default_need_bars()
             for a in state.actors.values():
                 if not a.is_dead:
@@ -509,9 +1097,190 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                         was_in_party=a.was_ever_in_party,
                         modifiers=external_modifiers(state, a),
                     )
+        case UpdateThing(thing=thing):
+            if thing.id not in state.things:
+                raise _missing("thing", thing.id)
+            state.things[thing.id] = thing
+        case AddScheduledEvent(event=event):
+            _new(state.scheduled_events, event.id, "scheduled event")
+            if event.due.total_minutes <= state.time.total_minutes:
+                raise RuleViolation("not_in_future", "a scheduled event must be in the future")
+            state.scheduled_events[event.id] = event
+        case SettleScheduledEvent(event_id=event_id, outcome=outcome, max_failures=limit):
+            found_event = state.scheduled_events.get(event_id)
+            if found_event is None:
+                raise _missing("scheduled event", event_id)
+            if found_event.status is not EventStatus.PENDING:
+                raise RuleViolation("already_settled", f"{event_id!r} is {found_event.status}")
+            if outcome == "failed":
+                found_event.failures += 1
+                if found_event.failures < limit:
+                    return
+            found_event.status = (
+                EventStatus.RESOLVED if outcome == "resolved" else EventStatus.SKIPPED
+            )
+            found_event.resolved = state.time
+            found_event.resolution_summary = command.summary
+            found_event.player_prose = command.player_prose
+        case UseRandomEventSeed(kind=kind, id=owner_id, seed=seed):
+            seed_owner = (state.locations if kind == "location" else state.regions).get(owner_id)
+            if seed_owner is None:
+                raise _missing(kind, owner_id)
+            if seed not in seed_owner.random_events:
+                raise _missing("random event seed", seed[:40])
+            seed_owner.random_events.remove(seed)
+        case SetCombat(in_combat=value):
+            state.in_combat = value
+        case ChangeDisposition(actor_id=actor_id, target_id=target_id, kind=kind, direction=d):
+            target_actor = actor(state, actor_id)
+            actor(state, target_id)
+            dispositions.change(target_actor, target_id, kind, dispositions.Direction(d))
+        case Befriend(actor_id=actor_id):
+            dispositions.befriend(actor(state, actor_id), state.player_id)
+        case SetRelationship(actor_id=actor_id, target_id=target_id, label=text):
+            npc_from, npc_to = actor(state, actor_id), actor(state, target_id)
+            if not npc_from.is_npc or not npc_to.is_npc or npc_from.id == npc_to.id:
+                raise RuleViolation("invalid_action", "relationships are between two NPCs")
+            if text is None:
+                npc_from.relationships.pop(target_id, None)
+            else:
+                npc_from.relationships[target_id] = text
+        case ChangeStanding(faction_id=faction_id, delta=delta):
+            if faction_id not in state.factions:
+                raise _missing("faction", faction_id)
+            standings = state.actors[state.player_id].faction_standings
+            standings[faction_id] = standings.get(faction_id, 0) + delta
+        case SetPartyMember(actor_id=actor_id, member=member):
+            npc = actor(state, actor_id)
+            player = state.actors[state.player_id]
+            if member:
+                if not npc.is_npc or npc.is_dead or npc.location_id != player.location_id:
+                    raise RuleViolation("invalid_action", f"{actor_id!r} cannot join the party")
+                if actor_id in player.party_member_ids:
+                    raise RuleViolation("already_member", f"{actor_id!r} is in the party")
+                player.party_member_ids.append(actor_id)
+                npc.was_ever_in_party = True
+            else:
+                if actor_id not in player.party_member_ids:
+                    raise RuleViolation("not_member", f"{actor_id!r} is not in the party")
+                player.party_member_ids.remove(actor_id)
+        case AddFaction(faction=faction):
+            _new(state.factions, faction.id, "faction")
+            state.factions[faction.id] = faction
+        case UpdateFaction(faction=faction):
+            if faction.id not in state.factions:
+                raise _missing("faction", faction.id)
+            state.factions[faction.id] = faction
+        case RemoveFaction(faction_id=faction_id):
+            if state.factions.pop(faction_id, None) is None:
+                raise _missing("faction", faction_id)
+        case AddMemory(actor_id=actor_id, memory=memory, keep=keep):
+            memories = actor(state, actor_id).important_memories
+            memories.append(memory)
+            del memories[: max(0, len(memories) - keep)]
+        case SetBarterSession(session=session):
+            actor(state, session.npc_id)
+            state.barter_sessions[session.id] = session
+        case EndBarterSession(session_id=session_id):
+            if state.barter_sessions.pop(session_id, None) is None:
+                raise _missing("barter session", session_id)
+        case SetTradeState(actor_id=actor_id, refused_until=until, stock_updated=updated):
+            trader = actor(state, actor_id)
+            trader.trade_refused_until, trader.barter_stock_updated = until, updated
+        case OffscreenUpdate(actor_id=actor_id, goals=goals, errand=errand):
+            npc = actor(state, actor_id)
+            if not npc.is_npc:
+                raise RuleViolation("not_an_npc", f"{actor_id!r} is the player")
+            if goals is not None:
+                npc.personality.goals = list(goals)[:4]
+            if errand is not None:
+                npc.journey = errand
+            npc.last_offscreen = state.time
+        case CheckOffscreen():
+            state.offscreen_checked = state.time
+        case AddSceneSummary(scene=scene):
+            ids = [h.id for h in state.history]
+            if scene.start_entry_id not in ids or scene.end_entry_id not in ids:
+                raise _missing("history entry", scene.end_entry_id)
+            start = ids.index(state.scenes[-1].end_entry_id) + 1 if state.scenes else 0
+            if ids.index(scene.start_entry_id) != start or ids.index(scene.end_entry_id) < start:
+                raise RuleViolation("not_contiguous", "a scene continues the previous one")
+            state.scenes.append(scene)
+        case SetGuidance(text=text):
+            state.player_guidance = text
+        case SetShortDescription(kind=kind, id=entity_id, text=text):
+            entity: Actor | Location | Thing | None = (
+                state.actors.get(entity_id)
+                if kind == "actor"
+                else state.locations.get(entity_id)
+                if kind == "location"
+                else state.things.get(entity_id)
+            )
+            if entity is None:
+                raise _missing(kind, entity_id)
+            if entity.short_description:
+                raise RuleViolation("already_described", f"{entity_id!r} has a short description")
+            entity.short_description = text
+        case SetAbilityOptions(actor_id=actor_id, level=level, options=options):
+            actor(state, actor_id).pending_abilities[level] = list(options)
+        case ChooseAbilities(actor_id=actor_id, level=level, selected=picked, declined=refused):
+            abilities.choose(
+                actor(state, actor_id),
+                command.required,
+                command.options_per_level,
+                level,
+                picked,
+                refused,
+            )
+        case GrantAbilities(actor_id=actor_id, abilities=granted, required=required):
+            owner = actor(state, actor_id)
+            names = [normalize(a.name) for a in [*owner.abilities, *granted]]
+            if len(set(names)) != len(names):
+                raise RuleViolation("duplicate", "ability names must be unique")
+            for gift in granted:
+                if not 1 <= gift.level <= owner.level:
+                    raise RuleViolation("wrong_level", f"{gift.name!r}: level {gift.level}")
+                if sum(b.level == gift.level for b in [*owner.abilities, *granted]) > required:
+                    raise RuleViolation("wrong_count", f"at most {required} abilities per level")
+            owner.abilities += granted
+        case IncreaseSkill(actor_id=actor_id, skill_id=skill_id):
+            increase_skill(
+                actor(state, actor_id), character, SkillRegistry(skills=state.skills), skill_id
+            )
         case AddQuest(quest=quest):
             _new(state.quests, quest.id, "quest")
             state.quests[quest.id] = quest
+        case AddQuestOffer(quest=quest):
+            _new({*state.quests, *state.quest_offers}, quest.id, "quest")
+            state.quest_offers[quest.id] = quest
+        case AnswerQuestOffer(quest_id=quest_id, accept=accept):
+            offer = state.quest_offers.pop(quest_id, None)
+            if offer is None:
+                raise _missing("quest offer", quest_id)
+            if accept:
+                _new(state.quests, quest_id, "quest")
+                state.quests[quest_id] = offer
+        case ClaimQuestReward(quest_id=quest_id):
+            claimed = state.quests.get(quest_id)
+            if claimed is None:
+                raise _missing("quest", quest_id)
+            if not claimed.completed or claimed.reward_claimed:
+                raise RuleViolation("reward_not_due", f"no reward due for {quest_id!r}")
+            claimed.reward_claimed = True
+        case AdjustDisposition(actor_id=actor_id, target_id=target_id, kind=kind, delta=delta):
+            dispositions.adjust(actor(state, actor_id), target_id, kind, delta)
+        case SetQuestPaused(quest_id=quest_id, paused=paused):
+            if quest_id not in state.quests:
+                raise _missing("quest", quest_id)
+            state.quests[quest_id].paused = paused
+        case RemoveQuest(quest_id=quest_id):
+            if state.quests.pop(quest_id, None) is None:
+                raise _missing("quest", quest_id)
+        case SetTracker(tracker=tracker):
+            state.trackers[tracker.id] = tracker
+        case RemoveTracker(tracker_id=tracker_id):
+            if state.trackers.pop(tracker_id, None) is None:
+                raise _missing("tracker", tracker_id)
         case CompleteObjective(quest_id=quest_id, objective_id=objective_id):
             found = state.quests.get(quest_id)
             if found is None:

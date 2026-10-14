@@ -1,0 +1,6 @@
+{# Ported from legacy ContainerContentsGeneration (thing generation for pending seeds). #}
+<task>The player opens [{{ container.id }}] {{ container.name }}. Describe what is inside: exactly one thing for each entry below, with exactly this name and count.</task>
+{% for seed in container.content_seeds %}
+  - {{ seed.name }} x{{ seed.count }}
+{% endfor %}
+Give each a description that fits the container and the setting. Valid gear_slot values: {{ gear_slots | join(', ') }}, or null.
