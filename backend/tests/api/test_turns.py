@@ -409,3 +409,58 @@ async def test_a_companion_must_be_here(make_app: MakeApp) -> None:
             f"{API}/campaigns/{cid}/move", json={"exit_id": exit_id, "companion_ids": [companion]}
         )
         assert response.status_code == 422
+
+
+@pytest.mark.feature("FP-021")
+async def test_the_world_follows_the_prose_the_player_read_not_its_rewrite(
+    make_app: MakeApp,
+) -> None:
+    """The slop rewrite only changes wording: the extraction reads the streamed original, the
+    history keeps the rewrite (a rewrite that loses the key cannot lose the key)."""
+    original = "The merchant hands you a brass key. The harmonic resonance hummed."
+    app, http, cid, fake = await started(
+        make_app,
+        scripts.turn(
+            original,
+            scripts.intent(),
+            scripts.changes({"type": "item_appear", "name": "Brass Key"}),
+        ),
+        {"slop": ["The merchant nods."]},  # a careless rewrite
+    )
+    turn, _ = await play(http, cid, "I ask for the key.")
+    assert turn["status"] == "completed", turn["error"]
+    extraction = [r for r in fake.requests if r.purpose == "extraction"][-1]
+    assert original in extraction.messages[-1].content
+    after = state(app, cid)
+    assert "Brass Key" in {t.name for t in after.things.values()}
+    assert [h.content for h in after.history if h.kind == "player-action"][-1] == (
+        "The merchant nods."
+    )
+
+
+@pytest.mark.feature("FP-089")
+async def test_a_character_the_story_introduces_never_keeps_a_banned_name(
+    make_app: MakeApp,
+) -> None:
+    """Legacy `ensureNpcByName` renamed banned names: one repair here; if the model insists, the
+    character is dropped as a rejected change and the turn still completes."""
+    elara = scripts.changes({"type": "npc_appear", "name": "Elara"})
+    mira = scripts.changes({"type": "npc_appear", "name": "Mirelle Thatch"})
+    app, http, cid, fake = await started(
+        make_app,
+        scripts.turn("A stranger steps in.", scripts.intent(), elara),
+        {"extraction": [mira]},
+        scripts.turn("Another stranger.", scripts.intent(), elara),
+        {"extraction": [elara]},
+    )
+    turn, _ = await play(http, cid, "I look up.")
+    assert "banned word 'Elara'" in fake.requests[-1].messages[-1].content  # repaired
+    names = {a.name for a in state(app, cid).actors.values()}
+    assert "Mirelle Thatch" in names and "Elara" not in names
+    turn, _ = await play(http, cid, "I look up again.", "t2")
+    assert turn["status"] == "completed", turn["error"]
+    assert [(r["change"]["type"], r["code"]) for r in turn["rejected"]] == [
+        ("npc_appear", "banned_name")
+    ]
+    assert "Elara" not in {a.name for a in state(app, cid).actors.values()}
+    fake.assert_consumed()

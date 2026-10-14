@@ -26,15 +26,17 @@ async def deslop(
     prose: str,
     rules: CampaignRules,
     *,
+    attempts: int | None = None,
     turn_id: str | None,
     on_call: Callable[[str, TextResult, int], None] | None = None,
 ) -> tuple[str, Findings | None]:
     lists = slop_lists(state.language)
     if lists is None or not rules.slop_attempts or not prose.strip():
         return prose, None
+    attempts = rules.slop_attempts if attempts is None else attempts  # 0: found, not rewritten
     recent = [h.content for h in state.history[-12:] if h.role == "assistant" and h.content]
     first = findings = detect(prose, recent, lists, state.world.custom_slop_words)
-    for _ in range(rules.slop_attempts):
+    for _ in range(attempts):
         if not findings.any:
             break
         req = TextRequest(

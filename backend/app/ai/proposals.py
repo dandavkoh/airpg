@@ -575,6 +575,8 @@ def to_commands(
             )
             return [AddSkill(skill=skill)]
         case NpcAppear():
+            if banned := name_problems("npc", [change.name], [], state.language):
+                raise _reject("banned_name", banned[0])  # FP-089, whatever proposed it
             here = _here(state, at)
             npc = new_actor(
                 rules.character,
@@ -1106,6 +1108,7 @@ def region_commands(
         entrance_location_id=by_name[normalize(plan.locations[0].name)].id,
         weather=_weather(plan),
         random_events=list(plan.random_events),
+        important_npcs=plan.important_npcs,
     )
     return [AddRegion(region=region), *commands]
 
@@ -1141,6 +1144,28 @@ def location_problems(
     return problems
 
 
+def appear_problems(state: GameState, changes: Sequence[Change]) -> list[str]:
+    """FP-089 for characters the story introduces: banned or taken names go back to the model
+    (legacy `ensureNpcByName` -> `enforceBannedNpcNameForPlayer`, `server.js:7313`)."""
+    names = [c.name for c in changes if isinstance(c, NpcAppear)]
+    return name_problems("npc", names, [a.name for a in state.actors.values()], state.language)
+
+
+def important_left(state: GameState, region_id: str) -> int:
+    """Legacy `numImportantNPCs`: the region's quota minus the important characters in it.
+    ponytail: counted where they are now, so one who wandered off frees a place; a home region
+    per character if that ever matters."""
+    region = state.regions.get(region_id)
+    there = sum(
+        1
+        for a in state.actors.values()
+        if a.important
+        and a.location_id in state.locations
+        and state.locations[a.location_id].region_id == region_id
+    )
+    return max(0, (region.important_npcs if region else 0) - there)
+
+
 def location_commands(
     state: GameState, location_id: str, details: LocationDetails, rules: CampaignRules
 ) -> list[Command]:
@@ -1173,9 +1198,14 @@ def location_commands(
     ids, exit_ids = _Ids(state.locations), _Ids(state.exits)
     stub_ids = _Ids(state.regions, state.region_stubs)
     here = Holder(kind="location", id=location_id)
+    left = important_left(state, loc.region_id)
     for plan in details.npcs:
         level = _level(loc.base_level, plan.relative_level, rules)
         npc = _new_npc(state, plan, actor_ids(plan.name, "npc"), level, location_id, rules)
+        if npc.important and left <= 0:  # beyond the quota: an ordinary character
+            npc.important = False
+            log.info("important_npc_over_quota", extra={"region_id": loc.region_id})
+        left -= npc.important
         commands.append(AddActor(actor=npc))
         commands += _carried(state, npc.id, plan.items, thing_ids, level)
     for item in details.things:

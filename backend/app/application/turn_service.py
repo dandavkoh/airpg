@@ -31,6 +31,7 @@ from app.ai.gateway import (
 from app.ai.proposals import (
     AppliedChange,
     RejectedChange,
+    appear_problems,
     apply_all,
     apply_changes,
     history_command,
@@ -192,9 +193,11 @@ class TurnService:
         end_budget: Callable[[str], None] | None = None,
         *,
         background: bool = False,
+        max_calls: int | None = None,
     ) -> None:
         self.campaigns = campaigns
         self.end_budget = end_budget  # Budget.end_turn
+        self.max_calls = max_calls  # AI_MAX_CALLS_PER_TURN: rewrites only get what is left
         self.live: dict[tuple[str, str], _Live] = {}
         self.background = background  # AI_BACKGROUND_ENABLED: jobs after each turn
         self.jobs: set[asyncio.Task[int]] = set()
@@ -231,6 +234,9 @@ class TurnService:
         if lock.locked():
             raise busy()
         await lock.acquire()
+        for job in self.jobs:  # the player first: a background result would be stale anyway
+            if job.get_name() == f"background:{campaign_id}":
+                job.cancel()
         try:
             record = TurnRecord(
                 id=turn_id,
@@ -325,7 +331,10 @@ class TurnService:
             finally:
                 lock.release()
                 if self.background and live.record.status is TurnStatus.COMPLETED:
-                    job = asyncio.create_task(BackgroundJobs(self.campaigns).run(campaign_id))
+                    job = asyncio.create_task(
+                        BackgroundJobs(self.campaigns).run(campaign_id),
+                        name=f"background:{campaign_id}",
+                    )
                     self.jobs.add(job)  # keep a reference until it is done
                     job.add_done_callback(self.jobs.discard)
                 async with live.changed:
@@ -352,6 +361,7 @@ class TurnService:
         state: GameState,
         budget_id: str,
         calls: list[AICall],
+        check: Callable[[T], list[str]] | None = None,
     ) -> T:
         req = StructuredRequest(
             purpose=purpose,
@@ -359,6 +369,8 @@ class TurnService:
             messages=[Message("user", prompt)],
             schema=schema,
             turn_id=budget_id,
+            check=check,
+            soft_check=True,
         )
         result: StructuredResult[T] = await gateway.complete_structured(req)
         calls.append(_call(purpose, result.result, result.format_attempts))
@@ -506,12 +518,13 @@ class TurnService:
             else:
                 narration = item.text
                 calls.append(_call("narration", item, 1))
-        narration = narration.strip()
+        narration = original = narration.strip()  # the player read the original live
         narration, slop = await deslop(
             gateway,
             state,
             narration,
             rules,
+            attempts=self._spare(state, len(calls)),
             turn_id=budget_id,
             on_call=lambda p, r, n: calls.append(_call(p, r, n)),
         )
@@ -524,7 +537,7 @@ class TurnService:
             user_prompt(
                 "extract_changes",
                 state,
-                narration=narration,
+                narration=original,  # facts from what was shown; the rewrite is wording only
                 attacks=attacks,
                 actors=state.actors,
                 disposition_types=disposition_types(),
@@ -532,6 +545,7 @@ class TurnService:
             state,
             budget_id,
             calls,
+            check=lambda answer: appear_problems(state, answer.changes),
         )
         changes = [*extracted.changes, TimePassed(type="time_passed", minutes=intent.minutes)]
         applied = apply_changes(state, changes, rules)
@@ -610,6 +624,18 @@ class TurnService:
         the atomic save with the version check."""
         self.campaigns.repo.snapshot(campaign_id, "autosave")
         self.campaigns.repo.save(campaign_id, state, version, last_turn=number)
+
+    def _spare(self, state: GameState, used: int) -> int:
+        """Rewrites are polish: they only get calls that the extraction and the NPC turns (plan
+        and narration, e.g. enemies in combat) do not need."""
+        rules = self.campaigns.rules
+        if self.max_calls is None:
+            return rules.slop_attempts
+        scene = state.actors[state.player_id].location_id
+        fight = state.in_combat or (scene is not None and hostile_here(state, scene))
+        npc = rules.combat_npc_turns if fight else rules.npc_turns  # combat may start this turn
+        reserve = 1 + (2 if npc.enabled and npc.max_friendly + npc.max_hostile else 0)
+        return max(0, min(rules.slop_attempts, self.max_calls - used - reserve))
 
     def _aside(
         self,

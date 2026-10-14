@@ -40,7 +40,7 @@ def test_domain_does_not_import_io_or_frameworks() -> None:
     files = list(DOMAIN.rglob("*.py"))
     assert files, "app/domain must exist"
     for file in files:
-        for node in ast.walk(ast.parse(file.read_text(), str(file))):
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"), str(file))):
             if isinstance(node, ast.Import):
                 roots = {alias.name.split(".")[0] for alias in node.names}
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:

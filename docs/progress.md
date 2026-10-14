@@ -9,10 +9,32 @@
 |---|---|
 | Letzte abgeschlossene Session | **S41** (2026-10-14): NPC-Simulation II; **Phase B6 abgeschlossen** |
 | Nächste Session | **S43** – B7: Spielleitermodus, Admin-Commands (oder Frontend ab F0) |
-| Tests | 885 bestanden, 7 übersprungen (2026-10-14) |
+| Tests | Linux 891 bestanden, 7 übersprungen; Windows 890 bestanden, 8 übersprungen (Symlink-Test ohne Entwicklermodus) (2026-10-14, nach Review B6) |
 | Offene Überträge | **Entscheidung:** Tempo mit `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min): Reasoning drosseln, anderes Modell oder Startplan in kleinere Aufrufe teilen. **Aus B6:** Fortschritt der Generierung per SSE (TI-14); optionale Bedürfnis-Overlays (EX-03); NPCs aus `npc_appear` nachgenerieren; kein Provider-Smoke-Test der B6-Prompts (braucht Freigabe). **S42:** „Während du weg warst“, Gerüchte (FAST-5/6, TIME-6). **B7:** `<N>`/`<f>` nur mit Spielleiterfreigabe (FP-005); `CampaignRules` editierbar (FP-105); Spielleitermodus schaltbar, PROG-1, NPC-Level-ups (PROG-9); Story-Teleport; Kalender ersetzen; FP-086; BUG-10 (S44). **F0:** TS-Typen aus `backend/openapi.json` (TI-07); E2E-Backend mit Fake-KI (`tests/demo.py`). **Später:** Werkzeug zum Leeren des Papierkorbs. |
 
 ## Einträge
+
+### 2026-10-14 – Review B6: Nachbesserungen (Hintergrundjobs, Offscreen, Windows)
+
+**Anlass:** Code-Review von Commit 473275b, Umsetzung vom Nutzer freigegeben („mach“).
+
+**Erledigt**
+- Hintergrundjobs halten den Kampagnen-Lock nicht mehr während der KI-Aufrufe; ein Zugstart bricht den laufenden Job ab; veraltete Ergebnisse werden über die Versionsprüfung verworfen (`background_jobs.py`, `turn_service.py`).
+- Offscreen: Ortsliste nur Region der Kandidaten plus einen Ausgang weiter (`offscreen_places`); handlungsunfähige NPCs ausgeschlossen.
+- Kontingent wichtiger NPCs pro Region wie Legacy (0–4): `RegionPlan.important_npcs` → `Region.important_npcs`, Prompt `expand_location` nennt freie Plätze, Überzählige werden zurückgestuft (`important_left`).
+- Zugbudget: Slop-Rewrites bekommen nur die Aufrufe, die Extraktion und NPC-Züge nicht brauchen (`TurnService._spare`, `deslop(attempts=…)`); vorher konnten Gegner im Kampf ihren Zug verlieren.
+- Extraktion liest die Original-Erzählung, der Slop-Rewrite ändert nur den Wortlaut (Abweichung von Legacy, begründet in Roadmap B6).
+- Verbotene Namen für `npc_appear` (FP-089): Reparatur-Retry in der Extraktion (`appear_problems`, `StructuredRequest.soft_check`), danach Ablehnung `banned_name` in `to_commands` für alle Quellen.
+- Windows: Suite nativ lauffähig (conftest `socketpair`, `encoding="utf-8"`, tiktoken in den Gateway-Tests offline, Symlink-Test überspringt ohne Recht); Produktfehler `fsync_dir` unter Windows behoben.
+
+**Tests**
+- `uv run pytest -q` → Linux-Container 891 bestanden, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`); Windows nativ 890 bestanden, 8 übersprungen (zusätzlich der Symlink-Test ohne Entwicklermodus). ruff, format, mypy grün.
+- Neu: `test_the_world_follows_the_prose_the_player_read_not_its_rewrite`, `test_a_character_the_story_introduces_never_keeps_a_banned_name` (beide mit dem alten Verhalten rot), `test_prose_rewrites_never_take_the_calls_the_enemies_need` (mit dem alten Code handelt der Wolf nicht), `test_the_player_is_never_locked_out_and_a_stale_job_result_is_dropped` (schlägt mit dem alten Code mit `Campaign is busy` fehl), `test_offscreen_asks_only_able_characters_about_nearby_places`, `test_important_characters_stay_within_the_region_quota`. Snapshot `expand_location` aktualisiert.
+- Nicht eigens getestet: der Abbruch des laufenden Jobs beim Zugstart (Kostenersparnis; die Korrektheit sichert die Versionsprüfung).
+
+**Paritätsstatus geändert:** keiner (NF-14 bleibt PLANNED bis S42).
+
+**Offen:** Kein Provider-Smoke-Test der B6-Prompts (braucht Freigabe). Handel: `_held()` zählt das persönliche Inventar des Händlers mit (Legacy-Verhalten UNBEKANNT).
 
 ### 2026-10-14 – S41: NPC-Simulation II – Ziele und Offscreen-Aktionen (B6 l, NF-14, FP-029) und Abschluss B6
 

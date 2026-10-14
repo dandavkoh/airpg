@@ -74,6 +74,9 @@ class StructuredRequest[T: BaseModel](TextRequest):
     # Content rules the schema cannot express (e.g. banned or duplicate names, FP-089):
     # problems found here are repaired like schema errors.
     check: Callable[[T], list[str]] | None = None
+    # True: after the last repair the answer is kept despite `check`; the rules then drop
+    # what still breaks them (e.g. a banned name must not fail a whole turn).
+    soft_check: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -222,6 +225,11 @@ async def run_structured[T: BaseModel](
             text = result.text
             value = req.schema.model_validate_json(extract_json(text), strict=True)
             if req.check and (problems := req.check(value)):
+                if req.soft_check and attempt == req.repair_attempts + 1:
+                    log.warning(
+                        "ai_check_unrepaired", extra={"purpose": req.purpose, "errors": problems}
+                    )
+                    return StructuredResult(value=value, result=result, format_attempts=attempt)
                 error = AIInvalidOutput(f"{req.purpose}: content check failed", problems)
             else:
                 return StructuredResult(value=value, result=result, format_attempts=attempt)

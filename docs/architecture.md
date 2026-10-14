@@ -562,7 +562,7 @@ Weitere Regeln:
   - Bei jedem Zeitfortschritt rechnet die Domäne deterministisch weiter: Tagesabläufe, NPC-Bewegung, fällige Ereignisse, Bedürfnisse.
   - Die KI kommt nur für ausgewählte wichtige NPCs ins Spiel, und zwar als Vorschlag. Das läuft über die Hintergrund-Lane, mit Budget und derselben Validierung wie beim Spieler.
   - Ohne KI bleibt die Welt trotzdem lebendig, nur weniger erzählerisch.
-- **Hintergrundjobs:** nach dem Commit eines Zuges als `asyncio`-Task mit eigenem Lock-Durchlauf (Laden → Vorschlag → Validierung → Commit). Sie sind **nie** zeitgleich mit einem Zug derselben Kampagne aktiv. Umgesetzt seit S36: Szenenzusammenfassungen und Kurzbeschreibungen; seit S41 zuerst die Offscreen-Aktionen wichtiger NPCs (`app/application/background_jobs.py`). Gezählt werden beantwortete Aufrufe, höchstens `background_calls` pro Zug.
+- **Hintergrundjobs:** nach dem Commit eines Zuges als `asyncio`-Task. Laden unter dem Lock, KI-Aufrufe **ohne** Lock, Commit wieder unter dem Lock und nur, wenn die Kampagnenversion unverändert ist (Review 2026-10-14). Der Spieler hat Vorrang: Ein neuer Zug bricht den laufenden Job der Kampagne ab, und ein veraltetes Ergebnis wird verworfen (der Job ist beim nächsten Zug wieder fällig). Ein Job-Ergebnis vermischt sich daher **nie** mit einem Zug derselben Kampagne. Umgesetzt seit S36: Szenenzusammenfassungen und Kurzbeschreibungen; seit S41 zuerst die Offscreen-Aktionen wichtiger NPCs (`app/application/background_jobs.py`). Gezählt werden beantwortete Aufrufe, höchstens `background_calls` pro Zug.
 
 ---
 

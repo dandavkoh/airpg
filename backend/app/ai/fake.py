@@ -37,7 +37,7 @@ class FakeGateway:
     @classmethod
     def from_file(cls, path: Path) -> "FakeGateway":
         """JSON `{purpose: [{"text": "..."} | {"error": "AITimeout"}]}`."""
-        raw: dict[str, list[dict[str, str]]] = json.loads(path.read_text())
+        raw: dict[str, list[dict[str, str]]] = json.loads(path.read_text(encoding="utf-8"))
         errors: dict[str, type[AIError]] = {
             name: value
             for name, value in vars(gateway).items()

@@ -124,6 +124,13 @@ class RegionPlan(_Plan):
         max_length=5,
         description="1-2 sentence story events that could happen here at random (FP-018).",
     )
+    important_npcs: int = Field(
+        0,
+        ge=0,
+        le=4,
+        description="Important or prominent characters across the whole region (0-4, as "
+        "appropriate); they are placed as the locations are explored.",
+    )
     locations: list[LocationPlan] = Field(min_length=1, max_length=8)
     region_exits: list[RegionExitPlan] = Field(default=[], max_length=4)
 

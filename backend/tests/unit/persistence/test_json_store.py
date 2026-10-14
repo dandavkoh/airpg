@@ -71,7 +71,10 @@ def test_a_symlink_out_of_the_data_dir_is_rejected(tmp_path: Path) -> None:
     data, outside = tmp_path / "data", tmp_path / "outside"
     data.mkdir()
     outside.mkdir()
-    os.symlink(outside, data / "evil")
+    try:
+        os.symlink(outside, data / "evil", target_is_directory=True)
+    except OSError as exc:  # Windows without developer mode: no right to create symlinks
+        pytest.skip(f"symlinks not available: {exc}")
     with pytest.raises(AppError, match="Invalid id"):
         safe_path(data, "evil", "state")
     assert safe_path(data, "good-id", "state") == data.resolve() / "good-id" / "state"

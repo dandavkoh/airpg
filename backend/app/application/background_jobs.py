@@ -2,8 +2,9 @@
 Source: legacy scene summaries (`api.js:15454`, config `summaries`),
 `/api/short-descriptions/process`, offscreen NPC activity (`api.js:30215`).
 
-They run after the turn's commit as their own task with their own lock pass (load → propose →
-validate → commit) and never while another writer holds the campaign. Calls go through the
+They run after the turn's commit as their own task: load under the lock, ask without it, then
+commit under the lock only if nothing was saved meanwhile (the player's next turn always wins;
+a stale result is dropped and the job is due again). Calls go through the
 background lane (purpose `background`): the budget refuses them when background prompts are
 disabled or a foreground call is in flight, and at most `background_calls` run per turn.
 Any AI error skips the job; the story is not affected.
@@ -111,6 +112,24 @@ def offscreen_due(state: GameState) -> bool:
     return False
 
 
+def offscreen_places(state: GameState, candidates: list[Actor]) -> list[Location]:
+    """Where the candidates may head: their regions and one exit beyond. The prompt stays the
+    same size however much of the world is explored."""
+    regions = {state.locations[c.location_id].region_id for c in candidates if c.location_id}
+    near = {i for i, loc in state.locations.items() if loc.region_id in regions}
+    beyond = {e.to_location_id for e in state.exits.values() if e.from_location_id in near}
+    beyond |= {
+        e.from_location_id
+        for e in state.exits.values()
+        if e.bidirectional and e.to_location_id in near
+    }
+    return [
+        state.locations[i]
+        for i in sorted(near | beyond)
+        if i in state.locations and not state.locations[i].is_stub
+    ]
+
+
 def _touches_player(
     state: GameState, change: ProposedChange, rules: CampaignRules, at: str
 ) -> bool:
@@ -206,7 +225,11 @@ class BackgroundJobs:
             (
                 a
                 for a in state.actors.values()
-                if a.is_npc and a.important and not a.is_dead and a.location_id not in (None, here)
+                if a.is_npc
+                and a.important
+                and not a.is_dead
+                and not a.is_incapacitated
+                and a.location_id not in (None, here)
             ),
             key=lambda a: (a.last_offscreen.total_minutes if a.last_offscreen else -1, a.id),
         )[: self.rules.offscreen_npcs]
@@ -218,7 +241,7 @@ class BackgroundJobs:
             "offscreen",
             state,
             candidates=candidates,
-            places=[loc for loc in state.locations.values() if not loc.is_stub],
+            places=offscreen_places(state, candidates),
             count=len(candidates),
         )
         return apply_offscreen(
@@ -261,22 +284,24 @@ class BackgroundJobs:
         """Runs the jobs that are due; returns the number of AI calls made."""
         self.calls = 0
         try:
-            async with self.campaigns.exclusive(campaign_id):
+            async with self.campaigns.exclusive(campaign_id):  # a turn or move runs: skip
                 campaign, state = self.campaigns.repo.load(campaign_id)
-                original = state
-                jobs: list[Job] = [self.offscreen, self.summarize, self.describe]
-                for job in jobs:
-                    if self.calls >= self.rules.background_calls:
-                        break
-                    try:
-                        state = await job(state) or state
-                    except AIError as exc:
-                        log.info(
-                            "background_job_skipped", extra={"job": job.__name__, "code": exc.code}
-                        )
-                        break  # disabled, busy foreground or provider trouble: next turn
-                if state != original:
+            original = state
+            jobs: list[Job] = [self.offscreen, self.summarize, self.describe]
+            for job in jobs:  # no lock while asking: the player may start the next turn
+                if self.calls >= self.rules.background_calls:
+                    break
+                try:
+                    state = await job(state) or state
+                except AIError as exc:
+                    log.info(
+                        "background_job_skipped", extra={"job": job.__name__, "code": exc.code}
+                    )
+                    break  # disabled, busy foreground or provider trouble: next turn
+            if state != original:
+                async with self.campaigns.exclusive(campaign_id):
+                    # anything saved meanwhile wins: an older version is a 409, nothing is saved
                     self.campaigns.repo.save(campaign_id, state, campaign.version)
-        except AppError as exc:  # busy (409) or campaign gone: nothing to do now
+        except AppError as exc:  # busy, stale (409) or campaign gone: next turn
             log.info("background_jobs_skipped", extra={"code": exc.code})
         return self.calls

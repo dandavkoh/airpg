@@ -18,6 +18,7 @@ from app.ai.proposals import (
     apply_all,
     faction_commands,
     faction_problems,
+    important_left,
     location_commands,
     location_problems,
     region_commands,
@@ -188,6 +189,7 @@ class GenerationService:
             existing_exits=existing,
             attributes=list(default_attributes()),
             gear_slots=_gear_slot_types(),
+            important_left=important_left(state, region_id),
         )
         candidate = state.model_copy(deep=True)  # the commands roll rarities with its rng
         commands = location_commands(candidate, location_id, details, self.rules)

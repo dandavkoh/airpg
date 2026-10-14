@@ -51,7 +51,10 @@ def atomic_write(path: Path, data: bytes) -> None:
 
 
 def fsync_dir(directory: Path) -> None:
-    """Makes renames and creations in `directory` durable."""
+    """Makes renames and creations in `directory` durable. Windows cannot open a directory
+    for fsync; NTFS journals the rename itself."""
+    if os.name == "nt":
+        return
     fd = os.open(directory, os.O_RDONLY)
     try:
         os.fsync(fd)

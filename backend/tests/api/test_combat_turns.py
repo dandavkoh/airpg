@@ -237,3 +237,27 @@ async def test_npc_turns_never_exceed_the_turn_budget(make_app: MakeApp) -> None
     turn, _ = await play(http, cid, "I wait.")
     assert turn["status"] == "completed" and len(turn["ai_calls"]) == 4
     assert turn["npc_turns"] is None  # the plan was made, its prose did not fit: skipped
+
+
+@pytest.mark.feature("FP-096")
+@pytest.mark.feature("FP-021")
+async def test_prose_rewrites_never_take_the_calls_the_enemies_need(make_app: MakeApp) -> None:
+    """Budget 6: intent, narration, extraction and the two NPC calls come first; the slop
+    rewrite only gets the one call left (it used to take two and the wolf skipped its turn)."""
+    sloppy = "The harmonic resonance hummed."
+    app, http, cid, _ = await started(
+        make_app,
+        scripts.turn(
+            sloppy, scripts.intent(), scripts.changes({"type": "combat", "state": "started"})
+        ),
+        {"slop": [sloppy, sloppy]},  # rewrites that do not help
+        npc_plan(("grey-wolf", attack("grey-wolf", "player"))),
+        npc_prose("The wolf lunges."),
+        budget=Budget(max_calls_per_turn=6, background_enabled=False),
+    )
+    hostile(app, cid, "Grey Wolf")
+    turn, _ = await play(http, cid, "I brace for the wolf.")
+    assert turn["status"] == "completed", turn["error"]
+    assert turn["npc_turns"] and turn["npc_turns"]["attacks"], "the wolf acted"
+    assert turn["slop"] is not None  # found and reported
+    assert [c["purpose"] for c in turn["ai_calls"]].count("slop") == 1

@@ -10,7 +10,7 @@ from app.ai.budget import Budget
 from app.ai.fake import FakeGateway
 from app.ai.proposals import apply_all, apply_changes
 from app.ai.schemas.changes import PickUp
-from app.application.background_jobs import BackgroundJobs
+from app.application.background_jobs import BackgroundJobs, offscreen_places
 from app.application.campaign_service import CampaignService
 from app.application.generation_service import GenerationService
 from app.domain.characters.actor import Routine
@@ -18,7 +18,9 @@ from app.domain.commands import AdvanceTime, MoveActor
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState, invariant_violations
 from app.domain.world.clock import Segment
+from app.domain.world.exits import Exit
 from app.domain.world.living import departure_offset
+from app.domain.world.location import Location
 from app.domain.world.time import GameTime
 from tests import scripts
 from tests.factories import small_state
@@ -214,3 +216,33 @@ async def test_offscreen_respects_the_background_budget_and_is_reproducible(
         await BackgroundJobs(service).run("c")
         runs.append(service.state("c"))
     assert runs[0].actors == runs[1].actors and runs[0].things == runs[1].things
+
+
+@pytest.mark.feature("NF-14")
+@pytest.mark.anyio
+async def test_offscreen_asks_only_able_characters_about_nearby_places(tmp_path: Path) -> None:
+    state = small_state()
+    state.locations["far"] = Location(id="far", name="Far", region_id="wilds")
+    state.exits["e5"] = Exit(id="e5", from_location_id="cellar", to_location_id="far", name="Far")
+    mira = state.actors["mira"]
+    mira.location_id = "kitchen"
+    # her region and one exit beyond; not the far wilds, not stubs
+    assert [p.id for p in offscreen_places(state, [mira])] == ["cellar", "kitchen", "square"]
+    service = _offscreen_world(tmp_path, OFFSCREEN)
+    campaign, s = service.repo.load("c")
+    s.actors["mira"].is_incapacitated = True
+    service.repo.save("c", s, campaign.version)
+    assert await BackgroundJobs(service).run("c") == 0  # unconscious: nobody to ask
+
+
+@pytest.mark.feature("NF-14")
+@pytest.mark.anyio
+async def test_important_characters_stay_within_the_region_quota() -> None:
+    state = await _world()
+    state.regions["millbrook-hamlet"].important_npcs = 1  # legacy numImportantNPCs (0-4)
+    plan = scripts.details("Mill Keeper")
+    plan["npcs"] = [dict(plan["npcs"][0], name=n, important=True) for n in ("Ada", "Bo")]
+    fake = FakeGateway({"generation": [scripts.dumps(plan)]})
+    expanded = await GenerationService(fake).expand(state, "old-mill")
+    assert "at most 1 here" in fake.requests[0].messages[-1].content
+    assert [expanded.actors[i].important for i in ("ada", "bo")] == [True, False]

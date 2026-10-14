@@ -51,9 +51,18 @@ def _block_network(
         attempts.append(args[1:] or args)
         raise RuntimeError("network access is blocked in the offline test suite")
 
+    real_connect, real_socketpair = socket.socket.connect, socket.socketpair
+
+    def local_socketpair(*args: Any, **kwargs: Any) -> tuple[socket.socket, socket.socket]:
+        # Windows asyncio builds its self-pipe as a loopback pair (`_fallback_socketpair`).
+        with monkeypatch.context() as m:
+            m.setattr(socket.socket, "connect", real_connect)
+            return real_socketpair(*args, **kwargs)
+
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setattr(socket.socket, "connect_ex", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
+    monkeypatch.setattr(socket, "socketpair", local_socketpair)
     yield attempts
     assert not attempts, f"test tried to reach the network: {attempts}"
 

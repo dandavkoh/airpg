@@ -46,8 +46,10 @@ def test_mutations_and_ai_routes_document_their_errors() -> None:
 
 
 def test_the_exported_schema_matches_the_code() -> None:
-    assert json.loads(EXPORT.read_text()) == schema(), "regenerate backend/openapi.json"
+    assert json.loads(EXPORT.read_text(encoding="utf-8")) == schema(), (
+        "regenerate backend/openapi.json"
+    )
 
 
 if __name__ == "__main__":
-    EXPORT.write_text(json.dumps(schema(), indent=2, ensure_ascii=False) + "\n")
+    EXPORT.write_text(json.dumps(schema(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

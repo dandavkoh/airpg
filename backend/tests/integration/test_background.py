@@ -2,9 +2,11 @@
 TI-10): slop detection per language, rewrite with an attempt cap, language lists, scene
 summaries, short descriptions and the background budget."""
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -196,3 +198,30 @@ async def test_background_jobs_never_exceed_their_budget(tmp_path: Path) -> None
     assert capped.state("c").locations["kitchen"].short_description == ""
     async with capped.exclusive("c"):  # a running turn: the jobs step aside
         assert await BackgroundJobs(capped).run("c") == 0
+
+
+class _Slow(FakeGateway):
+    """Holds each answer until `go` is set, like a slow provider."""
+
+    go = asyncio.Event()
+
+    async def complete_structured(self, req: Any) -> Any:
+        await self.go.wait()
+        return await super().complete_structured(req)
+
+
+@pytest.mark.feature("TI-10")
+async def test_the_player_is_never_locked_out_and_a_stale_job_result_is_dropped(
+    tmp_path: Path,
+) -> None:
+    _Slow.go = asyncio.Event()
+    summary = scripts.dumps({"summary": "Harvest."})
+    service = _service(tmp_path, _Slow({"background": [summary]}), _story(small_state()))
+    job = asyncio.create_task(BackgroundJobs(service).run("c"))
+    await asyncio.sleep(0)  # the job has loaded and is waiting for the provider
+    async with service.exclusive("c"):  # a turn starts meanwhile: no 409
+        campaign, state = service.repo.load("c")
+        service.repo.save("c", state, campaign.version)
+    _Slow.go.set()
+    assert await job == 1
+    assert service.state("c").scenes == []  # computed on the old state: dropped

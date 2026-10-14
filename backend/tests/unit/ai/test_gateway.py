@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 import litellm
 import pytest
+import tiktoken
 from pydantic import BaseModel
 
 from app.ai.budget import Budget
@@ -39,6 +40,12 @@ from app.core.logging import configure_logging
 
 pytestmark = pytest.mark.anyio
 CANARY = "selfhosted-canary-gw-4d2e8b1c"
+BYTE_ENCODING = tiktoken.Encoding(
+    name="bytes",
+    pat_str=r"\S+|\s+",
+    mergeable_ranks={bytes([i]): i for i in range(256)},
+    special_tokens={},
+)
 
 Handler = Callable[[httpx.Request], Awaitable[httpx.Response]]
 
@@ -96,6 +103,8 @@ class Transport:
 def transport(monkeypatch: pytest.MonkeyPatch) -> Iterator[Transport]:
     t = Transport()
     monkeypatch.setattr(litellm.Router, "_time_to_sleep_before_retry", lambda *a, **k: 0)
+    # Without LiteLLM's native tokenizer (Windows) token estimates download tiktoken data.
+    monkeypatch.setattr(tiktoken, "get_encoding", lambda name: BYTE_ENCODING)
     monkeypatch.setattr(
         litellm, "aclient_session", httpx.AsyncClient(transport=httpx.MockTransport(t))
     )
@@ -444,7 +453,7 @@ async def test_full_prompts_go_to_the_debug_dir_only_when_enabled(
     debug = tmp_path / "debug"
     await gateway(ONE, debug_dir=debug).complete_text(REQ)
     [file] = debug.iterdir()
-    [record] = [json.loads(line) for line in file.read_text().splitlines()]
+    [record] = [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()]
     assert record["messages"][-1] == {"role": "user", "content": "hi"}
     assert record["reply"] == "hello" and record["purpose"] == "narration"
 

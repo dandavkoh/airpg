@@ -90,6 +90,7 @@ def create_app(
         app.state.campaigns,
         app.state.budget.end_turn,
         background=app.state.budget.background_enabled,
+        max_calls=app.state.budget.max_calls_per_turn,
     )
     install_error_handlers(app)
 

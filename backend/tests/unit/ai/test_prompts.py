@@ -64,6 +64,7 @@ TASKS |= {
         "existing_exits": _EXITS,
         "attributes": ["strength", "wisdom"],
         "gear_slots": ["hands", "head"],
+        "important_left": 1,
     },
     "new_game": {
         "player": _STATE.actors["hero"],
@@ -211,7 +212,7 @@ def rendered() -> dict[str, str]:
 
 @pytest.mark.parametrize("name", ["system", "game_state", *TASKS])
 def test_prompt_matches_snapshot(name: str) -> None:
-    assert rendered()[name] == (SNAPSHOTS / f"{name}.txt").read_text()
+    assert rendered()[name] == (SNAPSHOTS / f"{name}.txt").read_text(encoding="utf-8")
 
 
 def test_missing_variables_fail_instead_of_rendering_empty() -> None:
@@ -227,4 +228,4 @@ def test_optional_blocks_disappear_without_their_values() -> None:
 if __name__ == "__main__":
     SNAPSHOTS.mkdir(exist_ok=True)
     for name, text in rendered().items():
-        (SNAPSHOTS / f"{name}.txt").write_text(text)
+        (SNAPSHOTS / f"{name}.txt").write_text(text, encoding="utf-8", newline="\n")
