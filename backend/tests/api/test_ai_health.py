@@ -22,8 +22,8 @@ async def test_ai_health_lists_names_models_and_routes_but_no_secrets(
     make_app: Callable[..., FastAPI],
 ) -> None:
     providers = (
-        f'[{{"name":"remote","model":"openrouter/x","api_base":"https://u:p@secret.lan/v1",'
-        f'"api_key":"{CANARY}"}},{{"name":"local","model":"ollama/qwen2.5:14b"}}]'
+        f'[{{"name":"remote","model":"openrouter/x","stream":true,"api_base":"https://u:p@secret.lan/v1",'
+        f'"api_key":"{CANARY}"}},{{"name":"local","model":"ollama/qwen2.5:14b","stream":true}}]'
     )
     body = await get(make_app(ai_providers=providers, ai_routes={"narration": "local"}))
     assert body == {
@@ -38,7 +38,7 @@ async def test_ai_health_lists_names_models_and_routes_but_no_secrets(
 
 
 async def test_ai_health_reports_field_paths_only(make_app: Callable[..., FastAPI]) -> None:
-    body = await get(make_app(ai_providers=f'[{{"name":"x","api_key":"{CANARY}"}}]'))
+    body = await get(make_app(ai_providers=f'[{{"name":"x","stream":true,"api_key":"{CANARY}"}}]'))
     assert body == {
         "status": "misconfigured",
         "providers": [],

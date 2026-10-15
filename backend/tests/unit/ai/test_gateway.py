@@ -34,7 +34,7 @@ from app.ai.gateway import (
     TextRequest,
     TextResult,
 )
-from app.ai.providers import parse_providers
+from app.ai.providers import ai_status, parse_providers
 from app.ai.schemas.intent import Intent
 from app.core.logging import configure_logging
 from app.core.progress import ProgressHub
@@ -115,10 +115,17 @@ def transport(monkeypatch: pytest.MonkeyPatch) -> Iterator[Transport]:
 
 
 def gateway(
-    providers: str, routes: dict[str, str | None] | None = None, **kw: Any
+    providers: str,
+    routes: dict[str, str | None] | None = None,
+    *,
+    stream: bool = False,
+    **kw: Any,
 ) -> LiteLLMGateway:
+    """`stream` for entries that do not set it (in AI_PROVIDERS it is required); whole answers
+    by default here, so the transport stubs can send one JSON answer."""
     options = {"timeout": 5.0, "max_retries": 0} | kw
-    return LiteLLMGateway(parse_providers(providers), routes or {}, **options)
+    entries = [{"stream": stream} | e for e in json.loads(providers)]
+    return LiteLLMGateway(parse_providers(json.dumps(entries)), routes or {}, **options)
 
 
 ONE = '[{"name":"a","model":"openai/model-a","api_base":"http://a.test/v1"}]'
@@ -318,7 +325,7 @@ def streaming(*parts: bytes, then: Exception | None = None, delay: float = 0) ->
 @pytest.mark.feature("FP-114")
 async def test_stream_yields_deltas_then_the_full_result(transport: Transport) -> None:
     transport.handler = streaming(sse("Hel"), sse("lo"), b"data: [DONE]\n\n")
-    *deltas, result = await collect(gateway(ONE).stream_text(REQ))
+    *deltas, result = await collect(gateway(ONE, stream=True).stream_text(REQ))
     assert deltas == [TextDelta("Hel"), TextDelta("lo")]
     assert isinstance(result, TextResult) and result.text == "Hello"
 
@@ -328,7 +335,7 @@ async def test_stream_abort_raises_ai_unavailable(transport: Transport) -> None:
     transport.handler = streaming(sse("Hel"), then=httpx.RemoteProtocolError("peer closed"))
     seen: list[TextDelta | TextResult] = []
     with pytest.raises(AIUnavailable):
-        async for item in gateway(ONE).stream_text(REQ):
+        async for item in gateway(ONE, stream=True).stream_text(REQ):
             seen.append(item)
     assert seen == [TextDelta("Hel")]  # no final result: the caller must not commit
 
@@ -337,7 +344,7 @@ async def test_stream_abort_raises_ai_unavailable(transport: Transport) -> None:
 async def test_stalled_stream_raises_ai_timeout(transport: Transport) -> None:
     transport.handler = streaming(sse("Hel"), sse("lo"), delay=0.3)
     with pytest.raises(AITimeout):
-        await collect(gateway(ONE, timeout=0.1).stream_text(REQ))
+        await collect(gateway(ONE, stream=True, timeout=0.1).stream_text(REQ))
 
 
 @pytest.mark.feature("FP-114")
@@ -350,7 +357,7 @@ async def test_stream_falls_back_when_the_first_provider_cannot_open(transport: 
         return await ok(request)
 
     transport.handler = a_down
-    *_, result = await collect(gateway(TWO).stream_text(REQ))
+    *_, result = await collect(gateway(TWO, stream=True).stream_text(REQ))
     assert isinstance(result, TextResult) and result.provider == "b"
 
 
@@ -485,7 +492,7 @@ async def test_stream_requests_and_reports_usage(transport: Transport) -> None:
     transport.handler = streaming(
         sse("Hel"), sse("lo"), f"data: {json.dumps(usage)}\n\n".encode(), b"data: [DONE]\n\n"
     )
-    *_, result = await collect(gateway(ONE).stream_text(REQ))
+    *_, result = await collect(gateway(ONE, stream=True).stream_text(REQ))
     assert transport.bodies()[0]["stream_options"] == {"include_usage": True}
     assert isinstance(result, TextResult) and result.text == "Hello"
     assert result.usage is not None and result.usage.prompt_tokens == 7
@@ -500,13 +507,48 @@ async def test_a_streaming_answer_reports_progress_every_thousand_characters(
     transport.handler = streaming(*(sse("x" * 400) for _ in range(6)), b"data: [DONE]\n\n")
     hub = ProgressHub()
     with hub.track("gen-1"):
-        await collect(gateway(ONE).stream_text(REQ))
+        await collect(gateway(ONE, stream=True).stream_text(REQ))
     events = hub.channels["gen-1"].events
     assert [(e.step, e.chars) for e in events] == [
         ("receiving", 1200),
         ("receiving", 2000),
         ("done", 0),
     ]
+
+
+STREAMED = '[{"name":"a","model":"openai/model-a","api_base":"http://a.test/v1","stream":true}]'
+
+
+@pytest.mark.feature("TI-09")
+async def test_each_provider_decides_whether_its_calls_stream(transport: Transport) -> None:
+    """`stream` in every AI_PROVIDERS entry, required (user decision 2026-10-15): true, the
+    call streams, the timeout measures silence and slow models keep their connection; false,
+    the answer comes whole, the live narration as one delta. In a fallback each provider keeps
+    its own way."""
+    assert ai_status('[{"name":"a","model":"m"}]') == ("misconfigured", ["AI_PROVIDERS.0.stream"])
+    transport.handler = streaming(sse("Hel"), sse("lo"), b"data: [DONE]\n\n")
+    assert (await gateway(STREAMED).complete_text(REQ)).text == "Hello"
+    assert transport.bodies()[-1]["stream"] is True
+    transport.handler = transport.ok  # one whole JSON answer
+    whole = await collect(gateway(ONE).stream_text(REQ))
+    assert "stream" not in transport.bodies()[-1]
+    assert [type(i) for i in whole] == [TextDelta, TextResult]
+    assert isinstance(whole[0], TextDelta) and whole[0].text == whole[1].text  # type: ignore[union-attr]
+
+    mixed = (
+        '[{"name":"a","model":"openai/model-a","api_base":"http://a.test/v1","stream":true},'
+        '{"name":"b","model":"openai/model-b","api_base":"http://b.test/v1","stream":false}]'
+    )
+
+    async def a_down_b_whole(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "a.test":
+            return httpx.Response(503, json={"error": {"message": "down"}})
+        return await transport.ok(request)
+
+    transport.handler = a_down_b_whole
+    result = await gateway(mixed).complete_text(REQ)
+    assert result.provider == "b"
+    assert [b.get("stream") for b in transport.bodies()[-2:]] == [True, None]
 
 
 async def test_max_tokens_default_applies_unless_the_request_sets_one(transport: Transport) -> None:
@@ -561,9 +603,7 @@ async def test_a_streamed_structured_call_is_validated_as_a_whole(transport: Tra
         word: str
 
     transport.handler = streaming(sse('{"wo'), sse('rd": "pong"}'), b"data: [DONE]\n\n")
-    req = StructuredRequest(
-        purpose="generation", messages=[Message("user", "hi")], schema=Answer, stream=True
-    )
-    result = await gateway(ONE).complete_structured(req)
+    req = StructuredRequest(purpose="generation", messages=[Message("user", "hi")], schema=Answer)
+    result = await gateway(STREAMED).complete_structured(req)
     assert result.value == Answer(word="pong")
     assert transport.bodies()[0]["stream"] is True

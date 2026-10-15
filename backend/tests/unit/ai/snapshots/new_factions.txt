@@ -1,0 +1,13 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Create 2 new factions that shape this setting.</task>
+
+Each faction: name, a one-sentence short description, goals, tags, a violence level from 0 peaceful to 5 brutal, and relations to other factions by exact name.
+Factions that already exist (relations may name them, new names must differ):
+  - Hearth: 
+  - Guild: 

@@ -41,6 +41,25 @@ Lauf 2026-10-12, ca. 17:45–18:00 UTC: `6 passed` in 874 s, 25 Aufrufe, kein Pr
 - **Lauf 4 grün:** neues Spiel 1 550 s (1 Reparatur), Zug 305 s (3 Aufrufe: Deutung 30 s, Erzählung 244 s, Extraktion 30 s), Bewegung 492 s (1 Reparatur wegen doppeltem Namen).
 - **Bewertung:** Für den Spielbetrieb zu langsam. Reasoning drosseln oder ein schnelleres Modell nutzen.
 
+## B8-Smoke (2026-10-14) · `nvidia_nim/z-ai/glm-5.3-flash`
+
+Alle Smoke-Tests (`tests/smoke/`, mit Freigabe des Nutzers), dazu neu `test_external_b8.py` für die Prompts aus B6–B8 auf der deterministischen Demo-Kampagne. Lauf 1: 12 Tests, 8 grün, 1 h 23 min; danach gezielte Wiederholungen.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Text, strukturiert (15/15 im ersten Versuch, beide Pfade), Streaming, Kontext 8k/16k/32k | grün; 75–230 s pro Aufruf (S10: 22–78 s) |
+| Token-Zählung im Stream (B8-11) | grün: 15 → 271 Tokens gemeldet (S10 ohne `include_usage`: 0) |
+| Kalender mit Jahreszeiten-Texten (B8-07), Fortschritt `receiving` (B8-10) | grün: jede Jahreszeit mit `vegetation`/`interior`, 8 Fortschrittsereignisse, 262 s |
+| NPC-Level-up `npc_progression` (B8-03) | grün: 3 Fähigkeiten, Attribute +3, Skillpunkte verteilt, 87 s |
+| NPC-Details `npc_details` (B8-09) | grün: Klasse, Rasse, 4 Ziele, 3 Gegenstände, 443 s |
+| Regionsgenerierung mit `vehicles` (B8-08) | Lauf 1 rot: Das Modell führte eine Regionsausfahrt zurück zur bekannten Region, die Prüfung lehnte den Namen zweimal ab. **Behoben** wie Legacy `connectExistingRegion`. Danach zweimal grün (619 s und 644 s), einmal mit einem Fahrzeug „large“ ohne Route; eine Reparatur wegen eines zusätzlichen Felds `description` je Ort |
+| Zug auf Deutsch | Lauf 1 rot (Zeitüberschreitung nach 120 s), Wiederholung grün (Deutung 20 s, Erzählung 61 s) |
+| B5-Lauf (neues Spiel, Zug, Bewegung) | zweimal rot beim neuen Spiel: einmal leere Antwort, einmal leere Antwort und danach ein flach geschachtelter Plan (Regionsfelder oben statt unter `region`). In B5 war derselbe Lauf grün; das freie Modell ist beim großen Startplan unzuverlässig |
+
+**Nachtrag 2026-10-15:** Wiederholung des B5-Laufs nach den Umbauten (Start in kleinen Antworten, leere Antwort ohne Reparaturverbrauch, Zusatzfelder ignoriert, erfundene Routine-Orte verworfen): **neues Spiel grün** (2 023 s; eine leere Antwort neu gestellt, eine Reparatur wegen fehlender Felder der Startregion, deutsches Intro). Der Zug danach scheiterte: Die Extraktion lief dreimal (zwei LiteLLM-Wiederholungen) in die Zeitgrenze von 120 s (`AI_TIMEOUT_SECONDS`). Nicht gestreamte Aufrufe eines langsamen Modells brauchen eine höhere Grenze oder Streaming.
+
+**Bewertung:** Die neuen Prompts funktionieren mit dem kleinen freien Modell. Unzuverlässig ist der große Startplan (Startregion, Fraktionen, Startinventar, Fähigkeiten in einem Aufruf): leere Antworten und Schachtelungsfehler. Eine leere Antwort verbraucht den einen Reparaturversuch.
+
 ## nvidia-kimi · `nvidia_nim/moonshotai/kimi-k3` – nur angetestet
 
 Zweiter Eintrag in `AI_PROVIDERS` (Fallback). Probe 1: Text grün, aber **363 s** Latenz (≈ 3 × 120 s Timeout, vermutlich zwei stille Router-Retries nach Timeout). Probe 2: rot nach 128 s (Ursache nicht protokolliert). Für den Spielbetrieb so nicht brauchbar; nicht weiter gemessen.

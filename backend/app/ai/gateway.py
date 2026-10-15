@@ -65,9 +65,6 @@ class TextRequest:
     temperature: float | None = None
     timeout: float | None = None
     turn_id: str | None = None
-    # Receive the answer as a stream and return it whole: long calls keep the connection busy
-    # (some endpoints end idle requests after about 5 minutes); `timeout` is then per chunk.
-    stream: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -231,6 +228,7 @@ def _problems(exc: ValidationError) -> list[str]:
     return [f"{'.'.join(map(str, e['loc'])) or '(root)'}: {e['msg']}" for e in exc.errors()]
 
 
+EMPTY_RETRIES = 1  # empty replies asked again per request, besides the repair attempts
 PROGRESS_CHARS = 1000  # a progress event per this many characters received
 
 
@@ -244,12 +242,15 @@ async def run_structured[T: BaseModel](
 ) -> StructuredResult[T]:
     """Schema in the system prompt, strict validation, then `repair_attempts` retries that show
     the model its errors (legacy `PromptRetryPolicy`). Strict mode rejects localized values
-    such as "1.000" or "2 Stunden" for numbers (TI-15)."""
+    such as "1.000" or "2 Stunden" for numbers (TI-15). An empty reply is asked again once
+    without counting as a repair (`EMPTY_RETRIES`)."""
     instruction = _SCHEMA_INSTRUCTION.format(schema=_schema_json(req.schema))
     system = "\n\n".join(s for s in (req.system, instruction) if s)
     messages = list(req.messages)
     error: AIError | None = None
-    for attempt in range(1, req.repair_attempts + 2):
+    attempt, empty_retries = 0, EMPTY_RETRIES
+    while attempt <= req.repair_attempts:
+        attempt += 1
         text = ""
         try:
             result = await complete_text(replace(req, system=system, messages=tuple(messages)))
@@ -265,6 +266,10 @@ async def run_structured[T: BaseModel](
             else:
                 return StructuredResult(value=value, result=result, format_attempts=attempt)
         except AIEmptyResponse as exc:
+            if empty_retries:  # nothing to repair: the same request once more (B8 smoke)
+                empty_retries, attempt = empty_retries - 1, attempt - 1
+                log.warning("ai_empty_retry", extra={"purpose": req.purpose})
+                continue
             error, problems = exc, ["the reply was empty"]
         except ValidationError as exc:
             problems = _problems(exc)
@@ -482,34 +487,12 @@ class LiteLLMGateway:
     async def complete_text(self, req: TextRequest) -> TextResult:
         with self._slot(req):
             try:
-                result = await (self._collect(req) if req.stream else self._complete(req))
+                result = await self._collect(req)
             except AIError as exc:
                 self._log_call(req, exc.code)
                 raise
             self._log_call(req, "ok", result)
             return result
-
-    async def _complete(self, req: TextRequest) -> TextResult:
-        started, attempts = time.perf_counter(), 0
-        error: AIError | None = None
-        for p in self._chain(req):
-            kwargs = self._kwargs(req, p)
-            if await self._supports_schema(p) and isinstance(req, StructuredRequest):
-                kwargs["response_format"] = req.schema
-            async with self._limit(p):
-                try:
-                    response = await self._router.acompletion(**kwargs)
-                except Exception as exc:  # only the library call is inside this try
-                    error = self._failed(req, p, exc)
-                    # ponytail: assumes all retries were used; LiteLLM does not report the count.
-                    attempts += 1 + self._router.num_retries
-                    self._debug(req, kwargs["messages"], None)
-                    continue
-            text = response.choices[0].message.content
-            self._debug(req, kwargs["messages"], text)
-            return self._result(p, response, started, attempts + 1)
-        assert error is not None
-        raise error
 
     async def _collect(self, req: TextRequest) -> TextResult:
         async for item in self._stream(req):
@@ -566,7 +549,8 @@ class LiteLLMGateway:
 
     async def stream_text(self, req: TextRequest) -> AsyncIterator[TextDelta | TextResult]:
         """Deltas, then the full result. Fallback only before the stream opens; an abort or a
-        stall longer than the timeout between chunks raises (the turn is not committed)."""
+        stall longer than the timeout between chunks raises (the turn is not committed). A
+        provider with `"stream": false` answers whole: one delta, then the result."""
         with self._slot(req):
             try:
                 async for item in self._stream(req):
@@ -586,6 +570,20 @@ class LiteLLMGateway:
                 kwargs = self._kwargs(req, p)
                 if schema_ok and isinstance(req, StructuredRequest):
                     kwargs["response_format"] = req.schema
+                if not p.stream:  # this provider answers whole (AI_PROVIDERS `stream`)
+                    try:
+                        whole: Any = await self._router.acompletion(**kwargs)
+                    except Exception as exc:  # only the library call is inside this try
+                        error = self._failed(req, p, exc)
+                        # ponytail: assumes all retries were used; LiteLLM does not report them
+                        attempts += 1 + self._router.num_retries
+                        self._debug(req, kwargs["messages"], None)
+                        continue
+                    self._debug(req, kwargs["messages"], whole.choices[0].message.content)
+                    result = self._result(p, whole, started, attempts + 1)
+                    yield TextDelta(result.text)
+                    yield result
+                    return
                 try:
                     stream = await self._router.acompletion(
                         **kwargs, stream=True, stream_options={"include_usage": True}

@@ -52,20 +52,24 @@ async def test_factions_crud_and_standing(make_app: MakeApp) -> None:
 @pytest.mark.feature("FP-046")
 @pytest.mark.feature("FP-092")
 async def test_a_new_game_brings_new_factions_and_starting_standings(make_app: MakeApp) -> None:
-    plan = dict(scripts.NEW_GAME)
-    plan["factions"] = [
-        {
-            "name": "Mill Guild",
-            "short_description": "Millers and carters.",
-            "relations": [{"faction": "Valley Wardens", "status": "friendly"}],
-        }
-    ]
-    plan["faction_standings"] = [
-        {"faction": "Valley Wardens", "reputation": 10},
-        {"faction": "Mill Guild", "reputation": -5},
-    ]
+    factions = {
+        "factions": [
+            {
+                "name": "Mill Guild",
+                "short_description": "Millers and carters.",
+                "relations": [{"faction": "Valley Wardens", "status": "friendly"}],
+            }
+        ]
+    }
+    kit = scripts.START_KIT | {
+        "faction_standings": [
+            {"faction": "Valley Wardens", "reputation": 10},
+            {"faction": "Mill Guild", "reputation": -5},
+        ]
+    }
     answers = scripts.new_game_answers()
-    answers["generation"][0] = scripts.dumps(plan)
+    answers["generation"][1] = scripts.dumps(kit)
+    answers["generation"].insert(0, scripts.dumps(factions))  # part 1: only with new factions
     app = make_app(gateway=FakeGateway(answers))
     http = client(app)
     shipped = (await http.get(f"{API}/world-profiles/frontier-fantasy")).json()

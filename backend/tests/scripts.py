@@ -22,51 +22,52 @@ def location(
     } | kw
 
 
-NEW_GAME = {
-    "region_name": "Millbrook Hamlet",
-    "region": {
-        "description": "A farming hamlet where the river road meets the mill race.",
-        "short_description": "Farming hamlet on the river road.",
-        "weather": {
-            "dynamic": True,
-            "seasons": [
-                {
-                    "season": season,
-                    "weather_types": [
-                        {
-                            "name": "Clear",
-                            "description": "Open sky over the fields.",
-                            "relative_frequency": 3,
-                            "min_minutes": 120,
-                            "max_minutes": 480,
-                        },
-                        {
-                            "name": "Rain",
-                            "description": "Steady rain on thatched roofs.",
-                            "relative_frequency": 1,
-                            "min_minutes": 60,
-                            "max_minutes": 240,
-                        },
-                    ],
-                }
-                for season in ("Winter", "Spring", "Summer", "Autumn")
-            ],
-        },
-        "locations": [
-            location("Village Green", ("Old Mill", 5), ("River Dock", 4), npcs=2),
-            location("Old Mill", weather="sheltered"),
-            location("River Dock", ("Old Mill", 6)),
-        ],
-        "region_exits": [
+START_REGION = {  # new game, part 2 (StartRegionPlan); part 1 only with new factions
+    "name": "Millbrook Hamlet",
+    "description": "A farming hamlet where the river road meets the mill race.",
+    "short_description": "Farming hamlet on the river road.",
+    "weather": {
+        "dynamic": True,
+        "seasons": [
             {
-                "name": "Thornwood",
-                "description": "Dark woods east of the river.",
-                "relation": "adjacent",
-                "from_location": "River Dock",
-                "travel_minutes": 30,
+                "season": season,
+                "weather_types": [
+                    {
+                        "name": "Clear",
+                        "description": "Open sky over the fields.",
+                        "relative_frequency": 3,
+                        "min_minutes": 120,
+                        "max_minutes": 480,
+                    },
+                    {
+                        "name": "Rain",
+                        "description": "Steady rain on thatched roofs.",
+                        "relative_frequency": 1,
+                        "min_minutes": 60,
+                        "max_minutes": 240,
+                    },
+                ],
             }
+            for season in ("Winter", "Spring", "Summer", "Autumn")
         ],
     },
+    "locations": [
+        location("Village Green", ("Old Mill", 5), ("River Dock", 4), npcs=2),
+        location("Old Mill", weather="sheltered"),
+        location("River Dock", ("Old Mill", 6)),
+    ],
+    "region_exits": [
+        {
+            "name": "Thornwood",
+            "description": "Dark woods east of the river.",
+            "relation": "adjacent",
+            "from_location": "River Dock",
+            "travel_minutes": 30,
+        }
+    ],
+}
+
+START_KIT = {  # new game, part 3 (StartKit)
     "player_abilities": [
         {"name": n, "description": f"{n}, learned on the road.", "type": t, "level": 1}
         for n, t in (
@@ -127,8 +128,8 @@ REGION = {
 
 
 def new_game_script() -> list[str]:
-    """`generation` answers for a new game: start region, then the start location."""
-    return [dumps(NEW_GAME), dumps(details("Hedda Brook", "Old Tam"))]
+    """`generation` answers for a new game: start region, starting kit, start location."""
+    return [dumps(START_REGION), dumps(START_KIT), dumps(details("Hedda Brook", "Old Tam"))]
 
 
 NEW_GAME_REQUEST = {

@@ -108,20 +108,20 @@ def test_party_members_the_dead_and_story_moves_take_precedence() -> None:
 @pytest.mark.feature("NF-14")
 @pytest.mark.anyio
 async def test_generated_residents_get_routines_with_place_ids() -> None:
+    """Routine entries name places of the region; one the model invents is dropped instead of
+    refusing the whole location (B8 smoke: the start location failed twice over invented
+    places). A resident without a single known place has no routine, like a visitor."""
     state = await _world()
-    plan = scripts.details("Mill Keeper")
-    plan["npcs"][0]["routine"] = {"night": "Village Green", "day": "Old Mill"}
-    bad = scripts.details("Mill Keeper")
-    bad["npcs"][0]["routine"] = {"day": "Atlantis"}
-    fake = FakeGateway({"generation": [scripts.dumps(bad), scripts.dumps(plan)]})
+    plan = scripts.details("Mill Keeper", "Drifter")
+    plan["npcs"][0]["routine"] = {"night": "Village Green", "day": "Old Mill", "dusk": "Atlantis"}
+    plan["npcs"][1]["routine"] = {"day": "Atlantis"}
+    fake = FakeGateway({"generation": [scripts.dumps(plan)]})
     expanded = await GenerationService(fake).expand(state, "old-mill")
-    assert (
-        "routine day 'Atlantis' is not a place of this region"
-        in fake.requests[1].messages[-1].content
-    )
+    fake.assert_consumed()  # no repair call
     routine = expanded.actors["mill-keeper"].routine
     assert routine is not None
     assert routine.schedule == {Segment.NIGHT: "village-green", Segment.DAY: "old-mill"}
+    assert expanded.actors["drifter"].routine is None
 
 
 # --- offscreen actions of important characters (S41: NF-14 II, FP-029) ----------------------

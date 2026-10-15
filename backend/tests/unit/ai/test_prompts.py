@@ -66,16 +66,20 @@ TASKS |= {
         "gear_slots": ["hands", "head"],
         "important_left": 1,
     },
-    "new_game": {
+    "new_factions": {"new_factions": 2, "factions": list(_STATE.factions.values())},
+    "start_region": {
         "player": _STATE.actors["hero"],
         "world": _STATE.world,
-        "gear_slots": ["hands", "head"],
         "region_name": "the starting region",
         "region_description": "A village by the sea.",
         "entered_from": None,
         "seasons": ["Winter", "Spring"],
+    },
+    "start_kit": {
+        "player": _STATE.actors["hero"],
+        "region": _STATE.regions["village"],
+        "gear_slots": ["hands", "head"],
         "factions": list(_STATE.factions.values()),
-        "new_factions": 2,
         "reputation_range": (-80, 20),
         "abilities_per_level": 3,
     },

@@ -17,7 +17,7 @@ KEEP_CHANNELS = 50
 
 
 class ProgressEvent(BaseModel):
-    step: Literal["region", "location", "intro", "receiving", "done", "failed"]
+    step: Literal["factions", "region", "kit", "location", "intro", "receiving", "done", "failed"]
     name: str = ""  # the place being generated (world data, campaign language)
     chars: int = 0  # characters received of the current answer ("receiving")
 

@@ -1,0 +1,11 @@
+{# New game, part 1 of 3, only when the world profile wants more factions (legacy
+   faction-generator.xml.njk, condensed; app/ai/schemas/generation.py NewFactionsPlan). #}
+<task>Create {{ new_factions }} new factions that shape this setting.</task>
+
+Each faction: name, a one-sentence short description, goals, tags, a violence level from 0 peaceful to 5 brutal, and relations to other factions by exact name.
+{% if factions %}
+Factions that already exist (relations may name them, new names must differ):
+{% for f in factions %}
+  - {{ f.name }}: {{ f.short_description }}
+{% endfor %}
+{% endif %}

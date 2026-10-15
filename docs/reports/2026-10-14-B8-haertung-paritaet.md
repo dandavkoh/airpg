@@ -37,6 +37,15 @@ Session: S49. Commits: keine (legt der Nutzer an). Kein echter KI-Aufruf, keine 
 - **Docker-Problem:** Zwei Builds hingen bei „load metadata for docker.io/library/python:3.12-slim“. Geprüft: Credential-Helper `desktop` antwortet in 0,3 s, der Registry-Proxy von Docker Desktop (`http.docker.internal:3128`) ist erreichbar, `docker pull` und `docker build --pull` laufen (Metadaten in 1,0 s). Nicht mehr reproduzierbar, vermutlich ein vorübergehendes Hängen des Docker-Desktop-Proxys; keine Änderung im Repository nötig. Abhilfe steht in der README.
 - Ein Containerlauf zwischendurch meldete die Session-Prüfung „Schreiben außerhalb von `tmp_path`“: Auf dem Host wurde parallel Doku bearbeitet. Die Läufe ohne parallele Änderungen sind grün.
 
+## 2a. Provider-Smoke (Freigabe des Nutzers, 2026-10-14)
+
+Gegen `nvidia_nim/z-ai/glm-5.3-flash`, Details in [docs/ai-provider-notes.md](../ai-provider-notes.md#b8-smoke-2026-10-14-nvidia_nimz-aiglm-53-flash). Neu: `tests/smoke/test_external_b8.py` (5 Tests für die Prompts aus B6–B8).
+
+- Grün: Gateway-Grundlagen, Token-Zählung im Stream, Kalender mit Jahreszeiten-Texten und Fortschritt, NPC-Level-up, NPC-Details, Regionsgenerierung mit Fahrzeug-Schema, Zug auf Deutsch.
+- **Gefunden und behoben:** Eine Regionsausfahrt zu einer bekannten Region wurde als doppelter Name abgelehnt; jetzt verbindet sie dorthin wie Legacy `connectExistingRegion` (`test_a_region_exit_to_a_known_region_connects_instead_of_repeating_it`).
+- **Rot (Provider), dann umgebaut:** Der B5-Lauf scheiterte am Startplan des neuen Spiels (leere Antworten, flach geschachtelt) und am Start-Ort (erfundene Routine-Orte). Auf Auftrag des Nutzers (2026-10-15): Start in kleinen Antworten, leere Antwort ohne Reparaturverbrauch, Zusatzfelder ignoriert, Routine-Orte verworfen (Roadmap B8, „Nach dem Provider-Smoke“). Wiederholung: **neues Spiel grün**; der Zug danach scheiterte an der Zeitgrenze von 120 s für die nicht gestreamte Extraktion (siehe offene Punkte).
+- Beim ersten Versuch las `uv run --env-file` die `.env` nicht und gab dabei die Zeile `AI_PROVIDERS` samt Key in die Ausgabe des Werkzeugs aus (nur im Sitzungsverlauf, in keiner Datei, nicht im Repository). Der Key sollte rotiert werden. Seitdem lädt der Smoke `.env` mit `python-dotenv` im Prozess.
+
 ## 3. Phasenspezifische Prüfungen
 
 | Prüfung | Ergebnis |
@@ -86,7 +95,8 @@ Begründet in der [Backend-Roadmap, „Abweichungen (B8)“](../roadmap/backend.
 
 ## 6. Offen und Überträge
 
-- **Freigabe nötig:** Provider-Smoke-Test der Prompts aus B6–B8 (`npc_progression`, `npc_details`, Fahrzeuge „large“/„huge“ in `generate_region`, Kalender mit Jahreszeiten-Texten) und der Token-Zählung sowie des `receiving`-Fortschritts im Stream.
+- **Provider-Smoke erledigt** (§2a), Abhilfen für den Startplan umgesetzt. Die Zugaufrufe (Deutung, Extraktion) waren nicht gestreamt und scheiterten mit dem langsamen freien Modell an `AI_TIMEOUT_SECONDS=120`. Entschieden und umgesetzt: Streaming pro Provider (`"stream"` in `AI_PROVIDERS`, Pflichtfeld ohne Standardwert). Offen: B5-Lauf damit wiederholen.
+- **NVIDIA-Key rotieren** (§2a).
 - **Phase I:** Frontend-Bundle ohne Secrets (TI-05), Port-Bind in Compose (TI-06), Körperlimit zusätzlich im Reverse-Proxy.
 - **Frontend:** alle Zeilen „Backend MIGRATED, UI → Sxx“ in der Parität; S42 zeigt `while-away` an (JSON `WhileAway`); der Client nutzt `progress_id` für neues Spiel und Bewegung.
 - Unverändert: Modellwahl wegen Tempo (Nutzer: kleines freies Modell für Entwicklung und Tests, später ein schnelleres zum Spielen).

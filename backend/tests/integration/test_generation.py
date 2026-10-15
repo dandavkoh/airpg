@@ -110,6 +110,52 @@ async def test_a_region_entry_stub_becomes_a_region_with_the_stubs_id() -> None:
     assert invariant_violations(expanded) == []
 
 
+@pytest.mark.feature("FP-061")
+async def test_a_region_exit_to_a_known_region_connects_instead_of_repeating_it() -> None:
+    """Legacy `connectExistingRegion` (found by the B8 smoke: the model leads back to the
+    region it came from): no new region and no repair call, but a way back to the place the
+    region was entered from; a known region elsewhere is joined at its entrance."""
+    state = await _world()
+    entrance = state.region_stubs["thornwood"].entrance_stub_id
+    plan = scripts.REGION | {
+        "region_exits": [
+            {
+                "name": "Millbrook Hamlet",
+                "description": "The hamlet by the river.",
+                "relation": "adjacent",
+                "from_location": "Hunter's Camp",
+                "travel_minutes": 20,
+            }
+        ]
+    }
+    fake = FakeGateway({"generation": [scripts.dumps(plan), scripts.dumps(scripts.details())]})
+    expanded = await GenerationService(fake).expand(state, entrance)
+    fake.assert_consumed()  # accepted at once
+    assert not [s for s in expanded.region_stubs.values() if s.name == "Millbrook Hamlet"]
+    pairs = {(e.from_location_id, e.to_location_id) for e in expanded.exits.values()}
+    assert {("hunter-s-camp", "river-dock"), ("river-dock", "hunter-s-camp")} <= pairs
+    assert invariant_violations(expanded) == []
+
+
+@pytest.mark.feature("FP-115")
+async def test_harmless_extra_fields_in_a_plan_are_ignored_not_repaired() -> None:
+    """B8 smoke: the model added a `description` to every planned location; that costs no
+    repair call, the field is dropped. Missing or wrong fields are still repaired."""
+    state = await _world()
+    entrance = state.region_stubs["thornwood"].entrance_stub_id
+    chatty = scripts.REGION | {
+        "mood": "gloomy",
+        "locations": [
+            loc | {"description": f"Lots of words about {loc['name']}."}
+            for loc in scripts.REGION["locations"]
+        ],
+    }
+    fake = FakeGateway({"generation": [scripts.dumps(chatty), scripts.dumps(scripts.details())]})
+    expanded = await GenerationService(fake).expand(state, entrance)
+    fake.assert_consumed()  # no repair call
+    assert expanded.locations[entrance].name == "Forest Edge"
+
+
 @pytest.mark.feature("FP-089")
 async def test_banned_and_duplicate_names_are_repaired_by_the_model() -> None:
     state = await _world()
@@ -131,9 +177,29 @@ async def test_names_that_stay_invalid_fail_the_generation() -> None:
         await GenerationService(FakeGateway({"generation": [bad, bad]})).expand(state, "old-mill")
 
 
+@pytest.mark.feature("FP-047")
+async def test_a_new_game_asks_in_small_parts_and_repairs_only_the_broken_one() -> None:
+    """B8 smoke: one plan for everything was too much for a small model. Region and starting
+    kit are separate answers; a broken kit is repaired alone, the region is not asked again."""
+    greedy = scripts.START_KIT | {
+        "player_abilities": [
+            {"name": "Far Sight", "description": "Sees far.", "type": "Passive", "level": 5}
+        ]
+    }
+    region, _, start = scripts.new_game_script()
+    answers = [region, scripts.dumps(greedy), scripts.dumps(scripts.START_KIT), start]
+    fake = FakeGateway({"generation": answers})
+    state = await GenerationService(fake).new_world(_skeleton())
+    fake.assert_consumed()
+    asked = [r.messages[0].content for r in fake.requests]
+    assert ["Create the starting region" in a for a in asked] == [True, False, False, False]
+    assert "level 5 is above the player's level" in fake.requests[2].messages[-1].content
+    assert len(state.actors["player"].abilities) == 3 and "village-green" in state.locations
+
+
 async def test_a_plan_with_an_unknown_exit_target_is_repaired() -> None:
-    plan = dict(scripts.NEW_GAME, region=dict(scripts.NEW_GAME["region"]))
-    plan["region"]["locations"] = [scripts.location("Village Green", ("Nowhere", 5))]
+    plan = dict(scripts.START_REGION)
+    plan["locations"] = [scripts.location("Village Green", ("Nowhere", 5))]
     fake = FakeGateway({"generation": [scripts.dumps(plan), *scripts.new_game_script()]})
     state = await GenerationService(fake).new_world(_skeleton())
     assert "'Nowhere': not another planned location" in fake.requests[1].messages[-1].content
@@ -163,12 +229,6 @@ async def test_generation_requests_use_the_generation_timeout() -> None:
     assert {r.timeout for r in fake.requests} == {600}
 
 
-async def test_generation_requests_are_streamed() -> None:
-    fake = FakeGateway({"generation": scripts.new_game_script()})
-    await GenerationService(fake).new_world(_skeleton())
-    assert all(r.stream for r in fake.requests)
-
-
 @pytest.mark.feature("FP-071")
 async def test_a_generated_region_brings_its_weather_and_rolls_the_first_one() -> None:
     state = await _world()
@@ -182,8 +242,8 @@ async def test_a_generated_region_brings_its_weather_and_rolls_the_first_one() -
 
 @pytest.mark.feature("FP-071")
 async def test_weather_for_an_unknown_season_is_repaired() -> None:
-    plan = dict(scripts.NEW_GAME, region=dict(scripts.NEW_GAME["region"]))
-    plan["region"]["weather"] = {
+    plan = dict(scripts.START_REGION)
+    plan["weather"] = {
         "dynamic": True,
         "seasons": [
             {
@@ -208,11 +268,19 @@ async def test_weather_for_an_unknown_season_is_repaired() -> None:
 
 @pytest.mark.feature("FP-018")
 async def test_generated_regions_and_locations_bring_random_event_seeds() -> None:
-    plan = dict(scripts.NEW_GAME, region=dict(scripts.NEW_GAME["region"]))
-    plan["region"]["random_events"] = ["A flock of geese crosses the road."]
+    plan = dict(scripts.START_REGION)
+    plan["random_events"] = ["A flock of geese crosses the road."]
     start = scripts.details("Hedda Brook")
     start["random_events"] = ["The mill wheel jams."]
-    fake = FakeGateway({"generation": [scripts.dumps(plan), scripts.dumps(start)]})
+    fake = FakeGateway(
+        {
+            "generation": [
+                scripts.dumps(plan),
+                scripts.dumps(scripts.START_KIT),
+                scripts.dumps(start),
+            ]
+        }
+    )
     state = await GenerationService(fake).new_world(_skeleton())
     assert state.regions["millbrook-hamlet"].random_events == ["A flock of geese crosses the road."]
     assert state.locations["village-green"].random_events == ["The mill wheel jams."]
@@ -232,13 +300,13 @@ async def test_a_generated_region_brings_large_and_huge_vehicles_with_their_rout
         "icon": "⛴️",
     }
     barge = {"name": "River Barge", "description": "A barge with a deckhouse.", "size": "huge"}
-    good = dict(scripts.NEW_GAME, region=dict(scripts.NEW_GAME["region"]))
-    places = list(scripts.NEW_GAME["region"]["locations"])
-    good["region"]["locations"] = [*places[:2], places[2] | {"vehicles": [ferry, barge]}]
+    places = list(scripts.START_REGION["locations"])
+    good = scripts.START_REGION | {
+        "locations": [*places[:2], places[2] | {"vehicles": [ferry, barge]}]
+    }
     lost = ferry | {"destinations": [{"region": "Atlantis", "location": "Gate"}]}
-    bad = dict(good, region=dict(good["region"]))
-    bad["region"]["locations"] = [*places[:2], places[2] | {"vehicles": [lost]}]
-    answers = [scripts.dumps(bad), scripts.dumps(good), scripts.new_game_script()[1]]
+    bad = good | {"locations": [*places[:2], places[2] | {"vehicles": [lost]}]}
+    answers = [scripts.dumps(bad), scripts.dumps(good), *scripts.new_game_script()[1:]]
     fake = FakeGateway({"generation": answers})
     state = await GenerationService(fake).new_world(_skeleton())
     assert "'Atlantis'" in fake.requests[1].messages[-1].content

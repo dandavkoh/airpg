@@ -43,7 +43,9 @@ async def test_health_without_ai_config(make_app: Callable[..., FastAPI]) -> Non
 
 
 async def test_health_reports_configured_ai(make_app: Callable[..., FastAPI]) -> None:
-    providers = '[{"name":"local","model":"ollama/qwen2.5:14b","api_base":"http://h:11434"}]'
+    providers = (
+        '[{"name":"local","model":"ollama/qwen2.5:14b","stream":true,"api_base":"http://h:11434"}]'
+    )
     body = (await client(make_app(ai_providers=providers)).get("/api/v1/health")).json()
     assert body["ai"] == "configured"
     assert body["status"] == "ok"
@@ -132,7 +134,7 @@ async def test_canary_key_never_appears_in_logs_or_responses(
 ) -> None:
     bad_providers = (
         f'[{{"name":"x","api_key":"{CANARY}","bogus":1}},'
-        f'{{"name":"y","model":"m","api_key":"{PLAIN_CANARY}"}}]'
+        f'{{"name":"y","model":"m","stream":true,"api_key":"{PLAIN_CANARY}"}}]'
     )
     http = client(_with_test_routes(make_app(ai_providers=bad_providers)))
     responses = [

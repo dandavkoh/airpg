@@ -34,7 +34,13 @@ async def test_a_new_game_and_a_move_into_unexplored_land_report_their_steps(
     )
     assert created.status_code == 201, created.text
     steps = [(s["step"], s["name"]) for s in _steps(follow.text)]
-    assert steps == [("region", ""), ("location", "Village Green"), ("intro", ""), ("done", "")]
+    assert steps == [
+        ("region", ""),
+        ("kit", ""),
+        ("location", "Village Green"),
+        ("intro", ""),
+        ("done", ""),
+    ]
     replay = await http.get(f"{API}/progress/start-1/events")  # after the end: the same story
     assert _steps(replay.text) == _steps(follow.text)
 

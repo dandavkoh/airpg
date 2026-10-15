@@ -25,7 +25,13 @@ from app.ai.proposals import (
     region_problems,
     thing_commands,
 )
-from app.ai.schemas.generation import LocationDetails, NewGamePlan, RegionPlan
+from app.ai.schemas.generation import (
+    LocationDetails,
+    NewFactionsPlan,
+    RegionPlan,
+    StartKit,
+    StartRegionPlan,
+)
 from app.core.progress import report
 from app.domain.characters.actor import Ability
 from app.domain.characters.attributes import default_attributes
@@ -71,7 +77,6 @@ class GenerationService:
             schema=schema,
             check=check,
             timeout=self.timeout,
-            stream=True,  # minutes of reasoning: keep the connection busy
         )
         return (await self.gateway.complete_structured(req)).value
 
@@ -83,80 +88,98 @@ class GenerationService:
             raise AIInvalidOutput(f"{GENERATION}: rejected ({exc.code})", [str(exc)]) from exc
 
     async def new_world(self, skeleton: GameState) -> GameState:
-        """Start region, the player's starting items and the expanded start location. The
-        player is not placed yet (the caller moves them)."""
-        report("region")
+        """The start in three small answers (B8 smoke: one plan for everything was too much for
+        a small model, and one empty or wrongly nested answer lost all of it): new factions if
+        the profile wants more, the start region, the player's starting kit; then the expanded
+        start location. Each answer is checked and repaired on its own; nothing is stored
+        before the caller has it all. The player is not placed yet (the caller moves them)."""
         player = skeleton.actors[skeleton.player_id]
-        new_factions = max(0, skeleton.world.default_faction_count - len(skeleton.factions))
-
-        def check(plan: NewGamePlan) -> list[str]:
-            items = name_problems(
-                "item", [t.name for t in plan.player_items], [], skeleton.language
+        state = skeleton.model_copy(deep=True)
+        wanted = max(0, state.world.default_faction_count - len(state.factions))
+        if wanted:
+            report("factions")
+            made = await self._plan(
+                NewFactionsPlan,
+                "new_factions",
+                state,
+                lambda p: faction_problems(state, p.factions, [], wanted, self.rules),
+                new_factions=wanted,
+                factions=list(state.factions.values()),
             )
-            names = [normalize(a.name) for a in plan.player_abilities]
-            abilities = [] if len(set(names)) == len(names) else ["ability names must be unique"]
+            state = self._apply(state, faction_commands(state, made.factions, []))
+
+        report("region")
+        region = await self._plan(
+            StartRegionPlan,
+            "start_region",
+            state,
+            lambda p: region_problems(state, p, None),
+            player=player,
+            world=state.world,
+            region_name="the starting region",
+            region_description=state.world.starting_location_instructions
+            or state.world.description,
+            entered_from=None,
+            seasons=[s.name for s in state.calendar.seasons],
+        )
+        region_id = new_id(region.name, {*state.regions, *state.region_stubs}, "region")
+        level = state.world.starting_level
+        state = self._apply(
+            state,
+            region_commands(
+                state,
+                region,
+                region_id=region_id,
+                name=region.name,
+                parent_id=None,
+                faction_id=None,
+                level=level,
+                entrance=None,
+                rules=self.rules,
+            ),
+        )
+
+        report("kit")
+
+        def check(kit: StartKit) -> list[str]:
+            items = name_problems("item", [t.name for t in kit.player_items], [], state.language)
+            names = [normalize(a.name) for a in kit.player_abilities]
+            problems = [] if len(set(names)) == len(names) else ["ability names must be unique"]
             per_level = self.rules.abilities_per_level
-            abilities += [
+            problems += [
                 f"give at most {per_level} abilities for level {lvl}"
-                for lvl in {a.level for a in plan.player_abilities}
-                if sum(a.level == lvl for a in plan.player_abilities) > per_level
+                for lvl in {a.level for a in kit.player_abilities}
+                if sum(a.level == lvl for a in kit.player_abilities) > per_level
             ]
-            abilities += [
+            problems += [
                 f"ability {a.name!r}: level {a.level} is above the player's level"
-                for a in plan.player_abilities
+                for a in kit.player_abilities
                 if a.level > player.level
             ]
-            return (
-                abilities
-                + region_problems(skeleton, plan.region, None)
-                + [p for p in items if "already used" not in p]
-                + faction_problems(skeleton, plan, new_factions, self.rules)
-            )
+            problems += [p for p in items if "already used" not in p]
+            return problems + faction_problems(state, [], kit.faction_standings, 0, self.rules)
 
-        plan = await self._plan(
-            NewGamePlan,
-            "new_game",
-            skeleton,
+        kit = await self._plan(
+            StartKit,
+            "start_kit",
+            state,
             check,
             player=player,
-            world=skeleton.world,
-            region_name="the starting region",
-            region_description=skeleton.world.starting_location_instructions
-            or skeleton.world.description,
-            entered_from=None,
+            region=state.regions[region_id],
             gear_slots=_gear_slot_types(),
-            seasons=[s.name for s in skeleton.calendar.seasons],
-            factions=list(skeleton.factions.values()),
-            new_factions=new_factions,
+            factions=list(state.factions.values()),
             reputation_range=self.rules.starting_reputation,
             abilities_per_level=self.rules.abilities_per_level,
         )
         grant = GrantAbilities(
             actor_id=player.id,
-            abilities=[Ability(**a.model_dump()) for a in plan.player_abilities],
+            abilities=[Ability(**a.model_dump()) for a in kit.player_abilities],
             required=self.rules.abilities_per_level,
         )
-        candidate = self._apply(
-            skeleton.model_copy(deep=True), [*faction_commands(skeleton, plan), grant]
-        )
-        region_id = new_id(
-            plan.region_name, {*candidate.regions, *candidate.region_stubs}, "region"
-        )
-        level = skeleton.world.starting_level
-        commands = region_commands(
-            candidate,
-            plan.region,
-            region_id=region_id,
-            name=plan.region_name,
-            parent_id=None,
-            faction_id=None,
-            level=level,
-            entrance=None,
-            rules=self.rules,
-        )
         holder = Holder(kind="actor", id=player.id)
-        commands += thing_commands(candidate, plan.player_items, holder, level)
-        state = self._apply(candidate, commands)
+        commands = [*faction_commands(state, [], kit.faction_standings), grant]
+        commands += thing_commands(state, kit.player_items, holder, level)
+        state = self._apply(state, commands)
         entrance = state.regions[region_id].entrance_location_id
         assert entrance is not None
         return await self.expand(state, entrance)
@@ -240,7 +263,6 @@ class GenerationService:
             messages=[Message("user", render("tasks/generate_calendar.j2", world=world))],
             schema=Calendar,
             timeout=self.timeout,
-            stream=True,
         )
         return (await self.gateway.complete_structured(req)).value
 
@@ -252,6 +274,5 @@ class GenerationService:
             system=system_prompt(state.world, state.language),
             messages=[Message("user", user_prompt("intro", state))],
             timeout=self.timeout,
-            stream=True,
         )
         return (await self.gateway.complete_text(req)).text.strip()

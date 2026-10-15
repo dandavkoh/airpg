@@ -6,7 +6,7 @@ Location: The Rusty Anchor (tavern).
 </gameState>
 
 <task>
-Create the starting region of a new game and the player's starting items.
+Create the starting region of a new game and give it a "name".
 </task>
 
 The player character:
@@ -33,12 +33,3 @@ Guidelines:
 - "vehicles" of a location: vehicles that stand there and can carry people away (a ferry, a coach, a mine lift, an airship). "size" is "large" for one room (a car, a small boat) or "huge" for several rooms (a ship, a train). Smaller ones (a horse, a bike) are not listed. "destinations" is a fixed route (trains, ferries, lifts), empty when there is none: a location of this region, or "region" with the name of one of your region exits or a known region plus a location there. Building interiors rarely have vehicles. Only when it fits the region.
 - Every exit "to" and every region exit "from_location" is the exact name of a location in your list.
 - Follow the writing style notes and the tone of the setting.
-
-Starting abilities: 3 narrative abilities for each level from 1 to 1 ("Active", "Passive" or "Triggered"), fitting the character's class and background; they have no numbers.
-
-Starting items: 2-6 items that fit the character and the setting, nothing overpowered. Valid gear_slot values: hands, head, or null.
-
-
-Factions: create 2 new factions that shape this setting (name, a one-sentence short description, goals, tags, a violence level from 0 peaceful to 5 brutal, and relations to the other factions by exact name).
-
-Starting reputation: give the player one "faction_standings" entry per faction (Hearth, Guild and the new ones), an integer from -80 (hated) to 20 (well liked) that fits the character's background; 0 is unknown.

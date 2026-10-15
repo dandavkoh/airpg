@@ -228,8 +228,10 @@ Alle Variablen gelten nur für das Backend. Das Frontend erhält keine Secrets.
 Jeder Eintrag in `AI_PROVIDERS` trägt seinen Key selbst im Feld `api_key` (optional). Es gibt keine Key-Variablen pro Anbieter und keine Sonderregeln für einzelne Provider. Die Log-Redaktion kennt die Keys aus `AI_PROVIDERS` und maskiert sie überall.
 
 ```dotenv
-AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:free","api_base":"https://openrouter.ai/api/v1","api_key":"<dein-key>"}]
+AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:free","api_base":"https://openrouter.ai/api/v1","api_key":"<dein-key>","stream":true}]
 ```
+
+- **Streaming (`"stream"`, Pflichtfeld ohne Standardwert):** Bei `true` wird jeder Aufruf dieses Providers gestreamt. Die Zeitgrenze (`AI_TIMEOUT_SECONDS` bzw. `"timeout"`) misst dann nur die Stille zwischen zwei Teilen der Antwort, langsame Modelle laufen also durch. `false` nur für Server, die nicht streamen können; die Erzählung erscheint dann in einem Stück.
 
 - **Weitere Provider:** zusätzliche Einträge in der Liste. Die Reihenfolge ist zugleich die Fallback-Reihenfolge. Jeder von LiteLLM unterstützte Anbieter ist möglich.
 - **Selbstgehostet** (z. B. Ollama auf dem Host, Zugriff aus Docker): `{"name":"local","model":"ollama/qwen2.5:14b","api_base":"http://host.docker.internal:11434"}`. Ein Key ist nicht nötig. Der Modellserver muss separat laufen.
@@ -274,7 +276,7 @@ Das Ergebnis und die Fehlerursachen stehen in [feature-parity.md §0.3](docs/fea
 **Projektstand**
 
 - Spielbar ist die neue Anwendung nur über die API, noch ohne Oberfläche. Gegen den echten Provider ist der Ablauf per Smoke-Test bestätigt, mit dem Testmodell aber sehr langsam (neues Spiel 26 min, Zug 5 min).
-- Ein Zug braucht 3 KI-Aufrufe, ein neues Spiel ebenfalls 3, das Betreten eines unerkundeten Orts 1, einer unerkundeten Region 2. Mit dem B4-Testmodell (22–78 s pro Aufruf) dauert ein Zug also mehrere Minuten. Für `ollama/…` fragt LiteLLM beim Bau des Gateways (erster KI-Bedarf) den Modellserver. Der Import von LiteLLM dauert ca. 8 s.
+- Ein Zug braucht 3 KI-Aufrufe, ein neues Spiel 4 (mit neuen Fraktionen 5), das Betreten eines unerkundeten Orts 1, einer unerkundeten Region 2. Mit dem B4-Testmodell (22–78 s pro Aufruf) dauert ein Zug also mehrere Minuten. Für `ollama/…` fragt LiteLLM beim Bau des Gateways (erster KI-Bedarf) den Modellserver. Der Import von LiteLLM dauert ca. 8 s.
 - Ein Zug bewegt den Spieler nicht: Er liefert ein erkanntes Reiseziel als Vorschlag (`travel`), bewegt wird über `POST …/move`. Neue NPCs aus einem Zug sind zunächst schlicht; ein Hintergrundjob ergänzt ihre Werte (nur mit Hintergrundaufrufen). Schnellreise (`POST …/fast-travel`) bewegt in einem Schritt.
 - Ein neues Spiel und das Betreten unerkundeter Orte dauern mit dem B4-Testmodell mehrere Minuten pro KI-Aufruf (Startregion: 227 s). Die Anfrage bleibt so lange offen; Den Fortschritt zeigt `GET /api/v1/progress/{id}/events`, wenn die Anfrage eine `progress_id` trägt (TI-14).
 - Kampagnenregeln sind pro Kampagne editierbar (`PUT …/rules`); der Spielleitermodus wird dort geschaltet. Er schützt vor versehentlichem Schummeln, nicht vor Angriffen (lokale Einzelnutzung).

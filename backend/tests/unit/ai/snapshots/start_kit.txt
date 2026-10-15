@@ -1,0 +1,21 @@
+A solo campaign.
+
+The below context is an account of the current game state, including the setting, world outline, current region and location, characters present, and items in the scene:
+<gameState>
+Location: The Rusty Anchor (tavern).
+</gameState>
+
+<task>Give the player character of a new game their starting abilities and items and their standing with each faction.</task>
+
+The player character:
+  - Name: Hero
+  - Description: 
+  - Level: 1
+
+The starting region: Village: 
+
+Starting abilities ("player_abilities"): 3 narrative abilities for each level from 1 to 1 ("Active", "Passive" or "Triggered"), fitting the character's class and background; they have no numbers.
+
+Starting items ("player_items"): 2-6 items that fit the character and the setting, nothing overpowered. Valid gear_slot values: hands, head, or null.
+
+Starting reputation ("faction_standings"): one entry per faction (Hearth, Guild), an integer from -80 (hated) to 20 (well liked) that fits the character's background; 0 is unknown.

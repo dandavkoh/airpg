@@ -1,0 +1,19 @@
+{# New game, part 2 of 3 (legacy api.js POST /api/new-game, split in B8): the starting region
+   (app/ai/schemas/generation.py StartRegionPlan: a RegionPlan with its "name"). #}
+<task>
+Create the starting region of a new game and give it a "name".
+</task>
+
+The player character:
+  - Name: {{ player.name }}
+{% if player.class_name %}  - Class: {{ player.class_name }}
+{% endif %}
+{% if player.race %}  - Race: {{ player.race }}
+{% endif %}
+  - Description: {{ player.description }}
+{% if world.starting_location_instructions %}
+
+Starting location instructions: {{ world.starting_location_instructions }}
+{% endif %}
+
+{% include "tasks/generate_region.j2" %}

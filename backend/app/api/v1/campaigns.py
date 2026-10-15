@@ -66,8 +66,9 @@ def list_campaigns(service: Service) -> list[Campaign]:
     summary="Start a new game",
     description="Creates a campaign from a world profile and a character (FP-047): validates "
     "point spending, generates the start region and location and the intro (FP-027) with "
-    "three AI calls. Nothing is stored when a step fails. With `progress_id` the steps can be "
-    "followed (TI-14).",
+    "four AI calls (start region, starting kit, start location, intro; one more when the world "
+    "profile wants new factions). Nothing is stored when a step fails. With `progress_id` "
+    "the steps can be followed (TI-14).",
     responses=responses(404, 422, 429, 502, 503),
 )
 async def create_campaign(

@@ -110,7 +110,7 @@ def make_app(tmp_path: Path) -> Callable[..., FastAPI]:
 
     def factory(gateway: Any = None, budget: Any = None, **overrides: Any) -> FastAPI:
         # Background jobs are tested on their own (tests/integration/test_background.py).
-        canary = f'[{{"name":"canary","model":"openai/canary","api_key":"{CANARY}"}}]'
+        canary = f'[{{"name":"canary","model":"openai/canary","stream":true,"api_key":"{CANARY}"}}]'
         values: dict[str, Any] = {
             "data_dir": tmp_path / "data",
             "ai_providers": canary if gateway is not None else "",

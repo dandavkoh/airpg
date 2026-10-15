@@ -13,7 +13,7 @@ from pydantic import TypeAdapter
 from app.ai.fake import FakeGateway
 from app.ai.proposals import apply_changes, faction_problems
 from app.ai.schemas.changes import AnyChange
-from app.ai.schemas.generation import NewGamePlan
+from app.ai.schemas.generation import FactionPlan, StandingPlan
 from app.application.memories import Memories, witnessed_at
 from app.domain.characters.dispositions import (
     FIRST_IMPRESSION_MULTIPLIER,
@@ -150,25 +150,22 @@ def test_rel4_rel5_reputation_changes_only_when_the_faction_saw_it() -> None:
 @pytest.mark.feature("FP-092")
 def test_starting_factions_and_standings_are_checked_for_the_repair_prompt() -> None:
     state = _state()
-    plan = NewGamePlan.model_validate(
-        scripts.NEW_GAME
-        | {
-            "factions": [
-                {"name": "Hearth", "short_description": "Taken."},
-                {
-                    "name": "Ferrymen",
-                    "short_description": "River folk.",
-                    "relations": [{"faction": "Nobody", "status": "rival"}],
-                },
-            ],
-            "faction_standings": [
-                {"faction": "Guild", "reputation": 30},
-                {"faction": "Guild", "reputation": 0},
-                {"faction": "Ghosts", "reputation": 0},
-            ],
-        }
-    )
-    assert faction_problems(state, plan, 1, RULES) == [
+    factions = [
+        FactionPlan(name="Hearth", short_description="Taken."),
+        FactionPlan.model_validate(
+            {
+                "name": "Ferrymen",
+                "short_description": "River folk.",
+                "relations": [{"faction": "Nobody", "status": "rival"}],
+            }
+        ),
+    ]
+    standings = [
+        StandingPlan(faction="Guild", reputation=30),
+        StandingPlan(faction="Guild", reputation=0),
+        StandingPlan(faction="Ghosts", reputation=0),
+    ]
+    assert faction_problems(state, factions, standings, 1, RULES) == [
         "create at most 1 new factions",
         "faction name 'Hearth' is already used; choose a different name",
         "faction 'Ferrymen': unknown related faction 'Nobody'",

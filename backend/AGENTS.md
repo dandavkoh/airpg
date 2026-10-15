@@ -104,7 +104,8 @@ app/core/        Settings, Fehler, Logging, IDs, RNG, Clock.
 - Provider kommen aus `AI_PROVIDERS` und `AI_ROUTES` (Architektur §7.1). Jeder Eintrag trägt seinen Key selbst im Feld `api_key` (`SecretStr`, optional; selbstgehostete Server ohne Key sind erlaubt). Keine Key-Variablen pro Anbieter, keine Sonderregeln für einzelne Provider.
 - Alle LiteLLM-Anbieter sind zulässig, auch selbstgehostete. Das Backend startet oder verwaltet aber nie Modellserver.
 - Fehler laufen über die `AIError`-Hierarchie. LiteLLM-Exceptions verlassen `app/ai` nie.
-- Transport-Retries erledigt der LiteLLM-Router, begrenzt und mit Backoff. Ein Format-Retry wird höchstens einmal mit Fehlerfeedback wiederholt.
+- Ob ein Provider streamt, steht in seinem Eintrag (`stream`, Pflichtfeld ohne Standardwert); bei `true` misst die Zeitgrenze Stille.
+- Transport-Retries erledigt der LiteLLM-Router, begrenzt und mit Backoff. Ein Format-Retry wird höchstens einmal mit Fehlerfeedback wiederholt; eine leere Antwort wird zusätzlich einmal unverändert neu gestellt (`EMPTY_RETRIES`). Generierungspläne ignorieren harmlose Zusatzfelder (`extra=ignore`), fehlende und falsche Felder werden repariert.
 - `response_format` mit JSON-Schema nur, wenn `litellm.supports_response_schema` zutrifft. Native Tool-Calls werden nicht vorausgesetzt.
 - Das Budget pro Zug kommt aus `AI_MAX_CALLS_PER_TURN`. Hintergrundjobs laufen nur, wenn `AI_BACKGROUND_ENABLED` gesetzt ist.
 

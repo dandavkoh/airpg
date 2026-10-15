@@ -91,7 +91,7 @@ async def test_invalid_answer_is_repaired_once_with_error_feedback() -> None:
     [
         (["no json here", "still none"], AIInvalidOutput),
         ([json.dumps({"type": "plausible"}), json.dumps({"reason": "x"})], AIInvalidOutput),
-        ([" ", ""], AIEmptyResponse),
+        ([" ", "", " "], AIEmptyResponse),  # one empty reply is free, then try plus repair
     ],
     ids=["no-json", "schema-error", "empty"],
 )
@@ -101,9 +101,23 @@ async def test_after_the_repair_attempt_a_controlled_error_is_raised(
     fake = FakeGateway({"intent": answers})
     with pytest.raises(error) as info:
         await fake.complete_structured(intent_request())
-    assert len(fake.requests) == 2  # one try plus exactly one repair, no loop
+    assert len(fake.requests) == len(answers)  # one try plus exactly one repair, no loop
     if isinstance(info.value, AIInvalidOutput):
         assert info.value.errors
+    fake.assert_consumed()
+
+
+@pytest.mark.feature("FP-115")
+async def test_an_empty_reply_is_asked_again_without_using_up_the_repair() -> None:
+    """B8 smoke: the free model sometimes answers nothing; that says nothing about the format,
+    so the same request goes once more and the repair stays for a real format error."""
+    bad = json.dumps(VALID | {"minutes": "2 Stunden"})
+    fake = FakeGateway({"intent": ["", bad, json.dumps(VALID)]})
+    result = await fake.complete_structured(intent_request())
+    first, again, repair = fake.requests
+    assert again.messages == first.messages  # the same request, no feedback about nothing
+    assert repair.messages[-2] == Message("assistant", bad)
+    assert result.format_attempts == 2
     fake.assert_consumed()
 
 

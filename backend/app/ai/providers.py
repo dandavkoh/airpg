@@ -30,6 +30,11 @@ class ProviderConfig(BaseModel):
     api_key: SecretStr | None = None  # optional: self-hosted servers often need none
     timeout: PositiveFloat | None = None
     max_concurrency: PositiveInt | None = None
+    # Required, no default (user decision 2026-10-15). true: streamed, the timeout measures
+    # silence, so slow models keep their connection (some endpoints end idle requests after
+    # ~5 min). false: whole answers, for servers that cannot stream; the live narration then
+    # arrives in one piece.
+    stream: bool
     # FP-119: handled by the gateway; everything in `extra` goes to LiteLLM (e.g. temperature).
     system_prompt_append: str | None = None
     prefill: str | None = None

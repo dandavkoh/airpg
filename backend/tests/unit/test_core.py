@@ -53,7 +53,10 @@ def test_domain_does_not_import_io_or_frameworks() -> None:
 @pytest.mark.parametrize(
     ("raw", "keys"),
     [
-        ('[{"name":"a","model":"m","api_key":"k1"},{"name":"b","model":"m"}]', ["k1"]),
+        (
+            '[{"name":"a","model":"m","stream":true,"api_key":"k1"},{"name":"b","model":"m","stream":true}]',
+            ["k1"],
+        ),
         ('{"api_key":"k2","bogus":1}', ["k2"]),
         ('[{"api_key":3}, "x"]', []),
         ("not json", []),
@@ -66,11 +69,11 @@ def test_secret_keys_are_found_even_in_invalid_provider_lists(raw: str, keys: li
 
 def test_provider_key_is_optional_and_never_printed() -> None:
     [local, remote] = parse_providers(
-        '[{"name":"local","model":"ollama/x","api_base":"http://h:11434"},'
-        '{"name":"remote","model":"openrouter/x","api_key":"sekrit-value-123"}]'
+        '[{"name":"local","model":"ollama/x","stream":true,"api_base":"http://h:11434"},'
+        '{"name":"remote","model":"openrouter/x","stream":true,"api_key":"sekrit-value-123"}]'
     )
     assert local.api_key is None
     assert remote.api_key is not None and remote.api_key.get_secret_value() == "sekrit-value-123"
     assert "sekrit-value-123" not in repr(remote)
     with pytest.raises(ValidationError):
-        parse_providers('[{"name":"x","model":"m","api_key_env":"SOME_KEY"}]')
+        parse_providers('[{"name":"x","model":"m","stream":true,"api_key_env":"SOME_KEY"}]')

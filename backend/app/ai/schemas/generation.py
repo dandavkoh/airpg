@@ -21,7 +21,9 @@ Count = Field(0, ge=0, le=4)
 
 
 class _Plan(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    # Extra fields are dropped, not repaired (B8 smoke: a `description` per planned location
+    # cost a repair call); missing and malformed fields are still refused.
+    model_config = ConfigDict(extra="ignore", frozen=True)
 
 
 class ThingPlan(_Plan):
@@ -236,13 +238,20 @@ class NpcProgression(_Plan):
     skills: dict[str, PositiveInt] = Field(default={}, description="Skill id -> points.")
 
 
-class NewGamePlan(_Plan):
-    region_name: Name
-    region: RegionPlan
+# A new game in three small answers (B8 smoke: one plan for everything was too much for a
+# small model): new factions if wanted, the start region, the player's starting kit.
+
+
+class NewFactionsPlan(_Plan):
+    factions: list[FactionPlan] = Field(max_length=10)
+
+
+class StartRegionPlan(RegionPlan):
+    name: Name = Field(description="Name of the starting region.")
+
+
+class StartKit(_Plan):
     player_items: list[ThingPlan] = Field(default=[], max_length=6)
-    factions: list[FactionPlan] = Field(
-        default=[], max_length=10, description="New factions, only when asked for."
-    )
     player_abilities: list[AbilityPlan] = Field(
         default=[], max_length=60, description="Starting abilities: 3 for each level."
     )

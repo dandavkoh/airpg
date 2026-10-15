@@ -276,7 +276,8 @@ AI_DEBUG_LOG_PROMPTS=false     # Volltext-Prompts nur lokal ins Volume
 Regeln:
 
 - Der Key steht im Eintrag selbst (`api_key`, `SecretStr`, optional bei keyless-Endpoints). Unbekannte Felder wie das frühere `api_key_env` sind ein Konfigurationsfehler.
-- Erlaubte Felder pro Eintrag: `name` (eindeutig), `model` (LiteLLM-Modellstring), `api_base` (optional), `api_key` (optional), `timeout`, `max_concurrency`, `extra` (z. B. `temperature`).
+- Erlaubte Felder pro Eintrag: `name` (eindeutig), `model` (LiteLLM-Modellstring), `api_base` (optional), `api_key` (optional), `timeout`, `max_concurrency`, `stream` (Pflicht, ohne Standardwert), `extra` (z. B. `temperature`).
+- **`stream` (Entscheidung des Nutzers, 2026-10-15; Pflichtfeld, ohne Standardwert und ohne globalen Schalter):** Bei `true` wird jeder Text- und Strukturaufruf des Providers gestreamt; `timeout` misst dann die Stille zwischen zwei Teilen der Antwort, langsame Modelle behalten ihre Verbindung (der NVIDIA-Endpunkt beendet nicht gestreamte Anfragen nach ~5 min, B5). `false` nur für Server ohne Streaming: ganze Antworten, die Live-Erzählung kommt in einem Stück. Beim Fallback gilt die Einstellung des jeweiligen Providers. Bildgenerierung streamt nie. Ersetzt das bisherige Feld `stream` der Anfragen (nur Generierung und Erzählung streamten).
 - Ein Fehler in `AI_PROVIDERS` beendet den Start **nicht**. Das Backend startet, `GET /api/v1/health` meldet `ai: "misconfigured"` mit Feldpfad, aber ohne Werte. KI-abhängige Endpunkte antworten mit 503 `ai_unavailable`.
 - **Selbstgehostete Anbieter sind vollwertig unterstützt** (Entscheidung E-02). Erlaubt ist alles, was LiteLLM ansprechen kann, zum Beispiel Ollama (`ollama/<modell>`), vLLM, llama.cpp-Server und LM Studio (`openai/<modell>` mit `api_base`). Ein Key ist optional. Beispiel:
   `AI_PROVIDERS=[{"name":"local","model":"ollama/qwen2.5:14b","api_base":"http://host.docker.internal:11434"}]`
@@ -309,7 +310,7 @@ Es gibt genau **zwei Implementierungen**: `LiteLLMGateway` (Produktion) und `Fak
 
 - **Transport-Retries** (Verbindung, 429, 5xx, Timeout): über `litellm.Router` mit `num_retries` = `AI_MAX_RETRIES` und exponentiellem Backoff. `Retry-After` wird beachtet. Danach folgt der nächste Provider der Liste.
 - **Umsetzung seit S08:** Das Gateway probiert die Provider selbst der Reihe nach (gerouteter Provider zuerst, dann die Liste), jeweils unter dem Semaphor `max_concurrency` des Providers. LiteLLMs `max_parallel_requests` lehnt überzählige Aufrufe ab, statt sie warten zu lassen, und Router-Fallbacks würden das Limit des Ersatz-Providers umgehen. Retries pro Provider macht weiter der Router; seine Cooldowns sind aus, weil ein Fehler den einzigen Provider einer Einzelplatz-Installation nicht sperren soll. LiteLLM lädt beim Import keine Preisliste aus dem Netz (`LITELLM_LOCAL_MODEL_COST_MAP`) und seit B5 keine `.env` (`LITELLM_MODE=PRODUCTION`; im DEV-Modus kopierte es die nächste `.env` aus Elternverzeichnissen samt Keys in `os.environ`). Seine eigenen Log-Handler werden durch die redigierende JSON-Ausgabe ersetzt (ab WARNING).
-- **Format-Retries** (leer, kein JSON, Schemafehler): genau `repair_attempts` Mal. Die Wiederholung bekommt die Validierungsfehler als Feedback, wie `PromptRetryPolicy` im Altprojekt. Danach wird `AIInvalidOutput` geworfen.
+- **Format-Retries** (leer, kein JSON, Schemafehler): genau `repair_attempts` Mal. Die Wiederholung bekommt die Validierungsfehler als Feedback, wie `PromptRetryPolicy` im Altprojekt. Danach wird `AIInvalidOutput` geworfen. Seit B8: Eine leere Antwort wird einmal unverändert neu gestellt, ohne einen Reparaturversuch zu verbrauchen (`EMPTY_RETRIES = 1`; sie sagt nichts über das Format). Generierungspläne (`app/ai/schemas/generation.py`) ignorieren Zusatzfelder, statt sie reparieren zu lassen.
 - **Kein Retry nach dem Commit.** KI-Aufrufe liegen vor dem Commit, Retries ändern also nie den Zustand doppelt. Zug-IDs sind idempotent: Ein erneutes `POST` mit derselben `client_turn_id` liefert das gespeicherte Ergebnis.
 - **Budget** (`ai/budget.py`):
   - höchstens `AI_MAX_CALLS_PER_TURN` Aufrufe pro Zug (Standard 6);
@@ -563,7 +564,7 @@ Weitere Regeln:
 
 ## 10. Datenflüsse
 
-- **Neues Spiel** (seit B5 ein einziger Aufruf `POST /campaigns`, ohne `draft`: Gespeichert wird erst nach Erfolg): Formular → Generierungsdienst (Setting, Fraktionen, Startregion und Start-Ort, Inventar, Fähigkeitsoptionen; jeweils strukturierte KI-Ausgaben mit Validierung) → `state.json` → Intro-Zug (FP-027).
+- **Neues Spiel** (seit B5 ein einziger Aufruf `POST /campaigns`, ohne `draft`: Gespeichert wird erst nach Erfolg): Formular → Generierungsdienst in kleinen, einzeln geprüften und reparierten Antworten (seit B8: neue Fraktionen nur bei Bedarf, Startregion wie jede Region, Startausstattung mit Fähigkeiten, Gegenständen und Ansehen, dann der Start-Ort) → `state.json` → Intro-Zug (FP-027).
   - Langlaufende Generierung meldet ihren Fortschritt per SSE über denselben Mechanismus wie Züge.
   - Abgebrochene Generierung hinterlässt **keine** halb angelegte Kampagne: Sie bleibt im Status `draft` und kann fortgesetzt oder gelöscht werden.
 - **Bewegung:** `POST …/move` → Domäne prüft den Ausgang → ein Stub wird ggf. per Generierung expandiert (KI) → Zeit, Begleiter, fällige Ereignisse (deterministisch) → Commit.

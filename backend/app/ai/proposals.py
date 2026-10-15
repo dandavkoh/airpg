@@ -59,10 +59,11 @@ from app.ai.schemas.changes import (
     VehicleDeparts,
 )
 from app.ai.schemas.generation import (
+    FactionPlan,
     LocationDetails,
-    NewGamePlan,
     NpcPlan,
     RegionPlan,
+    StandingPlan,
     ThingPlan,
     VehiclePlan,
     VehicleStop,
@@ -881,11 +882,14 @@ def _new_npc(
     npc.currency, npc.location_id = plan.currency, location_id
     npc.personality.goals = list(plan.goals)
     npc.important = plan.important
-    if plan.routine:
-        places = _region_places(state, state.locations[location_id].region_id, location_id)
-        npc.routine = Routine(
-            schedule={Segment(seg): places[normalize(name)] for seg, name in plan.routine.items()}
-        )
+    places = _region_places(state, state.locations[location_id].region_id, location_id)
+    schedule = {  # an invented place is dropped: routines are optional (NF-14, B8 smoke)
+        Segment(seg): places[normalize(name)]
+        for seg, name in plan.routine.items()
+        if normalize(name) in places
+    }
+    if schedule:
+        npc.routine = Routine(schedule=schedule)
     init_need_bars(npc, default_need_bars())
     return npc
 
@@ -909,6 +913,28 @@ def _exit(ids: _Ids, origin: Location, target: Location, minutes: int) -> Exit:
         name=target.name,
         travel_minutes=minutes,
     )
+
+
+def _known_region_place(
+    state: GameState, name: str, region_id: str, entrance: Location | None
+) -> str | None:
+    """Where a region exit to an existing region leads (legacy `connectExistingRegion`, which
+    let the AI choose with an extra call): back to the place this region was entered from, else
+    the region's entrance; a pending region by its entrance stub. None for a new region."""
+    key = normalize(name)
+    for stub in state.region_stubs.values():
+        if normalize(stub.name) == key and stub.id != region_id:
+            return stub.entrance_stub_id
+    origin_id = entrance.stub.origin_location_id if entrance and entrance.stub else None
+    came_from = state.locations.get(origin_id or "")
+    for region in sorted(state.regions.values(), key=lambda r: r.id):
+        if normalize(region.name) != key or region.id == region_id:
+            continue
+        if came_from is not None and came_from.region_id == region.id:
+            return came_from.id
+        inside = sorted(loc.id for loc in state.locations.values() if loc.region_id == region.id)
+        return region.entrance_location_id or (inside[0] if inside else None)
+    return None
 
 
 def _region_entry(
@@ -958,25 +984,29 @@ def _region_entry(
 
 
 def faction_problems(
-    state: GameState, plan: NewGamePlan, wanted: int, rules: CampaignRules
+    state: GameState,
+    factions: Sequence[FactionPlan],
+    standings: Sequence[StandingPlan],
+    wanted: int,
+    rules: CampaignRules,
 ) -> list[str]:
     """New factions (at most `wanted`), their relations and the player's starting standings
     (legacy `InitialFactionStandings`: every value within `starting_reputation`)."""
     problems = []
-    if len(plan.factions) > wanted:
+    if len(factions) > wanted:
         problems.append(f"create at most {wanted} new factions")
     known = {normalize(f.name) for f in state.factions.values()}
-    for f in plan.factions:
+    for f in factions:
         if normalize(f.name) in known:
             problems.append(f"faction name {f.name!r} is already used; choose a different name")
         known.add(normalize(f.name))
-    for f in plan.factions:
+    for f in factions:
         for r in f.relations:
             if normalize(r.faction) not in known or normalize(r.faction) == normalize(f.name):
                 problems.append(f"faction {f.name!r}: unknown related faction {r.faction!r}")
     low, high = rules.starting_reputation
     seen: set[str] = set()
-    for standing in plan.faction_standings:
+    for standing in standings:
         key = normalize(standing.faction)
         if key not in known:
             problems.append(f"standing for unknown faction {standing.faction!r}")
@@ -988,14 +1018,16 @@ def faction_problems(
     return problems
 
 
-def faction_commands(state: GameState, plan: NewGamePlan) -> list[Command]:
+def faction_commands(
+    state: GameState, factions: Sequence[FactionPlan], standings: Sequence[StandingPlan]
+) -> list[Command]:
     """AddFaction for the new factions, then the player's starting standings."""
     ids = _Ids(state.factions)
     by_name = {normalize(f.name): f.id for f in state.factions.values()}
-    for f in plan.factions:
+    for f in factions:
         by_name[normalize(f.name)] = ids(f.name, "faction")
     commands: list[Command] = []
-    for f in plan.factions:
+    for f in factions:
         commands.append(
             AddFaction(
                 faction=Faction(
@@ -1016,7 +1048,7 @@ def faction_commands(state: GameState, plan: NewGamePlan) -> list[Command]:
         )
     commands += [
         ChangeStanding(faction_id=by_name[normalize(s.faction)], delta=s.reputation)
-        for s in plan.faction_standings
+        for s in standings
         if s.reputation
     ]
     return commands
@@ -1031,12 +1063,14 @@ def region_problems(state: GameState, plan: RegionPlan, entrance_id: str | None)
         for ep in lp.exits:
             if normalize(ep.to) not in known or normalize(ep.to) == normalize(lp.name):
                 problems.append(f"exit from {lp.name!r} to {ep.to!r}: not another planned location")
-    taken = [r.name for r in state.regions.values()] + [
-        s.name for s in state.region_stubs.values() if s.entrance_stub_id != entrance_id
+    # a known region is joined, not repeated (legacy `connectExistingRegion`)
+    problems += name_problems("location", [rp.name for rp in plan.region_exits], [], state.language)
+    itself = [s.name for s in state.region_stubs.values() if s.entrance_stub_id == entrance_id]
+    problems += [
+        f"region exit {rp.name!r}: that is this region"
+        for rp in plan.region_exits
+        if normalize(rp.name) in {normalize(n) for n in itself}
     ]
-    problems += name_problems(
-        "location", [rp.name for rp in plan.region_exits], taken, state.language
-    )
     for rp in plan.region_exits:
         if normalize(rp.from_location) not in known:
             problems.append(f"region exit {rp.name!r}: unknown from_location {rp.from_location!r}")
@@ -1165,6 +1199,15 @@ def region_commands(
                     commands.append(AddExit(exit=_exit(exit_ids, x, y, ep.travel_minutes)))
     for rp in plan.region_exits:
         origin_loc = by_name[normalize(rp.from_location)]
+        known = _known_region_place(state, rp.name, region_id, entrance)
+        if known is not None:
+            there = state.locations[known]
+            for x, y in ((origin_loc, there), (there, origin_loc)):
+                if (x.id, y.id) not in pairs:
+                    pairs.add((x.id, y.id))
+                    commands.append(AddExit(exit=_exit(exit_ids, x, y, rp.travel_minutes)))
+            pending[normalize(rp.name)] = known
+            continue
         entry = _region_entry(
             state,
             ids,
@@ -1297,13 +1340,7 @@ def location_problems(
     problems += name_problems(
         "location", [e.name for e in details.new_exits], places, state.language
     )
-    homes = _region_places(state, region_id, location_id) if location_id else {}
-    for npc in details.npcs:
-        for segment, name in npc.routine.items():
-            if normalize(name) not in homes:
-                problems.append(
-                    f"npc {npc.name!r}: routine {segment} {name!r} is not a place of this region"
-                )
+    for npc in details.npcs:  # routine places are not checked: unknown ones are dropped
         try:
             _faction(state, npc.faction)
         except RuleViolation as exc:
