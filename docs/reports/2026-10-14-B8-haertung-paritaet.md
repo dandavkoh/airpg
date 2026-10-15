@@ -95,7 +95,7 @@ Begründet in der [Backend-Roadmap, „Abweichungen (B8)“](../roadmap/backend.
 
 ## 6. Offen und Überträge
 
-- **Provider-Smoke erledigt** (§2a), Abhilfen für den Startplan umgesetzt. Die Zugaufrufe (Deutung, Extraktion) waren nicht gestreamt und scheiterten mit dem langsamen freien Modell an `AI_TIMEOUT_SECONDS=120`. Entschieden und umgesetzt: Streaming pro Provider (`"stream"` in `AI_PROVIDERS`, Pflichtfeld ohne Standardwert). Offen: B5-Lauf damit wiederholen.
+- **Provider-Smoke erledigt** (§2a), Abhilfen für den Startplan umgesetzt. Die Zugaufrufe (Deutung, Extraktion) waren nicht gestreamt und scheiterten mit dem langsamen freien Modell an `AI_TIMEOUT_SECONDS=120`. Entschieden und umgesetzt: Streaming pro Provider (`"stream"` in `AI_PROVIDERS`, Pflichtfeld ohne Standardwert). B5-Lauf damit wiederholt: **grün** (neues Spiel, Zug, Bewegung; Details in `docs/ai-provider-notes.md`). Alle 12 Smoke-Tests waren damit mindestens einmal grün.
 - **NVIDIA-Key rotieren** (§2a).
 - **Phase I:** Frontend-Bundle ohne Secrets (TI-05), Port-Bind in Compose (TI-06), Körperlimit zusätzlich im Reverse-Proxy.
 - **Frontend:** alle Zeilen „Backend MIGRATED, UI → Sxx“ in der Parität; S42 zeigt `while-away` an (JSON `WhileAway`); der Client nutzt `progress_id` für neues Spiel und Bewegung.

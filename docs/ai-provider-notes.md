@@ -58,6 +58,8 @@ Alle Smoke-Tests (`tests/smoke/`, mit Freigabe des Nutzers), dazu neu `test_exte
 
 **Nachtrag 2026-10-15:** Wiederholung des B5-Laufs nach den Umbauten (Start in kleinen Antworten, leere Antwort ohne Reparaturverbrauch, Zusatzfelder ignoriert, erfundene Routine-Orte verworfen): **neues Spiel grün** (2 023 s; eine leere Antwort neu gestellt, eine Reparatur wegen fehlender Felder der Startregion, deutsches Intro). Der Zug danach scheiterte: Die Extraktion lief dreimal (zwei LiteLLM-Wiederholungen) in die Zeitgrenze von 120 s (`AI_TIMEOUT_SECONDS`). Nicht gestreamte Aufrufe eines langsamen Modells brauchen eine höhere Grenze oder Streaming.
 
+**Nachtrag 2026-10-15, mit Streaming pro Provider (`"stream": true`): B5-Lauf grün** (1 h 04 min). Neues Spiel 2 040 s (zwei Reparaturen, je nur der betroffene Teil: fehlende Felder der Startregion, dann das Wetter). Zug 518 s, abgeschlossen: Deutung 84 s, Erzählung 276 s, Extraktion 158 s (ohne Streaming über der Grenze von 120 s); angewandt Gegenstand, Disposition, Zeit; ein Ereignis wegen unbekannter Referenz abgelehnt. Bewegung in einen unerkundeten Ort 1 258 s (eine Reparatur wegen doppeltem Ortsnamen, eine leere Antwort der NPC-Erinnerungen ohne Reparaturverbrauch neu gestellt).
+
 **Bewertung:** Die neuen Prompts funktionieren mit dem kleinen freien Modell. Unzuverlässig ist der große Startplan (Startregion, Fraktionen, Startinventar, Fähigkeiten in einem Aufruf): leere Antworten und Schachtelungsfehler. Eine leere Antwort verbraucht den einen Reparaturversuch.
 
 ## nvidia-kimi · `nvidia_nim/moonshotai/kimi-k3` – nur angetestet
