@@ -18,6 +18,7 @@ from app.application.campaign_service import (
     SceneView,
     ThingView,
 )
+from app.application.character_sheet import CharacterSheet
 from app.application.crafting_service import Conversion, CraftOutcome, CraftRequest, OpenResult
 from app.core.errors import responses
 from app.domain.characters.abilities import Selection
@@ -529,6 +530,18 @@ def get_points(service: Service, campaign_id: CampaignId, actor_id: EntityId) ->
 @router.get("/{campaign_id}/player", summary="The player character", responses=responses(404))
 def get_player(service: Service, campaign_id: CampaignId) -> Actor:
     return service.scene(campaign_id).player
+
+
+@router.get(
+    "/{campaign_id}/player/sheet",
+    summary="The player's character sheet",
+    description="FP-141: effective attributes and skills with each modifier's source, maximum "
+    "health, need bars with their range and current threshold, every gear slot, the inventory "
+    "with its things. All values are derived on the server.",
+    responses=responses(404),
+)
+def get_sheet(service: Service, campaign_id: CampaignId) -> CharacterSheet:
+    return service.sheet(campaign_id)
 
 
 @router.get(

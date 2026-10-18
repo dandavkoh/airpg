@@ -45,6 +45,7 @@ class Modifier(BaseModel):
     target: Id
     amount: int
     source: ModifierSource
+    origin: str = ""  # name of the item, effect or place it comes from (character sheet)
 
 
 class Rating(StrEnum):

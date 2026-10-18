@@ -3393,6 +3393,60 @@
         }
       }
     },
+    "/api/v1/campaigns/{campaign_id}/player/sheet": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "The player's character sheet",
+        "description": "FP-141: effective attributes and skills with each modifier's source, maximum health, need bars with their range and current threshold, every gear slot, the inventory with its things. All values are derived on the server.",
+        "operationId": "get_sheet_api_v1_campaigns__campaign_id__player_sheet_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterSheet"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{campaign_id}/locations/{location_id}": {
       "get": {
         "tags": [
@@ -9782,6 +9836,48 @@
         ],
         "title": "AttackResult"
       },
+      "AttributeLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "base": {
+            "type": "integer",
+            "title": "Base"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "modifiers": {
+            "items": {
+              "$ref": "#/components/schemas/ModifierLine"
+            },
+            "type": "array",
+            "title": "Modifiers"
+          },
+          "bonus": {
+            "type": "integer",
+            "title": "Bonus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "base",
+          "value",
+          "modifiers",
+          "bonus"
+        ],
+        "title": "AttributeLine"
+      },
       "AttributeValue": {
         "properties": {
           "id": {
@@ -10879,6 +10975,72 @@
         "additionalProperties": false,
         "type": "object",
         "title": "CharacterRules"
+      },
+      "CharacterSheet": {
+        "properties": {
+          "player": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "max_health": {
+            "type": "integer",
+            "title": "Max Health"
+          },
+          "xp_threshold": {
+            "type": "number",
+            "title": "Xp Threshold"
+          },
+          "points": {
+            "$ref": "#/components/schemas/PointPools"
+          },
+          "attributes": {
+            "items": {
+              "$ref": "#/components/schemas/AttributeLine"
+            },
+            "type": "array",
+            "title": "Attributes"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/ValueLine"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "needs": {
+            "items": {
+              "$ref": "#/components/schemas/NeedLine"
+            },
+            "type": "array",
+            "title": "Needs"
+          },
+          "gear": {
+            "items": {
+              "$ref": "#/components/schemas/SlotLine"
+            },
+            "type": "array",
+            "title": "Gear"
+          },
+          "inventory": {
+            "items": {
+              "$ref": "#/components/schemas/InventoryLine"
+            },
+            "type": "array",
+            "title": "Inventory"
+          }
+        },
+        "type": "object",
+        "required": [
+          "player",
+          "max_health",
+          "xp_threshold",
+          "points",
+          "attributes",
+          "skills",
+          "needs",
+          "gear",
+          "inventory"
+        ],
+        "title": "CharacterSheet"
       },
       "CharacterSpec": {
         "properties": {
@@ -13667,6 +13829,32 @@
         ],
         "title": "Intent"
       },
+      "InventoryLine": {
+        "properties": {
+          "thing": {
+            "$ref": "#/components/schemas/Thing"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "slots": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+            },
+            "type": "array",
+            "title": "Slots"
+          }
+        },
+        "type": "object",
+        "required": [
+          "thing",
+          "count",
+          "slots"
+        ],
+        "title": "InventoryLine"
+      },
       "ItemAppear": {
         "properties": {
           "type": {
@@ -14634,6 +14822,39 @@
         "title": "MergeStacks",
         "description": "Stacks of the same thing at one holder become one (`keep_id`); the others are gone."
       },
+      "ModifierLine": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ModifierSource"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "origin",
+          "amount"
+        ],
+        "title": "ModifierLine"
+      },
+      "ModifierSource": {
+        "type": "string",
+        "enum": [
+          "equipment",
+          "status_effect",
+          "location",
+          "equipper_effect"
+        ],
+        "title": "ModifierSource",
+        "description": "Every source legacy adds onto a base value."
+      },
       "ModuleInstalled": {
         "properties": {
           "type": {
@@ -15184,6 +15405,51 @@
           "magnitude"
         ],
         "title": "NeedChange"
+      },
+      "NeedLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "min": {
+            "type": "number",
+            "title": "Min"
+          },
+          "max": {
+            "type": "number",
+            "title": "Max"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Threshold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "value",
+          "min",
+          "max",
+          "state"
+        ],
+        "title": "NeedLine"
       },
       "NewCampaign": {
         "properties": {
@@ -19459,6 +19725,44 @@
         ],
         "title": "SkillValue"
       },
+      "SlotLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Type"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "label",
+          "item_id"
+        ],
+        "title": "SlotLine"
+      },
       "SnapshotInfo": {
         "properties": {
           "id": {
@@ -20543,6 +20847,34 @@
           "concluded"
         ],
         "title": "ThreadStatus"
+      },
+      "Threshold": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence"
+          },
+          "effect": {
+            "type": "string",
+            "title": "Effect"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "name",
+          "sentence",
+          "effect"
+        ],
+        "title": "Threshold"
       },
       "TimeOfDayDescription": {
         "properties": {
@@ -21641,6 +21973,43 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ValueLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "base": {
+            "type": "integer",
+            "title": "Base"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "modifiers": {
+            "items": {
+              "$ref": "#/components/schemas/ModifierLine"
+            },
+            "type": "array",
+            "title": "Modifiers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "base",
+          "value",
+          "modifiers"
+        ],
+        "title": "ValueLine"
       },
       "VehicleDeparts": {
         "properties": {

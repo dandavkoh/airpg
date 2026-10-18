@@ -1,16 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router'
-import { useCalendar, useHistory, useMove, useScene, type SceneView } from '../../api/queries/adventure'
+import { useParams, useSearchParams } from 'react-router'
+import { useCalendar, useHistory, useMove, usePickUp, useScene, type SceneView } from '../../api/queries/adventure'
 import { ApiError } from '../../api/client'
 import { useCampaign } from '../../api/queries/campaigns'
 import { Button } from '../../design/primitives/Button'
 import { ErrorState } from '../../design/primitives/ErrorState'
 import { Skeleton } from '../../design/primitives/Skeleton'
-import { useTheme } from '../../design/theme/useTheme'
+import { CHOICE_PARAM, choiceOf } from '../../lib/choice'
 import { ActionInput } from './ActionInput'
 import type { NameOf } from './describeChange'
-import { LockDialog, lockKindOf, type LockKind } from './LockDialog'
 import { completedParagraphs, paragraphs } from './paragraphs'
 import { ScenePanel } from './ScenePanel'
 import { StoryLog } from './StoryLog'
@@ -30,7 +29,6 @@ export function AdventurePage() {
   const scene = useScene(campaignId)
   const history = useHistory(campaignId)
   const calendar = useCalendar(campaignId)
-  useCampaignTheme(campaignId, scene.data)
 
   if (scene.isError || history.isError) {
     const error = scene.error ?? history.error
@@ -64,18 +62,6 @@ export function AdventurePage() {
   )
 }
 
-/** The page runs in the campaign's theme: world profile, or the player's override (NF-15). */
-function useCampaignTheme(campaignId: string, scene: SceneView | undefined) {
-  const { setCampaign } = useTheme()
-  const worldTheme = scene?.ui_theme ?? null
-  const known = scene !== undefined
-  useEffect(() => {
-    if (!known) return
-    setCampaign({ campaignId, worldTheme })
-    return () => setCampaign(null)
-  }, [campaignId, worldTheme, known, setCampaign])
-}
-
 interface AdventureProps {
   campaignId: string
   name: string
@@ -88,27 +74,30 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
   const { t } = useTranslation()
   const turn = useTurn(campaignId)
   const move = useMove(campaignId)
+  const pickUp = usePickUp(campaignId)
   const [view, setView] = useState<View>('story')
-  const [moveLock, setMoveLock] = useState<LockKind | null>(null)
-  const [dismissed, setDismissed] = useState<ApiError | null>(null)
+  const [, setParams] = useSearchParams()
   const [fitRef, fitStyle] = useFitViewport<HTMLDivElement>()
   const busy = turn.live !== null || move.isPending
   const language = scene.language
 
-  const turnLock = isLock(turn.failure) && turn.failure !== dismissed ? lockKindOf(turn.failure.detail) : null
-  const lock = moveLock ?? turnLock
-  const closeLock = () => {
-    setMoveLock(null)
-    setDismissed(turn.failure)
-  }
+  // FP-020: a blocked turn or move opens the waiting choice (the campaign layout shows the dialog)
+  const turnFailure = turn.failure
+  const shownLock = useRef<unknown>(null) // `setParams` changes with the URL; open once per failure
+  useEffect(() => {
+    if (!isLock(turnFailure) || shownLock.current === turnFailure) return
+    shownLock.current = turnFailure
+    setParams({ [CHOICE_PARAM]: choiceOf(turnFailure.detail) })
+  }, [turnFailure, setParams])
 
   const onMove = (exitId: string) =>
     move.mutate(exitId, {
       onSuccess: () => setView('story'),
       onError: (error) => {
-        if (isLock(error)) setMoveLock(lockKindOf(error.detail))
+        if (isLock(error)) setParams({ [CHOICE_PARAM]: choiceOf(error.detail) })
       },
     })
+  const onPickUp = (thingId: string, count: number) => pickUp.mutate({ thingId, actorId: scene.player.id, count })
 
   const names = new Map<string, string>([
     [scene.player.id, scene.player.name],
@@ -180,16 +169,17 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
           }`}
         >
           {move.isError && !isLock(move.error) && <ErrorState error={move.error} />}
+          {pickUp.isError && <ErrorState error={pickUp.error} />}
           <ScenePanel
             scene={scene}
             calendar={calendar}
             onMove={onMove}
-            busy={busy}
+            onPickUp={onPickUp}
+            busy={busy || pickUp.isPending}
             moving={move.isPending ? (move.variables ?? null) : null}
           />
         </aside>
       </div>
-      <LockDialog campaignId={campaignId} kind={lock} language={language} onClose={closeLock} />
     </div>
   )
 }

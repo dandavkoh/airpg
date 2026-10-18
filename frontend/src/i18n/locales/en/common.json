@@ -442,15 +442,147 @@
       "things": "Things here",
       "nothing": "Nothing worth noting.",
       "thing_one": "{{name}}",
-      "thing_other": "{{name}} × {{count}}"
-    },
-    "lock": {
-      "title": "A choice is waiting",
-      "quest_offer": "Answer the quest offers before you go on.",
-      "ability_selection": "Choose your new abilities before you go on.",
-      "noOffers": "No offers are open any more.",
-      "accept": "Accept",
-      "decline": "Decline"
+      "thing_other": "{{name}} × {{count}}",
+      "pickUp": "Pick up",
+      "pickUpItem": "Pick up {{name}}"
     }
+  },
+  "campaignNav": {
+    "label": "Campaign",
+    "adventure": "Adventure",
+    "character": "Character",
+    "quests": "Quests"
+  },
+  "choice": {
+    "title": "A choice is waiting",
+    "quest_offer": "Answer the quest offers before you go on.",
+    "ability_selection": "Choose your new abilities before you go on.",
+    "noOffers": "No offers are open any more.",
+    "accept": "Accept",
+    "decline": "Decline"
+  },
+  "quests": {
+    "title": "Quests",
+    "offers": "Offered to you",
+    "open": "Open quests",
+    "completed": "Completed",
+    "noneOpen": "No quest is open right now.",
+    "empty": "No quests yet",
+    "emptyHint": "People you meet may ask you for help.",
+    "toAdventure": "Back to the adventure",
+    "objectives": "Objectives",
+    "done": "done",
+    "optional": "optional",
+    "rewards": "Rewards:",
+    "xp_one": "{{count}} XP",
+    "xp_other": "{{count}} XP",
+    "currency_one": "{{count}} coin",
+    "currency_other": "{{count}} coins",
+    "paused": "paused"
+  },
+  "abilities": {
+    "none": "No ability choice is waiting.",
+    "intro": "You reached level {{level}}. Choose {{required}} new abilities; the options are created first.",
+    "generating": "Creating the options…",
+    "generate": "Create the options",
+    "level": "Level {{level}}",
+    "choose": "Choose exactly {{required}} of these {{options}} abilities.",
+    "meta": "{{type}} · level {{level}}",
+    "untyped": "Ability",
+    "exactly": "Choose exactly {{required}} abilities first.",
+    "count_one": "{{count}} of {{required}} chosen",
+    "count_other": "{{count}} of {{required}} chosen",
+    "submit": "Learn these abilities",
+    "waiting": "Level {{level}} waits for its abilities. Turns are paused until you choose.",
+    "open": "Choose abilities",
+    "refused": {
+      "wrong_count": "That is not the required number of abilities.",
+      "duplicate": "Each ability can only be chosen once.",
+      "unknown_option": "One of the abilities is not an option any more.",
+      "wrong_level": "Another level has to be chosen first.",
+      "options_missing": "The options have not been created yet.",
+      "nothing_pending": "No ability choice is waiting any more."
+    }
+  },
+  "character": {
+    "title": "Character",
+    "level": "Level {{level}}",
+    "condition": "Condition",
+    "health": "Health",
+    "experience": "Experience to the next level",
+    "ofMax": "{{value}} / {{max}}",
+    "needState": "{{state}} ({{value}} / {{max}})",
+    "status": {
+      "title": "Status",
+      "none": "No effects right now.",
+      "lasting": "lasting",
+      "remaining": "{{time}} left"
+    },
+    "attributes": "Attributes",
+    "skills": "Skills",
+    "freeSkillPoints_one": "{{count}} free skill point",
+    "freeSkillPoints_other": "{{count}} free skill points",
+    "raise": "Raise {{name}}",
+    "abilities": "Abilities",
+    "noAbilities": "No abilities yet.",
+    "table": {
+      "name": "Name",
+      "value": "Value",
+      "bonus": "Check bonus",
+      "details": "Details"
+    },
+    "breakdown": "How {{name}} comes about",
+    "base": "Base",
+    "total": "Total",
+    "source": {
+      "equipment": "equipment",
+      "status_effect": "effect",
+      "location": "place",
+      "equipper_effect": "worn effect"
+    },
+    "gear": {
+      "title": "Worn",
+      "empty": "—",
+      "unequip": "Take off",
+      "unequipItem": "Take off {{name}}"
+    },
+    "inventory": {
+      "title": "Carried",
+      "currency_one": "{{count}} coin",
+      "currency_other": "{{count}} coins",
+      "empty": "You carry nothing.",
+      "item_one": "{{name}}",
+      "item_other": "{{name}} × {{count}}",
+      "worn": "worn: {{slots}}",
+      "slot": "Slot",
+      "anySlot": "first free",
+      "equip": "Wear",
+      "equipItem": "Wear {{name}}"
+    },
+    "equipRefused": {
+      "incompatible_slot": "{{name}} does not fit that slot.",
+      "not_equippable": "{{name}} cannot be worn.",
+      "unknown_slot": "That slot does not exist.",
+      "item_not_found": "{{name}} is no longer in your pack."
+    }
+  },
+  "slots": {
+    "head": "Head",
+    "body": "Body",
+    "legs": "Legs",
+    "feet": "Feet",
+    "right-hand": "Right hand",
+    "left-hand": "Left hand",
+    "right-glove": "Right glove",
+    "left-glove": "Left glove",
+    "accessory-1": "Accessory 1",
+    "accessory-2": "Accessory 2",
+    "eyewear": "Eyewear",
+    "shoulders": "Shoulders",
+    "back": "Back",
+    "neck": "Neck",
+    "ring-1": "Ring 1",
+    "ring-2": "Ring 2",
+    "waist": "Waist"
   }
 }

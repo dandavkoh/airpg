@@ -1,6 +1,6 @@
 # frontend/AGENTS.md – Regeln für das Frontend
 
-> **Stand:** Gerüst aus F0 (S15), Designsystem aus F1 (S16) und App-Shell mit Kampagnenliste, Spielständen, Einstellungen und Diagnose aus F2 (S17), Neues Spiel und Weltprofile aus F3 (S18), Abenteuer-Ansicht aus F4 (S19, 2026-10-18). Befehle: §10. Die Regeln gelten ab Phase F0 (siehe [Roadmap](../docs/roadmap/frontend.md)).
+> **Stand:** Gerüst aus F0 (S15), Designsystem aus F1 (S16) und App-Shell mit Kampagnenliste, Spielständen, Einstellungen und Diagnose aus F2 (S17), Neues Spiel und Weltprofile aus F3 (S18), Abenteuer-Ansicht aus F4 (S19), Charakterbogen, Inventar, Quests und Fähigkeitswahl (Basis) aus F5 (S20, 2026-10-18). Befehle: §10. Die Regeln gelten ab Phase F0 (siehe [Roadmap](../docs/roadmap/frontend.md)).
 > Übergeordnete Regeln: [/AGENTS.md](../AGENTS.md). Architektur: [docs/architecture.md](../docs/architecture.md) §6 und §9.
 
 ## 1. React und TypeScript
@@ -102,7 +102,7 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 - **Laden:** Skeletons in der Form des Inhalts. Spinner nur für Aktionen unter etwa 1 Sekunde.
 - **Fehler:** `ErrorState` mit verständlichem Text je `code`, Retry, wenn sinnvoll, und sichtbarer `request_id`.
   - `ai_unavailable`: Hinweis, dass die KI nicht erreichbar ist; die Eingabe bleibt erhalten.
-  - `pending_choice`: öffnet den offenen Dialog.
+  - `pending_choice`: öffnet den offenen Dialog (`?choose=<art>`, `src/lib/choice.ts`; angezeigt von `ChoiceDialog` im `CampaignLayout`).
 - **Leer:** `EmptyState` mit nächster sinnvoller Aktion.
 - **Erfolg:** dezenter Toast nur bei Aktionen ohne sichtbare Folge.
 
@@ -127,7 +127,7 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 |---|---|
 | Vitest + Testing Library | Komponenten und Hooks, Interaktionen per `user-event`, alle Zustände (Laden, Fehler, leer, Erfolg) |
 | MSW | API-Antworten in Komponententests, mit Typen aus `schema.d.ts` |
-| Playwright | E2E gegen das **echte** Backend mit Fake-KI (`AI_FAKE_SCRIPT`); axe-Prüfung; Screenshots bei 3 Breiten. `npm run test:e2e` startet selbst `uv run python -m tests.e2e_server --write-script` (Port 8765, `APP_ENV=test`, frischer Datenordner im Temp-Verzeichnis) und Vite auf Port 5174; nötig sind `uv` mit `backend/`-Abhängigkeiten (`uv sync`) und einmalig `npx playwright install chromium`. Die Fake-KI (`CyclingFake`) antwortet je Zweck bzw. `Zweck:Schema` im Kreis, Tests dürfen also beliebig viele Spiele starten, Züge spielen und sich bewegen; ein Worker bleibt, weil die Antworten geteilt sind. Test-Helfer: `src/test/renderApp.tsx` (echte Routen und Provider, MSW-Server mit Standardantworten inkl. Szene, Verlauf und Kalender, Fixtures `scene()`, `historyEntry()`, `calendarView()`, `settled()`), `src/test/FakeEventSource.ts` (SSE von Hand treiben), `e2e/helpers.ts` (`createCampaign`, `tabTo` mit `maxPresses`, axe, `expectFitsAt` für axe + Überlauf + Screenshot je Breite) |
+| Playwright | E2E gegen das **echte** Backend mit Fake-KI (`AI_FAKE_SCRIPT`); axe-Prüfung; Screenshots bei 3 Breiten. `npm run test:e2e` startet selbst `uv run python -m tests.e2e_server --write-script` (Port 8765, `APP_ENV=test`, frischer Datenordner im Temp-Verzeichnis) und Vite auf Port 5174; nötig sind `uv` mit `backend/`-Abhängigkeiten (`uv sync`) und einmalig `npx playwright install chromium`. Die Fake-KI (`CyclingFake`) antwortet je Zweck bzw. `Zweck:Schema` im Kreis (`Zweck#wörter` gewinnt, wenn die neueste Nutzernachricht die Wörter enthält), Tests dürfen also beliebig viele Spiele starten, Züge spielen und sich bewegen; ein Worker bleibt, weil die Antworten geteilt sind. Test-Helfer: `src/test/renderApp.tsx` (echte Routen und Provider, MSW-Server mit Standardantworten inkl. Szene, Verlauf und Kalender, Fixtures `scene()`, `historyEntry()`, `calendarView()`, `sheet()`, `thing()`, `settled()`), `src/test/FakeEventSource.ts` (SSE von Hand treiben), `e2e/helpers.ts` (`createCampaign`, `tabTo` mit `maxPresses`, axe, `expectFitsAt` für axe + Überlauf + Screenshot je Breite) |
 
 - Testtitel enthalten die Feature-ID: `"[FP-140] zeigt Wurfkarte nach Probe"`.
 - Befehle:

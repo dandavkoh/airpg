@@ -78,3 +78,45 @@ async def test_the_cycling_script_plays_turns_and_moves_in_any_order(
                     f"/api/v1/campaigns/{cid}/move", json={"exit_id": unexplored["id"]}
                 )
                 assert moved.status_code == 200, moved.text
+
+
+@pytest.mark.feature("FP-043")
+@pytest.mark.feature("FP-090")
+@pytest.mark.feature("FP-034")
+async def test_the_script_has_gear_to_find_quests_to_take_and_abilities_to_choose(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = tmp_path / "fake.json"
+    fake.write_text(json.dumps(e2e_server.script()), encoding="utf-8")
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("AI_FAKE_SCRIPT", str(fake))
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    app = e2e_server.build()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://e2e") as http:
+        created = await http.post("/api/v1/campaigns", json=scripts.NEW_GAME_REQUEST)
+        url = f"/api/v1/campaigns/{created.json()['campaign']['id']}"
+        scene = (await http.get(f"{url}/scene")).json()
+        helm = next(s["thing"] for s in scene["things"] if s["thing"]["name"] == "Iron Helm")
+        assert helm["gear_slot"] == "head"
+
+        turn, _ = await play(http, url.rsplit("/", 1)[1], "I look around.", "plain")
+        assert (await http.get(f"{url}/quest-offers")).json() == []  # only when asked
+        turn, _ = await play(http, url.rsplit("/", 1)[1], "I ask Hedda for work.", "work")
+        assert turn["status"] == "completed", turn
+        assert [q["name"] for q in (await http.get(f"{url}/quest-offers")).json()] == [
+            "Lost Lamb 1"
+        ]
+
+        rules = (await http.get(f"{url}/rules")).json() | {"game_master_mode": True}
+        assert (await http.put(f"{url}/rules", json=rules)).status_code == 200
+        tool = {"type": "set_level", "level": 3}
+        assert (await http.post(f"{url}/admin/commands", json=tool)).status_code == 200
+        for level in (2, 3):
+            options = (await http.post(f"{url}/player/ability-selection/options")).json()
+            assert options["level"] == level and len(options["options"]) == 6
+            names = [o["name"] for o in options["options"][:3]]
+            chosen = await http.post(
+                f"{url}/player/ability-selection", json={"level": level, "selected": names}
+            )
+            assert chosen.status_code == 200, chosen.text
+        assert (await http.get(f"{url}/player/ability-selection")).json() is None

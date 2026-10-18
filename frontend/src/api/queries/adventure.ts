@@ -21,6 +21,7 @@ export const adventureKeys = {
   history: (id: string) => ['campaigns', id, 'state', 'history'] as const,
   calendar: (id: string) => ['campaigns', id, 'state', 'calendar'] as const,
   questOffers: (id: string) => ['campaigns', id, 'state', 'quest-offers'] as const,
+  quests: (id: string) => ['campaigns', id, 'state', 'quests'] as const,
   location: (id: string, locationId: string) => ['campaigns', id, 'locations', locationId] as const,
 }
 
@@ -61,6 +62,13 @@ export const useQuestOffers = (id: string, enabled: boolean) =>
     enabled,
   })
 
+/** FP-090: the player's quest journal. */
+export const useQuests = (id: string) =>
+  useQuery({
+    queryKey: adventureKeys.quests(id),
+    queryFn: ({ signal }) => apiRequest<Quest[]>(`${path(id)}/quests`, { signal }),
+  })
+
 /** After a turn or a move: scene, history, calendar, offers, and the campaign entry (turn count). */
 export function useInvalidateCampaignState(id: string) {
   const client = useQueryClient()
@@ -82,6 +90,23 @@ export function useMove(id: string) {
   return useMutation({
     mutationFn: (exitId: string) =>
       apiRequest<SceneView>(`${path(id)}/move`, { method: 'POST', body: { exit_id: exitId } }),
+    onSuccess: (scene) => {
+      client.setQueryData(adventureKeys.scene(id), scene)
+      return invalidate()
+    },
+  })
+}
+
+/** FP-042: pick a thing up from the scene into an actor's inventory; the answer is the new scene. */
+export function usePickUp(id: string) {
+  const client = useQueryClient()
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: ({ thingId, actorId, count }: { thingId: string; actorId: string; count: number }) =>
+      apiRequest<SceneView>(`${path(id)}/things/${encodeURIComponent(thingId)}/move`, {
+        method: 'POST',
+        body: { target: { kind: 'actor', id: actorId }, count },
+      }),
     onSuccess: (scene) => {
       client.setQueryData(adventureKeys.scene(id), scene)
       return invalidate()

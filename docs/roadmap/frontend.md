@@ -305,6 +305,16 @@ Abhängigkeiten zum Backend:
 
 **Akzeptanzkriterien:** Alle Aktionen sind ohne Drag-and-drop möglich. Nach einem Level-up kann die Fähigkeitswahl vollständig in der UI abgeschlossen werden, ohne API-Umweg.
 
+**Ergebnis (S20, 2026-10-18), Phase F5 abgeschlossen:** alle Akzeptanzkriterien erfüllt, Nachweise in `docs/progress.md`. Abweichungen:
+- **Backend-Ansicht `GET …/player/sheet`** (Architektur §9.2): Der Bogen braucht abgeleitete Werte (maximale Gesundheit, effektive Werte mit Quellen, Bedürfnis-Spannen, Plätze, Dingnamen), die `Actor` nicht enthält; das Frontend rechnet nichts.
+- **Routen statt Seitenpanels:** `/campaigns/:id` (Abenteuer), `…/character`, `…/quests` unter `CampaignLayout` (`src/app/`) mit Navigation „Kampagne“. Features importieren sich nicht gegenseitig; deshalb zeigt `ChoiceDialog` (`src/app/`) die offene Wahl über jeder Ansicht, gesteuert über `?choose=quest_offer|ability_selection` (`src/lib/choice.ts`). Der `LockDialog` aus S19 entfällt; ein 409 `pending_choice` setzt nur den Parameter.
+- **Aufschlüsselung als Popover** statt Tooltip: per Klick, Tastatur und Touch erreichbar (ein Tooltip darf nie der einzige Träger einer Information sein).
+- **Aufheben in der Szene** (`POST …/things/{id}/move`, Knopf „Aufheben“ bei Gegenständen): nötig für „gefundenes Item ausrüsten“. Ablegen, Geben, Teilen und Behälter bleiben bei FP-155 (F6).
+- **Quests:** Liste, Ziele (optional, erledigt), Belohnungen, Angebote annehmen/ablehnen (im Dialog und auf der Questseite). Pausieren, Aufgeben und Ziel per Hand abhaken sind „Quest-UI vollständig“ (S37).
+- **Fähigkeitswahl (Basis):** Optionen erzeugen (Fehler mit Retry), Karten mit Name, Typ, Stufe, Beschreibung, `preselected` vorausgewählt, Absenden nur bei genau `required` (sonst Hinweis), 422 als Text je Regelcode mit erhaltener Auswahl, nächste Stufe folgt direkt, danach schließt der Dialog. Ausdrückliches Ablehnen (`declined`), automatisches Öffnen beim Laden, Gruppierung nach Typ: S37 (Liste unten bei F6). Gesendet wird `declined: []`; das Backend merkt sich nicht gewählte Optionen ohnehin als abgelehnt.
+- **Fehler aus S19 behoben:** Der Sperren-Dialog schloss nach einer Antwort nur, wenn `POST …/quest-offers/{id}` eine leere Liste lieferte; das Backend liefert dort aber das Questbuch. Jetzt werden die offenen Angebote neu geladen.
+- **E2E-Fake-KI:** Jeder generierte Ort hat einen „Iron Helm“ (Kopf). Schlüssel `zweck#wörter` antworten, wenn die neueste Nutzernachricht die Wörter enthält: „for work“ → Erzählung vom verlorenen Lamm → Questangebot „Lost Lamb {n}“. `abilities` liefert je Stufe sechs Optionen.
+
 ---
 
 ## F6 – Systeme P1

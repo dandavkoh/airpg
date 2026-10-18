@@ -442,15 +442,147 @@
       "things": "Dinge hier",
       "nothing": "Nichts Nennenswertes.",
       "thing_one": "{{name}}",
-      "thing_other": "{{name}} × {{count}}"
-    },
-    "lock": {
-      "title": "Eine Entscheidung wartet",
-      "quest_offer": "Beantworte zuerst die Quest-Angebote.",
-      "ability_selection": "Wähle zuerst deine neuen Fähigkeiten.",
-      "noOffers": "Es sind keine Angebote mehr offen.",
-      "accept": "Annehmen",
-      "decline": "Ablehnen"
+      "thing_other": "{{name}} × {{count}}",
+      "pickUp": "Aufheben",
+      "pickUpItem": "{{name}} aufheben"
     }
+  },
+  "campaignNav": {
+    "label": "Kampagne",
+    "adventure": "Abenteuer",
+    "character": "Charakter",
+    "quests": "Quests"
+  },
+  "choice": {
+    "title": "Eine Entscheidung wartet",
+    "quest_offer": "Beantworte die Questangebote, bevor es weitergeht.",
+    "ability_selection": "Wähle deine neuen Fähigkeiten, bevor es weitergeht.",
+    "noOffers": "Es sind keine Angebote mehr offen.",
+    "accept": "Annehmen",
+    "decline": "Ablehnen"
+  },
+  "quests": {
+    "title": "Quests",
+    "offers": "Dir angeboten",
+    "open": "Offene Quests",
+    "completed": "Abgeschlossen",
+    "noneOpen": "Gerade ist keine Quest offen.",
+    "empty": "Noch keine Quests",
+    "emptyHint": "Menschen, denen du begegnest, bitten dich vielleicht um Hilfe.",
+    "toAdventure": "Zurück zum Abenteuer",
+    "objectives": "Ziele",
+    "done": "erledigt",
+    "optional": "optional",
+    "rewards": "Belohnung:",
+    "xp_one": "{{count}} EP",
+    "xp_other": "{{count}} EP",
+    "currency_one": "{{count}} Münze",
+    "currency_other": "{{count}} Münzen",
+    "paused": "pausiert"
+  },
+  "abilities": {
+    "none": "Keine Fähigkeitswahl offen.",
+    "intro": "Du hast Stufe {{level}} erreicht. Wähle {{required}} neue Fähigkeiten; zuerst werden die Optionen erzeugt.",
+    "generating": "Die Optionen werden erzeugt …",
+    "generate": "Optionen erzeugen",
+    "level": "Stufe {{level}}",
+    "choose": "Wähle genau {{required}} dieser {{options}} Fähigkeiten.",
+    "meta": "{{type}} · Stufe {{level}}",
+    "untyped": "Fähigkeit",
+    "exactly": "Wähle zuerst genau {{required}} Fähigkeiten.",
+    "count_one": "{{count}} von {{required}} gewählt",
+    "count_other": "{{count}} von {{required}} gewählt",
+    "submit": "Diese Fähigkeiten lernen",
+    "waiting": "Stufe {{level}} wartet auf ihre Fähigkeiten. Bis zur Wahl ruhen die Züge.",
+    "open": "Fähigkeiten wählen",
+    "refused": {
+      "wrong_count": "Das ist nicht die geforderte Zahl an Fähigkeiten.",
+      "duplicate": "Jede Fähigkeit kann nur einmal gewählt werden.",
+      "unknown_option": "Eine der Fähigkeiten steht nicht mehr zur Wahl.",
+      "wrong_level": "Zuerst muss eine andere Stufe gewählt werden.",
+      "options_missing": "Die Optionen sind noch nicht erzeugt.",
+      "nothing_pending": "Es ist keine Fähigkeitswahl mehr offen."
+    }
+  },
+  "character": {
+    "title": "Charakter",
+    "level": "Stufe {{level}}",
+    "condition": "Zustand",
+    "health": "Gesundheit",
+    "experience": "Erfahrung bis zur nächsten Stufe",
+    "ofMax": "{{value}} / {{max}}",
+    "needState": "{{state}} ({{value}} / {{max}})",
+    "status": {
+      "title": "Status",
+      "none": "Gerade keine Effekte.",
+      "lasting": "dauerhaft",
+      "remaining": "noch {{time}}"
+    },
+    "attributes": "Attribute",
+    "skills": "Fertigkeiten",
+    "freeSkillPoints_one": "{{count}} freier Fertigkeitspunkt",
+    "freeSkillPoints_other": "{{count}} freie Fertigkeitspunkte",
+    "raise": "{{name}} steigern",
+    "abilities": "Fähigkeiten",
+    "noAbilities": "Noch keine Fähigkeiten.",
+    "table": {
+      "name": "Name",
+      "value": "Wert",
+      "bonus": "Probenbonus",
+      "details": "Details"
+    },
+    "breakdown": "So setzt sich {{name}} zusammen",
+    "base": "Grundwert",
+    "total": "Gesamt",
+    "source": {
+      "equipment": "Ausrüstung",
+      "status_effect": "Effekt",
+      "location": "Ort",
+      "equipper_effect": "Trage-Effekt"
+    },
+    "gear": {
+      "title": "Getragen",
+      "empty": "—",
+      "unequip": "Ablegen",
+      "unequipItem": "{{name}} ablegen"
+    },
+    "inventory": {
+      "title": "Dabei",
+      "currency_one": "{{count}} Münze",
+      "currency_other": "{{count}} Münzen",
+      "empty": "Du trägst nichts bei dir.",
+      "item_one": "{{name}}",
+      "item_other": "{{name}} × {{count}}",
+      "worn": "getragen: {{slots}}",
+      "slot": "Platz",
+      "anySlot": "erster freier",
+      "equip": "Anlegen",
+      "equipItem": "{{name}} anlegen"
+    },
+    "equipRefused": {
+      "incompatible_slot": "{{name}} passt nicht an diesen Platz.",
+      "not_equippable": "{{name}} kann man nicht tragen.",
+      "unknown_slot": "Diesen Platz gibt es nicht.",
+      "item_not_found": "{{name}} ist nicht mehr in deinem Gepäck."
+    }
+  },
+  "slots": {
+    "head": "Kopf",
+    "body": "Körper",
+    "legs": "Beine",
+    "feet": "Füße",
+    "right-hand": "Rechte Hand",
+    "left-hand": "Linke Hand",
+    "right-glove": "Rechter Handschuh",
+    "left-glove": "Linker Handschuh",
+    "accessory-1": "Zubehör 1",
+    "accessory-2": "Zubehör 2",
+    "eyewear": "Brille",
+    "shoulders": "Schultern",
+    "back": "Rücken",
+    "neck": "Hals",
+    "ring-1": "Ring 1",
+    "ring-2": "Ring 2",
+    "waist": "Taille"
   }
 }

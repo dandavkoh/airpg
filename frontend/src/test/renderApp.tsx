@@ -92,6 +92,63 @@ export const calendarView = (clock = scene().clock): Schemas['CalendarView'] =>
     clock,
   }) as unknown as Schemas['CalendarView']
 
+export const thing = (overrides: Partial<Schemas['Thing']> = {}): Schemas['Thing'] =>
+  ({ id: 'iron-helm', name: 'Iron Helm', kind: 'item', description: 'Dented, but it fits.', gear_slot: 'head', ...overrides }) as Schemas['Thing']
+
+const slot = (id: string, type: string, label: string, item_id: string | null = null): Schemas['SlotLine'] => ({
+  id,
+  type,
+  label,
+  item_id,
+})
+
+// ponytail: three slots stand for the backend's 17; the sheet only renders what it gets
+export const sheet = (overrides: Partial<Schemas['CharacterSheet']> = {}): Schemas['CharacterSheet'] =>
+  ({
+    player: {
+      id: 'player',
+      name: 'Ash',
+      level: 2,
+      experience: 40,
+      health: 12.4,
+      currency: 7,
+      race: 'Human',
+      class_name: 'Ranger',
+      attributes: { strength: 12 },
+      status_effects: [
+        { id: 'blessed', name: 'Blessed', description: 'A warm glow.', remaining_minutes: 90, attributes: [], skills: [], need_bars: [] },
+      ],
+      abilities: [{ name: 'Trail Sense', description: 'Finds paths.', short_description: '', type: 'Passive', level: 1 }],
+    },
+    max_health: 30,
+    xp_threshold: 100,
+    points: { attribute_total: 2, attribute_remaining: 0, skill_total: 3, skill_remaining: 1, max_attribute: 20, max_skill: 20 },
+    attributes: [
+      {
+        id: 'strength',
+        label: 'Strength',
+        base: 12,
+        value: 15,
+        bonus: 2,
+        modifiers: [
+          { source: 'equipment', origin: 'Walking Staff', amount: 2 },
+          { source: 'status_effect', origin: 'Blessed', amount: 1 },
+        ],
+      },
+    ],
+    skills: [{ id: 'perception', label: 'Perception', base: 3, value: 3, modifiers: [] }],
+    needs: [
+      { id: 'food', name: 'Food', value: 640.6, min: 0, max: 1000, state: { value: 600, name: 'Peckish', sentence: '', effect: '' } },
+    ],
+    gear: [slot('head', 'head', 'Head'), slot('right-hand', 'hands', 'Right hand', 'walking-staff'), slot('left-hand', 'hands', 'Left hand')],
+    inventory: [
+      { thing: thing({ id: 'walking-staff', name: 'Walking Staff', gear_slot: 'hands', description: 'Ash wood.' }), count: 1, slots: ['right-hand'] },
+      { thing: thing(), count: 1, slots: [] },
+      { thing: thing({ id: 'bread', name: 'Bread Loaf', gear_slot: null, description: '' }), count: 2, slots: [] },
+    ],
+    ...overrides,
+  }) as unknown as Schemas['CharacterSheet']
+
 /** Defaults every screen of the shell may ask for; tests override per case with `server.use`. */
 export const server = setupServer(
   http.get(api('/ai/health'), () => HttpResponse.json(aiHealth('configured'))),
@@ -100,6 +157,10 @@ export const server = setupServer(
   http.get(api('/campaigns/:id/scene'), () => HttpResponse.json(scene())),
   http.get(api('/campaigns/:id/history'), () => HttpResponse.json([historyEntry()])),
   http.get(api('/campaigns/:id/calendar'), () => HttpResponse.json(calendarView())),
+  http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(sheet())),
+  http.get(api('/campaigns/:id/player/ability-selection'), () => HttpResponse.json(null)),
+  http.get(api('/campaigns/:id/quests'), () => HttpResponse.json([])),
+  http.get(api('/campaigns/:id/quest-offers'), () => HttpResponse.json([])),
 )
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())

@@ -6,11 +6,14 @@ import { ToastProvider } from '../design/primitives/ToastProvider'
 import { ThemeProvider } from '../design/theme/ThemeProvider'
 import { AdventurePage } from '../features/adventure/AdventurePage'
 import { CampaignsPage } from '../features/campaigns/CampaignsPage'
+import { CharacterPage } from '../features/character/CharacterPage'
 import { SnapshotsPage } from '../features/campaigns/SnapshotsPage'
 import { DiagnosticsPage } from '../features/diagnostics/DiagnosticsPage'
 import { NewGamePage } from '../features/new-game/NewGamePage'
+import { QuestsPage } from '../features/quests/QuestsPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { AppShell } from './AppShell'
+import { CampaignLayout } from './CampaignLayout'
 import { ErrorPage } from './ErrorPage'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -31,7 +34,15 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <CampaignsPage /> },
           { path: 'new', element: <NewGamePage /> },
-          { path: 'campaigns/:campaignId', element: <AdventurePage /> },
+          {
+            path: 'campaigns/:campaignId',
+            element: <CampaignLayout />,
+            children: [
+              { index: true, element: <AdventurePage /> },
+              { path: 'character', element: <CharacterPage /> },
+              { path: 'quests', element: <QuestsPage /> },
+            ],
+          },
           { path: 'campaigns/:campaignId/snapshots', element: <SnapshotsPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: 'diagnostics', element: <DiagnosticsPage /> },

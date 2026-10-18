@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CalendarView, SceneView } from '../../api/queries/adventure'
 import { Badge } from '../../design/primitives/Badge'
+import { Button } from '../../design/primitives/Button'
 import { clockParts } from '../../lib/gameTime'
 import { CampaignThemeSelect } from './CampaignThemeSelect'
 import { ExitList } from './ExitList'
@@ -10,12 +11,14 @@ interface ScenePanelProps {
   scene: SceneView
   calendar: CalendarView | undefined
   onMove: (exitId: string) => void
+  /** FP-042: takes the whole stack into the player's inventory. */
+  onPickUp: (thingId: string, count: number) => void
   busy: boolean
   moving: string | null
 }
 
 /** The current scene (FP-140): time, place, people, things and the exits as actions. */
-export function ScenePanel({ scene, calendar, onMove, busy, moving }: ScenePanelProps) {
+export function ScenePanel({ scene, calendar, onMove, onPickUp, busy, moving }: ScenePanelProps) {
   const { t, i18n } = useTranslation()
   const lang = scene.language
   return (
@@ -60,8 +63,18 @@ export function ScenePanel({ scene, calendar, onMove, busy, moving }: ScenePanel
         ) : (
           <ul className="flex flex-col gap-1">
             {scene.things.map(({ thing, count }) => (
-              <li key={thing.id} lang={lang}>
-                {t('adventure.scene.thing', { name: thing.name, count })}
+              <li key={thing.id} className="flex min-h-11 items-center justify-between gap-2">
+                <span lang={lang}>{t('adventure.scene.thing', { name: thing.name, count })}</span>
+                {thing.kind === 'item' && (
+                  <Button
+                    variant="ghost"
+                    aria-label={t('adventure.scene.pickUpItem', { name: thing.name })}
+                    aria-disabled={busy}
+                    onClick={() => !busy && onPickUp(thing.id, count)}
+                  >
+                    {t('adventure.scene.pickUp')}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

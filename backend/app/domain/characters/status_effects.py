@@ -35,9 +35,13 @@ class StatusEffect(BaseModel):
     def modifiers(self) -> list[Modifier]:
         source = ModifierSource.STATUS_EFFECT
         return [
-            Modifier(kind="attribute", target=m.target, amount=m.amount, source=source)
+            Modifier(
+                kind="attribute", target=m.target, amount=m.amount, source=source, origin=self.name
+            )
             for m in self.attributes
         ] + [
-            Modifier(kind="skill", target=m.target, amount=m.amount, source=source)
+            Modifier(
+                kind="skill", target=m.target, amount=m.amount, source=source, origin=self.name
+            )
             for m in self.skills
         ]

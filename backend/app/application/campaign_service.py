@@ -27,6 +27,7 @@ from app.ai.schemas.generation import AbilityOptions, HostileArrival
 from app.ai.schemas.intent import ActionSuggestions
 from app.application.barter_service import Barter, SessionView, TradeResult
 from app.application.barter_service import view as barter_view
+from app.application.character_sheet import CharacterSheet, character_sheet
 from app.application.crafting_service import (
     Conversion,
     CraftOutcome,
@@ -779,6 +780,10 @@ class CampaignService:
         found = self.actor(campaign_id, actor_id)
         registry = SkillRegistry(skills=state.skills)
         return point_pools(found, self.rules_of(state).character, registry)
+
+    def sheet(self, campaign_id: str) -> CharacterSheet:
+        state = self.state(campaign_id)
+        return character_sheet(state, self.rules_of(state))
 
     def quests(self, campaign_id: str) -> list[Quest]:
         return list(self.state(campaign_id).quests.values())

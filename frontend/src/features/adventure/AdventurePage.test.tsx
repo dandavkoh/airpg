@@ -254,7 +254,8 @@ describe('AdventurePage', () => {
 
   test('[FP-020] a waiting quest offer blocks the move; it is answered in the dialog', async () => {
     const answers: unknown[] = []
-    let offers = [{ id: 'q1', name: 'Lost Lamb', description: 'Find the lamb.', objectives: [] }]
+    const rewards = { xp: 0, currency: 0, items: [], faction_reputation: {}, dispositions: [] }
+    let offers = [{ id: 'q1', name: 'Lost Lamb', description: 'Find the lamb.', objectives: [], rewards }]
     server.use(
       http.post(api('/campaigns/:id/move'), () =>
         HttpResponse.json(
@@ -276,6 +277,77 @@ describe('AdventurePage', () => {
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Accept' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(answers).toEqual([{ quest: 'q1', accept: true }])
+  })
+
+  test('[FP-020] [FP-034] a turn blocked by a level-up opens the ability choice; afterwards the turn goes through', async () => {
+    const options = ['Iron Lungs', 'Night Eyes', 'Calm Mind'].map((name) => ({
+      name,
+      description: `${name}.`,
+      short_description: '',
+      type: 'Passive',
+      level: 2,
+    }))
+    let pending: Schemas['Selection'] | null = {
+      level: 2,
+      required: 3,
+      options_per_level: 3,
+      options,
+      preselected: [],
+      options_ready: true,
+      options_to_generate: 3,
+    }
+    let blocked = true
+    server.use(
+      http.post(api('/campaigns/:id/turns'), async ({ request }) => {
+        const body = (await request.json()) as Schemas['TurnRequest']
+        posted.push(body)
+        if (blocked)
+          return HttpResponse.json(
+            { title: 'Choice pending', status: 409, code: 'pending_choice', detail: 'ability_selection: choose abilities' },
+            { status: 409 },
+          )
+        return HttpResponse.json(turn({ id: body.client_turn_id, status: 'running' }), { status: 202 })
+      }),
+      http.get(api('/campaigns/:id/player/ability-selection'), () => HttpResponse.json(pending)),
+      http.post(api('/campaigns/:id/player/ability-selection'), () => {
+        pending = null
+        blocked = false
+        return HttpResponse.json(scene().player)
+      }),
+    )
+    renderApp(PATH)
+    await userEvent.type(await input(), 'I look around.{Enter}')
+    const dialog = await screen.findByRole('dialog', { name: 'A choice is waiting' })
+    expect(dialog).toHaveTextContent('Choose your new abilities before you go on.')
+    for (const name of ['Iron Lungs', 'Night Eyes', 'Calm Mind'])
+      await userEvent.click(within(dialog).getByRole('button', { name: new RegExp(name) }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Learn these abilities' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await userEvent.clear(await input())
+    await userEvent.type(await input(), 'I look around.{Enter}')
+    await waitFor(() => expect(posted).toHaveLength(2))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('[FP-042] an item in the scene is picked up into the inventory', async () => {
+    const moves: unknown[] = []
+    const helm = { thing: { id: 'iron-helm', name: 'Iron Helm', kind: 'item' }, count: 1 }
+    server.use(
+      http.get(api('/campaigns/:id/scene'), () =>
+        HttpResponse.json(scene({ things: moves.length ? [] : [...scene().things, helm] } as Partial<Schemas['SceneView']>)),
+      ),
+      http.post(api('/campaigns/:id/things/:tid/move'), async ({ request, params }) => {
+        moves.push({ thing: params.tid, ...((await request.json()) as object) })
+        return HttpResponse.json(scene())
+      }),
+    )
+    renderApp(PATH)
+    await userEvent.click(await screen.findByRole('button', { name: 'Pick up Iron Helm' }))
+    await waitFor(() => expect(screen.queryByText('Iron Helm')).not.toBeInTheDocument())
+    expect(moves).toEqual([{ thing: 'iron-helm', target: { kind: 'actor', id: 'player' }, count: 1 }])
+    // scenery stays where it is
+    expect(screen.queryByRole('button', { name: 'Pick up Rain Barrel' })).not.toBeInTheDocument()
   })
 
   test('[NF-15] the campaign shows its world profile’s theme; the player may override it', async () => {

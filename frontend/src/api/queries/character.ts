@@ -1,0 +1,78 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiRequest } from '../client'
+import type { components } from '../schema'
+import { useInvalidateCampaignState } from './adventure'
+
+export type CharacterSheet = components['schemas']['CharacterSheet']
+export type Selection = components['schemas']['Selection']
+export type Actor = components['schemas']['Actor']
+
+export const characterKeys = {
+  // under the campaign's `state` key, so a turn or a move refreshes them too
+  sheet: (id: string) => ['campaigns', id, 'state', 'sheet'] as const,
+  abilities: (id: string) => ['campaigns', id, 'state', 'ability-selection'] as const,
+}
+
+const path = (id: string) => `/campaigns/${encodeURIComponent(id)}/player`
+
+/** FP-141: every value of the sheet comes derived from the backend. */
+export const useSheet = (id: string) =>
+  useQuery({
+    queryKey: characterKeys.sheet(id),
+    queryFn: ({ signal }) => apiRequest<CharacterSheet>(`${path(id)}/sheet`, { signal }),
+  })
+
+/** FP-034: `null` when no level waits for a choice. */
+export const useAbilitySelection = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: characterKeys.abilities(id),
+    queryFn: ({ signal }) => apiRequest<Selection | null>(`${path(id)}/ability-selection`, { signal }),
+    enabled,
+  })
+
+/** One AI call for the pending level's options. */
+export function useGenerateAbilityOptions(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiRequest<Selection>(`${path(id)}/ability-selection/options`, { method: 'POST' }),
+    onSuccess: (selection) => client.setQueryData(characterKeys.abilities(id), selection),
+  })
+}
+
+/** Resolves with the next pending selection (or `null`) once player, choice and scene are fresh. */
+export function useChooseAbilities(id: string) {
+  const client = useQueryClient()
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: async (choice: components['schemas']['AbilityChoice']) => {
+      await apiRequest<Actor>(`${path(id)}/ability-selection`, { method: 'POST', body: choice })
+      await invalidate() // refetches the selection while the dialog shows it
+      const next = client.getQueryData<Selection | null>(characterKeys.abilities(id))
+      return next !== undefined
+        ? next
+        : apiRequest<Selection | null>(`${path(id)}/ability-selection`)
+    },
+  })
+}
+
+type Equip = components['schemas']['EquipRequest'] & { wear: boolean }
+
+/** FP-043: the backend picks the first free slot of the item's type when `slot` is left out. */
+export function useEquip(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: ({ wear, ...request }: Equip) =>
+      apiRequest<Actor>(`${path(id)}/${wear ? 'equip' : 'unequip'}`, { method: 'POST', body: request }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+/** FP-033: spends one free skill point; the backend refuses without one. */
+export function useIncreaseSkill(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (skillId: string) =>
+      apiRequest<Actor>(`${path(id)}/skills/${encodeURIComponent(skillId)}/increase`, { method: 'POST' }),
+    onSuccess: () => invalidate(),
+  })
+}

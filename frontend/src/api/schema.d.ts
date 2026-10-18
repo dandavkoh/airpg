@@ -783,6 +783,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campaigns/{campaign_id}/player/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The player's character sheet
+         * @description FP-141: effective attributes and skills with each modifier's source, maximum health, need bars with their range and current threshold, every gear slot, the inventory with its things. All values are derived on the server.
+         */
+        get: operations["get_sheet_api_v1_campaigns__campaign_id__player_sheet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campaigns/{campaign_id}/locations/{location_id}": {
         parameters: {
             query?: never;
@@ -2424,6 +2444,21 @@ export interface components {
             /** Defeated */
             defeated: boolean;
         };
+        /** AttributeLine */
+        AttributeLine: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Base */
+            base: number;
+            /** Value */
+            value: number;
+            /** Modifiers */
+            modifiers: components["schemas"]["ModifierLine"][];
+            /** Bonus */
+            bonus: number;
+        };
         /** AttributeValue */
         AttributeValue: {
             /** Id */
@@ -3126,6 +3161,25 @@ export interface components {
              * @default 100
              */
             max_xp_per_event: number;
+        };
+        /** CharacterSheet */
+        CharacterSheet: {
+            player: components["schemas"]["Actor"];
+            /** Max Health */
+            max_health: number;
+            /** Xp Threshold */
+            xp_threshold: number;
+            points: components["schemas"]["PointPools"];
+            /** Attributes */
+            attributes: components["schemas"]["AttributeLine"][];
+            /** Skills */
+            skills: components["schemas"]["ValueLine"][];
+            /** Needs */
+            needs: components["schemas"]["NeedLine"][];
+            /** Gear */
+            gear: components["schemas"]["SlotLine"][];
+            /** Inventory */
+            inventory: components["schemas"]["InventoryLine"][];
         };
         /**
          * CharacterSpec
@@ -4495,6 +4549,14 @@ export interface components {
              */
             question?: string | null;
         };
+        /** InventoryLine */
+        InventoryLine: {
+            thing: components["schemas"]["Thing"];
+            /** Count */
+            count: number;
+            /** Slots */
+            slots: string[];
+        };
         /**
          * ItemAppear
          * @description New things appear: in the scene, or directly in an actor's inventory.
@@ -4943,6 +5005,20 @@ export interface components {
             merge_ids: string[];
             holder: components["schemas"]["Holder"];
         };
+        /** ModifierLine */
+        ModifierLine: {
+            source: components["schemas"]["ModifierSource"];
+            /** Origin */
+            origin: string;
+            /** Amount */
+            amount: number;
+        };
+        /**
+         * ModifierSource
+         * @description Every source legacy adds onto a base value.
+         * @enum {string}
+         */
+        ModifierSource: "equipment" | "status_effect" | "location" | "equipper_effect";
         /**
          * ModuleInstalled
          * @description A module item is fitted into a free slot of an equippable item (both carried).
@@ -5194,6 +5270,20 @@ export interface components {
             bar_id: string;
             direction: components["schemas"]["Direction"];
             magnitude: components["schemas"]["Magnitude"];
+        };
+        /** NeedLine */
+        NeedLine: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Value */
+            value: number;
+            /** Min */
+            min: number;
+            /** Max */
+            max: number;
+            state: components["schemas"]["Threshold"] | null;
         };
         /** NewCampaign */
         NewCampaign: {
@@ -7100,6 +7190,17 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** SlotLine */
+        SlotLine: {
+            /** Id */
+            id: string;
+            /** Type */
+            type: string;
+            /** Label */
+            label: string;
+            /** Item Id */
+            item_id: string | null;
+        };
         /** SnapshotInfo */
         SnapshotInfo: {
             /** Id */
@@ -7602,6 +7703,17 @@ export interface components {
          * @enum {string}
          */
         ThreadStatus: "active" | "inactive" | "concluded";
+        /** Threshold */
+        Threshold: {
+            /** Value */
+            value: number;
+            /** Name */
+            name: string;
+            /** Sentence */
+            sentence: string;
+            /** Effect */
+            effect: string;
+        };
         /** TimeOfDayDescription */
         TimeOfDayDescription: {
             /** Minute */
@@ -8070,6 +8182,19 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** ValueLine */
+        ValueLine: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Base */
+            base: number;
+            /** Value */
+            value: number;
+            /** Modifiers */
+            modifiers: components["schemas"]["ModifierLine"][];
         };
         /**
          * VehicleDeparts
@@ -10885,6 +11010,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sheet_api_v1_campaigns__campaign_id__player_sheet_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterSheet"];
                 };
             };
             /** @description Not found (`not_found`). */

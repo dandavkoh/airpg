@@ -16,7 +16,13 @@ from app.domain.state import GameState
 
 def _bonuses(thing: Thing) -> list[Modifier]:
     return [
-        Modifier(kind="attribute", target=a, amount=v, source=ModifierSource.EQUIPMENT)
+        Modifier(
+            kind="attribute",
+            target=a,
+            amount=v,
+            source=ModifierSource.EQUIPMENT,
+            origin=thing.name,
+        )
         for a, v in thing.attribute_bonuses.items()
     ]
 
