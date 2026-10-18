@@ -4,6 +4,8 @@ import type { components } from '../schema'
 
 export type Campaign = components['schemas']['Campaign']
 export type SnapshotInfo = components['schemas']['SnapshotInfo']
+export type NewCampaign = components['schemas']['NewCampaign']
+export type NewCampaignResult = components['schemas']['NewCampaignResult']
 
 export const campaignKeys = {
   all: ['campaigns'] as const,
@@ -54,5 +56,27 @@ export function useRestoreSnapshot(id: string) {
       apiRequest<Campaign>(`${path(id)}/snapshots/${encodeURIComponent(snapshotId)}/restore`, { method: 'POST' }),
     // the whole campaign changed: list entry, detail and snapshots
     onSuccess: () => client.invalidateQueries({ queryKey: campaignKeys.all }),
+  })
+}
+
+export interface StartCampaign {
+  request: NewCampaign
+  /** Follow it with `followProgress` (TI-14). */
+  progressId: string
+  /** Aborting closes the request; the backend then cancels the generation and stores nothing. */
+  signal: AbortSignal
+}
+
+/** New game (FP-047): world, character and intro are generated; nothing is stored unless all of it succeeds. */
+export function useStartCampaign() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ request, progressId, signal }: StartCampaign) =>
+      apiRequest<NewCampaignResult>(`/campaigns?progress_id=${encodeURIComponent(progressId)}`, {
+        method: 'POST',
+        body: request,
+        signal,
+      }),
+    onSuccess: () => client.invalidateQueries({ queryKey: campaignKeys.all, exact: true }),
   })
 }

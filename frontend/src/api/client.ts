@@ -7,6 +7,8 @@ export type ErrorCode = Problem['code'] | 'network_error'
 export interface FieldError {
   loc: (string | number)[]
   msg: string
+  /** Stable kind (pydantic type or rule code) for translation; `msg` is the English fallback. */
+  type?: string
 }
 
 export class ApiError extends Error {
@@ -48,6 +50,7 @@ function toFieldErrors(value: unknown): FieldError[] {
   return value.filter(isRecord).map((e) => ({
     loc: Array.isArray(e.loc) ? e.loc.filter((p) => typeof p === 'string' || typeof p === 'number') : [],
     msg: typeof e.msg === 'string' ? e.msg : '',
+    type: typeof e.type === 'string' ? e.type : undefined,
   }))
 }
 

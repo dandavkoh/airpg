@@ -3,7 +3,7 @@ import { expect, type APIRequestContext, type Locator, type Page } from '@playwr
 
 export const WIDTHS = [375, 768, 1280] as const
 
-/** A new game through the API (the new-game screen arrives in F3); the fake AI answers. */
+/** A new game through the API, quicker than the form (`new-game.spec.ts` covers the form); the fake AI answers. */
 export async function createCampaign(request: APIRequestContext, name: string): Promise<string> {
   const response = await request.post('/api/v1/campaigns', {
     data: {
@@ -31,4 +31,12 @@ export async function expectNoSeriousAxeViolations(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page }).analyze()
   const blocking = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
   expect(blocking.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+}
+
+/** axe without serious/critical findings, no horizontal overflow, and a full-page screenshot for the report. */
+export async function expectFitsAt(page: Page, name: string, width: number): Promise<void> {
+  await expectNoSeriousAxeViolations(page)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow, `${name} at ${width}px`).toBeLessThanOrEqual(0)
+  await page.screenshot({ path: `test-results/screens/${name}-${width}.png`, fullPage: true })
 }

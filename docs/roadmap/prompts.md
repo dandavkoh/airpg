@@ -641,6 +641,9 @@ FP-140, FP-026, FP-064 (Ausgänge als Aktionen), FP-020 (Sperren-Dialog), FP-156
 Erzählcontainer mit lang=Kampagnensprache; Spielzeit aus {day_index, minute} formatiert.
 Theme-Effekte (docs/architecture.md §6.1): Erzähltext erscheint mit der Text-Variante des aktiven Themes,
 Wurfkarte mit dessen Würfel-Variante (dice-ink/dice-digital/dice-phone, neu in design/effects/).
+Kampagnen-Theme: kleine additive Backend-Ergänzung ui_theme des Weltprofils (aus dem Kampagnen-Snapshot) in
+einer Kampagnen-Antwort, mit Test, OpenAPI und TS-Typen neu; ThemeProvider mit worldTheme und campaignOverride
+an die Kampagnenansicht anbinden.
 
 PHASENSPEZIFISCHE PRÜFUNGEN
 - Kein Wert wird clientseitig berechnet (Test: Wurfwerte unverändert aus der Antwort)

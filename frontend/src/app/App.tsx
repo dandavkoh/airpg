@@ -7,6 +7,7 @@ import { ThemeProvider } from '../design/theme/ThemeProvider'
 import { CampaignsPage } from '../features/campaigns/CampaignsPage'
 import { SnapshotsPage } from '../features/campaigns/SnapshotsPage'
 import { DiagnosticsPage } from '../features/diagnostics/DiagnosticsPage'
+import { NewGamePage } from '../features/new-game/NewGamePage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { AppShell } from './AppShell'
 import { ErrorPage } from './ErrorPage'
@@ -28,6 +29,7 @@ export const routes: RouteObject[] = [
         errorElement: <ErrorPage />,
         children: [
           { index: true, element: <CampaignsPage /> },
+          { path: 'new', element: <NewGamePage /> },
           { path: 'campaigns/:campaignId/snapshots', element: <SnapshotsPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: 'diagnostics', element: <DiagnosticsPage /> },

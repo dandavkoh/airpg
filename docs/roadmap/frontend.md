@@ -212,6 +212,14 @@ Abhängigkeiten zum Backend:
 
 - Lange Generierungsdauer. Gegenmaßnahme: Fortschrittsphasen benennen und Hinweis auf Dauer geben.
 
+**Ergebnis (S18, 2026-10-18), Phase F3 abgeschlossen:** alle Akzeptanzkriterien erfüllt, Nachweise in `docs/progress.md`. Abweichungen und Präzisierungen:
+
+- **Feldname `ui_theme` statt `theme`:** `WorldProfile.theme` war schon das erzählerische Thema (Freitext für die Prompts, S12). Umbenennen hätte gespeicherte Profile und Kampagnen berührt; das neue Feld ist additiv und optional (Architektur §6.1).
+- **Kleine Backend-Ergänzungen über das Theme-Feld hinaus**, weil die Schritte 2 und 3 sonst nicht umsetzbar waren: `POST /world-profiles/{id}/character-check` (die Punkteanzeige braucht Pools und Grenzen, bevor es eine Kampagne gibt; der Client rechnet nichts), Regelfehler mit Feldpfad und `type` im 422, Abbruch der Generierung beim Schließen der Anfrage (vorher lief sie unsichtbar weiter und legte die Kampagne trotzdem an), `ProgressEvent` in der OpenAPI. Dabei behoben: Punkte wurden in Reihenfolge der Anfrage verteilt, sodass eine Erhöhung vor der sie bezahlenden Senkung abgelehnt wurde (Regressionstest unter BUG-07).
+- **Startdatum** gehört zum Weltprofil (`StartProfile.start_time`, Architektur): wählbar im Dialog „Als Weltprofil speichern“ (Monat, Tag nach Monatslänge, Stunde), im Formular angezeigt. „Laden“ eines Profils heißt, es in Schritt 1 zu wählen. Löschen eigener Profile und weitere Felder bleiben dem Weltprofil-Editor (S24).
+- **Nach dem Start** zeigt das Formular das Intro und führt zur Kampagnenliste; die Abenteuer-Ansicht folgt in F4 (Legacy springt in den Abenteuer-Tab).
+- **Abbruch im E2E:** Die Fake-KI antwortet sofort und in Skriptreihenfolge; ein abgebrochenes Spiel im E2E würde das Skript verschieben. Abbruch ist deshalb im Komponententest (MSW) und im Backend-Test (echter ASGI-Disconnect) nachgewiesen.
+
 ---
 
 ## F4 – Abenteuer-Ansicht (Zug)

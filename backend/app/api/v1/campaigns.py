@@ -1,11 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, Request, status
 from pydantic import BaseModel, Field
 
 from app.ai.schemas.changes import TrackerChange
 from app.api.v1.deps import campaigns
-from app.api.v1.progress import Hub, ProgressId
+from app.api.v1.progress import Hub, ProgressId, unless_disconnected
 from app.application.barter_service import SessionView, TradeResult
 from app.application.campaign_service import (
     CalendarView,
@@ -68,14 +68,19 @@ def list_campaigns(service: Service) -> list[Campaign]:
     "point spending, generates the start region and location and the intro (FP-027) with "
     "four AI calls (start region, starting kit, start location, intro; one more when the world "
     "profile wants new factions). Nothing is stored when a step fails. With `progress_id` "
-    "the steps can be followed (TI-14).",
+    "the steps can be followed (TI-14). Closing the request cancels the generation; nothing is "
+    "stored then either.",
     responses=responses(404, 422, 429, 502, 503),
 )
 async def create_campaign(
-    service: Service, progress: Hub, request: NewCampaign, progress_id: ProgressId = None
+    service: Service,
+    progress: Hub,
+    http: Request,
+    request: NewCampaign,
+    progress_id: ProgressId = None,
 ) -> NewCampaignResult:
     with progress.track(progress_id):
-        return await service.create(request)
+        return await unless_disconnected(http, service.create(request))
 
 
 @router.get("/{campaign_id}", summary="Get campaign metadata", responses=responses(404, 500))

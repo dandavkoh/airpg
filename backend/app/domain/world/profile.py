@@ -40,7 +40,12 @@ class WorldProfile(BaseModel):
     name: Name
     language: Language = "en"
     description: Text = ""
-    theme: Text = ""
+    theme: Text = ""  # the story's subject matter, for prompts
+    ui_theme: Id | None = Field(
+        None,
+        description="Display theme id of the frontend (NF-15), e.g. `fantasy`; empty: the "
+        "app default. Only the format is checked; unknown ids fall back in the frontend.",
+    )
     genre: Text = ""
     tone: Text = ""
     difficulty: Label = ""

@@ -36,6 +36,7 @@ class ErrorCode(StrEnum):
     UNSUPPORTED_MEDIA = "unsupported_media"
     IMAGES_DISABLED = "images_disabled"
     PAYLOAD_TOO_LARGE = "payload_too_large"
+    CANCELLED = "cancelled"
 
 
 _HTTP_CODES = {404: ErrorCode.NOT_FOUND, 405: ErrorCode.METHOD_NOT_ALLOWED}
@@ -44,9 +45,17 @@ _HTTP_CODES = {404: ErrorCode.NOT_FOUND, 405: ErrorCode.METHOD_NOT_ALLOWED}
 class AppError(Exception):
     """Base for domain and application errors; mapped to Problem Details."""
 
-    def __init__(self, code: ErrorCode, status: int, title: str, detail: str | None = None):
+    def __init__(
+        self,
+        code: ErrorCode,
+        status: int,
+        title: str,
+        detail: str | None = None,
+        field_errors: list[dict[str, object]] | None = None,
+    ):
         super().__init__(title)
         self.code, self.status, self.title, self.detail = code, status, title, detail
+        self.field_errors = field_errors  # the 422 `errors`: loc, msg, type
 
 
 def problem(
@@ -74,7 +83,7 @@ def problem(
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(request: Request, exc: AppError) -> JSONResponse:
-        return problem(request, exc.status, exc.code, exc.title, exc.detail)
+        return problem(request, exc.status, exc.code, exc.title, exc.detail, exc.field_errors)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
@@ -85,9 +94,9 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-        # Only loc and msg: echoing the input could leak secrets.
+        # Only loc, msg and type (for translation): echoing the input could leak secrets.
         errors: list[dict[str, object]] = [
-            {"loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()
+            {"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()
         ]
         return problem(request, 422, ErrorCode.VALIDATION_ERROR, "Validation failed", errors=errors)
 

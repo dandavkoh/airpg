@@ -9,6 +9,7 @@
     "id": "frontier-fantasy",
     "name": "Frontier Valley",
     "language": "en",
+    "ui_theme": "fantasy",
     "description": "A remote river valley on the edge of a fading kingdom. Farming hamlets, old roads and wild hills, where small magic is real but rare.",
     "theme": "Rural community, self-sufficiency, and the wild country beyond the last farms.",
     "genre": "Low fantasy",

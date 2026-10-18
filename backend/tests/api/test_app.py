@@ -102,7 +102,9 @@ async def test_422_is_problem_details_without_input_echo(make_app: Callable[...,
     assert response.status_code == 422
     body = response.json()
     assert_problem(body, 422, "validation_error")
-    assert body["errors"] == [{"loc": ["body", "text"], "msg": "Input should be a valid string"}]
+    assert body["errors"] == [
+        {"loc": ["body", "text"], "msg": "Input should be a valid string", "type": "string_type"}
+    ]
     assert CANARY not in response.text
 
 

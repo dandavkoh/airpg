@@ -105,7 +105,9 @@ def create_app(
     @app.exception_handler(RuleViolation)
     async def _rule_violation(request: Request, exc: RuleViolation) -> Response:
         error = invalid(exc)
-        return problem(request, error.status, error.code, error.title, error.detail)
+        return problem(
+            request, error.status, error.code, error.title, error.detail, error.field_errors
+        )
 
     @app.middleware("http")
     async def request_context(

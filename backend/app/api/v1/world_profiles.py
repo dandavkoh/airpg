@@ -5,8 +5,9 @@ from fastapi import APIRouter, Depends, Path, status
 from app.api.v1.deps import campaigns, profiles
 from app.application import world_profiles as service
 from app.application.campaign_service import CampaignService
-from app.application.world_profiles import WorldProfileEntry, WorldProfileList
+from app.application.world_profiles import CharacterCheck, WorldProfileEntry, WorldProfileList
 from app.core.errors import responses
+from app.domain.characters.spec import CharacterSpec
 from app.domain.content import default_calendar
 from app.domain.ids import ID_PATTERN
 from app.domain.world.calendar import Calendar
@@ -48,6 +49,23 @@ async def generate_calendar(
 @router.get("/{profile_id}", summary="Get a world profile", responses=responses(404))
 def get_profile(repo: Repo, profile_id: ProfileId) -> WorldProfileEntry:
     return service.entry(repo, profile_id)
+
+
+@router.post(
+    "/{profile_id}/character-check",
+    summary="Check a character",
+    description="The player character a new game from this profile would create (FP-047): "
+    "attributes and skills with their values, free points and bounds. Stores nothing; the same "
+    "rules as `POST /campaigns`. A broken rule is a 422 whose `errors` name the field.",
+    responses=responses(404, 422),
+)
+def check_character(
+    repo: Repo,
+    game: Annotated[CampaignService, Depends(campaigns)],
+    profile_id: ProfileId,
+    character: CharacterSpec,
+) -> CharacterCheck:
+    return service.check_character(repo, profile_id, character, game.rules)
 
 
 @router.post(

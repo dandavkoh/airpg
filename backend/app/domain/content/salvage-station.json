@@ -9,6 +9,7 @@
     "id": "salvage-station",
     "name": "Salvage Station Tern",
     "language": "en",
+    "ui_theme": "cyberpunk",
     "description": "An aging salvage station at the edge of a dead shipping lane. Crews strip wrecks, trade parts and keep the air recyclers running.",
     "theme": "Working-class space salvage, scarcity, and crews that depend on each other.",
     "genre": "Science fiction",

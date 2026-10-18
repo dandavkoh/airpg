@@ -18,7 +18,8 @@
     "ai_rate_limited": "The AI is rate-limited. Please try again shortly.",
     "budget_exceeded": "The AI budget for this turn is used up.",
     "campaign_corrupt": "This campaign could not be read.",
-    "internal_error": "Unexpected server error."
+    "internal_error": "Unexpected server error.",
+    "cancelled": "Cancelled."
   },
   "ui": {
     "close": "Close",
@@ -125,7 +126,9 @@
     "deleteTitle": "Delete “{{name}}”?",
     "deleteDescription": "The campaign moves to the trash in the data folder. Nothing is erased.",
     "deleteConfirm": "Move to trash",
-    "deleted": "“{{name}}” is in the trash now."
+    "deleted": "“{{name}}” is in the trash now.",
+    "newGame": "New game",
+    "startFirst": "Start your first adventure"
   },
   "snapshots": {
     "intro": "A snapshot is saved before every turn. Restoring one saves the current state first, so it can be undone.",
@@ -177,5 +180,102 @@
     "routes": "Routes per purpose",
     "defaultRoute": "Default",
     "errors": "Configuration errors"
+  },
+  "themePreview": {
+    "caption": "Preview: {{name}}",
+    "sample": "The lantern gutters as the road bends into the hills.",
+    "action": "Action",
+    "ai": "The game master is thinking…"
+  },
+  "fieldErrors": {
+    "missing": "This is required.",
+    "string_too_short": "Please fill this in.",
+    "string_too_long": "This is too long.",
+    "string_pattern_mismatch": "This format is not valid.",
+    "not_enough_points": "Not enough points left.",
+    "attribute_out_of_range": "Outside the allowed range.",
+    "skill_out_of_range": "Outside the allowed range.",
+    "unknown_attribute": "This attribute does not exist.",
+    "unknown_skill": "This skill does not exist.",
+    "character_required": "This world needs a character."
+  },
+  "newGame": {
+    "title": "New game",
+    "noProfiles": "No world profile is available.",
+    "stepsLabel": "Steps",
+    "stepNumber": "{{number}}.",
+    "stepDone": "(done)",
+    "steps": {
+      "world": "World",
+      "character": "Character",
+      "points": "Points",
+      "summary": "Summary"
+    },
+    "next": "Next",
+    "back": "Back",
+    "start": "Start adventure",
+    "startDate": "Starts on {{day}} {{month}}, {{time}}",
+    "cancelled": "The generation was cancelled. Nothing was saved; your choices are still here.",
+    "world": {
+      "profile": "World profile",
+      "shipped": "Included",
+      "own": "Own",
+      "name": "Campaign name",
+      "nameHint": "How the adventure is listed.",
+      "language": "Narration language",
+      "languageHint": "{{name}}. The story is told in this language, whatever the UI language.",
+      "languageFree": "A language code such as en, de or pt-BR."
+    },
+    "character": {
+      "name": "Character name",
+      "gender": "Gender",
+      "class": "Class",
+      "race": "Origin",
+      "description": "Description"
+    },
+    "points": {
+      "attributes": "Attribute points",
+      "skills": "Skill points",
+      "left_one": "{{count}} of {{total}} left",
+      "left_other": "{{count}} of {{total}} left",
+      "lower": "Lower {{name}}",
+      "raise": "Raise {{name}}"
+    },
+    "summary": {
+      "world": "World",
+      "points": "Raised",
+      "noPoints": "Nothing raised yet",
+      "duration": "Creating the world takes several AI calls; with a slow model this can take a few minutes."
+    },
+    "save": {
+      "open": "Save as world profile",
+      "title": "Save as world profile",
+      "description": "Based on “{{name}}”, with your character as template. You can choose it next time like any other world.",
+      "name": "Profile name",
+      "appTheme": "App default",
+      "start": "Start date",
+      "month": "Month",
+      "day": "Day",
+      "hour": "Hour",
+      "confirm": "Save profile",
+      "saved": "“{{name}}” saved as world profile."
+    },
+    "progress": {
+      "title": "Your world is being created",
+      "phases": "Progress",
+      "factions": "Factions",
+      "region": "Region: {{name}}",
+      "kit": "Starting equipment",
+      "location": "Starting place: {{name}}",
+      "intro": "Opening scene",
+      "waiting": "Waiting for the AI…",
+      "receiving_one": "Receiving the answer: {{count}} character",
+      "receiving_other": "Receiving the answer: {{count}} characters",
+      "cancel": "Cancel"
+    },
+    "started": {
+      "title": "“{{name}}” begins",
+      "toCampaigns": "To the campaigns"
+    }
   }
 }

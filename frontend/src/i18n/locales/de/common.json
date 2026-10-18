@@ -18,7 +18,8 @@
     "ai_rate_limited": "Die KI ist gerade ausgelastet. Bitte versuche es gleich noch einmal.",
     "budget_exceeded": "Das KI-Budget für diesen Zug ist aufgebraucht.",
     "campaign_corrupt": "Diese Kampagne konnte nicht gelesen werden.",
-    "internal_error": "Unerwarteter Serverfehler."
+    "internal_error": "Unerwarteter Serverfehler.",
+    "cancelled": "Abgebrochen."
   },
   "ui": {
     "close": "Schließen",
@@ -125,7 +126,9 @@
     "deleteTitle": "„{{name}}“ löschen?",
     "deleteDescription": "Die Kampagne wird in den Papierkorb im Datenordner verschoben. Nichts wird endgültig gelöscht.",
     "deleteConfirm": "In den Papierkorb",
-    "deleted": "„{{name}}“ liegt jetzt im Papierkorb."
+    "deleted": "„{{name}}“ liegt jetzt im Papierkorb.",
+    "newGame": "Neues Spiel",
+    "startFirst": "Erstes Abenteuer beginnen"
   },
   "snapshots": {
     "intro": "Vor jedem Zug wird ein Spielstand gesichert. Beim Wiederherstellen wird der aktuelle Stand vorher gesichert, es lässt sich also rückgängig machen.",
@@ -177,5 +180,102 @@
     "routes": "Zuordnung je Zweck",
     "defaultRoute": "Standard",
     "errors": "Konfigurationsfehler"
+  },
+  "themePreview": {
+    "caption": "Vorschau: {{name}}",
+    "sample": "Die Laterne flackert, als der Weg in die Hügel biegt.",
+    "action": "Aktion",
+    "ai": "Die Spielleitung überlegt…"
+  },
+  "fieldErrors": {
+    "missing": "Bitte ausfüllen.",
+    "string_too_short": "Bitte ausfüllen.",
+    "string_too_long": "Das ist zu lang.",
+    "string_pattern_mismatch": "Dieses Format ist nicht gültig.",
+    "not_enough_points": "Nicht genug Punkte übrig.",
+    "attribute_out_of_range": "Außerhalb des erlaubten Bereichs.",
+    "skill_out_of_range": "Außerhalb des erlaubten Bereichs.",
+    "unknown_attribute": "Dieses Attribut gibt es nicht.",
+    "unknown_skill": "Diese Fertigkeit gibt es nicht.",
+    "character_required": "Diese Welt braucht einen Charakter."
+  },
+  "newGame": {
+    "title": "Neues Spiel",
+    "noProfiles": "Es gibt kein Weltprofil.",
+    "stepsLabel": "Schritte",
+    "stepNumber": "{{number}}.",
+    "stepDone": "(erledigt)",
+    "steps": {
+      "world": "Welt",
+      "character": "Charakter",
+      "points": "Punkte",
+      "summary": "Zusammenfassung"
+    },
+    "next": "Weiter",
+    "back": "Zurück",
+    "start": "Abenteuer beginnen",
+    "startDate": "Beginnt am {{day}}. {{month}}, {{time}}",
+    "cancelled": "Die Erstellung wurde abgebrochen. Nichts wurde gespeichert; deine Auswahl ist noch da.",
+    "world": {
+      "profile": "Weltprofil",
+      "shipped": "Mitgeliefert",
+      "own": "Eigenes",
+      "name": "Name der Kampagne",
+      "nameHint": "So erscheint das Abenteuer in der Liste.",
+      "language": "Erzählsprache",
+      "languageHint": "{{name}}. Die Geschichte wird in dieser Sprache erzählt, unabhängig von der Sprache der Oberfläche.",
+      "languageFree": "Ein Sprachcode wie en, de oder pt-BR."
+    },
+    "character": {
+      "name": "Name des Charakters",
+      "gender": "Geschlecht",
+      "class": "Klasse",
+      "race": "Herkunft",
+      "description": "Beschreibung"
+    },
+    "points": {
+      "attributes": "Attributpunkte",
+      "skills": "Fertigkeitspunkte",
+      "left_one": "{{count}} von {{total}} übrig",
+      "left_other": "{{count}} von {{total}} übrig",
+      "lower": "{{name}} senken",
+      "raise": "{{name}} erhöhen"
+    },
+    "summary": {
+      "world": "Welt",
+      "points": "Erhöht",
+      "noPoints": "Noch nichts erhöht",
+      "duration": "Die Welt entsteht in mehreren KI-Aufrufen; mit einem langsamen Modell kann das einige Minuten dauern."
+    },
+    "save": {
+      "open": "Als Weltprofil speichern",
+      "title": "Als Weltprofil speichern",
+      "description": "Auf Grundlage von „{{name}}“, mit deinem Charakter als Vorlage. Beim nächsten Mal wählst du es wie jede andere Welt.",
+      "name": "Name des Profils",
+      "appTheme": "App-Standard",
+      "start": "Startdatum",
+      "month": "Monat",
+      "day": "Tag",
+      "hour": "Uhrzeit",
+      "confirm": "Profil speichern",
+      "saved": "„{{name}}“ als Weltprofil gespeichert."
+    },
+    "progress": {
+      "title": "Deine Welt entsteht",
+      "phases": "Fortschritt",
+      "factions": "Fraktionen",
+      "region": "Region: {{name}}",
+      "kit": "Startausrüstung",
+      "location": "Startort: {{name}}",
+      "intro": "Eröffnungsszene",
+      "waiting": "Warte auf die KI…",
+      "receiving_one": "Antwort kommt: {{count}} Zeichen",
+      "receiving_other": "Antwort kommt: {{count}} Zeichen",
+      "cancel": "Abbrechen"
+    },
+    "started": {
+      "title": "„{{name}}“ beginnt",
+      "toCampaigns": "Zu den Kampagnen"
+    }
   }
 }

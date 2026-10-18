@@ -2,6 +2,7 @@ import { API_BASE, apiRequest } from './client'
 import type { components } from './schema'
 
 export type TurnRecord = components['schemas']['TurnRecord']
+export type ProgressEvent = components['schemas']['ProgressEvent']
 
 /** One SSE event as sent (architecture §9.3); interpreting `data` is the caller's job. */
 export interface TurnEvent {
@@ -19,6 +20,7 @@ const EVENT_TYPES = [
   'turn_failed',
 ] as const
 const FINAL_EVENTS: ReadonlySet<string> = new Set(['turn_completed', 'turn_failed'])
+const PROGRESS_ENDS: ReadonlySet<string> = new Set(['done', 'failed'])
 export const MAX_RECONNECTS = 3
 export const RECONNECT_DELAY_MS = 1000
 
@@ -33,7 +35,13 @@ function parse(raw: string): unknown {
 }
 
 /** Open the stream once; resolves when it ends, either with a final event or by breaking off. */
-function listen(url: string, onEvent: (event: TurnEvent) => void, signal?: AbortSignal): Promise<void> {
+function listen(
+  url: string,
+  onEvent: (event: TurnEvent) => void,
+  signal?: AbortSignal,
+  types: readonly string[] = EVENT_TYPES,
+  isFinal: (event: TurnEvent) => boolean = (event) => FINAL_EVENTS.has(event.type),
+): Promise<void> {
   return new Promise((resolve) => {
     const source = new EventSource(url)
     const close = () => {
@@ -41,10 +49,11 @@ function listen(url: string, onEvent: (event: TurnEvent) => void, signal?: Abort
       signal?.removeEventListener('abort', close)
       resolve()
     }
-    for (const type of EVENT_TYPES) {
+    for (const type of types) {
       source.addEventListener(type, (message) => {
-        onEvent({ type, data: parse(message.data) })
-        if (FINAL_EVENTS.has(type)) close()
+        const event = { type, data: parse(message.data) }
+        onEvent(event)
+        if (isFinal(event)) close()
       })
     }
     source.onerror = close // dropped or refused: the GET below decides what happened
@@ -71,4 +80,28 @@ export async function followTurn(
     if (turn.status !== 'running' || attempt >= MAX_RECONNECTS) return turn
     await sleep(RECONNECT_DELAY_MS * (attempt + 1))
   }
+}
+
+const isProgressEvent = (data: unknown): data is ProgressEvent =>
+  typeof data === 'object' && data !== null && 'step' in data && typeof data.step === 'string'
+
+/**
+ * Follows a generation's progress (TI-14) until `done`/`failed`, a break-off or the abort. Display only:
+ * the generating request's own answer decides what happened. Resolves when the stream ends.
+ */
+export function followProgress(
+  progressId: string,
+  onEvent: (event: ProgressEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const url = `${API_BASE}/progress/${encodeURIComponent(progressId)}/events`
+  return listen(
+    url,
+    ({ data }) => {
+      if (isProgressEvent(data)) onEvent(data)
+    },
+    signal,
+    ['progress'],
+    ({ data }) => isProgressEvent(data) && PROGRESS_ENDS.has(data.step),
+  )
 }

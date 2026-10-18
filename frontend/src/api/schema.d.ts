@@ -133,6 +133,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/world-profiles/{profile_id}/character-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a character
+         * @description The player character a new game from this profile would create (FP-047): attributes and skills with their values, free points and bounds. Stores nothing; the same rules as `POST /campaigns`. A broken rule is a 422 whose `errors` name the field.
+         */
+        post: operations["check_character_api_v1_world_profiles__profile_id__character_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campaigns": {
         parameters: {
             query?: never;
@@ -148,7 +168,7 @@ export interface paths {
         put?: never;
         /**
          * Start a new game
-         * @description Creates a campaign from a world profile and a character (FP-047): validates point spending, generates the start region and location and the intro (FP-027) with four AI calls (start region, starting kit, start location, intro; one more when the world profile wants new factions). Nothing is stored when a step fails. With `progress_id` the steps can be followed (TI-14).
+         * @description Creates a campaign from a world profile and a character (FP-047): validates point spending, generates the start region and location and the intro (FP-027) with four AI calls (start region, starting kit, start location, intro; one more when the world profile wants new factions). Nothing is stored when a step fails. With `progress_id` the steps can be followed (TI-14). Closing the request cancels the generation; nothing is stored then either.
          */
         post: operations["create_campaign_api_v1_campaigns_post"];
         delete?: never;
@@ -2404,6 +2424,21 @@ export interface components {
             /** Defeated */
             defeated: boolean;
         };
+        /** AttributeValue */
+        AttributeValue: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Abbreviation */
+            abbreviation: string;
+            /** Description */
+            description: string;
+            /** Value */
+            value: number;
+            /** Default */
+            default: number;
+        };
         /**
          * AwaitingInput
          * @description The turn waits for `POST …/turns/{id}/input` (architecture §9.3).
@@ -3006,6 +3041,23 @@ export interface components {
             faction_id: string;
             /** Delta */
             delta: number;
+        };
+        /**
+         * CharacterCheck
+         * @description The character as a new game would create it, with the free points and bounds.
+         */
+        CharacterCheck: {
+            /** Level */
+            level: number;
+            /** Attributes */
+            attributes: components["schemas"]["AttributeValue"][];
+            /** Skills */
+            skills: components["schemas"]["SkillValue"][];
+            points: components["schemas"]["PointPools"];
+            /** Min Attribute */
+            min_attribute: number;
+            /** Min Skill */
+            min_skill: number;
         };
         /** CharacterRules */
         CharacterRules: {
@@ -3723,7 +3775,7 @@ export interface components {
          * @description Stable error codes. Add new ones, never rename.
          * @enum {string}
          */
-        ErrorCode: "validation_error" | "not_found" | "method_not_allowed" | "origin_not_allowed" | "http_error" | "conflict" | "pending_choice" | "invalid_action" | "ai_unavailable" | "ai_invalid_output" | "ai_rate_limited" | "campaign_corrupt" | "budget_exceeded" | "internal_error" | "game_master_mode_required" | "upload_too_large" | "unsupported_media" | "images_disabled" | "payload_too_large";
+        ErrorCode: "validation_error" | "not_found" | "method_not_allowed" | "origin_not_allowed" | "http_error" | "conflict" | "pending_choice" | "invalid_action" | "ai_unavailable" | "ai_invalid_output" | "ai_rate_limited" | "campaign_corrupt" | "budget_exceeded" | "internal_error" | "game_master_mode_required" | "upload_too_large" | "unsupported_media" | "images_disabled" | "payload_too_large" | "cancelled";
         /**
          * EventRecord
          * @description One event in the turn record.
@@ -5710,6 +5762,24 @@ export interface components {
             /** Request Id */
             request_id?: string | null;
         };
+        /** ProgressEvent */
+        ProgressEvent: {
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "factions" | "region" | "kit" | "location" | "intro" | "receiving" | "done" | "failed";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Chars
+             * @default 0
+             */
+            chars: number;
+        };
         /** Quest */
         Quest: {
             /** Id */
@@ -7009,6 +7079,17 @@ export interface components {
             /** Attribute */
             attribute?: string | null;
         };
+        /** SkillValue */
+        SkillValue: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
+            /** Value */
+            value: number;
+        };
         /** SnapshotInfo */
         SnapshotInfo: {
             /** Id */
@@ -8145,6 +8226,11 @@ export interface components {
              */
             theme: string;
             /**
+             * Ui Theme
+             * @description Display theme id of the frontend (NF-15), e.g. `fantasy`; empty: the app default. Only the format is checked; unknown ids fall back in the frontend.
+             */
+            ui_theme?: string | null;
+            /**
              * Genre
              * @default
              */
@@ -8711,6 +8797,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_character_api_v1_world_profiles__profile_id__character_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CharacterSpec"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterCheck"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -13643,6 +13773,7 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                    "application/json": components["schemas"]["ProgressEvent"];
                 };
             };
             /** @description Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`). */

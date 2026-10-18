@@ -5,7 +5,7 @@ import type { ThemeEffects } from '../effects/effects'
 
 /** What a theme folder exports from its `theme.ts` (architecture §6.1). */
 export interface ThemeManifest {
-  /** Language-neutral id, also the value of `data-theme` and of `WorldProfile.theme`. */
+  /** Language-neutral id, also the value of `data-theme` and of `WorldProfile.ui_theme`. */
   id: string
   /** Display name per UI language; registered as i18n key `themes:<id>`. */
   names: Record<Language, string>
@@ -38,7 +38,7 @@ export function fallbackTheme(): ThemeManifest {
 export interface ThemeChoice {
   /** Player's per-campaign override (preference). */
   campaignOverride?: string | null
-  /** `WorldProfile.theme`, optional. */
+  /** `WorldProfile.ui_theme`, optional. */
   worldTheme?: string | null
   /** App default from the settings. */
   appDefault?: string | null

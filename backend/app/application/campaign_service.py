@@ -190,8 +190,13 @@ def busy() -> AppError:
     )
 
 
-def invalid(exc: RuleViolation) -> AppError:
-    return AppError(ErrorCode.INVALID_ACTION, 422, "Invalid action", f"{exc.code}: {exc}")
+def invalid(exc: RuleViolation, loc: tuple[str, ...] = ("body",)) -> AppError:
+    """`loc` is where `exc.field` sits in the request, for the 422 field errors."""
+    errors: list[dict[str, object]] | None = None
+    if exc.field:
+        errors = [{"loc": [*loc, *exc.field], "msg": str(exc), "type": exc.code}]
+    detail = f"{exc.code}: {exc}"
+    return AppError(ErrorCode.INVALID_ACTION, 422, "Invalid action", detail, errors)
 
 
 def scene(state: GameState) -> SceneView:
@@ -333,7 +338,7 @@ class CampaignService:
                 rules=self.rules,
             )
         except RuleViolation as exc:
-            raise invalid(exc) from exc
+            raise invalid(exc, ("body", "character")) from exc
         generation = self.generation()
         state = await generation.new_world(state)
         entrance = next(

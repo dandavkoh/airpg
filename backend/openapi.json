@@ -395,6 +395,70 @@
         }
       }
     },
+    "/api/v1/world-profiles/{profile_id}/character-check": {
+      "post": {
+        "tags": [
+          "world profiles"
+        ],
+        "summary": "Check a character",
+        "description": "The player character a new game from this profile would create (FP-047): attributes and skills with their values, free points and bounds. Stores nothing; the same rules as `POST /campaigns`. A broken rule is a 422 whose `errors` name the field.",
+        "operationId": "check_character_api_v1_world_profiles__profile_id__character_check_post",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CharacterSpec"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterCheck"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns": {
       "get": {
         "tags": [
@@ -425,7 +489,7 @@
           "campaigns"
         ],
         "summary": "Start a new game",
-        "description": "Creates a campaign from a world profile and a character (FP-047): validates point spending, generates the start region and location and the intro (FP-027) with four AI calls (start region, starting kit, start location, intro; one more when the world profile wants new factions). Nothing is stored when a step fails. With `progress_id` the steps can be followed (TI-14).",
+        "description": "Creates a campaign from a world profile and a character (FP-047): validates point spending, generates the start region and location and the intro (FP-027) with four AI calls (start region, starting kit, start location, intro; one more when the world profile wants new factions). Nothing is stored when a step fails. With `progress_id` the steps can be followed (TI-14). Closing the request cancels the generation; nothing is stored then either.",
         "operationId": "create_campaign_api_v1_campaigns_post",
         "parameters": [
           {
@@ -7602,7 +7666,12 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "text/event-stream": {}
+              "text/event-stream": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressEvent"
+                }
+              }
             }
           },
           "403": {
@@ -9713,6 +9782,44 @@
         ],
         "title": "AttackResult"
       },
+      "AttributeValue": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "abbreviation": {
+            "type": "string",
+            "title": "Abbreviation"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "default": {
+            "type": "integer",
+            "title": "Default"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "abbreviation",
+          "description",
+          "value",
+          "default"
+        ],
+        "title": "AttributeValue"
+      },
       "AwaitingInput": {
         "properties": {
           "kind": {
@@ -10650,6 +10757,50 @@
         ],
         "title": "ChangeStanding",
         "description": "The player's standing with a faction (FP-046)."
+      },
+      "CharacterCheck": {
+        "properties": {
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "attributes": {
+            "items": {
+              "$ref": "#/components/schemas/AttributeValue"
+            },
+            "type": "array",
+            "title": "Attributes"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillValue"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "points": {
+            "$ref": "#/components/schemas/PointPools"
+          },
+          "min_attribute": {
+            "type": "integer",
+            "title": "Min Attribute"
+          },
+          "min_skill": {
+            "type": "integer",
+            "title": "Min Skill"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "attributes",
+          "skills",
+          "points",
+          "min_attribute",
+          "min_skill"
+        ],
+        "title": "CharacterCheck",
+        "description": "The character as a new game would create it, with the free points and bounds."
       },
       "CharacterRules": {
         "properties": {
@@ -11938,7 +12089,8 @@
           "upload_too_large",
           "unsupported_media",
           "images_disabled",
-          "payload_too_large"
+          "payload_too_large",
+          "cancelled"
         ],
         "title": "ErrorCode",
         "description": "Stable error codes. Add new ones, never rename."
@@ -16231,6 +16383,39 @@
         "title": "Problem",
         "description": "RFC 9457 Problem Details as returned by every error (architecture §9.1)."
       },
+      "ProgressEvent": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "factions",
+              "region",
+              "kit",
+              "location",
+              "intro",
+              "receiving",
+              "done",
+              "failed"
+            ],
+            "title": "Step"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "chars": {
+            "type": "integer",
+            "title": "Chars",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "step"
+        ],
+        "title": "ProgressEvent"
+      },
       "Quest": {
         "properties": {
           "id": {
@@ -19225,6 +19410,34 @@
         ],
         "title": "SkillDefinition"
       },
+      "SkillValue": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "description",
+          "value"
+        ],
+        "title": "SkillValue"
+      },
       "SnapshotInfo": {
         "properties": {
           "id": {
@@ -21726,6 +21939,19 @@
             "maxLength": 10000,
             "title": "Theme",
             "default": ""
+          },
+          "ui_theme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ui Theme",
+            "description": "Display theme id of the frontend (NF-15), e.g. `fantasy`; empty: the app default. Only the format is checked; unknown ids fall back in the frontend."
           },
           "genre": {
             "type": "string",

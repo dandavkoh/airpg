@@ -6,7 +6,13 @@ Shipped profiles are read-only; user profiles cannot reuse their ids.
 from pydantic import BaseModel
 
 from app.core.errors import AppError, ErrorCode
+from app.domain.characters.actor import PointPools, point_pools
+from app.domain.characters.attributes import default_attributes
+from app.domain.characters.skills import SkillRegistry
+from app.domain.characters.spec import CharacterSpec
 from app.domain.content import start_profiles
+from app.domain.new_game import new_player
+from app.domain.rules.campaign import CampaignRules
 from app.domain.world.profile import StartProfile
 from app.persistence.repository import SettingsRepository
 
@@ -64,3 +70,58 @@ def delete(repo: SettingsRepository, profile_id: str) -> None:
     if profile_id in start_profiles():
         raise _conflict("shipped world profiles cannot be deleted")
     repo.delete(profile_id)
+
+
+# --- character check for the new-game form (FP-047) ------------------------------------
+
+
+class AttributeValue(BaseModel):
+    id: str
+    label: str
+    abbreviation: str
+    description: str
+    value: int
+    default: int
+
+
+class SkillValue(BaseModel):
+    id: str
+    label: str
+    description: str
+    value: int
+
+
+class CharacterCheck(BaseModel):
+    """The character as a new game would create it, with the free points and bounds."""
+
+    level: int
+    attributes: list[AttributeValue]
+    skills: list[SkillValue]
+    points: PointPools
+    min_attribute: int
+    min_skill: int
+
+
+def check_character(
+    repo: SettingsRepository, profile_id: str, character: CharacterSpec, rules: CampaignRules
+) -> CharacterCheck:
+    """Same rules as `POST /campaigns`; a `RuleViolation` names its field (422 via the app's
+    handler)."""
+    registry = SkillRegistry.default()
+    player = new_player(get_profile(repo, profile_id), character, rules, registry)
+    attributes = [
+        AttributeValue(**d.model_dump(), value=player.attributes[key])
+        for key, d in default_attributes().items()
+    ]
+    skills = [
+        SkillValue(id=key, label=d.label, description=d.description, value=player.skills[key])
+        for key, d in registry.skills.items()
+    ]
+    return CharacterCheck(
+        level=player.level,
+        attributes=attributes,
+        skills=skills,
+        points=point_pools(player, rules.character, registry),
+        min_attribute=rules.character.min_attribute,
+        min_skill=rules.character.min_skill,
+    )
