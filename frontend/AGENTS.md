@@ -31,7 +31,8 @@
 ```
 src/app/        Router, Provider, AppShell, ErrorBoundary
 src/api/        client.ts, sse.ts, schema.d.ts (generiert), queries/<bereich>.ts
-src/design/     tokens.css, tailwind-preset, primitives/
+src/design/     semantische Tokens, tailwind-preset, primitives/, effects/
+src/themes/     ein Ordner pro Theme (tokens.css, Schriften, Texturen, theme.ts) + index.ts (Registry)
 src/features/<bereich>/  Bildschirme + bereichsspezifische Komponenten + Hooks
 src/i18n/       i18next-Setup, locales/en, locales/de
 src/lib/        reine Hilfsfunktionen (ohne React)
@@ -43,8 +44,14 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 
 ## 4. Designsystem
 
-- **Charakter:** dunkle, warme Flächen (Nacht und Tinte), Pergament für Lesebereiche, Akzente in Glut und Gold für Aktionen, Arkan-Violett für KI-Status. Ergebnisgrade haben eigene semantische Farben **plus** Text oder Icon, nie nur Farbe.
-- **Typografie:** eine lesestarke Serif für Erzähltext, eine Display-Schrift nur für Überschriften und eine Sans mit tabellarischen Ziffern für UI und Werte. Schriften liegen selbst gehostet unter `@fontsource`. Die konkrete Auswahl wird in F1 begründet und hier eingetragen.
+- **Themes (Entscheidung F-05, Architektur §6.1):** Das Aussehen hängt am Setting. `data-theme="<id>"` am `<html>`-Element wählt das Theme, wie Dark/Light-Mode. Erste Themes: `fantasy`, `cyberpunk`, `journal` („Tagebuch“).
+  - Komponenten nutzen **nur semantische Tokens** (Rollen wie `--surface-reading`, `--accent-action`, `--accent-ai`, `--font-narrative`), nie Farbwerte, nie Theme-Namen. Kein `if (theme === …)` in Features.
+  - Ein Theme ist ein Ordner `src/themes/<id>/` (`tokens.css` mit allen Pflicht-Tokens, eigene Schriften und Texturen, `theme.ts` mit Manifest und gewählten Effekt-Varianten) plus eine Zeile in `src/themes/index.ts`. Entfernen: Ordner und Zeile löschen. Sonst ändert sich nichts.
+  - Animationen mit Bedeutung (Erscheinen der Erzählung, Würfel, Hervorhebung) sind Varianten in `src/design/effects/`; ein Theme wählt Varianten, es bringt keinen eigenen Komponenten-Code mit.
+  - Jedes registrierte Theme durchläuft automatisch denselben Test: alle Pflicht-Tokens, Kontrast ≥ 4,5:1, axe auf `/_design`.
+  - Theme-Wahl: Überschreibung pro Kampagne (Präferenz) vor Weltprofil (`theme`, optional) vor App-Standard (Einstellungen, Standard `fantasy`). Unbekannte IDs fallen still auf den App-Standard zurück.
+- **Charakter des Fantasy-Themes:** dunkle, warme Flächen (Nacht und Tinte), Pergament für Lesebereiche, Akzente in Glut und Gold für Aktionen, Arkan-Violett für KI-Status. Die anderen Themes legen ihren Charakter in F1 fest und tragen ihn hier ein. In jedem Theme haben Ergebnisgrade eigene semantische Farben **plus** Text oder Icon, nie nur Farbe.
+- **Typografie:** je Theme drei Rollen: eine lesestarke Schrift für Erzähltext, eine Display-Schrift nur für Überschriften und eine UI-Schrift mit tabellarischen Ziffern für Werte. Schriften liegen selbst gehostet unter `@fontsource` und werden nur für das aktive Theme geladen. Die konkrete Auswahl pro Theme wird in F1 begründet und hier eingetragen.
 - **Primitives:** Button, Panel, Dialog, Tabs, Tooltip/Popover, Badge, Meter, Toast, Skeleton, EmptyState, ErrorState, InlineFieldError. Dialog, Tabs, Tooltip, Popover und DropdownMenu basieren auf Radix-Primitives.
 - **Bewegung:** Dauer und Easing kommen aus Tokens. Animationen nur mit Bedeutung (Würfelergebnis, Zugfortschritt, Übergänge). Bei `prefers-reduced-motion` gibt es keine Bewegung außer Opazität. Eine Animation darf nie Information verdecken oder Eingaben blockieren.
 - **Erweiterung:** Ein neues Primitive entsteht erst, wenn ein Muster in zwei Features gebraucht wird. Es wird mit Zuständen und Tastaturverhalten auf `/_design` (nur Dev) gezeigt.
@@ -61,7 +68,7 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 - **Serverzustand:** nur in TanStack Query. Werte nicht zusätzlich in `useState` spiegeln.
 - **UI-Zustand** (offene Dialoge, Tabs, Hover) liegt lokal in der Komponente oder per Context innerhalb eines Features.
 - **Formulare:** kontrollierte Komponenten. Fehler kommen aus dem 422-Format des Backends und werden den Feldern zugeordnet.
-- **Präferenzen** (Schriftgröße, Ton aus/an, UI-Sprache) liegen in `localStorage` und sind nie spielrelevant.
+- **Präferenzen** (Schriftgröße, Ton aus/an, UI-Sprache, App-Standard-Theme, Theme-Überschreibung pro Kampagne) liegen in `localStorage` und sind nie spielrelevant.
 - **Verboten:** clientseitig Würfe, Werte, Ressourcen oder Zustandsübergänge berechnen; optimistische Updates auf Spielzustand. Optimistische Updates sind nur für reine UI-Präferenzen erlaubt.
 - Keine Mock-Daten im Produktcode. MSW wird nur in Tests verwendet.
 

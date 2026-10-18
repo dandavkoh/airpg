@@ -514,23 +514,35 @@ COMMITS: nein
 
 MISSION
 Schaffe ein atmosphärisches, hochwertiges und zugängliches Designfundament für eine TTRPG-Anwendung
-(kein Admin-Dashboard-Look): Tokens, Typografie, Primitives, Zustandskomponenten, Demo-Seite.
+(kein Admin-Dashboard-Look) mit austauschbaren Themes je Setting (Entscheidung F-05): Theme-System,
+drei Themes, Typografie, Primitives, Zustandskomponenten, Effekt-Grundlage, Demo-Seite.
 
 LIES ZUSÄTZLICH
 - frontend/AGENTS.md §4 (Designsystem), §7, §8
+- docs/architecture.md §6.1 (Themes)
 - docs/vision.md §7 (UX- und Designprinzipien)
 - docs/roadmap/frontend.md „F1“
 
 UMFANG
-tokens.css (Nacht/Tinte/Pergament, Glut/Gold, Arkan, Semantik, Ergebnisgrad-Farben, Motion mit
-prefers-reduced-motion), Schriften via @fontsource (Auswahl begründen und in frontend/AGENTS.md eintragen),
-Primitives (Button, Panel, Dialog/Tabs/Tooltip/Popover via Radix, Badge, Meter, Toast), Skeleton,
-EmptyState, ErrorState, InlineFieldError, Dev-Route /_design.
+Theme-System: semantische Pflicht-Tokens (Flächen, Text, Akzente Aktion/Hervorhebung/KI, Semantik,
+Ergebnisgrade, Schriftrollen, Radien, Schatten, Textur, Motion mit prefers-reduced-motion), data-theme am
+<html>, ThemeProvider (Rangfolge: Kampagnen-Überschreibung vor Weltprofil (optional) vor App-Standard,
+stiller Rückfall), Registry
+src/themes/index.ts. Themes fantasy (Nacht/Tinte/Pergament, Glut/Gold, Arkan), cyberpunk (Bildschirm,
+Neon, Terminal-Schrift) und journal („Tagebuch“, Gegenwart, Notizbuch/Smartphone), je eigener Ordner mit
+tokens.css, Schriften (@fontsource, Auswahl je Theme begründen und in frontend/AGENTS.md eintragen),
+Texturen und theme.ts. Effekt-Varianten in src/design/effects/ (Text: ink/typewriter/message;
+Hervorhebung: glow-arcane/glow-neon/marker). Primitives (Button, Panel, Dialog/Tabs/Tooltip/Popover via
+Radix, Badge, Meter, Toast), Skeleton, EmptyState, ErrorState, InlineFieldError, Dev-Route /_design mit
+Theme-Umschalter, Anleitung „Theme anlegen/entfernen“ in frontend/AGENTS.md.
 
 PHASENSPEZIFISCHE PRÜFUNGEN
 - Tastatur-Tests: Dialog (Fokusfalle, Escape, Fokus-Rückgabe), Tabs (Pfeiltasten)
-- axe auf /_design ohne serious/critical
-- Kontrast-Skript: alle Text-Token-Paare ≥ 4.5:1
+- Generischer Theme-Test für jedes registrierte Theme: Pflicht-Tokens vollständig, Kontrast aller
+  Text-Token-Paare ≥ 4.5:1, axe auf /_design ohne serious/critical
+- Kein Farbwert und kein Theme-Name in Komponenten
+- Nachweis im Bericht: ein Test-Theme per Ordner + Registry-Zeile angelegt und wieder entfernt, sonst
+  keine Datei geändert
 - Meter hat Text-Alternative; Ergebnisgrade nie nur über Farbe
 
 ABSCHLUSS
@@ -591,6 +603,9 @@ LIES ZUSÄTZLICH
 UMFANG
 Mehrstufiges Formular (Welt → Charakter → Verteilung → Zusammenfassung), Validierung/Grenzen nur vom Backend,
 SSE-Fortschritt mit Abbruch, verständliche Fehlertexte, Profile speichern/laden.
+Theme (F-05, docs/architecture.md §6.1): kleine additive Backend-Ergänzung WorldProfile.theme (Theme-ID,
+nur Formatprüfung, Startprofile frontier-fantasy → fantasy, salvage-station → cyberpunk, Test, OpenAPI und
+TS-Typen neu); im Formular Auswahl aus der Registry mit Live-Vorschau.
 
 PHASENSPEZIFISCHE PRÜFUNGEN
 - 422-Feldfehler werden den Feldern zugeordnet
@@ -624,12 +639,15 @@ LIES ZUSÄTZLICH
 UMFANG
 FP-140, FP-026, FP-064 (Ausgänge als Aktionen), FP-020 (Sperren-Dialog), FP-156 (mobile Navigation).
 Erzählcontainer mit lang=Kampagnensprache; Spielzeit aus {day_index, minute} formatiert.
+Theme-Effekte (docs/architecture.md §6.1): Erzähltext erscheint mit der Text-Variante des aktiven Themes,
+Wurfkarte mit dessen Würfel-Variante (dice-ink/dice-digital/dice-phone, neu in design/effects/).
 
 PHASENSPEZIFISCHE PRÜFUNGEN
 - Kein Wert wird clientseitig berechnet (Test: Wurfwerte unverändert aus der Antwort)
 - SSE: Abbruch/Reconnect; Seiten-Reload während eines Zuges zeigt korrekten Endstand
 - E2E: 3 Züge + Bewegung, auch bei 375 px; Eingabe + letzter Absatz ohne Scrollen sichtbar
-- aria-live gedrosselt; prefers-reduced-motion respektiert
+- aria-live gedrosselt; prefers-reduced-motion respektiert (alle Theme-Effekte)
+- E2E einmal je registriertem Theme
 
 ABSCHLUSS
 Gemäß Loop-Protokoll §1.6 in docs/roadmap/prompts.md.

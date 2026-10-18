@@ -233,7 +233,8 @@ frontend/
   src/
     app/          # Router, Providers (QueryClient), AppShell, ErrorBoundary
     api/          # client.ts (fetch-Wrapper, Fehlerformat), schema.d.ts (generiert), sse.ts, queries/<bereich>.ts
-    design/       # tokens.css (CSS-Variablen), tailwind preset, primitives/ (Button, Panel, Dialog, Tabs, Tooltip, Meter, Badge, Toast, EmptyState, ErrorState, Skeleton)
+    design/       # semantische Token-Namen, tailwind preset, primitives/ (Button, Panel, Dialog, Tabs, Tooltip, Meter, Badge, Toast, EmptyState, ErrorState, Skeleton), effects/ (Effekt-Varianten der Themes)
+    themes/       # ein Ordner pro Theme (fantasy/, cyberpunk/, journal/) + index.ts (Registry), siehe §6.1
     features/
       campaigns/  new-game/  adventure/  character/  party/  quests/  factions/
       map/  story-tools/  world-profiles/  settings/  diagnostics/
@@ -249,7 +250,23 @@ Zustandsarten:
 | Laufender Zug | SSE-Stream; endet mit `turn_completed` und löst die Invalidierung aus | Erzählung als Teiltext, Fortschritt |
 | UI-Zustand | `useState`/`useReducer` lokal | offener Dialog, aktiver Tab |
 | Formulare | kontrollierte Komponenten; Fehler kommen aus dem Backend-Fehlerformat | Neues Spiel |
-| Präferenzen | `localStorage` | Schriftgröße, reduzierte Bewegung, UI-Sprache |
+| Präferenzen | `localStorage` | Schriftgröße, reduzierte Bewegung, UI-Sprache, App-Standard-Theme, Theme-Überschreibung pro Kampagne |
+
+### 6.1 Themes (Entscheidung F-05 des Nutzers, 2026-10-18)
+
+Das Aussehen passt zum Setting: ein Fantasy-Abenteuer wirkt wie Tinte auf Pergament mit magischen Hervorhebungen, ein Cyberpunk-Abenteuer wie ein Terminal mit digitalen Würfeln. Umgesetzt wird das zentral, nach demselben Muster wie Dark/Light-Mode:
+
+- **Umschalten:** Das Attribut `data-theme="<id>"` am `<html>`-Element wählt das Theme. Mehr passiert beim Wechsel nicht; kein Neuladen, kein Theme-Code in Features.
+- **Semantische Tokens:** Komponenten verwenden **nur** Rollen-Tokens, nie Farb- oder Theme-Namen: Flächen (`--surface-base`, `--surface-raised`, `--surface-reading`), Text (`--text-primary`, `--text-muted`, `--text-on-reading`), Akzente (`--accent-action`, `--accent-highlight`, `--accent-ai`), Semantik (Erfolg, Gefahr, Warnung, Info), Ergebnisgrade, Schriftrollen (`--font-narrative`, `--font-display`, `--font-ui`), Radien, Schatten, Hintergrund-Textur, Bewegungsdauern. Die verbindliche Liste der Pflicht-Tokens legt F1 in `src/design/` fest; Tailwind-Klassen zeigen auf diese Variablen.
+- **Ein Theme = ein Ordner** `src/themes/<id>/`: `tokens.css` (alle Pflicht-Tokens unter `[data-theme="<id>"]`), eigene Schriften (`@fontsource`, nur für dieses Theme geladen) und Hintergrund-Texturen, `theme.ts` mit dem Manifest (`id`, i18n-Schlüssel des Namens, gewählte Effekt-Varianten).
+- **Effekte:** Animationen mit Bedeutung sind als kleine, feste Menge von Varianten im Designsystem gebaut (`src/design/effects/`); ein Theme **wählt** Varianten und bringt keinen eigenen Komponenten-Code mit. Vorgesehen: Erscheinen des Erzähltexts (`ink`: Tinte zieht ins Papier; `typewriter`: Terminal-Ausgabe mit Cursor; `message`: Nachrichten bzw. Tagebucheintrag), Würfelergebnis (`dice-ink`, `dice-digital`, `dice-phone`), Hervorhebung (`glow-arcane`, `glow-neon`, `marker`). Alle Varianten respektieren `prefers-reduced-motion` (dann nur Opazität), verdecken nie Information und blockieren nie Eingaben. Neue Varianten entstehen, wenn ein Theme sie braucht.
+- **Registry:** `src/themes/index.ts` listet die Themes. Hinzufügen heißt Ordner anlegen und eine Zeile eintragen, Entfernen heißt beides löschen. Ein generischer Test prüft **jedes** registrierte Theme: alle Pflicht-Tokens definiert, Kontrast aller Text-Token-Paare ≥ 4,5:1, axe auf `/_design` ohne `serious`/`critical`. Ein neues Theme ist damit automatisch abgesichert. Einen Theme-Editor für Spieler gibt es nicht; Themes baut die Entwicklung.
+- **Erste Themes** (Details und Schriftwahl begründet F1):
+  - `fantasy`: Nacht- und Tintenflächen, Pergament für Lesebereiche, Glut und Gold für Aktionen, Arkan-Violett für KI-Status; Erzählung erscheint wie Tinte, magische Hervorhebung.
+  - `cyberpunk`: dunkle Bildschirmflächen, Neon-Akzente, Monospace- bzw. Terminalschrift für UI, Scanlines nur als Hintergrund-Textur; Erzählung als Terminal-Ausgabe, digitale Würfel.
+  - `journal` („Tagebuch“, Gegenwart): Notizbuch- bzw. Smartphone-Anmutung, Handschrift höchstens für Überschriften, Erzählung als Tagebucheintrag oder Nachrichtenverlauf.
+- **Welches Theme gilt:** Das Weltprofil trägt den Darstellungsschlüssel `theme` (Theme-ID, sprachneutral; additives, **optionales** Feld `WorldProfile.theme`, ab S18). Eigene Weltprofile brauchen kein Theme: Ohne Angabe gilt das App-Standard-Theme. Die mitgelieferten Startprofile setzen ihn (`frontier-fantasy` → `fantasy`, `salvage-station` → `cyberpunk`). In einer Kampagne gilt das Theme ihres Weltprofils; der Spieler kann es pro Kampagne in den Einstellungen überschreiben (Präferenz, nicht spielrelevant). Außerhalb einer Kampagne (Kampagnenliste, Einstellungen) gilt das App-Standard-Theme (Standard `fantasy`); das Formular „Neues Spiel“ zeigt das Theme des gewählten Weltprofils als Vorschau. Eine unbekannte oder entfernte Theme-ID fällt ohne Fehler auf das App-Standard-Theme zurück. Das Backend kennt keine Theme-Liste und prüft nur das ID-Format.
+- **Grenzen:** Lesbarkeit hat Vorrang vor Atmosphäre (Texturen nie hinter Fließtext). Ergebnisgrade sind in jedem Theme zusätzlich durch Text oder Icon erkennbar. Ein Hell/Dunkel-Modus innerhalb eines Themes ist nicht vorgesehen; jedes Theme ist eine feste, geprüfte Palette.
 
 ---
 

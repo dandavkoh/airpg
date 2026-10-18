@@ -75,10 +75,10 @@ Legende: **B** = Backend, **F** = Frontend, **I** = Integration. Die IDs beziehe
 | Session | Roadmap | Inhalt | Features | Ergebnis / Abnahme |
 |---|---|---|---|---|
 | S15 | F0 | Frontend-Gerüst, i18n (en/de), generierter API-Client, SSE-Client | TI-07, NF-12 (UI) | Build, Typecheck und Tests grün |
-| S16 | F1 | Designsystem: Tokens, Schriften, Primitives, Zustandskomponenten, `/_design` | – | axe ohne kritische Funde; Kontrastprüfung grün |
-| S17 | F2 | App-Shell, Kampagnenliste, Snapshots, Diagnose, Sprachumschalter | FP-100/101 (UI), NF-06 | Komponenten- und E2E-Tests |
-| S18 | F3 | Neues Spiel und Weltprofil (Basis), Startprofile, Kampagnensprache | FP-149, FP-076, FP-048, NF-13 | E2E: neues Spiel mit Fake-KI |
-| S19 | F4 | Abenteuer-Ansicht: Verlauf, Eingabe, Live-Erzählung, Wurfkarten, Änderungen, Szene, Ausgänge | FP-140, FP-026, FP-156 | E2E mit 3 Zügen und Bewegung, auch bei 375 px |
+| S16 | F1 | Designsystem mit Theme-System (F-05): semantische Tokens, Themes `fantasy`, `cyberpunk`, `journal`, Schriften je Theme, Primitives, Zustandskomponenten, Effekt-Grundlage, `/_design` mit Theme-Umschalter | NF-15 | axe ohne kritische Funde und Kontrastprüfung grün in jedem Theme; Theme per Ordner anleg- und entfernbar |
+| S17 | F2 | App-Shell, Kampagnenliste, Snapshots, Diagnose, Sprach- und Standard-Theme-Umschalter | FP-100/101 (UI), NF-06, NF-15 | Komponenten- und E2E-Tests |
+| S18 | F3 | Neues Spiel und Weltprofil (Basis), Startprofile, Kampagnensprache, Theme im Weltprofil (kleines additives Backend-Feld) mit Vorschau | FP-149, FP-076, FP-048, NF-13, NF-15 | E2E: neues Spiel mit Fake-KI |
+| S19 | F4 | Abenteuer-Ansicht: Verlauf, Eingabe, Live-Erzählung, Wurfkarten, Änderungen, Szene, Ausgänge; Theme-Effekte für Erzählung und Würfel | FP-140, FP-026, FP-156, NF-15 | E2E mit 3 Zügen und Bewegung, auch bei 375 px, je Theme |
 | S20 | F5 | Charakterbogen, Lebensbalken und Bedürfnisse, Inventar, Ausrüstung, Quests | FP-141, FP-143, FP-042/043 (UI) | E2E: Item ausrüsten, Quest annehmen |
 | S21 | I (1) | Docker Compose (dev und prod), nginx mit SSE, Volume, Healthchecks, Backup und Restore | – | `docker compose up` → spielbar; Kampagne übersteht Neustart; **Meilenstein** |
 

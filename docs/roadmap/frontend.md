@@ -81,46 +81,48 @@ Abhängigkeiten zum Backend:
 
 | Feld | Inhalt |
 |---|---|
-| **Ziel** | Ein atmosphärisches, konsistentes und zugängliches Fundament, bevor die ersten Feature-Screens entstehen. |
-| **Umfang** | Design-Tokens, Tailwind-Preset, selbst gehostete Schriften, Primitives und Zustandskomponenten. Dokumentation in `frontend/AGENTS.md` §Designsystem. |
-| **Komponenten** | `design/tokens.css`, `design/primitives/*` |
+| **Ziel** | Ein atmosphärisches, konsistentes und zugängliches Fundament, bevor die ersten Feature-Screens entstehen, mit austauschbaren Themes je Setting (Entscheidung F-05, [Architektur §6.1](../architecture.md#61-themes-entscheidung-f-05-des-nutzers-2026-10-18)). |
+| **Umfang** | Theme-System (semantische Tokens, `data-theme`, Registry), die Themes `fantasy`, `cyberpunk` und `journal`, Tailwind-Preset, selbst gehostete Schriften je Theme, Primitives, Zustandskomponenten und die Effekt-Grundlage. Dokumentation in `frontend/AGENTS.md` §Designsystem. |
+| **Komponenten** | `design/` (Pflicht-Tokens, Preset, `primitives/*`, `effects/*`), `themes/<id>/*`, `themes/index.ts` |
 | **Voraussetzungen** | F0. |
 
 **Schritte**
 
-1. Tokens als CSS-Variablen:
-   - Flächen (Nacht, Pergament, Tinte);
-   - Akzente (Glut/Gold für Aktionen, Arkan für KI-Status);
-   - Semantik (Erfolg, Gefahr, Warnung, Info);
-   - Ergebnisgrad-Farben (kritischer Erfolg bis kritischer Fehlschlag);
-   - Abstände, Radien, Schatten;
-   - Bewegungsdauern mit `prefers-reduced-motion`.
-2. Typografie:
-   - Serif für Erzähltext (lesbar, z. B. „Literata“);
-   - Display-Schrift nur für Überschriften;
-   - Sans für UI und Zahlen (tabellarische Ziffern).
-   - Die Auswahl wird in F1 begründet, die Schriften kommen über `@fontsource`.
+1. Theme-System:
+   - Liste der Pflicht-Tokens als semantische Rollen: Flächen (Basis, erhöht, Lesebereich), Text, Akzente (Aktion, Hervorhebung, KI-Status), Semantik (Erfolg, Gefahr, Warnung, Info), Ergebnisgrade (kritischer Erfolg bis kritischer Fehlschlag), Schriftrollen, Abstände, Radien, Schatten, Hintergrund-Textur, Bewegungsdauern mit `prefers-reduced-motion`;
+   - `data-theme` am `<html>`-Element, `ThemeProvider` mit der Rangfolge Kampagnen-Überschreibung vor Weltprofil (optional) vor App-Standard, stiller Rückfall bei fehlender oder unbekannter ID;
+   - Registry `themes/index.ts`; Schriften und Texturen werden nur für das aktive Theme geladen.
+2. Drei Themes mit allen Pflicht-Tokens:
+   - `fantasy`: Nacht, Tinte, Pergament, Glut und Gold, Arkan-Violett;
+   - `cyberpunk`: Bildschirmflächen, Neon-Akzente, Terminal-/Monospace-Schrift, Scanlines nur im Hintergrund;
+   - `journal` („Tagebuch“): Gegenwart, Notizbuch- bzw. Smartphone-Anmutung.
+   - Typografie je Theme in drei Rollen (Erzählung, Display, UI mit tabellarischen Ziffern), z. B. „Literata“ für die Fantasy-Erzählung; die Auswahl wird begründet und in `frontend/AGENTS.md` eingetragen, die Schriften kommen über `@fontsource`.
+2a. Effekt-Grundlage `design/effects/`: Varianten für das Erscheinen von Text (`ink`, `typewriter`, `message`) und für Hervorhebungen (`glow-arcane`, `glow-neon`, `marker`), jeweils mit `prefers-reduced-motion`. Die Würfel-Varianten entstehen mit der Wurfkarte in F4.
 3. Primitives:
    - Button-Varianten, Panel/Card;
    - Dialog (Radix), Tabs (Radix), Tooltip/Popover (Radix);
    - Badge, Meter (für HP und Bedürfnisse, mit Text-Alternative), Toast.
 4. Zustandskomponenten: Skeleton, EmptyState, ErrorState (mit `request_id` und Retry), InlineFieldError.
-5. Eine Demo-Seite `/_design`, die nur im Dev-Build erreichbar ist, mit allen Primitives in allen Zuständen.
+5. Eine Demo-Seite `/_design`, die nur im Dev-Build erreichbar ist, mit allen Primitives in allen Zuständen und einem Theme-Umschalter (alle registrierten Themes).
+6. Kurzanleitung „Neues Theme anlegen / entfernen“ in `frontend/AGENTS.md`.
 
 **Tests**
 
 - Komponenten-Tests für Tastaturbedienung (Dialog: Fokusfalle, Escape, Fokus-Rückgabe; Tabs: Pfeiltasten).
-- axe-Prüfung der Demo-Seite.
-- Kontrastprüfung der Token-Paare (Skript).
+- Generischer Theme-Test für **jedes** registrierte Theme: alle Pflicht-Tokens definiert, Kontrast der Text-Token-Paare (Skript), axe auf `/_design` im jeweiligen Theme.
+- Umschalten: `data-theme` wechselt ohne Neuladen; unbekannte ID → App-Standard.
+- Kein Farbwert und kein Theme-Name in Komponenten (Lint-Regel oder Test über die Tailwind-Klassen).
 
 **Akzeptanzkriterien**
 
-- Alle Primitives sind dokumentiert und getestet.
-- Kein Token-Paar für Text liegt unter 4.5:1.
+- Alle Primitives sind dokumentiert und in allen drei Themes getestet.
+- Kein Token-Paar für Text liegt in irgendeinem Theme unter 4.5:1.
+- Ein viertes Test-Theme lässt sich mit einem Ordner und einer Registry-Zeile anlegen und wieder entfernen, ohne andere Dateien zu ändern (im Bericht nachgewiesen).
 
 **Risiken**
 
 - „Atmosphärisch“ gegen „lesbar“. Gegenmaßnahme: Lesbarkeit hat Vorrang; Texturen nur in Hintergründen, nie hinter Fließtext.
+- Drei Themes vervielfachen den Prüfaufwand. Gegenmaßnahme: ein generischer Theme-Test statt Einzelprüfungen; Features kennen keine Themes.
 
 ---
 
@@ -142,6 +144,7 @@ Abhängigkeiten zum Backend:
 5. Snapshot-Liste mit Wiederherstellen.
 6. Banner „KI nicht konfiguriert“ bei `ai != configured`.
 7. UI-Sprachumschalter (en/de) in den Einstellungen. Datumsangaben wie „zuletzt gespielt“ über `Intl`.
+8. App-Standard-Theme in den Einstellungen (F-05); Kampagnenliste und Einstellungen erscheinen in diesem Theme, eine geöffnete Kampagne in ihrem eigenen.
 
 **Tests**
 
@@ -169,6 +172,7 @@ Abhängigkeiten zum Backend:
 1. Mehrstufiges Formular: Welt → Charakter → Attribute und Skills verteilen → Zusammenfassung.
 2. Punkteanzeige. Die Validierung und die Grenzen kommen vom Backend, der Client zeigt sie nur an.
 2a. Kampagnensprache wählen (Liste gängiger BCP-47-Codes plus freie Eingabe), Standard ist die UI-Sprache. Mitgelieferte Startprofile (NF-13) zur Auswahl.
+2b. Theme (F-05): Das Weltprofil bekommt das additive, optionale Feld `theme` (Theme-ID; leer = App-Standard-Theme; Backend prüft nur das ID-Format, kein `schema_version`-Sprung; Startprofile: `frontier-fantasy` → `fantasy`, `salvage-station` → `cyberpunk`; Test). Im Formular wählbar aus den registrierten Themes, mit Live-Vorschau des gewählten Themes.
 3. Generierungsfortschritt per SSE, Abbrechen möglich, verständliche Fehlertexte.
 
 **Tests**
@@ -200,7 +204,8 @@ Abhängigkeiten zum Backend:
 1. **Verlauf:** virtualisiert ab einer gemessenen Grenze. Typografie für Erzähltext; Spieleraktionen optisch abgesetzt. Erzählcontainer mit `lang` der Kampagnensprache. Die Spielzeit wird aus `{day_index, minute}` und den Kalenderdaten formatiert.
 2. **Eingabe:** mehrzeilig, Enter zum Senden, Shift+Enter für Zeilenumbruch, Präfixhilfe.
 3. **Laufender Zug:** Phasenanzeige und Erzähltext als Stream (`aria-live="polite"`, höchstens ein Update pro Absatz).
-4. **Wurfkarte:** Würfel, Summe, DC, Ergebnisgrad, farbcodiert und mit Text. Kurze Animation, die bei `prefers-reduced-motion` entfällt.
+4. **Wurfkarte:** Würfel, Summe, DC, Ergebnisgrad, farbcodiert und mit Text. Kurze Animation, die bei `prefers-reduced-motion` entfällt. Die Animation ist die Würfel-Variante des aktiven Themes (`dice-ink`, `dice-digital`, `dice-phone`, Architektur §6.1).
+4a. **Theme-Effekte der Erzählung:** Neue Absätze erscheinen mit der Text-Variante des Themes (Tinte, Terminal, Nachricht); der Stream bleibt lesbar, und die Effekte verzögern weder die Anzeige noch die Eingabe.
 5. **Änderungszusammenfassung:** gruppiert (Items, Gesundheit, Bedürfnisse, Quests …). Verworfene Vorschläge nur im Debug-Modus.
 6. **Szenen-Panel:** Ort, NPCs, Dinge, Ausgänge.
 7. **Fehler:** `ai_unavailable` oder `ai_rate_limited` mit Retry. Ein Abbruch erhält den eingegebenen Text.
@@ -215,6 +220,7 @@ Abhängigkeiten zum Backend:
 
 - Kein Zustand wird clientseitig berechnet. Ein Test prüft, dass die Wurfwerte unverändert aus der Antwort stammen.
 - Mobile 375 px: Eingabe und letzter Absatz sind ohne Scrollen sichtbar.
+- Die Abenteuer-Ansicht ist in allen registrierten Themes gleich bedienbar (E2E einmal je Theme).
 
 **Risiken**
 
@@ -306,5 +312,6 @@ Abhängigkeiten zum Backend:
 - Alle UI-FP sind `MIGRATED`, `DEFERRED` oder `EXCLUDED`.
 - Keine Mock-Daten im Produktions-Bundle: Prüfung auf MSW-Importe in `dist/`.
 - Deutsche Übersetzung vollständig (Schlüsselgleichheit grün). Ein E2E-Durchlauf mit UI auf `de` und Kampagnensprache `en` sowie umgekehrt.
+- axe, Kontrast und Screenshots (3 Breiten) für jedes registrierte Theme.
 
 **DoD:** Abschlussbericht. Danach folgt Phase **I** (siehe [Backend-Roadmap](backend.md#i--integration-und-auslieferung-gemeinsam-mit-dem-frontend-auftrag-phase-6)).
