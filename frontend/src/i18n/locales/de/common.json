@@ -1,0 +1,23 @@
+{
+  "app": {
+    "name": "AI RPG",
+    "skipToContent": "Zum Inhalt springen"
+  },
+  "errors": {
+    "unexpected": "Etwas ist schiefgelaufen.",
+    "reload": "Neu laden",
+    "requestId": "Anfrage-ID: {{id}}",
+    "network_error": "Der Server ist nicht erreichbar.",
+    "validation_error": "Bitte prüfe deine Eingabe.",
+    "not_found": "Nicht gefunden.",
+    "conflict": "Das widerspricht dem aktuellen Stand.",
+    "pending_choice": "Eine Auswahl wartet noch auf dich.",
+    "invalid_action": "Diese Aktion ist nicht möglich.",
+    "ai_unavailable": "Die KI ist gerade nicht erreichbar. Deine Eingabe bleibt erhalten.",
+    "ai_invalid_output": "Die KI hat eine unbrauchbare Antwort geliefert.",
+    "ai_rate_limited": "Die KI ist gerade ausgelastet. Bitte versuche es gleich noch einmal.",
+    "budget_exceeded": "Das KI-Budget für diesen Zug ist aufgebraucht.",
+    "campaign_corrupt": "Diese Kampagne konnte nicht gelesen werden.",
+    "internal_error": "Unerwarteter Serverfehler."
+  }
+}

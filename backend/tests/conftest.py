@@ -12,6 +12,7 @@ from app.main import create_app
 
 REPO = Path(__file__).resolve().parents[2]
 _TOOL_DIRS = {".git", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+_TOOL_DIRS |= {"node_modules", "dist", "test-results", "playwright-report", "coverage"}  # frontend
 
 
 def _repo_files() -> dict[Path, tuple[int, int]]:

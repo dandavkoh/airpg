@@ -149,6 +149,7 @@ Leitregeln:
 - **Vitest**, **Testing Library**, **MSW** und **Playwright**.
 - Schriften selbst gehostet über `@fontsource`. Keine CDN-Abhängigkeit.
 - **i18next** mit **react-i18next** für UI-Texte: Interpolation, Plural, Namespaces, Lazy-Loading pro Sprache. Datum, Zahl und relative Zeit formatiert der Browser mit `Intl`, keine Zusatzbibliothek.
+- Festgelegt in F0 (S15): Node 24 (`.nvmrc`), Lockfile `package-lock.json`. **TypeScript 5.9**, nicht 6/7: `openapi-typescript` 7 verlangt `typescript@^5`, `typescript-eslint` 8 höchstens 6.0. **Tailwind CSS 4** über `@tailwindcss/vite`; das „Preset“ aus `src/design/` wird in F1 als CSS-Datei mit `@theme` umgesetzt (Tailwind 4 ist CSS-first). **React Router 7** (Paket `react-router`). **ESLint 10** mit `typescript-eslint` (strict) und `eslint-plugin-react-hooks`. **Vitest 5** mit jsdom, **MSW 3** (nur Tests), **Playwright** (Chromium). Sprachkataloge sind klein und werden gebündelt; Lazy-Loading pro Sprache erst, wenn die Kataloge groß werden.
 
 ### Bewusst nicht eingeplant (YAGNI)
 

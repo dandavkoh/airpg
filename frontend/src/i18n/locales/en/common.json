@@ -1,0 +1,23 @@
+{
+  "app": {
+    "name": "AI RPG",
+    "skipToContent": "Skip to content"
+  },
+  "errors": {
+    "unexpected": "Something went wrong.",
+    "reload": "Reload",
+    "requestId": "Request ID: {{id}}",
+    "network_error": "The server cannot be reached.",
+    "validation_error": "Please check your input.",
+    "not_found": "Not found.",
+    "conflict": "That conflicts with the current state.",
+    "pending_choice": "A choice is still waiting for you.",
+    "invalid_action": "That action is not possible.",
+    "ai_unavailable": "The AI cannot be reached right now. Your input is kept.",
+    "ai_invalid_output": "The AI gave an answer that could not be used.",
+    "ai_rate_limited": "The AI is rate-limited. Please try again shortly.",
+    "budget_exceeded": "The AI budget for this turn is used up.",
+    "campaign_corrupt": "This campaign could not be read.",
+    "internal_error": "Unexpected server error."
+  }
+}

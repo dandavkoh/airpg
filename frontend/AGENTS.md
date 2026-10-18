@@ -1,6 +1,6 @@
 # frontend/AGENTS.md – Regeln für das Frontend
 
-> **Stand:** Das Frontend ist **noch nicht implementiert**. Dieses Verzeichnis enthält nur diese Datei. Die Regeln gelten ab Phase F0 (siehe [Roadmap](../docs/roadmap/frontend.md)).
+> **Stand:** Gerüst aus F0 (S15, 2026-10-18), noch keine Bildschirme. Befehle: §10. Die Regeln gelten ab Phase F0 (siehe [Roadmap](../docs/roadmap/frontend.md)).
 > Übergeordnete Regeln: [/AGENTS.md](../AGENTS.md). Architektur: [docs/architecture.md](../docs/architecture.md) §6 und §9.
 
 ## 1. React und TypeScript
@@ -109,7 +109,9 @@ src/lib/        reine Hilfsfunktionen (ohne React)
   - `npm test` – Unit und Komponenten;
   - `npm run test:e2e` – Playwright;
   - `npm run typecheck`;
-  - `npm run lint`.
+  - `npm run lint`;
+  - `npm run build` (danach `scripts/check-dist.mjs`);
+  - `npm run generate:api` / `npm run check:api` (Typen aus `backend/openapi.json`, ohne Diff).
 
 ## 11. Umgang mit Geheimnissen
 

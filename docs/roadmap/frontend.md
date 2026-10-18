@@ -75,6 +75,13 @@ Abhängigkeiten zum Backend:
 
 - Drift zwischen OpenAPI und Typen. Gegenmaßnahme: Das Generieren gehört zum CI-Check (`git diff --exit-code`).
 
+**Ergebnis (S15, 2026-10-18), Phase F0 abgeschlossen:** alle Akzeptanzkriterien erfüllt, Nachweise in `docs/progress.md`. Abweichungen:
+- `generate:api` liest das committete `backend/openapi.json` (Drift-Test im Backend: `tests/api/test_openapi.py`) statt eines laufenden Servers; damit braucht die Generierung kein Backend. `npm run check:api` = generieren + `git diff --exit-code`.
+- Reconnect in `sse.ts`: Nach jedem Streamende entscheidet `GET …/turns/{tid}`. Läuft der Zug noch, wird der Stream neu geöffnet (das Backend spielt frühere Ereignisse erneut ab), höchstens `MAX_RECONNECTS` = 3 Mal mit wachsender Pause; danach wird der laufende Zug zurückgegeben. Der eingebaute Reconnect von `EventSource` wird nicht genutzt.
+- Ereignis-Payloads (`status`, `roll` …) stehen nicht im OpenAPI-Dokument. `sse.ts` reicht sie als `unknown` weiter, statt Typen von Hand zu duplizieren; die Auswertung kommt mit F4.
+- Lint gegen fest eingebaute UI-Texte über ESLints `no-restricted-syntax` (JSX-Text mit Buchstaben; `aria-label`, `aria-description`, `title`, `alt`, `placeholder` als Literal), ohne Zusatz-Plugin. Ein Test (`scripts/eslint-ui-text.test.ts`) belegt, dass die Regel greift.
+- Playwright läuft in F0 nur gegen den Dev-Server (leere Shell). E2E gegen das echte Backend mit Fake-KI kommt wie geplant in F2. `@axe-core/playwright` kommt mit F1 (`/_design`).
+
 ---
 
 ## F1 – Designsystem

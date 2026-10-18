@@ -7,12 +7,42 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S49** (2026-10-14): Arbeitsliste B8, Sicherheitsreview, Paritätsabgleich, Performance; **Phase B8 abgeschlossen**, Backend B0–B8 fertig |
-| Nächste Session | **S15 / F0** (Frontend-Gerüst). Neu vor F0 (2026-10-18, Entscheidung F-05): Themes je Setting (`fantasy`, `cyberpunk`, `journal`), zentral wie Dark/Light-Mode; Spezifikation in Architektur §6.1, eingeplant in S16 (Theme-System), S17 (Standard-Theme), S18 (`WorldProfile.theme`), S19 (Effekte), NF-15. Startprompt: `roadmap/prompts.md` „F0“. S42 (F6) zeigt danach „während du weg warst“ (Verlaufseintrag `while-away`) |
-| Tests | macOS 1015 bestanden, 7 übersprungen; Linux-Container aus `backend/Dockerfile` (Python 3.12.15) 1015 bestanden, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`) (2026-10-14, Abschluss B8) |
-| Offene Überträge | **B8 hat die Arbeitsliste B8-01 bis B8-16 abgearbeitet** ([Bericht B8 §6](reports/2026-10-14-B8-haertung-paritaet.md)). Provider-Smoke erledigt (2026-10-14, [Bericht B8 §2a](reports/2026-10-14-B8-haertung-paritaet.md)): neue Prompts grün, Regionsausfahrt zu bekannter Region behoben; Startplan danach in kleine Antworten geteilt, leere Antworten und Zusatzfelder robust, Routine-Orte verworfen: neues Spiel mit dem freien Modell grün (2026-10-15). Danach Streaming pro Provider (`"stream"` in `AI_PROVIDERS`, Pflichtfeld ohne Standardwert, in `.env` und `.env.example` eingetragen; kein `AI_STREAM`): alle Aufrufe gestreamt, die Zeitgrenze misst Stille. B5-Lauf damit gegen das freie Modell grün (2026-10-15). Offen: NVIDIA-Key rotieren. Phase I: Bundle ohne Secrets, Compose-Bind, Proxy-Limit. Commit legt der Nutzer an, wenn alles abgeschlossen ist. Historie: **Entscheidung:** Tempo mit `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min): Reasoning drosseln, anderes Modell oder Startplan in kleinere Aufrufe teilen. **Aus B6:** Fortschritt der Generierung per SSE (TI-14); optionale Bedürfnis-Overlays (EX-03); NPCs aus `npc_appear` nachgenerieren; kein Provider-Smoke-Test der B6-Prompts (braucht Freigabe). **S42:** „Während du weg warst“, Gerüchte (FAST-5/6, TIME-6). **Aus B7:** NPC-Level-ups (PROG-9), Story-Teleport und Kalender ersetzen waren nicht Teil von S43–S46 (→ B8/Folge; PROG-1 ist mit `set_level` erledigt); NPC-Fertigkeiten nach `/respec_skills` neu verteilen; KI-Generierung von Fahrzeugen und Fahrzeug-Regionen; Bildjobs überleben keinen Neustart; kein Provider-Smoke-Test der B6/B7-Prompts und keiner für Bilder (braucht Freigabe). **F0:** TS-Typen aus `backend/openapi.json` (TI-07); E2E-Backend mit Fake-KI (`tests/demo.py`). **Später:** Werkzeug zum Leeren des Papierkorbs. |
+| Letzte abgeschlossene Session | **S15** (2026-10-18): Frontend-Gerüst; **Phase F0 abgeschlossen** |
+| Nächste Session | **S16 / F1** (Designsystem mit Theme-System F-05: Tokens, Themes `fantasy`, `cyberpunk`, `journal`, Primitives, Effekte, `/_design`). Startprompt: `roadmap/prompts.md` „F1“ |
+| Tests | Frontend (S15): Vitest 22 bestanden, Playwright 1 bestanden. Backend 1021 bestanden, 12 übersprungen (S15, macOS); Stand B8: Linux-Container aus `backend/Dockerfile` (Python 3.12.15) 1015 bestanden, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`) (2026-10-14, Abschluss B8) |
+| Offene Überträge | **B8 hat die Arbeitsliste B8-01 bis B8-16 abgearbeitet** ([Bericht B8 §6](reports/2026-10-14-B8-haertung-paritaet.md)). Provider-Smoke erledigt (2026-10-14, [Bericht B8 §2a](reports/2026-10-14-B8-haertung-paritaet.md)): neue Prompts grün, Regionsausfahrt zu bekannter Region behoben; Startplan danach in kleine Antworten geteilt, leere Antworten und Zusatzfelder robust, Routine-Orte verworfen: neues Spiel mit dem freien Modell grün (2026-10-15). Danach Streaming pro Provider (`"stream"` in `AI_PROVIDERS`, Pflichtfeld ohne Standardwert, in `.env` und `.env.example` eingetragen; kein `AI_STREAM`): alle Aufrufe gestreamt, die Zeitgrenze misst Stille. B5-Lauf damit gegen das freie Modell grün (2026-10-15). Offen: NVIDIA-Key rotieren. Phase I: Bundle ohne Secrets, Compose-Bind, Proxy-Limit. Commit legt der Nutzer an, wenn alles abgeschlossen ist. Historie: **Entscheidung:** Tempo mit `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min): Reasoning drosseln, anderes Modell oder Startplan in kleinere Aufrufe teilen. **Aus B6:** Fortschritt der Generierung per SSE (TI-14); optionale Bedürfnis-Overlays (EX-03); NPCs aus `npc_appear` nachgenerieren; kein Provider-Smoke-Test der B6-Prompts (braucht Freigabe). **S42:** „Während du weg warst“, Gerüchte (FAST-5/6, TIME-6). **Aus B7:** NPC-Level-ups (PROG-9), Story-Teleport und Kalender ersetzen waren nicht Teil von S43–S46 (→ B8/Folge; PROG-1 ist mit `set_level` erledigt); NPC-Fertigkeiten nach `/respec_skills` neu verteilen; KI-Generierung von Fahrzeugen und Fahrzeug-Regionen; Bildjobs überleben keinen Neustart; kein Provider-Smoke-Test der B6/B7-Prompts und keiner für Bilder (braucht Freigabe). **F2:** E2E-Backend mit Fake-KI (`tests/demo.py`), `@axe-core/playwright` ab F1. **Später:** Werkzeug zum Leeren des Papierkorbs. |
 
 ## Einträge
+
+### 2026-10-18 – S15: Frontend-Gerüst (F0)
+
+**Erledigt**
+- `frontend/`: Vite 8, React 18, TypeScript 5.9 strict (`noUncheckedIndexedAccess`), Tailwind 4 (`@tailwindcss/vite`), TanStack Query, React Router 7, i18next/react-i18next; Node 24 in `.nvmrc`, `package-lock.json`. Dev-Proxy `/api` → `BACKEND_URL` (Standard `http://127.0.0.1:8000`), Bind `127.0.0.1`.
+- `src/api/schema.d.ts` aus `backend/openapi.json` (`npm run generate:api`, deterministisch; `npm run check:api` = generieren + `git diff --exit-code`).
+- `src/api/client.ts`: `apiRequest` unter `/api/v1`, `ApiError` (`status`, `code`, `title`, `errors`, `requestId` aus Body oder `X-Request-ID`), `fieldErrors()` für 422, `network_error` (Status 0), Nicht-Problem-Antworten, Abbruch per `AbortSignal`.
+- `src/api/sse.ts`: `followTurn` – Ereignisse weiterreichen, nach jedem Streamende Endstand per GET, Reconnect solange `running` (max. 3).
+- `src/i18n/`: `en` (Quelle, Fallback) und `de`, Sprache aus `localStorage` (`ui-language`), sonst Browser, sonst `en`; `<html lang>` folgt; fehlende Schlüssel warnen in Dev. Fehlertexte `errors.<code>`.
+- `src/app/`: `App` (QueryClient, Router), leere `AppShell` (Skip-Link, Titel, `<main>`), `ErrorPage` als Route-`errorElement`.
+- ESLint (flat, `typescript-eslint` strict, React Hooks) mit Regel gegen fest eingebaute JSX-Texte; `scripts/check-dist.mjs` läuft nach jedem `npm run build` und bricht bei `OPENROUTER`, `sk-or-`, `api_key`, `AI_PROVIDERS` oder dem Backend-Kanarienwert ab.
+- Playwright-Konfiguration mit Dev-Server, `e2e/shell.spec.ts`.
+- `backend/tests/conftest.py`: Der Wächter „keine Schreibzugriffe außerhalb `tmp_path`“ überspringt jetzt `node_modules`, `dist`, `test-results`, `playwright-report`, `coverage` (sonst langsamer Scan und Fehlalarm, sobald Frontend-Werkzeuge laufen).
+
+**Tests**
+- Frontend: `npm run typecheck` grün; `npm run lint` grün (0 Warnungen); `npm test -- --run` → 22 bestanden (6 Dateien); `npm run build` grün inkl. `check-dist: no secret-shaped values in the bundle`; `npm run check:api` ohne Diff; `npm run test:e2e` → 1 bestanden.
+- Nachweise der Phasenprüfungen: `[TI-07] 422 carries field errors keyed without "body"`, `[TI-07] 409 pending_choice`, `[TI-07] 503 ai_unavailable …`, `[TI-07] a network failure becomes network_error with status 0`, `[TI-07] a break-off fetches the final state with GET instead of trusting the stream`, `[TI-07] a break-off while the turn still runs reconnects …`, `[NF-12] de and en catalogs have the same keys`, `[NF-12] flags JSX text and literal labels`, `[TI-07] finds secret-shaped values in nested bundle files`.
+- Backend (Eingangs- und Abschlussprüfung): ruff, format (189 Dateien), mypy (123 Dateien) grün; `uv run pytest -q` → 1021 bestanden, 12 übersprungen (alle externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`; die Zahl stieg seit B8 durch die Provider-Smoke-Commits). Der erste Lauf meldete einen Fehlalarm des Repo-Wächters, weil parallel Frontend-Dateien entstanden; nach dem Ausschluss der Frontend-Werkzeugordner grün.
+
+**Paritätsstatus geändert:** TI-07 → MIGRATED (Tests `[TI-07]` in `frontend/src/api/*.test.ts`); NF-12 bleibt PLANNED (Gerüst fertig, Sprachumschalter S17, Bildschirmtexte F2–F7).
+
+**Abweichungen von der Planung:** Roadmap F0 „Ergebnis (S15)“ (Generierung aus `backend/openapi.json`, Reconnect-Strategie, Ereignis-Payloads als `unknown`, Lint ohne Zusatz-Plugin, Playwright erst gegen Dev-Server); Architektur §4 Frontend (TypeScript 5.9 wegen Peer-Abhängigkeiten, Tailwind 4 CSS-first, React Router 7, MSW 3).
+
+**Offen / Übertrag:** F1: Tailwind-„Preset“ als `@theme`-CSS, `@axe-core/playwright`. F2: E2E gegen das Backend mit Fake-KI, Sprachumschalter (S17). `index.html` trägt den App-Namen als festen `<title>` (kein JSX; i18n-Titel mit den Bildschirmen).
+
+**Commit-Vorschlag:** `feat(frontend): F0 scaffold – Vite, React 18, strict TS, Tailwind, TanStack Query, React Router, i18n en/de, OpenAPI-generated types, API and SSE clients, Vitest/MSW/Playwright, lint against hard-coded UI text, bundle secret check`
+
+**Nächste Session:** S16 (F1)
+
+---
 
 ### 2026-10-14 – S49: Härtung und Paritätsabnahme Backend (B8)
 
