@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, test } from 'vitest'
 import i18n, { resources } from '../../i18n'
 import { DEFAULT_THEME_ID } from '../../themes/default'
-import { HIGHLIGHT_EFFECTS, TEXT_EFFECTS } from '../effects/effects'
+import { DICE_EFFECTS, HIGHLIGHT_EFFECTS, TEXT_EFFECTS } from '../effects/effects'
 import { fallbackTheme, resolveTheme, themes } from './registry'
 import { APP_THEME_STORAGE_KEY, ThemeProvider } from './ThemeProvider'
 import { useTheme } from './useTheme'
@@ -24,6 +24,7 @@ describe('theme registry', () => {
       for (const name of Object.values(theme.names)) expect(name.trim()).not.toBe('')
       expect(TEXT_EFFECTS).toContain(theme.effects.text)
       expect(HIGHLIGHT_EFFECTS).toContain(theme.effects.highlight)
+      expect(DICE_EFFECTS).toContain(theme.effects.dice)
       expect(i18n.t(`themes:${theme.id}`, { lng: 'en' })).toBe(theme.names.en)
     },
   )

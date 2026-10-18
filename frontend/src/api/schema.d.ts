@@ -6502,6 +6502,16 @@ export interface components {
             exits: components["schemas"]["ExitView"][];
             /** @description The vehicle the player is in, also from any room of a huge one. */
             aboard?: components["schemas"]["Location"] | null;
+            /**
+             * Language
+             * @description Narration language of the campaign (BCP-47).
+             */
+            language: string;
+            /**
+             * Ui Theme
+             * @description Display theme of the world profile (NF-15).
+             */
+            ui_theme: string | null;
         };
         /**
          * ScheduleEvent

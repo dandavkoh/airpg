@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
 
 interface DialogProps {
-  /** Element that opens the dialog; receives focus back on close. */
-  trigger: ReactNode
+  /** Element that opens the dialog; receives focus back on close. Without one (opened by state), focus returns to where it was. */
+  trigger?: ReactNode
   title: ReactNode
   description?: ReactNode
   children?: ReactNode
@@ -22,7 +22,7 @@ export function Dialog({ trigger, title, description, children, actions, closeLa
   const { t } = useTranslation()
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>
+      {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 bg-surface-overlay" />
         <RadixDialog.Content

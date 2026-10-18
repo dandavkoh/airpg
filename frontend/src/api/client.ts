@@ -15,6 +15,8 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: ErrorCode
   readonly title: string
+  /** Backend detail, e.g. `quest_offer: …`; its part before the colon is a stable code. */
+  readonly detail: string | null
   readonly errors: FieldError[]
   readonly requestId: string | null
 
@@ -22,6 +24,7 @@ export class ApiError extends Error {
     status: number
     code: ErrorCode
     title: string
+    detail?: string | null
     errors?: FieldError[]
     requestId?: string | null
   }) {
@@ -30,6 +33,7 @@ export class ApiError extends Error {
     this.status = init.status
     this.code = init.code
     this.title = init.title
+    this.detail = init.detail ?? null
     this.errors = init.errors ?? []
     this.requestId = init.requestId ?? null
   }
@@ -62,6 +66,7 @@ async function toApiError(response: Response): Promise<ApiError> {
       status: response.status,
       code: body.code as Problem['code'], // ponytail: unknown future codes pass through; UI falls back to `title`
       title: body.title,
+      detail: typeof body.detail === 'string' ? body.detail : null,
       errors: toFieldErrors(body.errors),
       requestId: typeof body.request_id === 'string' ? body.request_id : headerId,
     })

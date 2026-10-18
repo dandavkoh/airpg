@@ -95,7 +95,8 @@
     "form": "Feldfehler",
     "fieldLabel": "Name des Charakters",
     "fieldError": "Ein Name braucht mindestens zwei Buchstaben.",
-    "effects": "Effekte"
+    "effects": "Effekte",
+    "die": "Würfel"
   },
   "nav": {
     "label": "Hauptnavigation",
@@ -128,7 +129,9 @@
     "deleteConfirm": "In den Papierkorb",
     "deleted": "„{{name}}“ liegt jetzt im Papierkorb.",
     "newGame": "Neues Spiel",
-    "startFirst": "Erstes Abenteuer beginnen"
+    "startFirst": "Erstes Abenteuer beginnen",
+    "play": "Spielen",
+    "playOf": "{{name}} spielen"
   },
   "snapshots": {
     "intro": "Vor jedem Zug wird ein Spielstand gesichert. Beim Wiederherstellen wird der aktuelle Stand vorher gesichert, es lässt sich also rückgängig machen.",
@@ -272,10 +275,182 @@
       "receiving_one": "Antwort kommt: {{count}} Zeichen",
       "receiving_other": "Antwort kommt: {{count}} Zeichen",
       "cancel": "Abbrechen"
+    }
+  },
+  "adventure": {
+    "loading": "Abenteuer wird geladen …",
+    "story": "Geschichte",
+    "storySoFar": "Bisherige Geschichte",
+    "views": "Ansichten des Abenteuers",
+    "view": {
+      "story": "Geschichte",
+      "scene": "Szene"
     },
-    "started": {
-      "title": "„{{name}}“ beginnt",
-      "toCampaigns": "Zu den Kampagnen"
+    "you": "Du",
+    "moved": "Du gehst weiter nach {{place}}.",
+    "theme": "Theme dieser Kampagne",
+    "themeFromWorld": "Aus dem Weltprofil",
+    "cancelTurn": "Zug abbrechen",
+    "answer": "Antworten",
+    "awaiting": {
+      "roll": "Würfle selbst einen W20 (1–20)",
+      "question": "Die Erzählung fragt"
+    },
+    "phase": {
+      "starting": "Zug beginnt …",
+      "interpreting": "Deine Aktion wird verstanden …",
+      "rolling": "Es wird gewürfelt …",
+      "narrating": "Es wird erzählt, was geschieht …",
+      "applying": "Änderungen werden übernommen …",
+      "npc_turns": "Die anderen handeln …",
+      "events": "Die Welt dreht sich weiter …",
+      "background": "Aufräumen …"
+    },
+    "input": {
+      "label": "Deine Aktion",
+      "placeholder": "Was tust du? (Enter sendet, Umschalt+Enter für eine neue Zeile)",
+      "send": "Senden"
+    },
+    "prefixes": {
+      "open": "Präfixe",
+      "title": "Präfixe",
+      "gm": "Nur im Spielleitermodus:",
+      "#": "Notiz für dich; es passiert nichts",
+      "?": "Frage an die Erzählung; die Geschichte bleibt stehen",
+      "!": "Es geschieht einfach: keine Probe, keine Plausibilitätsprüfung",
+      "!!": "Der Text selbst ist das Ereignis, ohne Erzählung",
+      "@": "Frage an die KI, außerhalb der Geschichte",
+      "@@": "Frage als Spielleitung",
+      "@@@": "Befehl der Spielleitung",
+      "<N>": "N (1–20) als W20 verwenden",
+      "<f>": "Den W20 selbst würfeln"
+    },
+    "roll": {
+      "label": "Probe: {{check}}",
+      "unnamed": "Probe",
+      "die": "W20",
+      "check": "Probe",
+      "modifiers": "Modifikatoren",
+      "parts": "Fertigkeit {{skill}}, Attribut {{attribute}}, Umstände {{circumstance}}",
+      "total": "Summe",
+      "dc": "Schwierigkeit (SG)",
+      "noDc": "vergleichend"
+    },
+    "changes": {
+      "title": "Was sich geändert hat",
+      "time": "Zeit",
+      "character": "Charakter",
+      "needs": "Bedürfnisse",
+      "inventory": "Inventar",
+      "npcs": "Personen",
+      "quests": "Quests",
+      "relations": "Beziehungen",
+      "world": "Welt"
+    },
+    "change": {
+      "time_passed_one": "{{count}} Minute vergeht",
+      "time_passed_other": "{{count}} Minuten vergehen",
+      "damage": "{{actor}} wird verletzt ({{severity}})",
+      "heal": "{{actor}} heilt ({{magnitude}})",
+      "status_gained": "{{actor}}: {{name}}",
+      "status_lost": "{{actor}}: ein Effekt endet",
+      "xp": "{{amount}} EP",
+      "new_skill": "Neue Fertigkeit: {{name}}",
+      "condition_dead": "{{actor}} ist tot",
+      "condition_incapacitated": "{{actor}} ist kampfunfähig",
+      "spell_learned": "Neuer Zauber: {{name}}",
+      "module_installed": "{{actor}}: Modul eingebaut",
+      "module_removed": "{{actor}}: Modul ausgebaut",
+      "implant_installed": "{{actor}}: Implantat eingesetzt",
+      "implant_removed": "{{actor}}: Implantat entfernt",
+      "need": "{{actor}}, {{bar}}: {{change}}",
+      "item_appear": "{{quantity}} {{name}}",
+      "pick_up": "{{actor}} nimmt {{quantity}} × {{thing}}",
+      "drop": "{{actor}} legt {{quantity}} × {{thing}} ab",
+      "transfer": "{{quantity}} × {{thing}}: {{from}} → {{to}}",
+      "consume": "{{quantity}} × {{thing}} verbraucht",
+      "item_used": "{{thing}} bei {{target}} eingesetzt",
+      "currency": "Geld: {{amount}}",
+      "npc_appear": "{{name}} taucht auf",
+      "npc_arrival": "{{actor}} kommt an",
+      "npc_departure": "{{actor}} geht",
+      "defeated_enemy": "{{actor}} ist besiegt",
+      "hostile_to_friendly": "{{actor}} ist nicht mehr feindlich",
+      "party_join": "{{actor}} schließt sich dir an",
+      "party_leave": "{{actor}} verlässt deine Gruppe",
+      "hide": "{{actor}} versteckt sich",
+      "combat_started": "Der Kampf beginnt",
+      "combat_ended": "Der Kampf endet",
+      "quest_received": "Quest angeboten: {{name}}",
+      "objective_completed": "Ein Questziel ist erfüllt",
+      "tracker": "Zähler: {{name}}",
+      "disposition": "{{actor}}: Haltung {{direction}}",
+      "relationship": "{{actor}} → {{target}}: {{label}}",
+      "faction_reputation": "Ansehen bei {{faction}} {{direction}}",
+      "new_exit": "Neuer Weg: {{name}}",
+      "description": "Eine Beschreibung ändert sich",
+      "vehicle_departs": "Ein Fahrzeug fährt ab",
+      "danger_level": "Gefahrenstufe hier: {{level}}",
+      "schedule_event": "Etwas ist geplant",
+      "mystery": "Ein Geheimnis bewegt sich"
+    },
+    "severity": {
+      "low": "leicht",
+      "medium": "spürbar",
+      "high": "schwer"
+    },
+    "magnitude": {
+      "small": "ein wenig",
+      "medium": "spürbar",
+      "large": "stark",
+      "all": "vollständig"
+    },
+    "direction": {
+      "increase": "steigt",
+      "decrease": "sinkt"
+    },
+    "need": {
+      "increase_small": "etwas gestiegen",
+      "increase_medium": "deutlich gestiegen",
+      "increase_large": "stark gestiegen",
+      "increase_all": "voll",
+      "decrease_small": "etwas gesunken",
+      "decrease_medium": "deutlich gesunken",
+      "decrease_large": "stark gesunken",
+      "decrease_all": "leer"
+    },
+    "time": {
+      "at": "{{weekday}}, {{day}}. {{month}}, {{time}}"
+    },
+    "segment": {
+      "dawn": "Morgendämmerung",
+      "day": "Tag",
+      "dusk": "Abenddämmerung",
+      "night": "Nacht"
+    },
+    "scene": {
+      "exits": "Wege",
+      "noExits": "Von hier führt kein Weg weiter.",
+      "goTo": "Nach {{name}}",
+      "travelling": "Unterwegs …",
+      "minutes_one": "{{count}} Min.",
+      "minutes_other": "{{count}} Min.",
+      "unexplored": "unerkundet",
+      "people": "Personen hier",
+      "nobody": "Sonst ist niemand hier.",
+      "hostile": "feindlich",
+      "things": "Dinge hier",
+      "nothing": "Nichts Nennenswertes.",
+      "thing_one": "{{name}}",
+      "thing_other": "{{name}} × {{count}}"
+    },
+    "lock": {
+      "title": "Eine Entscheidung wartet",
+      "quest_offer": "Beantworte zuerst die Quest-Angebote.",
+      "ability_selection": "Wähle zuerst deine neuen Fähigkeiten.",
+      "noOffers": "Es sind keine Angebote mehr offen.",
+      "accept": "Annehmen",
+      "decline": "Ablehnen"
     }
   }
 }

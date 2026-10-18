@@ -79,7 +79,7 @@ Legende: **B** = Backend, **F** = Frontend, **I** = Integration. Die IDs beziehe
 | S17 | F2 | App-Shell, Kampagnenliste, Snapshots, Diagnose, Sprach- und Standard-Theme-Umschalter | FP-100/101 (UI), NF-06, NF-15 | Komponenten- und E2E-Tests |
 | S18 | F3 | Neues Spiel und Weltprofil (Basis), Startprofile, Kampagnensprache, Theme im Weltprofil (kleines additives Backend-Feld) mit Vorschau | FP-149, FP-076, FP-048, NF-13, NF-15 | E2E: neues Spiel mit Fake-KI |
 | S19 | F4 | Abenteuer-Ansicht: Verlauf, Eingabe, Live-Erzählung, Wurfkarten, Änderungen, Szene, Ausgänge; Theme-Effekte für Erzählung und Würfel | FP-140, FP-026, FP-156, NF-15 | E2E mit 3 Zügen und Bewegung, auch bei 375 px, je Theme |
-| S20 | F5 | Charakterbogen, Lebensbalken und Bedürfnisse, Inventar, Ausrüstung, Quests | FP-141, FP-143, FP-042/043 (UI) | E2E: Item ausrüsten, Quest annehmen |
+| S20 | F5 | Charakterbogen, Lebensbalken und Bedürfnisse, Inventar, Ausrüstung, Quests; **Fähigkeitswahl (Basis)**, vorgezogen aus S37 (Entscheidung des Nutzers 2026-10-18) | FP-141, FP-143, FP-042/043 (UI), FP-034 (UI-Basis) | E2E: Item ausrüsten, Quest annehmen, Level-up → Fähigkeiten wählen → Zug wieder möglich |
 | S21 | I (1) | Docker Compose (dev und prod), nginx mit SSE, Volume, Healthchecks, Backup und Restore | – | `docker compose up` → spielbar; Kampagne übersteht Neustart; **Meilenstein** |
 
 ### Große Systeme
@@ -101,7 +101,7 @@ Legende: **B** = Backend, **F** = Frontend, **I** = Integration. Die IDs beziehe
 | S34 | B6 (f) | Quests vollständig, Quest-Checks, Housekeeping, Tracker | FP-090, FP-091, FP-014, FP-053, BUG-13 | Belohnungen werden genau einmal vergeben |
 | S35 | B6 (a, h) | Präfixe, Zug-Sperren, Aktionsvorschläge, Fähigkeitsauswahl | FP-006, FP-007, FP-009, FP-015, FP-020, FP-034 | Szenarien PROG-* |
 | S36 | B6 (g, k) | Erzählqualität: Kontextkompression, Slop, Tropen, Sprachlisten (en/de), Hintergrundjobs, Kurzbeschreibungen | FP-021–023, FP-025, FP-079, NF-12 | Budget-Tests; Detektoren pro Sprache |
-| S37 | F6 | Fähigkeitswahl, Präfixhilfe, Aktionsvorschläge, Quest-UI vollständig, Prompt-Guidance, Seite „Regeln & Darstellung“ | FP-034, FP-015, FP-025 (UI), FP-151 | E2E |
+| S37 | F6 | Fähigkeitswahl **vollständig** (Ausbau der Basis aus S20, Liste in Roadmap F6), Präfixhilfe, Aktionsvorschläge, Quest-UI vollständig, Prompt-Guidance, Seite „Regeln & Darstellung“ | FP-034, FP-015, FP-025 (UI), FP-151 | E2E |
 | S38 | B6 (i) | Schnellreise mit Serverprüfung, Favoriten, Karten-Endpunkte | FP-065–067, BUG-08 | Szenarien FAST-* |
 | S39 | F6 | Regions- und Weltkarte (Cytoscape) mit Listen-Alternative; Favoriten | FP-146, FP-148 | E2E und axe; **Meilenstein** |
 

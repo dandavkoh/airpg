@@ -1,0 +1,314 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, test } from 'vitest'
+import type { components } from '../../api/schema'
+import type { TurnRecord } from '../../api/sse'
+import { themes } from '../../design/theme/registry'
+import { installFakeEventSource, latestStream } from '../../test/FakeEventSource'
+import { api, historyEntry, problem, renderApp, scene, server } from '../../test/renderApp'
+
+type Schemas = components['schemas']
+const PATH = '/campaigns/valley-days'
+const NARRATION = 'Hedda points at the mill.\n\nThe wheel creaks.'
+
+// numbers that no client-side sum could produce: the card must show them exactly as sent
+const ROLL: Schemas['Roll'] = {
+  reason: 'It is not obvious.',
+  skill: 'perception',
+  attribute: 'wisdom',
+  result: {
+    difficulty: 'easy',
+    dc: 31,
+    die: 7,
+    skill: 2,
+    attribute_bonus: 1,
+    circumstance: 0,
+    total: 23,
+    margin: -8,
+    degree: 'barely_failed',
+  },
+}
+
+const turn = (overrides: Partial<TurnRecord> = {}): TurnRecord =>
+  ({
+    id: 't1',
+    number: 1,
+    text: 'I look around.',
+    status: 'completed',
+    created_at: '2026-10-18T10:00:00Z',
+    roll: ROLL,
+    outcome: 'barely_failed',
+    narration: NARRATION,
+    applied: [
+      { change: { type: 'item_appear', name: 'Copper Coin', quantity: 1, actor_id: 'player' }, commands: [] },
+      { change: { type: 'currency', amount: 2 }, commands: [] },
+      { change: { type: 'time_passed', minutes: 10 }, commands: [] },
+      { change: { type: 'mystery', name: 'The sealed door', text: 'secret', resolved: false }, commands: [] },
+    ],
+    rejected: [],
+    notes: [],
+    events: [],
+    attacks: [],
+    upkeep: [],
+    ai_calls: [],
+    ...overrides,
+  }) as unknown as TurnRecord
+
+const played = [
+  historyEntry(),
+  historyEntry({ id: 'h2', role: 'user', kind: 'player-input', content: 'I look around.' }),
+  historyEntry({ id: 'h3', role: 'assistant', kind: 'player-action', content: NARRATION }),
+]
+
+let posted: Schemas['TurnRequest'][] = []
+let afterTurn = false
+let record = turn()
+
+beforeEach(() => {
+  posted = []
+  afterTurn = false
+  record = turn()
+  sessionStorage.clear()
+  localStorage.clear()
+  installFakeEventSource()
+  server.use(
+    http.get(api('/campaigns/:id/history'), () => HttpResponse.json(afterTurn ? played : [historyEntry()])),
+    http.post(api('/campaigns/:id/turns'), async ({ request }) => {
+      const body = (await request.json()) as Schemas['TurnRequest']
+      posted.push(body)
+      return HttpResponse.json(turn({ id: body.client_turn_id, status: 'running' }), { status: 202 })
+    }),
+    http.get(api('/campaigns/:id/turns/:tid'), () => {
+      afterTurn = record.status === 'completed'
+      return HttpResponse.json(record)
+    }),
+  )
+})
+
+const input = () => screen.findByRole('textbox', { name: 'Your action' })
+
+async function startTurn(text = 'I look around.') {
+  await userEvent.type(await input(), `${text}{Enter}`)
+  await waitFor(() => expect(posted).toHaveLength(1))
+  return latestStream()
+}
+
+describe('AdventurePage', () => {
+  test('[FP-140] shows the story in the campaign language, the scene and the game time', async () => {
+    server.use(http.get(api('/campaigns/:id/scene'), () => HttpResponse.json(scene({ language: 'pt-BR' }))))
+    renderApp(PATH)
+    const intro = await screen.findByText('Morning mist lies on the Village Green.')
+    expect(intro).toHaveAttribute('lang', 'pt-BR')
+    expect(screen.getByRole('heading', { level: 1, name: 'Valley Days' })).toBeInTheDocument()
+    const sceneArea = screen.getByRole('complementary', { name: 'Scene' })
+    expect(within(sceneArea).getByRole('heading', { name: 'Village Green' })).toHaveAttribute('lang', 'pt-BR')
+    expect(within(sceneArea).getByText('Hedda Brook')).toBeInTheDocument()
+    expect(within(sceneArea).getByText('Rain Barrel')).toBeInTheDocument()
+    expect(within(sceneArea).getByRole('button', { name: /To Old Mill/ })).toHaveTextContent('unexplored')
+    // world calendar names by index, time of day via Intl: no date text from the AI
+    expect(await within(sceneArea).findByText('Moonday, Mud 1, 8:00 AM')).toBeInTheDocument()
+  })
+
+  test('[FP-140] shows a skeleton while loading and the error with its request id', async () => {
+    server.use(http.get(api('/campaigns/:id/scene'), () => problem(404, 'not_found', 'req-scene')))
+    renderApp(PATH)
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Not found.')
+    expect(alert).toHaveTextContent('Request ID: req-scene')
+  })
+
+  test('[FP-001] [FP-016] a turn streams its phase, roll and paragraphs, then shows the final state', async () => {
+    renderApp(PATH)
+    const source = await startTurn()
+    expect(posted[0]?.text).toBe('I look around.')
+    expect(posted[0]?.client_turn_id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(source.url).toBe(`/api/v1${PATH}/turns/${posted[0]?.client_turn_id}/events`)
+    expect(await input()).toHaveValue('')
+
+    act(() => source.emit('status', { phase: 'rolling' }))
+    expect(await screen.findByText('Rolling…')).toBeInTheDocument()
+    act(() => source.emit('roll', { check: 'perception', die: 7, total: 23, dc: 31, outcome: 'barely_failed' }))
+    const live = await screen.findByRole('region', { name: 'Roll: perception' })
+    expect(within(live).getByTestId('roll-die')).toHaveTextContent('7')
+
+    const announcer = document.querySelector('[aria-live="polite"]')
+    act(() => source.emit('narration_delta', { text: 'Hedda points at the mill.' }))
+    expect(await screen.findByText('Hedda points at the mill.')).toBeInTheDocument()
+    expect(announcer).toBeEmptyDOMElement() // the paragraph is still being written
+    act(() => source.emit('narration_delta', { text: '\n\nThe wheel' }))
+    await waitFor(() => expect(announcer).toHaveTextContent('Hedda points at the mill.'))
+
+    act(() => source.emit('turn_completed', { turn: record }))
+    expect(await screen.findByText('The wheel creaks.')).toBeInTheDocument()
+    expect(screen.queryByText('Rolling…')).not.toBeInTheDocument()
+    expect(announcer).toHaveTextContent('The wheel creaks.')
+    expect(source.closed).toBe(true)
+  })
+
+  test('[FP-003] the roll card shows the values of the answer unchanged', async () => {
+    renderApp(PATH)
+    const source = await startTurn()
+    act(() => source.emit('turn_completed', { turn: record }))
+    const card = await screen.findByRole('region', { name: 'Roll: perception' })
+    expect(within(card).getByTestId('roll-die')).toHaveTextContent('7')
+    expect(within(card).getByTestId('roll-total')).toHaveTextContent('23')
+    expect(within(card).getByTestId('roll-dc')).toHaveTextContent('31')
+    expect(card).toHaveTextContent('skill 2, attribute 1, circumstances 0')
+    expect(card).toHaveTextContent('Barely failed')
+  })
+
+  test('[FP-026] the changes are grouped and game-master knowledge stays hidden', async () => {
+    renderApp(PATH)
+    const source = await startTurn()
+    act(() => source.emit('turn_completed', { turn: record }))
+    const changes = await screen.findByRole('region', { name: 'What changed' })
+    const groups = within(changes).getAllByRole('term').map((term) => term.textContent)
+    expect(groups).toEqual(['Time', 'Inventory'])
+    expect(changes).toHaveTextContent('10 minutes pass')
+    expect(changes).toHaveTextContent('+1 Copper Coin')
+    expect(changes).toHaveTextContent('Money: +2')
+    expect(changes).not.toHaveTextContent('sealed door')
+  })
+
+  test('[FP-001] Shift+Enter breaks the line, Enter sends; nothing is sent while a turn runs', async () => {
+    renderApp(PATH)
+    const field = await input()
+    await userEvent.type(field, 'I wait{Shift>}{Enter}{/Shift}and listen')
+    expect(field).toHaveValue('I wait\nand listen')
+    expect(posted).toHaveLength(0)
+    await userEvent.type(field, '{Enter}')
+    await waitFor(() => expect(posted).toHaveLength(1))
+    await userEvent.type(field, 'again{Enter}')
+    expect(posted).toHaveLength(1)
+  })
+
+  test('[FP-016] a reload during a turn follows it again and shows its final state', async () => {
+    sessionStorage.setItem('running-turn:valley-days', JSON.stringify({ id: 't1', text: 'I look around.' }))
+    renderApp(PATH)
+    expect(await screen.findByText('I look around.')).toBeInTheDocument()
+    const source = latestStream()
+    expect(source.url).toBe(`/api/v1${PATH}/turns/t1/events`)
+    act(() => source.breakOff()) // the stream breaks; the GET says the turn has finished
+    expect(await screen.findByText('The wheel creaks.')).toBeInTheDocument()
+    expect(sessionStorage.getItem('running-turn:valley-days')).toBeNull()
+    expect(posted).toHaveLength(0)
+  })
+
+  test('[FP-017] cancelling keeps the typed text and says so', async () => {
+    let cancelled = 0
+    server.use(
+      http.post(api('/campaigns/:id/turns/:tid/cancel'), () => {
+        cancelled += 1
+        record = turn({ status: 'failed', error: { code: 'cancelled', title: 'Cancelled' }, narration: '' })
+        return HttpResponse.json(record)
+      }),
+    )
+    renderApp(PATH)
+    const source = await startTurn('I sneak away.')
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel turn' }))
+    expect(cancelled).toBe(1)
+    act(() => source.emit('turn_failed', { code: 'cancelled', title: 'Cancelled' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cancelled.')
+    expect(await input()).toHaveValue('I sneak away.')
+  })
+
+  test('[FP-140] an AI outage keeps the text and offers a retry with the same text', async () => {
+    let attempts = 0
+    server.use(
+      http.post(api('/campaigns/:id/turns'), async ({ request }) => {
+        attempts += 1
+        posted.push((await request.json()) as Schemas['TurnRequest'])
+        return attempts === 1
+          ? problem(503, 'ai_unavailable', 'req-ai')
+          : HttpResponse.json(turn({ status: 'running' }), { status: 202 })
+      }),
+    )
+    renderApp(PATH)
+    await userEvent.type(await input(), 'I knock.{Enter}')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The AI cannot be reached right now. Your input is kept.')
+    expect(alert).toHaveTextContent('Request ID: req-ai')
+    expect(await input()).toHaveValue('I knock.')
+    await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(posted.map((p) => p.text)).toEqual(['I knock.', 'I knock.']))
+  })
+
+  test('[FP-064] an exit is an action: the backend moves and the scene follows', async () => {
+    const moves: unknown[] = []
+    const mill = scene({ location: { ...scene().location, id: 'old-mill', name: 'Old Mill' }, exits: [] })
+    server.use(
+      http.post(api('/campaigns/:id/move'), async ({ request }) => {
+        moves.push(await request.json())
+        return HttpResponse.json(mill)
+      }),
+      http.get(api('/campaigns/:id/scene'), () => HttpResponse.json(moves.length ? mill : scene())),
+    )
+    renderApp(PATH)
+    await userEvent.click(await screen.findByRole('button', { name: /To Old Mill/ }))
+    expect(await screen.findByRole('heading', { name: 'Old Mill' })).toBeInTheDocument()
+    expect(moves).toEqual([{ exit_id: 'to-mill' }])
+    expect(screen.getByText('No way leads on from here.')).toBeInTheDocument()
+  })
+
+  test('[FP-020] a waiting quest offer blocks the move; it is answered in the dialog', async () => {
+    const answers: unknown[] = []
+    let offers = [{ id: 'q1', name: 'Lost Lamb', description: 'Find the lamb.', objectives: [] }]
+    server.use(
+      http.post(api('/campaigns/:id/move'), () =>
+        HttpResponse.json(
+          { title: 'Choice pending', status: 409, code: 'pending_choice', detail: 'quest_offer: answer the quest offers' },
+          { status: 409 },
+        ),
+      ),
+      http.get(api('/campaigns/:id/quest-offers'), () => HttpResponse.json(offers)),
+      http.post(api('/campaigns/:id/quest-offers/:qid'), async ({ request, params }) => {
+        answers.push({ quest: params.qid, ...((await request.json()) as object) })
+        offers = []
+        return HttpResponse.json(offers)
+      }),
+    )
+    renderApp(PATH)
+    await userEvent.click(await screen.findByRole('button', { name: /To Old Mill/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'A choice is waiting' })
+    expect(dialog).toHaveTextContent('Answer the quest offers before you go on.')
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Accept' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(answers).toEqual([{ quest: 'q1', accept: true }])
+  })
+
+  test('[NF-15] the campaign shows its world profile’s theme; the player may override it', async () => {
+    const appDefault = document.documentElement.dataset.theme
+    const [world, override] = themes.map((theme) => theme.id).filter((id) => id !== appDefault)
+    server.use(http.get(api('/campaigns/:id/scene'), () => HttpResponse.json(scene({ ui_theme: world }))))
+    const { router } = renderApp(PATH)
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe(world))
+    await userEvent.selectOptions(screen.getByLabelText('Theme for this campaign'), override ?? '')
+    expect(document.documentElement.dataset.theme).toBe(override)
+    expect(localStorage.getItem('campaign-theme:valley-days')).toBe(override)
+    await act(() => router.navigate('/'))
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe(appDefault))
+  })
+
+  test('[FP-156] on a phone, story and scene are two views to switch between', async () => {
+    renderApp(PATH)
+    const views = await screen.findByRole('navigation', { name: 'Adventure views' })
+    const story = within(views).getByRole('button', { name: 'Story' })
+    const sceneButton = within(views).getByRole('button', { name: 'Scene' })
+    expect(story).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('complementary', { name: 'Scene' })).toHaveClass('hidden')
+    await userEvent.click(sceneButton)
+    expect(sceneButton).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('complementary', { name: 'Scene' })).not.toHaveClass('hidden')
+    expect(screen.getByRole('region', { name: 'Story' })).toHaveClass('hidden')
+  })
+})
+
+describe('text effects', () => {
+  test('[NF-15] paragraphs that were there when the page opened appear without an effect', async () => {
+    renderApp(PATH)
+    const intro = await screen.findByText('Morning mist lies on the Village Green.')
+    expect(intro.className).not.toMatch(/effect-text/)
+  })
+})

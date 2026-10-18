@@ -1,27 +1,8 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
+import { FakeEventSource, installFakeEventSource, latestStream as latest } from '../test/FakeEventSource'
 import { followTurn, MAX_RECONNECTS, type TurnEvent, type TurnRecord } from './sse'
-
-/** Stand-in for the browser EventSource (jsdom has none); the test drives it by hand. */
-class FakeEventSource extends EventTarget {
-  static instances: FakeEventSource[] = []
-  onerror: (() => void) | null = null
-  closed = false
-  constructor(readonly url: string) {
-    super()
-    FakeEventSource.instances.push(this)
-  }
-  emit(type: string, data: unknown) {
-    this.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(data) }))
-  }
-  breakOff() {
-    this.onerror?.()
-  }
-  close() {
-    this.closed = true
-  }
-}
 
 const TURN_URL = '/api/v1/campaigns/c1/turns/t1'
 const turn = (status: TurnRecord['status']) => ({ id: 't1', status }) as TurnRecord
@@ -30,9 +11,8 @@ let gets = 0
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
-  FakeEventSource.instances = []
+  installFakeEventSource()
   gets = 0
-  vi.stubGlobal('EventSource', FakeEventSource)
 })
 afterEach(() => {
   server.resetHandlers()
@@ -44,11 +24,6 @@ afterAll(() => server.close())
 const serve = (...statuses: TurnRecord['status'][]) =>
   server.use(http.get(TURN_URL, () => HttpResponse.json(turn(statuses[Math.min(gets++, statuses.length - 1)] ?? 'running'))))
 
-const latest = () => {
-  const source = FakeEventSource.instances.at(-1)
-  if (!source) throw new Error('no stream open')
-  return source
-}
 
 describe('followTurn', () => {
   test('[TI-07] passes events on and returns the GET state after turn_completed', async () => {

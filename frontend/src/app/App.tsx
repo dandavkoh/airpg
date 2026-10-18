@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-rou
 import { ApiError } from '../api/client'
 import { ToastProvider } from '../design/primitives/ToastProvider'
 import { ThemeProvider } from '../design/theme/ThemeProvider'
+import { AdventurePage } from '../features/adventure/AdventurePage'
 import { CampaignsPage } from '../features/campaigns/CampaignsPage'
 import { SnapshotsPage } from '../features/campaigns/SnapshotsPage'
 import { DiagnosticsPage } from '../features/diagnostics/DiagnosticsPage'
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <CampaignsPage /> },
           { path: 'new', element: <NewGamePage /> },
+          { path: 'campaigns/:campaignId', element: <AdventurePage /> },
           { path: 'campaigns/:campaignId/snapshots', element: <SnapshotsPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: 'diagnostics', element: <DiagnosticsPage /> },

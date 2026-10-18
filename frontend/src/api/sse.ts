@@ -71,9 +71,12 @@ export async function followTurn(
   turnId: string,
   onEvent: (event: TurnEvent) => void,
   signal?: AbortSignal,
+  /** Before each (re)connect: the backend replays earlier events, so what they built starts over. */
+  onConnect?: () => void,
 ): Promise<TurnRecord> {
   const path = `/campaigns/${encodeURIComponent(campaignId)}/turns/${encodeURIComponent(turnId)}`
   for (let attempt = 0; ; attempt++) {
+    onConnect?.()
     await listen(`${API_BASE}${path}/events`, onEvent, signal)
     signal?.throwIfAborted()
     const turn = await apiRequest<TurnRecord>(path, { signal })

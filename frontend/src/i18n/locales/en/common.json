@@ -95,7 +95,8 @@
     "form": "Field error",
     "fieldLabel": "Character name",
     "fieldError": "A name needs at least two letters.",
-    "effects": "Effects"
+    "effects": "Effects",
+    "die": "Die"
   },
   "nav": {
     "label": "Main",
@@ -128,7 +129,9 @@
     "deleteConfirm": "Move to trash",
     "deleted": "“{{name}}” is in the trash now.",
     "newGame": "New game",
-    "startFirst": "Start your first adventure"
+    "startFirst": "Start your first adventure",
+    "play": "Play",
+    "playOf": "Play {{name}}"
   },
   "snapshots": {
     "intro": "A snapshot is saved before every turn. Restoring one saves the current state first, so it can be undone.",
@@ -272,10 +275,182 @@
       "receiving_one": "Receiving the answer: {{count}} character",
       "receiving_other": "Receiving the answer: {{count}} characters",
       "cancel": "Cancel"
+    }
+  },
+  "adventure": {
+    "loading": "Loading the adventure…",
+    "story": "Story",
+    "storySoFar": "Story so far",
+    "views": "Adventure views",
+    "view": {
+      "story": "Story",
+      "scene": "Scene"
     },
-    "started": {
-      "title": "“{{name}}” begins",
-      "toCampaigns": "To the campaigns"
+    "you": "You",
+    "moved": "You go on to {{place}}.",
+    "theme": "Theme for this campaign",
+    "themeFromWorld": "From the world profile",
+    "cancelTurn": "Cancel turn",
+    "answer": "Answer",
+    "awaiting": {
+      "roll": "Roll a d20 yourself (1–20)",
+      "question": "The narrator asks"
+    },
+    "phase": {
+      "starting": "Starting the turn…",
+      "interpreting": "Understanding your action…",
+      "rolling": "Rolling…",
+      "narrating": "Telling what happens…",
+      "applying": "Applying the changes…",
+      "npc_turns": "The others act…",
+      "events": "The world moves on…",
+      "background": "Tidying up…"
+    },
+    "input": {
+      "label": "Your action",
+      "placeholder": "What do you do? (Enter sends, Shift+Enter for a new line)",
+      "send": "Send"
+    },
+    "prefixes": {
+      "open": "Prefixes",
+      "title": "Prefixes",
+      "gm": "Game-master mode only:",
+      "#": "A note for yourself; nothing happens",
+      "?": "Ask the narrator; the story does not move",
+      "!": "It simply happens: no check, no plausibility test",
+      "!!": "The text itself is the event, without prose",
+      "@": "Ask the AI anything, outside the story",
+      "@@": "Ask as the game master",
+      "@@@": "Game-master command",
+      "<N>": "Use N (1–20) as the d20",
+      "<f>": "Roll the d20 yourself"
+    },
+    "roll": {
+      "label": "Roll: {{check}}",
+      "unnamed": "Check",
+      "die": "d20",
+      "check": "Check",
+      "modifiers": "Modifiers",
+      "parts": "skill {{skill}}, attribute {{attribute}}, circumstances {{circumstance}}",
+      "total": "Total",
+      "dc": "Difficulty (DC)",
+      "noDc": "opposed"
+    },
+    "changes": {
+      "title": "What changed",
+      "time": "Time",
+      "character": "Character",
+      "needs": "Needs",
+      "inventory": "Inventory",
+      "npcs": "People",
+      "quests": "Quests",
+      "relations": "Relations",
+      "world": "World"
+    },
+    "change": {
+      "time_passed_one": "{{count}} minute passes",
+      "time_passed_other": "{{count}} minutes pass",
+      "damage": "{{actor}} is hurt ({{severity}})",
+      "heal": "{{actor}} heals ({{magnitude}})",
+      "status_gained": "{{actor}}: {{name}}",
+      "status_lost": "{{actor}}: an effect ends",
+      "xp": "{{amount}} XP",
+      "new_skill": "New skill: {{name}}",
+      "condition_dead": "{{actor}} is dead",
+      "condition_incapacitated": "{{actor}} is incapacitated",
+      "spell_learned": "New spell: {{name}}",
+      "module_installed": "{{actor}}: module installed",
+      "module_removed": "{{actor}}: module removed",
+      "implant_installed": "{{actor}}: implant installed",
+      "implant_removed": "{{actor}}: implant removed",
+      "need": "{{actor}}, {{bar}}: {{change}}",
+      "item_appear": "{{quantity}} {{name}}",
+      "pick_up": "{{actor}} picks up {{quantity}} × {{thing}}",
+      "drop": "{{actor}} drops {{quantity}} × {{thing}}",
+      "transfer": "{{quantity}} × {{thing}}: {{from}} → {{to}}",
+      "consume": "{{quantity}} × {{thing}} used up",
+      "item_used": "{{thing}} used on {{target}}",
+      "currency": "Money: {{amount}}",
+      "npc_appear": "{{name}} appears",
+      "npc_arrival": "{{actor}} arrives",
+      "npc_departure": "{{actor}} leaves",
+      "defeated_enemy": "{{actor}} is defeated",
+      "hostile_to_friendly": "{{actor}} is no longer hostile",
+      "party_join": "{{actor}} joins your party",
+      "party_leave": "{{actor}} leaves your party",
+      "hide": "{{actor}} hides",
+      "combat_started": "Combat begins",
+      "combat_ended": "Combat ends",
+      "quest_received": "Quest offered: {{name}}",
+      "objective_completed": "A quest objective is done",
+      "tracker": "Tracker: {{name}}",
+      "disposition": "{{actor}}: attitude {{direction}}",
+      "relationship": "{{actor}} → {{target}}: {{label}}",
+      "faction_reputation": "Standing with {{faction}} {{direction}}",
+      "new_exit": "New way: {{name}}",
+      "description": "A description changes",
+      "vehicle_departs": "A vehicle departs",
+      "danger_level": "Danger level here: {{level}}",
+      "schedule_event": "Something is planned",
+      "mystery": "A mystery moves"
+    },
+    "severity": {
+      "low": "slightly",
+      "medium": "noticeably",
+      "high": "badly"
+    },
+    "magnitude": {
+      "small": "a little",
+      "medium": "noticeably",
+      "large": "a lot",
+      "all": "fully"
+    },
+    "direction": {
+      "increase": "rises",
+      "decrease": "falls"
+    },
+    "need": {
+      "increase_small": "rose a little",
+      "increase_medium": "rose noticeably",
+      "increase_large": "rose a lot",
+      "increase_all": "full",
+      "decrease_small": "fell a little",
+      "decrease_medium": "fell noticeably",
+      "decrease_large": "fell a lot",
+      "decrease_all": "empty"
+    },
+    "time": {
+      "at": "{{weekday}}, {{month}} {{day}}, {{time}}"
+    },
+    "segment": {
+      "dawn": "Dawn",
+      "day": "Day",
+      "dusk": "Dusk",
+      "night": "Night"
+    },
+    "scene": {
+      "exits": "Ways on",
+      "noExits": "No way leads on from here.",
+      "goTo": "To {{name}}",
+      "travelling": "Travelling…",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "unexplored": "unexplored",
+      "people": "People here",
+      "nobody": "Nobody else is here.",
+      "hostile": "hostile",
+      "things": "Things here",
+      "nothing": "Nothing worth noting.",
+      "thing_one": "{{name}}",
+      "thing_other": "{{name}} × {{count}}"
+    },
+    "lock": {
+      "title": "A choice is waiting",
+      "quest_offer": "Answer the quest offers before you go on.",
+      "ability_selection": "Choose your new abilities before you go on.",
+      "noOffers": "No offers are open any more.",
+      "accept": "Accept",
+      "decline": "Decline"
     }
   }
 }

@@ -29,6 +29,13 @@ export function CampaignCard({ campaign }: { campaign: Campaign }) {
         </div>
         <div className="flex flex-wrap gap-3">
           <Link
+            to={`/campaigns/${encodeURIComponent(campaign.id)}`}
+            aria-label={t('campaigns.playOf', { name: campaign.name })}
+            className={buttonClass()}
+          >
+            {t('campaigns.play')}
+          </Link>
+          <Link
             to={`/campaigns/${encodeURIComponent(campaign.id)}/snapshots`}
             aria-label={t('campaigns.snapshotsOf', { name: campaign.name })}
             className={buttonClass('secondary')}

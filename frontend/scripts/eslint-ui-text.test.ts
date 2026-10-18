@@ -1,12 +1,15 @@
 import { ESLint } from 'eslint'
 import { describe, expect, test } from 'vitest'
 
+const LINT_TIMEOUT_MS = 30_000
+
 const lint = async (code: string) => {
   const [result] = await new ESLint().lintText(code, { filePath: 'src/app/Probe.tsx' })
   return (result?.messages ?? []).filter((m) => m.ruleId === 'no-restricted-syntax').length
 }
 
-describe('lint rule against hard-coded UI text', () => {
+// the first ESLint start (type-aware config) takes seconds while the whole suite runs in parallel
+describe('lint rule against hard-coded UI text', { timeout: LINT_TIMEOUT_MS }, () => {
   test('[NF-12] flags JSX text and literal labels', async () => {
     expect(await lint('export const A = () => <p>Hello</p>\n')).toBe(1)
     expect(await lint('export const A = () => <img alt="Logo" src="x" />\n')).toBe(1)

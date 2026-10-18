@@ -3,7 +3,7 @@ import { expectFitsAt, tabTo, WIDTHS } from './helpers'
 
 // Rebuild of legacy `tests/e2e/new-game.smoke.spec.js` against the real backend with the fake AI:
 // the form renders its core controls, the start date follows the calendar's month lengths, and a
-// submitted game leads on to the started adventure (legacy: the adventure tab, here its intro until F4).
+// submitted game leads on to the started adventure (legacy: the adventure tab).
 
 const next = (page: Page) => page.getByRole('button', { name: 'Next' }).click()
 
@@ -40,11 +40,12 @@ test('[FP-149] a complete new game through the form, listed after a reload', asy
   await expect(page.getByRole('heading', { name: 'Summary' })).toBeVisible()
   await expect(page.getByText('Strength 11')).toBeVisible()
   await page.getByRole('button', { name: 'Start adventure' }).click()
-  await expect(page.getByRole('heading', { name: '“Form Hollow” begins' })).toBeVisible()
-  await expect(page.getByRole('article')).toHaveAttribute('lang', 'en')
-  await expect(page.getByRole('article')).not.toBeEmpty()
+  // the adventure opens with the intro (FP-027) in the campaign language
+  await expect(page).toHaveURL(/\/campaigns\/[a-z0-9-]+$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Form Hollow' })).toBeVisible()
+  await expect(page.locator('p[lang="en"]').first()).not.toBeEmpty()
 
-  await page.getByRole('link', { name: 'To the campaigns' }).click()
+  await page.getByRole('link', { name: 'Campaigns' }).click()
   await page.reload()
   await expect(page.getByRole('article', { name: 'Form Hollow' })).toBeVisible()
 })

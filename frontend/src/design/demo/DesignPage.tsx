@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { ApiError } from '../../api/client'
+import { DiceReveal } from '../effects/DiceReveal'
 import { Highlight } from '../effects/Highlight'
 import { TextReveal } from '../effects/TextReveal'
 import { Badge } from '../primitives/Badge'
@@ -55,6 +56,12 @@ export function DesignPage() {
             <Trans i18nKey="design.narration" components={{ hl: <Highlight /> }} />
           </TextReveal>
         </Panel>
+        <p className="flex items-center gap-3 font-ui">
+          {t('design.die')}
+          <DiceReveal key={replay} className="font-display text-4xl text-accent-action">
+            17
+          </DiceReveal>
+        </p>
         <Button variant="ghost" onClick={() => setReplay((count) => count + 1)}>
           {t('design.replay')}
         </Button>

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Navigate } from 'react-router'
 import { useStartCampaign } from '../../api/queries/campaigns'
 import type { WorldProfileEntry } from '../../api/queries/worldProfiles'
 import { followProgress, type ProgressEvent } from '../../api/sse'
 import { characterOf, STEPS, stepOf, type Draft, type Step } from './draft'
 import { fieldMessages } from './fieldErrors'
 import { CharacterStep } from './CharacterStep'
-import { GameStarted } from './GameStarted'
 import { GenerationProgress } from './GenerationProgress'
 import { PointsStep } from './PointsStep'
 import { StepList } from './StepList'
@@ -67,7 +67,8 @@ export function NewGameWizard({ profiles }: { profiles: readonly [WorldProfileEn
   }
 
   if (start.isPending) return <GenerationProgress events={events} onCancel={() => running.current?.abort()} />
-  if (start.isSuccess) return <GameStarted result={start.data} language={draft.language} />
+  // the intro is the first entry of the adventure's story (FP-027)
+  if (start.isSuccess) return <Navigate to={`/campaigns/${encodeURIComponent(start.data.campaign.id)}`} replace />
 
   const shared = { draft, onChange: setDraft, errors, onErrors: setErrors, focusHeading: moved }
   return (

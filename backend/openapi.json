@@ -18141,6 +18141,25 @@
               }
             ],
             "description": "The vehicle the player is in, also from any room of a huge one."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+            "title": "Language",
+            "description": "Narration language of the campaign (BCP-47)."
+          },
+          "ui_theme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ui Theme",
+            "description": "Display theme of the world profile (NF-15)."
           }
         },
         "type": "object",
@@ -18153,7 +18172,9 @@
           "player",
           "present",
           "things",
-          "exits"
+          "exits",
+          "language",
+          "ui_theme"
         ],
         "title": "SceneView"
       },

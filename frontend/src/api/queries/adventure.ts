@@ -1,0 +1,114 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
+import { apiRequest } from '../client'
+import type { components } from '../schema'
+import type { TurnRecord } from '../sse'
+import { campaignKeys } from './campaigns'
+
+export type SceneView = components['schemas']['SceneView']
+export type HistoryEntry = components['schemas']['HistoryEntry']
+export type CalendarView = components['schemas']['CalendarView']
+export type Location = components['schemas']['Location']
+export type Quest = components['schemas']['Quest']
+
+/** Entries the story log loads; the backend allows up to 500. */
+export const HISTORY_LIMIT = 200
+
+export const adventureKeys = {
+  /** Everything a turn or a move may change; invalidated as a whole afterwards. */
+  state: (id: string) => ['campaigns', id, 'state'] as const,
+  scene: (id: string) => ['campaigns', id, 'state', 'scene'] as const,
+  history: (id: string) => ['campaigns', id, 'state', 'history'] as const,
+  calendar: (id: string) => ['campaigns', id, 'state', 'calendar'] as const,
+  questOffers: (id: string) => ['campaigns', id, 'state', 'quest-offers'] as const,
+  location: (id: string, locationId: string) => ['campaigns', id, 'locations', locationId] as const,
+}
+
+const path = (id: string) => `/campaigns/${encodeURIComponent(id)}`
+
+export const useScene = (id: string) =>
+  useQuery({
+    queryKey: adventureKeys.scene(id),
+    queryFn: ({ signal }) => apiRequest<SceneView>(`${path(id)}/scene`, { signal }),
+  })
+
+export const useHistory = (id: string) =>
+  useQuery({
+    queryKey: adventureKeys.history(id),
+    queryFn: ({ signal }) => apiRequest<HistoryEntry[]>(`${path(id)}/history?limit=${HISTORY_LIMIT}`, { signal }),
+  })
+
+/** Month and weekday names are world data in the campaign language (architecture §7.6). */
+export const useCalendar = (id: string) =>
+  useQuery({
+    queryKey: adventureKeys.calendar(id),
+    queryFn: ({ signal }) => apiRequest<CalendarView>(`${path(id)}/calendar`, { signal }),
+  })
+
+/** For `move` history entries, which carry only the location id. */
+export const useLocation = (id: string, locationId: string) =>
+  useQuery({
+    queryKey: adventureKeys.location(id, locationId),
+    queryFn: ({ signal }) =>
+      apiRequest<Location>(`${path(id)}/locations/${encodeURIComponent(locationId)}`, { signal }),
+    staleTime: Infinity, // a past destination's name does not change during a session
+  })
+
+export const useQuestOffers = (id: string, enabled: boolean) =>
+  useQuery({
+    queryKey: adventureKeys.questOffers(id),
+    queryFn: ({ signal }) => apiRequest<Quest[]>(`${path(id)}/quest-offers`, { signal }),
+    enabled,
+  })
+
+/** After a turn or a move: scene, history, calendar, offers, and the campaign entry (turn count). */
+export function useInvalidateCampaignState(id: string) {
+  const client = useQueryClient()
+  return useCallback(
+    () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: adventureKeys.state(id) }),
+        client.invalidateQueries({ queryKey: campaignKeys.detail(id), exact: true }),
+        client.invalidateQueries({ queryKey: campaignKeys.all, exact: true }),
+      ]),
+    [client, id],
+  )
+}
+
+/** FP-064: only through an exit of the current location; the backend answers with the new scene. */
+export function useMove(id: string) {
+  const client = useQueryClient()
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (exitId: string) =>
+      apiRequest<SceneView>(`${path(id)}/move`, { method: 'POST', body: { exit_id: exitId } }),
+    onSuccess: (scene) => {
+      client.setQueryData(adventureKeys.scene(id), scene)
+      return invalidate()
+    },
+  })
+}
+
+export function useAnswerQuestOffer(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: ({ questId, accept }: { questId: string; accept: boolean }) =>
+      apiRequest<Quest[]>(`${path(id)}/quest-offers/${encodeURIComponent(questId)}`, {
+        method: 'POST',
+        body: { accept },
+      }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export const startTurn = (id: string, clientTurnId: string, text: string) =>
+  apiRequest<TurnRecord>(`${path(id)}/turns`, { method: 'POST', body: { client_turn_id: clientTurnId, text } })
+
+export const cancelTurn = (id: string, turnId: string) =>
+  apiRequest<TurnRecord>(`${path(id)}/turns/${encodeURIComponent(turnId)}/cancel`, { method: 'POST' })
+
+export const answerTurn = (id: string, turnId: string, value: string) =>
+  apiRequest<TurnRecord>(`${path(id)}/turns/${encodeURIComponent(turnId)}/input`, {
+    method: 'POST',
+    body: { value },
+  })

@@ -671,15 +671,20 @@ Status und Modifikator-Aufschlüsselung; Inventar mit Ausrüstungsslots; Quests 
 
 LIES ZUSÄTZLICH
 - docs/roadmap/frontend.md „F5“
-- docs/feature-parity.md FP-033, FP-042, FP-043, FP-090, FP-141, FP-143
+- docs/feature-parity.md FP-033, FP-034, FP-042, FP-043, FP-090, FP-141, FP-143
+- legacy/views/index.njk Modal playerAbilitySelectionModal (~2541, ~6040–6455) als Funktionsreferenz der Fähigkeitswahl
 
 UMFANG
 Wie Roadmap F5. Alle Aktionen ohne Drag-and-drop möglich (DnD nur optional).
+Dazu FP-034 Fähigkeitswahl (Basis) gemäß Roadmap F5 Schritt 4, vorgezogen aus S37: fachlich vollständig
+korrekt; den Ausbau (Liste in Roadmap F6) in S37 NICHT vorwegnehmen, aber in progress.md als offen führen.
 
 PHASENSPEZIFISCHE PRÜFUNGEN
 - Ausrüsten inkl. Fehlerfall (ungültiger Slot) getestet
 - Questangebot annehmen/ablehnen; Angebot blockiert Züge wie im Backend
 - E2E: gefundenes Item ausrüsten, Quest annehmen
+- Fähigkeitswahl: Optionen erzeugen inkl. KI-Fehler, genau `required` wählen, 422 sichtbar, mehrere Stufen nacheinander
+- E2E: Level-up (Spielleitermodus, set_level) → Fähigkeiten wählen → Zug wieder möglich
 
 ABSCHLUSS
 Gemäß Loop-Protokoll §1.6 in docs/roadmap/prompts.md.

@@ -258,6 +258,18 @@ Abhängigkeiten zum Backend:
 
 - Performance bei langen Verläufen. Gegenmaßnahme: messen und erst dann virtualisieren.
 
+**Ergebnis (S19, 2026-10-18), Phase F4 abgeschlossen:** alle Akzeptanzkriterien erfüllt, Nachweise in `docs/progress.md`. Abweichungen und Präzisierungen:
+
+- **Kleine Backend-Ergänzung:** `SceneView.language` (Kampagnensprache für `lang`) und `SceneView.ui_theme` (Theme des Weltprofils). Beides lag nur im Spielstand; ohne Feld in einer Kampagnen-Antwort war weder `lang` noch das Kampagnen-Theme möglich (Übertrag aus S18). Additiv, kein `schema_version`-Sprung.
+- **Komponenten** wie geplant (`StoryLog`, `ActionInput`, `TurnProgress`, `RollCard`, `ChangeSummary`, `ScenePanel`, `ExitList`), dazu `StoryEntry`, `LockDialog` (FP-020), `CampaignThemeSelect` (NF-15) und der Hook `useTurn`. Ein Zug wird über `client_turn_id` in `sessionStorage` (UI-Zustand, nur dieser Tab) gemerkt; nach einem Neuladen folgt die Seite ihm erneut (das Backend spielt die Ereignisse nach) und endet auf dem GET-Stand.
+- **Verlauf nicht virtualisiert:** Es werden die letzten 200 Einträge geladen (`HISTORY_LIMIT`) und vollständig gerendert. Eine Messung mit langen Verläufen steht aus; erst dann wird virtualisiert (Risiko oben).
+- **Wurfkarte und Änderungen** gibt es für Züge, die in diesem Tab gespielt wurden: Der Verlauf (`GET …/history`) enthält keine Würfe. Ältere Züge zeigen nur ihren Text. Verworfene Vorschläge werden nicht gezeigt; einen Debug-Modus gibt es noch nicht (Übertrag).
+- **Sperren-Dialog (FP-020):** Quest-Angebote werden direkt im Dialog angenommen oder abgelehnt, damit das Spiel nicht hängen bleibt. Die Fähigkeitswahl erklärt der Dialog nur; ihre Basis kommt in S20 (F5, vorgezogen), der vollständige Ausbau in S37 (F6, Liste dort).
+- **Nach dem Start eines neuen Spiels** geht es direkt in die Abenteuer-Ansicht; das Intro ist dort der erste Eintrag (Übertrag aus S18, `GameStarted` entfällt).
+- **Mobile Navigation (FP-156):** Unter 768 px schalten zwei Knöpfe (`aria-pressed`) zwischen Geschichte und Szene. Die Lightbox aus FP-156 gehört zu den Bildern (F7) und ist offen.
+- **E2E-Fake-KI:** `tests/e2e_server.py` antwortet jetzt mit `CyclingFake` reihenfolgeunabhängig im Kreis, je Zweck oder `Zweck:Schema` (`{n}` macht generierte Namen eindeutig). So können E2E-Tests in beliebiger Zahl und Reihenfolge Spiele starten, Züge spielen und sich bewegen.
+- **Abbruch im E2E** ist wie in F3 nicht möglich (die Fake-KI antwortet sofort); Abbruch, Reconnect und Neuladen sind in Komponenten- und SSE-Tests nachgewiesen, Neuladen zusätzlich im E2E.
+
 ---
 
 ## F5 – Charakterbogen, Inventar, Ausrüstung, Quests
@@ -265,7 +277,7 @@ Abhängigkeiten zum Backend:
 | Feld | Inhalt |
 |---|---|
 | **Ziel** | Den eigenen Zustand verstehen und verwalten. |
-| **Umfang** | FP-141, FP-143, FP-042, FP-043, FP-033 (Skill steigern), FP-090 (Angebot annehmen oder ablehnen, Liste, Ziele). |
+| **Umfang** | FP-141, FP-143, FP-042, FP-043, FP-033 (Skill steigern), FP-090 (Angebot annehmen oder ablehnen, Liste, Ziele), **FP-034 Fähigkeitswahl (Basis)**. |
 | **Komponenten** | `features/character/*`, `features/quests/*` |
 | **Voraussetzungen** | B5. |
 
@@ -274,15 +286,24 @@ Abhängigkeiten zum Backend:
 1. Charakterbogen: Attribute mit Aufschlüsselung der Modifikatoren (Tooltip), Skills, Gesundheit, Bedürfnisse, Status.
 2. Inventar mit Ausrüstungsslots. Ausrüsten per Klick und per Tastatur; Drag-and-drop nur als Zusatz.
 3. Questangebot als Dialog (blockiert Züge gemäß FP-020).
+4. **Fähigkeitswahl (Basis, FP-034)**, vorgezogen aus S37 (Entscheidung des Nutzers, 2026-10-18): Ohne sie bleibt das Spiel nach dem ersten Level-up in der UI hängen (409 `pending_choice` ohne Ausweg), und S21 („spielbar im Browser“) wäre nicht erreichbar. Die Basis muss **fachlich vollständig korrekt** sein; „Basis“ heißt nur: ohne den Komfort der Liste in F6.
+   - Erreichbar aus dem Sperren-Dialog (Fall `ability_selection`, heute nur Erklärung) und aus dem Charakterbogen; ohne offene Wahl nicht sichtbar.
+   - `GET …/player/ability-selection`; sind die Optionen noch nicht erzeugt (`options_ready = false`), erzeugt ein Knopf sie mit `POST …/ability-selection/options` (ein KI-Aufruf): Ladezustand, Fehler je `code` (`ai_unavailable`, `ai_rate_limited`, `budget_exceeded` …) mit Retry.
+   - Optionen mit Name, Typ, Level und Beschreibung in der Kampagnensprache (`lang`); `preselected` ist vorausgewählt.
+   - Genau `required` Optionen wählen; die Zahl gibt das Backend vor, der Client rechnet nichts nach und schickt `{level, selected}`. 422 erscheint verständlich im Dialog, die Auswahl bleibt erhalten.
+   - Nach Erfolg gezielte Invalidierung (Spieler, Wahl, Szene); ist eine weitere Stufe offen, folgt deren Wahl direkt; danach sind Züge und Bewegung wieder möglich.
+   - Tastatur allein, axe, 375/768/1280 px, Texte in `en`/`de`.
 
 **Tests**
 
 - Darstellung der Modifikatoren.
 - Ausrüsten mit Fehlerfall (ungültiger Slot).
 - Quest annehmen und ablehnen.
+- Fähigkeitswahl: Optionen erzeugen (auch KI-Fehler mit Retry), falsche Anzahl nicht absendbar bzw. 422 sichtbar, zwei offene Stufen nacheinander, Sperre danach aufgehoben.
 - E2E: ein gefundenes Item ausrüsten.
+- E2E: Level-up (im Testaufbau über den Spielleitermodus, `set_level`), Fähigkeiten wählen, danach wieder ein Zug.
 
-**Akzeptanzkriterien:** Alle Aktionen sind ohne Drag-and-drop möglich.
+**Akzeptanzkriterien:** Alle Aktionen sind ohne Drag-and-drop möglich. Nach einem Level-up kann die Fähigkeitswahl vollständig in der UI abgeschlossen werden, ohne API-Umweg.
 
 ---
 
@@ -314,6 +335,15 @@ Abhängigkeiten zum Backend:
 
 - Barrierefreiheit der Karte. Gegenmaßnahme: Die Listenansicht ist gleichwertig.
 
+
+**FP-034 Fähigkeitswahl vollständig (S37), Ausbau der Basis aus S20 – nicht vergessen:**
+Die Basis aus S20 bleibt die Grundlage; S37 ergänzt bis zur Parität mit Legacy (`legacy/views/index.njk` um Zeile 2541 und 6040–6455, Modal `playerAbilitySelectionModal`, `requestPlayerAbilitySelectionFlow`) und schließt FP-034 in der UI ab:
+- Dialog öffnet sich von selbst, sobald eine Wahl offen ist: beim Laden einer Kampagne und wenn ein Zug oder eine Bewegung daran scheitert (Legacy `isPlayerAbilitySelectionBlockingGameplay`).
+- Ablehnen je Option ausdrücklich (`declined`), abgelehnte Optionen erkennbar; abgelehnte Namen kommen nicht wieder (Backend: `declined_abilities`).
+- Karten je Typ (Active/Passive/Triggered) mit Text bzw. Symbol, nicht nur Farbe; Kurz- und Langbeschreibung.
+- Statusmeldungen im Dialog (Live-Region) wie Legacy `playerAbilitySelectionStatus`.
+- Bekannte Fähigkeiten im Charakterbogen nach Typ gruppiert.
+- Legacy-Test `player_abilities_modal_ui` (rot im Altprojekt) als UI-Test nachbauen; danach FP-034 in `feature-parity.md` mit UI-Nachweis führen.
 ---
 
 ## F7 – Systeme P2 und Spielleitung

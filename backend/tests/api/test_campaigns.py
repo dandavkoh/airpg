@@ -432,3 +432,17 @@ async def test_the_player_equips_and_unequips_with_the_health_ratio_kept(
     off = await http.post(f"{url}/unequip", json={"item_id": "walking-staff"})
     assert off.json()["gear"] == {} and abs(off.json()["health"] - before.health) < 1e-6
     assert (await http.post(f"{url}/unequip", json={"item_id": "walking-staff"})).status_code == 422
+
+
+@pytest.mark.feature("NF-12")
+@pytest.mark.feature("NF-15")
+async def test_the_scene_names_the_narration_language_and_the_display_theme(
+    make_app: MakeApp,
+) -> None:
+    app = make_app(gateway=FakeGateway(scripts.new_game_answers()))
+    http = client(app)
+    request = scripts.NEW_GAME_REQUEST | {"language": "pt-BR"}
+    cid = (await http.post(f"{API}/campaigns", json=request)).json()["campaign"]["id"]
+    scene = (await http.get(f"{API}/campaigns/{cid}/scene")).json()
+    assert scene["language"] == "pt-BR"
+    assert scene["ui_theme"] == "fantasy"  # frontier-fantasy's display theme (S18)

@@ -1,12 +1,15 @@
 import { ESLint } from 'eslint'
 import { describe, expect, test } from 'vitest'
 
+const LINT_TIMEOUT_MS = 30_000
+
 const lint = async (code: string, filePath = 'src/design/primitives/Probe.tsx') => {
   const [result] = await new ESLint().lintText(code, { filePath })
   return (result?.messages ?? []).filter((m) => m.ruleId === 'no-restricted-syntax').length
 }
 
-describe('lint rule against colour values and theme names in components', () => {
+// the first ESLint start (type-aware config) takes seconds while the whole suite runs in parallel
+describe('lint rule against colour values and theme names in components', { timeout: LINT_TIMEOUT_MS }, () => {
   test('[NF-15] flags colour values and theme names outside src/themes', async () => {
     expect(await lint("export const c = '#ff00aa'\n")).toBe(1)
     expect(await lint('export const A = () => <p className="bg-[#123456]" />\n')).toBe(1)

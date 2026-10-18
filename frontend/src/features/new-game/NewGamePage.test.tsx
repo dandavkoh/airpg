@@ -4,6 +4,7 @@ import { delay, http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { components } from '../../api/schema'
 import { themes } from '../../design/theme/registry'
+import { installFakeEventSource, latestStream } from '../../test/FakeEventSource'
 import { api, campaign, problem, renderApp, server } from '../../test/renderApp'
 
 type Schemas = components['schemas']
@@ -11,26 +12,11 @@ type Character = Schemas['CharacterSpec']
 // ids from the registry: tests must not know theme names either
 const [valleyTheme = '', stationTheme = '', ownTheme = ''] = themes.map((theme) => theme.id)
 
-/** Stand-in for the browser EventSource (jsdom has none); the test drives it by hand. */
-class FakeEventSource extends EventTarget {
-  static instances: FakeEventSource[] = []
-  onerror: (() => void) | null = null
-  closed = false
-  constructor(readonly url: string) {
-    super()
-    FakeEventSource.instances.push(this)
-  }
-  progress(data: Partial<Schemas['ProgressEvent']>) {
-    this.dispatchEvent(new MessageEvent('progress', { data: JSON.stringify({ name: '', chars: 0, ...data }) }))
-  }
-  close() {
-    this.closed = true
-  }
-}
 const stream = () => {
-  const source = FakeEventSource.instances.at(-1)
-  if (!source) throw new Error('no progress stream open')
-  return source
+  const source = latestStream()
+  return Object.assign(source, {
+    progress: (data: Partial<Schemas['ProgressEvent']>) => source.emit('progress', { name: '', chars: 0, ...data }),
+  })
 }
 
 const calendar = {
@@ -92,8 +78,7 @@ let checked: Character[] = []
 beforeEach(() => {
   created = []
   checked = []
-  FakeEventSource.instances = []
-  vi.stubGlobal('EventSource', FakeEventSource)
+  installFakeEventSource()
   server.use(
     http.get(api('/world-profiles'), () =>
       HttpResponse.json({ profiles: [entry('valley'), entry('station')] }),
@@ -155,12 +140,12 @@ describe('NewGamePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Request ID: req-wp')
   })
 
-  test('[FP-149] all steps, then the generation with its named phases and the intro', async () => {
+  test('[FP-149] all steps, then the generation with its named phases and the adventure', async () => {
     serveStart(async () => {
       await delay(50)
       return HttpResponse.json({ campaign: campaign(), intro: 'Morning mist lies on the green.' }, { status: 201 })
     })
-    renderApp('/new')
+    const { router } = renderApp('/new')
     await toSummary()
     expect(screen.getByText('Frontier Valley', { selector: 'dd' })).toHaveTextContent('Frontier Valley (Starts on 1 Mud, 8:00 AM)')
 
@@ -174,9 +159,9 @@ describe('NewGamePage', () => {
     expect(phases).toHaveTextContent('Region: Green Vale')
     expect(screen.getByText('Receiving the answer: 120 characters')).toHaveAttribute('role', 'status')
 
-    const intro = await screen.findByText('Morning mist lies on the green.')
-    expect(intro.closest('[lang]')).toHaveAttribute('lang', 'en')
-    expect(screen.getByRole('heading', { name: '“Valley Days” begins' })).toBeInTheDocument()
+    // FP-027: the adventure opens with the intro as the first entry of its story
+    await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/valley-days'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Valley Days' })).toBeInTheDocument()
     expect(created).toEqual([
       { name: 'Valley Days', world_profile_id: 'valley', language: 'en', character: entry('valley').character },
     ])
@@ -298,8 +283,7 @@ describe('NewGamePage', () => {
     await screen.findByRole('button', { name: 'Raise Dexterity' })
     await next()
     await userEvent.click(await screen.findByRole('button', { name: 'Start adventure' }))
-    expect(await screen.findByText('Olá.')).toHaveAttribute('lang', 'pt-BR')
-    expect(created[0]?.language).toBe('pt-BR')
+    await waitFor(() => expect(created[0]?.language).toBe('pt-BR'))
   })
 
   test('[NF-15] the preview shows the chosen world profile’s theme without switching the page', async () => {

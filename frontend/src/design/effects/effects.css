@@ -52,7 +52,23 @@
     animation: effect-marker var(--motion-slow) var(--ease-standard) both;
   }
 
+  /* the die of a roll card; the number is legible in every frame */
+  .effect-dice-ink {
+    animation: effect-dice-ink var(--motion-slow) var(--ease-standard) both;
+  }
+
+  .effect-dice-digital {
+    animation: effect-dice-digital var(--motion-slow) steps(6, end) both;
+  }
+
+  .effect-dice-phone {
+    animation: effect-dice-phone var(--motion-base) var(--ease-standard) both;
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .effect-dice-ink,
+    .effect-dice-digital,
+    .effect-dice-phone,
     .effect-text-ink,
     .effect-text-typewriter,
     .effect-text-message,
@@ -134,5 +150,39 @@
 @keyframes effect-fade {
   from {
     opacity: 0;
+  }
+}
+
+/* ink stamped onto the page */
+@keyframes effect-dice-ink {
+  from {
+    transform: scale(1.35) rotate(-6deg);
+    filter: blur(1.5px);
+    opacity: 0.5;
+  }
+}
+
+/* a display settling on its value */
+@keyframes effect-dice-digital {
+  from {
+    opacity: 0.45;
+    text-shadow: 0 0 0.6em var(--accent-action);
+  }
+  50% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.6;
+  }
+}
+
+/* a notification popping in */
+@keyframes effect-dice-phone {
+  from {
+    transform: scale(0.7);
+    opacity: 0.5;
+  }
+  70% {
+    transform: scale(1.08);
   }
 }

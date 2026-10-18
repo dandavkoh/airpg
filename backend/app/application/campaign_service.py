@@ -154,6 +154,8 @@ class SceneView(BaseModel):
     aboard: Location | None = Field(
         None, description="The vehicle the player is in, also from any room of a huge one."
     )
+    language: Language = Field(description="Narration language of the campaign (BCP-47).")
+    ui_theme: Id | None = Field(description="Display theme of the world profile (NF-15).")
 
 
 class NewExitRequest(BaseModel):
@@ -211,6 +213,8 @@ def scene(state: GameState) -> SceneView:
         location=location,
         region=state.regions.get(location.region_id),
         aboard=state.locations.get(aboard(state, location.id) or ""),
+        language=state.language,
+        ui_theme=state.world.ui_theme,
         player=player,
         present=[
             a

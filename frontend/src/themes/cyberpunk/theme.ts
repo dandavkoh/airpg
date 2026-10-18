@@ -4,7 +4,7 @@ import './tokens.css'
 const cyberpunk: ThemeManifest = {
   id: 'cyberpunk',
   names: { en: 'Cyberpunk', de: 'Cyberpunk' },
-  effects: { text: 'typewriter', highlight: 'glow-neon' },
+  effects: { text: 'typewriter', highlight: 'glow-neon', dice: 'dice-digital' },
   loadFonts: () => import('./fonts'),
 }
 
