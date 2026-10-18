@@ -1,0 +1,49 @@
+/* fantasy: night and ink surfaces, parchment for reading, ember and gold for actions, arcane violet for the AI. */
+[data-theme='fantasy'] {
+  --surface-base: #14110f;
+  --surface-raised: #1f1a16;
+  --surface-sunken: #0e0c0a;
+  --surface-reading: #efe3c8;
+  --surface-overlay: rgb(8 6 4 / 0.72);
+  --border-subtle: #3a3029;
+  --border-strong: #7a6650;
+  --focus-ring: #f0bc5c;
+
+  --text-primary: #ece3d3;
+  --text-muted: #b3a690;
+  --text-on-reading: #2b2118;
+  --text-on-accent: #1a1006;
+
+  --accent-action: #e0a43a;
+  --accent-action-hover: #f0bc5c;
+  --accent-highlight: #f2c46b;
+  --accent-ai: #b99cf0;
+
+  --status-success: #8fcf8a;
+  --status-danger: #f08a7a;
+  --status-warning: #f0b85a;
+  --status-info: #8cbcf0;
+
+  --outcome-critical-success: #f5d27a;
+  --outcome-success: #9fd69a;
+  --outcome-partial: #d9c08f;
+  --outcome-failure: #e8907e;
+  --outcome-critical-failure: #ff8597;
+
+  --font-narrative: 'Literata', Georgia, serif;
+  --font-display: 'Cinzel', 'Times New Roman', serif;
+  --font-ui: 'Source Sans 3', system-ui, sans-serif;
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --shadow-raised: inset 0 1px 0 rgb(255 220 160 / 0.06), 0 6px 18px rgb(0 0 0 / 0.5);
+  --shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.65);
+
+  --texture-background: url('./texture.svg');
+
+  --motion-fast: 120ms;
+  --motion-base: 220ms;
+  --motion-slow: 900ms;
+  --ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

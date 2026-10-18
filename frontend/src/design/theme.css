@@ -1,0 +1,72 @@
+/*
+ * Tailwind "preset" (Tailwind 4 is CSS-first): utilities point at the semantic tokens that each
+ * theme defines in src/themes/<id>/tokens.css. `reference` emits no variables of its own, so a token
+ * a theme forgets stays missing (and the generic theme test notices) instead of silently defaulting.
+ * The default palette is removed: `bg-red-500` and friends do not exist here.
+ */
+@theme inline reference {
+  --color-*: initial;
+  --color-surface-base: var(--surface-base);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-surface-reading: var(--surface-reading);
+  --color-surface-overlay: var(--surface-overlay);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-focus-ring: var(--focus-ring);
+  --color-text-primary: var(--text-primary);
+  --color-text-muted: var(--text-muted);
+  --color-text-on-reading: var(--text-on-reading);
+  --color-text-on-accent: var(--text-on-accent);
+  --color-accent-action: var(--accent-action);
+  --color-accent-action-hover: var(--accent-action-hover);
+  --color-accent-highlight: var(--accent-highlight);
+  --color-accent-ai: var(--accent-ai);
+  --color-status-success: var(--status-success);
+  --color-status-danger: var(--status-danger);
+  --color-status-warning: var(--status-warning);
+  --color-status-info: var(--status-info);
+  --color-outcome-critical-success: var(--outcome-critical-success);
+  --color-outcome-success: var(--outcome-success);
+  --color-outcome-partial: var(--outcome-partial);
+  --color-outcome-failure: var(--outcome-failure);
+  --color-outcome-critical-failure: var(--outcome-critical-failure);
+
+  --font-*: initial;
+  --font-narrative: var(--font-narrative);
+  --font-display: var(--font-display);
+  --font-ui: var(--font-ui);
+
+  --radius-*: initial;
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+
+  --shadow-*: initial;
+  --shadow-raised: var(--shadow-raised);
+  --shadow-overlay: var(--shadow-overlay);
+
+  --ease-*: initial;
+  --ease-standard: var(--ease-standard);
+}
+
+@layer base {
+  html {
+    background-color: var(--surface-base);
+    background-image: var(--texture-background);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}

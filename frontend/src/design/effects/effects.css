@@ -1,0 +1,138 @@
+/*
+ * Effect variants (architecture §6.1). Colours only from tokens. Every variant ends in a fully visible
+ * state, never blocks input, and under prefers-reduced-motion keeps nothing but opacity.
+ */
+@layer components {
+  /* text appearance */
+  .effect-text-ink {
+    animation: effect-ink var(--motion-slow) var(--ease-standard) both;
+  }
+
+  .effect-text-typewriter {
+    animation: effect-typewriter var(--motion-slow) steps(28, end) both;
+  }
+
+  .effect-text-typewriter::after {
+    content: '';
+    display: inline-block;
+    width: 0.55em;
+    height: 1em;
+    margin-inline-start: 0.15em;
+    vertical-align: text-bottom;
+    background: var(--accent-action);
+    animation: effect-cursor 0.9s steps(1) 3 forwards;
+  }
+
+  .effect-text-message {
+    animation: effect-message var(--motion-base) var(--ease-standard) both;
+  }
+
+  /* highlights keep the surrounding text colour, so contrast never depends on the effect */
+  .effect-highlight-glow-arcane,
+  .effect-highlight-glow-neon,
+  .effect-highlight-marker {
+    color: inherit;
+    background: transparent;
+    font-weight: 600;
+  }
+
+  .effect-highlight-glow-arcane {
+    text-shadow: 0 0 0.5em color-mix(in srgb, var(--accent-ai) 70%, transparent);
+    animation: effect-glow-arcane var(--motion-slow) var(--ease-standard) both;
+  }
+
+  .effect-highlight-glow-neon {
+    text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent-highlight) 80%, transparent);
+    animation: effect-glow-neon var(--motion-base) var(--ease-standard) both;
+  }
+
+  .effect-highlight-marker {
+    background: linear-gradient(transparent 55%, color-mix(in srgb, var(--accent-highlight) 28%, transparent) 55%)
+      no-repeat 0 0 / 100% 100%;
+    animation: effect-marker var(--motion-slow) var(--ease-standard) both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .effect-text-ink,
+    .effect-text-typewriter,
+    .effect-text-message,
+    .effect-highlight-glow-arcane,
+    .effect-highlight-glow-neon,
+    .effect-highlight-marker {
+      animation: effect-fade var(--motion-base) linear both;
+    }
+
+    .effect-text-typewriter::after {
+      display: none;
+    }
+  }
+}
+
+@keyframes effect-ink {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+  60% {
+    filter: blur(0.5px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes effect-typewriter {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes effect-cursor {
+  50% {
+    opacity: 0;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes effect-message {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@keyframes effect-glow-arcane {
+  from {
+    text-shadow: 0 0 1.4em var(--accent-ai);
+  }
+}
+
+@keyframes effect-glow-neon {
+  from {
+    opacity: 0.4;
+  }
+  40% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.7;
+  }
+}
+
+@keyframes effect-marker {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+@keyframes effect-fade {
+  from {
+    opacity: 0;
+  }
+}

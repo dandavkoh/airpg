@@ -131,6 +131,13 @@ Abhängigkeiten zum Backend:
 - „Atmosphärisch“ gegen „lesbar“. Gegenmaßnahme: Lesbarkeit hat Vorrang; Texturen nur in Hintergründen, nie hinter Fließtext.
 - Drei Themes vervielfachen den Prüfaufwand. Gegenmaßnahme: ein generischer Theme-Test statt Einzelprüfungen; Features kennen keine Themes.
 
+**Ergebnis (S16, 2026-10-18), Phase F1 abgeschlossen:** alle Akzeptanzkriterien erfüllt, Nachweise in `docs/progress.md`. Abweichungen und Präzisierungen:
+- Registry als eine Re-Export-Zeile pro Theme; Theme-Namen stehen im Manifest und werden als i18n-Schlüssel `themes:<id>` registriert (Architektur §6.1 „Umsetzung“), damit Anlegen/Entfernen keine Sprachkataloge berührt.
+- Der generische Theme-Test läuft im Browser (`e2e/design.spec.ts`): Pflicht-Tokens über `getComputedStyle`, Kontrast aus den vom Browser aufgelösten Farben, axe im Ruhezustand (reduzierte Bewegung, Effekte beendet), dazu Überlauf und Screenshots bei 375/768/1280 px. Das Skript für die Kontrastprüfung ist damit Teil von `npm run test:e2e`, nicht eigenständig.
+- „Kein Farbwert und kein Theme-Name in Komponenten“ als ESLint-Regel (`no-restricted-syntax`, Theme-Namen aus den Ordnern unter `src/themes/`), belegt durch `scripts/eslint-theme-literals.test.ts`. In Testdateien gilt die i18n-Regel nicht mehr (Fixtures sind keine Produkt-UI), die Farb- und Theme-Namen-Regel schon.
+- Zusätzliches Primitive `OutcomeBadge` (Ergebnisgrad mit Farbe, Glyphe und Text), weil „Ergebnisgrade nie nur über Farbe“ eine gemeinsame Umsetzung braucht. DropdownMenu entsteht erst mit dem ersten Feature, das es braucht. Toast ist eigener Code.
+- Abstände kommen weiter aus der Tailwind-Skala (themenunabhängig); Spacing-Tokens je Theme waren nicht nötig.
+
 ---
 
 ## F2 – App-Shell, Kampagnenverwaltung, Diagnose

@@ -1,0 +1,49 @@
+/* cyberpunk: dark screens, neon accents, terminal type for the UI, scanlines only in the background. */
+[data-theme='cyberpunk'] {
+  --surface-base: #07090d;
+  --surface-raised: #0e131b;
+  --surface-sunken: #040507;
+  --surface-reading: #0a0f14;
+  --surface-overlay: rgb(0 0 0 / 0.78);
+  --border-subtle: #1d2a38;
+  --border-strong: #3a5d7a;
+  --focus-ring: #29f0ff;
+
+  --text-primary: #d7f5ff;
+  --text-muted: #8aa8b8;
+  --text-on-reading: #c4ffe6;
+  --text-on-accent: #031014;
+
+  --accent-action: #00e5ff;
+  --accent-action-hover: #7af4ff;
+  --accent-highlight: #ff52f0;
+  --accent-ai: #b98cff;
+
+  --status-success: #39ff9f;
+  --status-danger: #ff5c78;
+  --status-warning: #ffd23f;
+  --status-info: #4fc3ff;
+
+  --outcome-critical-success: #7dffd0;
+  --outcome-success: #39e58c;
+  --outcome-partial: #ffd23f;
+  --outcome-failure: #ff8a5c;
+  --outcome-critical-failure: #ff5c9a;
+
+  --font-narrative: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-display: 'Orbitron', 'Arial Black', sans-serif;
+  --font-ui: 'JetBrains Mono', ui-monospace, monospace;
+
+  --radius-sm: 0;
+  --radius-md: 2px;
+  --radius-lg: 4px;
+  --shadow-raised: 0 0 0 1px rgb(0 229 255 / 0.12), 0 0 18px rgb(0 229 255 / 0.08);
+  --shadow-overlay: 0 0 0 1px rgb(0 229 255 / 0.25), 0 0 48px rgb(0 229 255 / 0.18);
+
+  --texture-background: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px);
+
+  --motion-fast: 90ms;
+  --motion-base: 160ms;
+  --motion-slow: 700ms;
+  --ease-standard: cubic-bezier(0.3, 0, 0.2, 1);
+}

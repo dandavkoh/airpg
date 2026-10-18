@@ -1,6 +1,6 @@
 # frontend/AGENTS.md – Regeln für das Frontend
 
-> **Stand:** Gerüst aus F0 (S15, 2026-10-18), noch keine Bildschirme. Befehle: §10. Die Regeln gelten ab Phase F0 (siehe [Roadmap](../docs/roadmap/frontend.md)).
+> **Stand:** Gerüst aus F0 (S15) und Designsystem aus F1 (S16, 2026-10-18), noch keine Feature-Bildschirme. Befehle: §10. Die Regeln gelten ab Phase F0 (siehe [Roadmap](../docs/roadmap/frontend.md)).
 > Übergeordnete Regeln: [/AGENTS.md](../AGENTS.md). Architektur: [docs/architecture.md](../docs/architecture.md) §6 und §9.
 
 ## 1. React und TypeScript
@@ -50,9 +50,34 @@ src/lib/        reine Hilfsfunktionen (ohne React)
   - Animationen mit Bedeutung (Erscheinen der Erzählung, Würfel, Hervorhebung) sind Varianten in `src/design/effects/`; ein Theme wählt Varianten, es bringt keinen eigenen Komponenten-Code mit.
   - Jedes registrierte Theme durchläuft automatisch denselben Test: alle Pflicht-Tokens, Kontrast ≥ 4,5:1, axe auf `/_design`.
   - Theme-Wahl: Überschreibung pro Kampagne (Präferenz) vor Weltprofil (`theme`, optional) vor App-Standard (Einstellungen, Standard `fantasy`). Unbekannte IDs fallen still auf den App-Standard zurück.
-- **Charakter des Fantasy-Themes:** dunkle, warme Flächen (Nacht und Tinte), Pergament für Lesebereiche, Akzente in Glut und Gold für Aktionen, Arkan-Violett für KI-Status. Die anderen Themes legen ihren Charakter in F1 fest und tragen ihn hier ein. In jedem Theme haben Ergebnisgrade eigene semantische Farben **plus** Text oder Icon, nie nur Farbe.
-- **Typografie:** je Theme drei Rollen: eine lesestarke Schrift für Erzähltext, eine Display-Schrift nur für Überschriften und eine UI-Schrift mit tabellarischen Ziffern für Werte. Schriften liegen selbst gehostet unter `@fontsource` und werden nur für das aktive Theme geladen. Die konkrete Auswahl pro Theme wird in F1 begründet und hier eingetragen.
-- **Primitives:** Button, Panel, Dialog, Tabs, Tooltip/Popover, Badge, Meter, Toast, Skeleton, EmptyState, ErrorState, InlineFieldError. Dialog, Tabs, Tooltip, Popover und DropdownMenu basieren auf Radix-Primitives.
+- **Pflicht-Tokens:** Die verbindliche Liste steht in `src/design/tokens.ts` (`REQUIRED_TOKENS`), ebenso die Text-Paare mit Kontrastpflicht (`TEXT_PAIRS`). Farben sind deckende Hex-Werte, nur `--surface-overlay` darf durchscheinen. `src/design/theme.css` ist das Tailwind-„Preset“: Klassen wie `bg-surface-raised`, `text-accent-ai`, `font-narrative`, `rounded-md`, `shadow-raised` zeigen auf die Tokens. Die Standardpalette von Tailwind ist entfernt (`bg-red-500` gibt es nicht).
+- **Lint-Regel:** In `src/**` (außer `src/themes/**`) sind Farbwerte (Hex, `[#…]`, `rgb()`, `oklch()` …) und Theme-Namen als Literale verboten. Die Theme-Namen liest `eslint.config.js` aus den Ordnern unter `src/themes/`.
+- **Charakter der Themes** (in jedem Theme haben Ergebnisgrade eigene semantische Farben **plus** Glyphe und Text, nie nur Farbe):
+
+| Theme | Charakter | Effekte (Text / Hervorhebung) |
+|---|---|---|
+| `fantasy` | dunkle, warme Flächen (Nacht und Tinte), Pergament für Lesebereiche, Glut und Gold für Aktionen, Arkan-Violett für KI-Status, feine Papierkörnung als Hintergrund | `ink` / `glow-arcane` |
+| `cyberpunk` | dunkle Bildschirmflächen, Cyan-Neon für Aktionen, Magenta für Hervorhebungen, Violett für KI, harte Kanten, Scanlines nur als Hintergrund | `typewriter` / `glow-neon` |
+| `journal` („Tagebuch“) | helles Papier, Notizbuchseite für die Erzählung, blaue Tinte für Aktionen, runde Ecken wie Nachrichtenblasen, Punktraster als Hintergrund; Handschrift nur in Überschriften | `message` / `marker` |
+
+- **Typografie:** je Theme drei Rollen: eine lesestarke Schrift für Erzähltext, eine Display-Schrift nur für Überschriften und eine UI-Schrift mit tabellarischen Ziffern für Werte (`font-variant-numeric: tabular-nums` am `<html>`). Schriften liegen selbst gehostet unter `@fontsource`; `theme.ts` lädt `fonts.ts` per dynamischem Import, also nur für das aktive Theme. Geladen werden nur die nötigen Schnitte (400, 600, Kursiv der Erzählschrift).
+
+| Theme | Erzählung | Display | UI | Begründung |
+|---|---|---|---|---|
+| `fantasy` | Literata | Cinzel | Source Sans 3 | Literata ist für langes Lesen am Bildschirm gebaut und wirkt buchhaft; Cinzel (römische Inschriften-Versalien) trägt das Fantasy-Gefühl, ist aber für Fließtext ungeeignet und darum nur Überschrift; Source Sans 3 ist neutral, gut lesbar klein und hat tabellarische Ziffern. |
+| `cyberpunk` | IBM Plex Sans | Orbitron | JetBrains Mono | Lesbarkeit vor Atmosphäre: Erzähltext in einer technischen, aber proportionalen Grotesk statt Monospace; Orbitron gibt Überschriften die Display-Anmutung; die UI als Terminal in JetBrains Mono, dessen Ziffern ohnehin gleich breit sind. |
+| `journal` | Lora | Caveat | Inter | Lora ist eine ruhige, zeitgenössische Buchschrift für Tagebucheinträge; Caveat ist Handschrift und darum nur für Überschriften erlaubt; Inter entspricht der Systemanmutung eines Smartphones und hat tabellarische Ziffern. |
+
+- **Neues Theme anlegen** (Beispiel `noir`):
+  1. Ordner `src/themes/noir/` anlegen, am einfachsten als Kopie eines bestehenden Themes.
+  2. `tokens.css`: alle Pflicht-Tokens aus `src/design/tokens.ts` unter `[data-theme='noir']` setzen. Texturen (Datei oder CSS-Gradient) nur über `--texture-background`.
+  3. `fonts.ts`: die `@fontsource`-Schnitte importieren (Paket per `npm install @fontsource/<name>`, Wahl hier in der Tabelle begründen).
+  4. `theme.ts`: Manifest mit `id` (Kleinbuchstaben, Ziffern, Bindestrich), `names` für jede UI-Sprache, `effects` (Varianten aus `src/design/effects/effects.ts`), `loadFonts: () => import('./fonts')`, dazu `import './tokens.css'`.
+  5. Eine Zeile in `src/themes/index.ts`: `export { default as noir } from './noir/theme'`.
+  6. `npm test -- --run` und `npm run test:e2e`: Der generische Theme-Test prüft das neue Theme automatisch (Manifest, Pflicht-Tokens, Kontrast ≥ 4,5:1, axe, kein Überlauf bei 375/768/1280 px).
+- **Theme entfernen:** Ordner `src/themes/<id>/` und die Zeile in `src/themes/index.ts` löschen. Gespeicherte Präferenzen oder Weltprofile mit dieser ID fallen still auf den App-Standard zurück. Ist es das Standard-Theme (`src/themes/default.ts`), gilt das erste registrierte, bis `DEFAULT_THEME_ID` angepasst ist.
+- **Schnittstellen:** `ThemeProvider` (`src/design/theme/`) setzt `data-theme` und lädt die Schriften; `useTheme()` liefert das aktive Manifest und `setAppTheme(id)` (Präferenz `app-theme` in `localStorage`). Kampagnen-Überschreibung und Weltprofil kommen als Props `campaignOverride` und `worldTheme` (verdrahtet ab S17/S18). Effekte nutzen Komponenten über `TextReveal` und `Highlight` (`src/design/effects/`), nie über Klassen mit Theme-Namen.
+- **Primitives** (`src/design/primitives/`, alle auf `/_design` gezeigt): Button (Varianten `primary`, `secondary`, `ghost`, `danger`; 44 px hoch), Panel (`raised`, `sunken`, `reading`), Dialog, Tabs, Tooltip, Popover, Badge, OutcomeBadge (Ergebnisgrad: Farbe + Glyphe + Text), Meter (`role="meter"`, sichtbarer und vorgelesener `valueText`), Toast (`ToastProvider`/`useToast`, `aria-live="polite"`), Skeleton, EmptyState, ErrorState, InlineFieldError. Dialog, Tabs, Tooltip und Popover basieren auf Radix-Primitives; DropdownMenu kommt, sobald ein Feature es braucht. Toast ist eigener Code (Live-Region plus Timer), Radix Toast ist nicht in der Architektur vorgesehen.
 - **Bewegung:** Dauer und Easing kommen aus Tokens. Animationen nur mit Bedeutung (Würfelergebnis, Zugfortschritt, Übergänge). Bei `prefers-reduced-motion` gibt es keine Bewegung außer Opazität. Eine Animation darf nie Information verdecken oder Eingaben blockieren.
 - **Erweiterung:** Ein neues Primitive entsteht erst, wenn ein Muster in zwei Features gebraucht wird. Es wird mit Zuständen und Tastaturverhalten auf `/_design` (nur Dev) gezeigt.
 

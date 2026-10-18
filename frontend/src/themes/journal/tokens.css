@@ -1,0 +1,49 @@
+/* journal ("diary", present day): paper and notebook surfaces, blue ink, phone-like rounded bubbles. */
+[data-theme='journal'] {
+  --surface-base: #f4f0e6;
+  --surface-raised: #ffffff;
+  --surface-sunken: #e9e3d6;
+  --surface-reading: #fffdf6;
+  --surface-overlay: rgb(40 36 30 / 0.45);
+  --border-subtle: #d9d0bf;
+  --border-strong: #8f826d;
+  --focus-ring: #1f5fd1;
+
+  --text-primary: #24211c;
+  --text-muted: #5c554a;
+  --text-on-reading: #1d2945;
+  --text-on-accent: #ffffff;
+
+  --accent-action: #2c5cc5;
+  --accent-action-hover: #234a9f;
+  --accent-highlight: #8a5300;
+  --accent-ai: #6a3fc2;
+
+  --status-success: #1d7438;
+  --status-danger: #b3261e;
+  --status-warning: #855400;
+  --status-info: #1f5ca3;
+
+  --outcome-critical-success: #0d6650;
+  --outcome-success: #2a742a;
+  --outcome-partial: #855400;
+  --outcome-failure: #b03d1c;
+  --outcome-critical-failure: #9b1c3c;
+
+  --font-narrative: 'Lora', Georgia, serif;
+  --font-display: 'Caveat', 'Segoe Print', cursive;
+  --font-ui: 'Inter', system-ui, sans-serif;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --shadow-raised: 0 1px 2px rgb(60 50 30 / 0.08), 0 4px 14px rgb(60 50 30 / 0.08);
+  --shadow-overlay: 0 12px 40px rgb(60 50 30 / 0.22);
+
+  --texture-background: radial-gradient(rgb(90 80 60 / 0.12) 1px, transparent 1.2px) 0 0 / 22px 22px;
+
+  --motion-fast: 140ms;
+  --motion-base: 240ms;
+  --motion-slow: 600ms;
+  --ease-standard: cubic-bezier(0.25, 0.8, 0.25, 1);
+}
