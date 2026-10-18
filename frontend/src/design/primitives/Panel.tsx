@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from 'react'
+import { useId, type HTMLAttributes, type ReactNode } from 'react'
 
 export type PanelVariant = 'raised' | 'sunken' | 'reading'
 
@@ -17,9 +17,18 @@ interface PanelProps extends HTMLAttributes<HTMLElement> {
 }
 
 export function Panel({ variant = 'raised', heading, as: Element = 'section', className = '', children, ...props }: PanelProps) {
+  const headingId = useId()
   return (
-    <Element className={`rounded-lg p-5 ${VARIANTS[variant]} ${className}`} {...props}>
-      {heading && <h2 className="mb-3 text-xl">{heading}</h2>}
+    <Element
+      aria-labelledby={heading ? headingId : undefined}
+      className={`rounded-lg p-5 ${VARIANTS[variant]} ${className}`}
+      {...props}
+    >
+      {heading && (
+        <h2 id={headingId} className="mb-3 text-xl">
+          {heading}
+        </h2>
+      )}
       {children}
     </Element>
   )

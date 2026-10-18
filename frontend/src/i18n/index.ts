@@ -27,6 +27,18 @@ export function detectLanguage(): Language {
   return isLanguage(browser) ? browser : 'en'
 }
 
+export const languages = Object.keys(resources) as Language[]
+
+/** Switches the UI language and keeps it as a preference (frontend/AGENTS.md §6). */
+export function setLanguage(language: Language): Promise<unknown> {
+  try {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
+  } catch {
+    // storage blocked: the choice lasts for this page only
+  }
+  return i18n.changeLanguage(language)
+}
+
 void i18n.use(initReactI18next).init({
   resources,
   lng: detectLanguage(),

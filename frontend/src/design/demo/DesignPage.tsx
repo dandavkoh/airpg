@@ -17,7 +17,7 @@ import { Skeleton } from '../primitives/Skeleton'
 import { Tabs } from '../primitives/Tabs'
 import { Tooltip } from '../primitives/Tooltip'
 import { useToast } from '../primitives/useToast'
-import { ThemeSwitcher } from './ThemeSwitcher'
+import { ThemeSwitcher } from '../theme/ThemeSwitcher'
 
 const DEGREES: readonly Degree[] = [
   'critical_success',

@@ -1,28 +1,70 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router'
-import { ThemeProvider } from '../design/theme/ThemeProvider'
+import { ApiError } from '../api/client'
 import { ToastProvider } from '../design/primitives/ToastProvider'
+import { ThemeProvider } from '../design/theme/ThemeProvider'
+import { CampaignsPage } from '../features/campaigns/CampaignsPage'
+import { SnapshotsPage } from '../features/campaigns/SnapshotsPage'
+import { DiagnosticsPage } from '../features/diagnostics/DiagnosticsPage'
+import { SettingsPage } from '../features/settings/SettingsPage'
 import { AppShell } from './AppShell'
 import { ErrorPage } from './ErrorPage'
+import { NotFoundPage } from './NotFoundPage'
 
 // Dev only: the design showcase never reaches the production bundle (dead branch).
 const devRoutes: RouteObject[] = import.meta.env.DEV
   ? [{ path: '/_design', lazy: async () => ({ Component: (await import('../design/demo/DesignPage')).DesignPage }) }]
   : []
 
-export const routes: RouteObject[] = [{ path: '/', element: <AppShell />, errorElement: <ErrorPage /> }, ...devRoutes]
+export const routes: RouteObject[] = [
+  {
+    path: '/',
+    element: <AppShell />,
+    errorElement: <ErrorPage />,
+    // the inner boundary keeps header, navigation and AI banner when a screen fails
+    children: [
+      {
+        errorElement: <ErrorPage />,
+        children: [
+          { index: true, element: <CampaignsPage /> },
+          { path: 'campaigns/:campaignId/snapshots', element: <SnapshotsPage /> },
+          { path: 'settings', element: <SettingsPage /> },
+          { path: 'diagnostics', element: <DiagnosticsPage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
+    ],
+  },
+  ...devRoutes,
+]
 
-const queryClient = new QueryClient()
+const MAX_RETRIES = 2
+
+/** Client errors (4xx) will not change on a retry; network and server errors might. */
+const retryTransient = (failures: number, error: unknown): boolean =>
+  failures < MAX_RETRIES && !(error instanceof ApiError && error.status >= 400 && error.status < 500)
+
+export const createQueryClient = (retry: typeof retryTransient | false = retryTransient): QueryClient =>
+  new QueryClient({ defaultOptions: { queries: { retry } } })
+
+export function Providers({ client, children }: { client: QueryClient; children: ReactNode }) {
+  return (
+    <QueryClientProvider client={client}>
+      <ThemeProvider>
+        <ToastProvider>{children}</ToastProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
+  )
+}
+
+const queryClient = createQueryClient()
 const router = createBrowserRouter(routes)
 
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <ToastProvider>
-          <RouterProvider router={router} />
-        </ToastProvider>
-      </ThemeProvider>
-    </QueryClientProvider>
+    <Providers client={queryClient}>
+      <RouterProvider router={router} />
+    </Providers>
   )
 }

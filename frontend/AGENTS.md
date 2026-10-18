@@ -1,6 +1,6 @@
 # frontend/AGENTS.md – Regeln für das Frontend
 
-> **Stand:** Gerüst aus F0 (S15) und Designsystem aus F1 (S16, 2026-10-18), noch keine Feature-Bildschirme. Befehle: §10. Die Regeln gelten ab Phase F0 (siehe [Roadmap](../docs/roadmap/frontend.md)).
+> **Stand:** Gerüst aus F0 (S15), Designsystem aus F1 (S16) und App-Shell mit Kampagnenliste, Spielständen, Einstellungen und Diagnose aus F2 (S17, 2026-10-18). Befehle: §10. Die Regeln gelten ab Phase F0 (siehe [Roadmap](../docs/roadmap/frontend.md)).
 > Übergeordnete Regeln: [/AGENTS.md](../AGENTS.md). Architektur: [docs/architecture.md](../docs/architecture.md) §6 und §9.
 
 ## 1. React und TypeScript
@@ -76,8 +76,8 @@ src/lib/        reine Hilfsfunktionen (ohne React)
   5. Eine Zeile in `src/themes/index.ts`: `export { default as noir } from './noir/theme'`.
   6. `npm test -- --run` und `npm run test:e2e`: Der generische Theme-Test prüft das neue Theme automatisch (Manifest, Pflicht-Tokens, Kontrast ≥ 4,5:1, axe, kein Überlauf bei 375/768/1280 px).
 - **Theme entfernen:** Ordner `src/themes/<id>/` und die Zeile in `src/themes/index.ts` löschen. Gespeicherte Präferenzen oder Weltprofile mit dieser ID fallen still auf den App-Standard zurück. Ist es das Standard-Theme (`src/themes/default.ts`), gilt das erste registrierte, bis `DEFAULT_THEME_ID` angepasst ist.
-- **Schnittstellen:** `ThemeProvider` (`src/design/theme/`) setzt `data-theme` und lädt die Schriften; `useTheme()` liefert das aktive Manifest und `setAppTheme(id)` (Präferenz `app-theme` in `localStorage`). Kampagnen-Überschreibung und Weltprofil kommen als Props `campaignOverride` und `worldTheme` (verdrahtet ab S17/S18). Effekte nutzen Komponenten über `TextReveal` und `Highlight` (`src/design/effects/`), nie über Klassen mit Theme-Namen.
-- **Primitives** (`src/design/primitives/`, alle auf `/_design` gezeigt): Button (Varianten `primary`, `secondary`, `ghost`, `danger`; 44 px hoch), Panel (`raised`, `sunken`, `reading`), Dialog, Tabs, Tooltip, Popover, Badge, OutcomeBadge (Ergebnisgrad: Farbe + Glyphe + Text), Meter (`role="meter"`, sichtbarer und vorgelesener `valueText`), Toast (`ToastProvider`/`useToast`, `aria-live="polite"`), Skeleton, EmptyState, ErrorState, InlineFieldError. Dialog, Tabs, Tooltip und Popover basieren auf Radix-Primitives; DropdownMenu kommt, sobald ein Feature es braucht. Toast ist eigener Code (Live-Region plus Timer), Radix Toast ist nicht in der Architektur vorgesehen.
+- **Schnittstellen:** `ThemeProvider` (`src/design/theme/`) setzt `data-theme` und lädt die Schriften; `useTheme()` liefert das aktive Manifest und `setAppTheme(id)` (Präferenz `app-theme` in `localStorage`). Kampagnen-Überschreibung und Weltprofil kommen als Props `campaignOverride` und `worldTheme` (verdrahtet ab S18). Den App-Standard wählt `ThemeSwitcher` (`src/design/theme/`, genutzt in den Einstellungen und auf `/_design`). Effekte nutzen Komponenten über `TextReveal` und `Highlight` (`src/design/effects/`), nie über Klassen mit Theme-Namen.
+- **Primitives** (`src/design/primitives/`, alle auf `/_design` gezeigt): Button (Varianten `primary`, `secondary`, `ghost`, `danger`; 44 px hoch; `buttonClass()` für Links im Button-Aussehen), Panel (`raised`, `sunken`, `reading`; die Überschrift beschriftet die Region), Dialog (Bestätigung über `actions` und `closeLabel`), Tabs, Tooltip, Popover, Badge, OutcomeBadge (Ergebnisgrad: Farbe + Glyphe + Text), Meter (`role="meter"`, sichtbarer und vorgelesener `valueText`), Toast (`ToastProvider`/`useToast`, `aria-live="polite"`), Skeleton, EmptyState, ErrorState, InlineFieldError. Dialog, Tabs, Tooltip und Popover basieren auf Radix-Primitives; DropdownMenu kommt, sobald ein Feature es braucht. Toast ist eigener Code (Live-Region plus Timer), Radix Toast ist nicht in der Architektur vorgesehen.
 - **Bewegung:** Dauer und Easing kommen aus Tokens. Animationen nur mit Bedeutung (Würfelergebnis, Zugfortschritt, Übergänge). Bei `prefers-reduced-motion` gibt es keine Bewegung außer Opazität. Eine Animation darf nie Information verdecken oder Eingaben blockieren.
 - **Erweiterung:** Ein neues Primitive entsteht erst, wenn ein Muster in zwei Features gebraucht wird. Es wird mit Zuständen und Tastaturverhalten auf `/_design` (nur Dev) gezeigt.
 
@@ -127,7 +127,7 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 |---|---|
 | Vitest + Testing Library | Komponenten und Hooks, Interaktionen per `user-event`, alle Zustände (Laden, Fehler, leer, Erfolg) |
 | MSW | API-Antworten in Komponententests, mit Typen aus `schema.d.ts` |
-| Playwright | E2E gegen das **echte** Backend mit Fake-KI (`AI_FAKE_SCRIPT`); axe-Prüfung; Screenshots bei 3 Breiten |
+| Playwright | E2E gegen das **echte** Backend mit Fake-KI (`AI_FAKE_SCRIPT`); axe-Prüfung; Screenshots bei 3 Breiten. `npm run test:e2e` startet selbst `uv run python -m tests.e2e_server --write-script` (Port 8765, `APP_ENV=test`, frischer Datenordner im Temp-Verzeichnis) und Vite auf Port 5174; nötig sind `uv` mit `backend/`-Abhängigkeiten (`uv sync`) und einmalig `npx playwright install chromium`. Ein Worker, weil die Fake-KI in Skriptreihenfolge antwortet. Test-Helfer: `src/test/renderApp.tsx` (echte Routen und Provider, MSW-Server mit Standardantworten, `settled()`), `e2e/helpers.ts` (`createCampaign`, `tabTo`, axe) |
 
 - Testtitel enthalten die Feature-ID: `"[FP-140] zeigt Wurfkarte nach Probe"`.
 - Befehle:

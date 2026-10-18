@@ -1,20 +1,15 @@
-import { useTranslation } from 'react-i18next'
-import { useRouteError } from 'react-router'
-import { ApiError } from '../api/client'
+import { isRouteErrorResponse, useRouteError } from 'react-router'
+import { ErrorState } from '../design/primitives/ErrorState'
+import { NotFoundPage } from './NotFoundPage'
 
-/** Route error element: render errors and failed loaders land here instead of a white page. */
+/** Route error boundary: render errors and failed loaders land here instead of a white page. */
 export function ErrorPage() {
-  const { t } = useTranslation()
   const error = useRouteError()
+  if (isRouteErrorResponse(error) && error.status === 404) return <NotFoundPage />
   console.error(error)
-  const apiError = error instanceof ApiError ? error : null
   return (
-    <div role="alert">
-      <p>{apiError ? t(`errors.${apiError.code}`, { defaultValue: apiError.title }) : t('errors.unexpected')}</p>
-      {apiError?.requestId && <p>{t('errors.requestId', { id: apiError.requestId })}</p>}
-      <button type="button" onClick={() => window.location.reload()}>
-        {t('errors.reload')}
-      </button>
+    <div className="mx-auto max-w-5xl">
+      <ErrorState error={error} onRetry={() => window.location.reload()} />
     </div>
   )
 }

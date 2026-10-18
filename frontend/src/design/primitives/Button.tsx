@@ -9,6 +9,10 @@ const VARIANTS: Record<ButtonVariant, string> = {
   danger: 'border border-status-danger bg-surface-raised text-status-danger hover:bg-surface-sunken',
 }
 
+/** Button look for elements that are not buttons, e.g. a router link to the next screen. */
+export const buttonClass = (variant: ButtonVariant = 'primary', className = ''): string =>
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 font-ui font-semibold transition-colors duration-(--motion-fast) ease-standard active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTS[variant]} ${className}`
+
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
 }
@@ -22,7 +26,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       type={type}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 font-ui font-semibold transition-colors duration-(--motion-fast) ease-standard active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTS[variant]} ${className}`}
+      className={buttonClass(variant, className)}
       {...props}
     />
   )

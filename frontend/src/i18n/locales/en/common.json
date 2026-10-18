@@ -24,7 +24,9 @@
     "close": "Close",
     "dismiss": "Dismiss",
     "loading": "Loading…",
-    "retry": "Try again"
+    "retry": "Try again",
+    "theme": "Theme",
+    "cancel": "Cancel"
   },
   "outcome": {
     "critical_success": "Critical success",
@@ -41,7 +43,6 @@
   "design": {
     "title": "Design system",
     "intro": "Every primitive in every state, in the active theme. Development only.",
-    "theme": "Theme",
     "replay": "Replay effects",
     "buttons": "Buttons",
     "primary": "Act",
@@ -94,5 +95,87 @@
     "fieldLabel": "Character name",
     "fieldError": "A name needs at least two letters.",
     "effects": "Effects"
+  },
+  "nav": {
+    "label": "Main",
+    "campaigns": "Campaigns",
+    "settings": "Settings",
+    "diagnostics": "Diagnostics"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Back to the campaigns"
+  },
+  "aiBanner": {
+    "unconfigured": "The AI is not configured. You can look at and manage campaigns, but not play.",
+    "misconfigured": "The AI configuration is invalid, so nothing can be played.",
+    "details": "Show diagnostics"
+  },
+  "campaigns": {
+    "title": "Campaigns",
+    "emptyTitle": "No adventure yet",
+    "emptyDescription": "Your campaigns appear here as soon as you start a new game.",
+    "lastPlayed": "Last played {{date}}",
+    "turns_one": "{{count}} turn",
+    "turns_other": "{{count}} turns",
+    "snapshots": "Snapshots",
+    "snapshotsOf": "Snapshots: {{name}}",
+    "delete": "Delete",
+    "deleteOf": "Delete {{name}}",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteDescription": "The campaign moves to the trash in the data folder. Nothing is erased.",
+    "deleteConfirm": "Move to trash",
+    "deleted": "“{{name}}” is in the trash now."
+  },
+  "snapshots": {
+    "intro": "A snapshot is saved before every turn. Restoring one saves the current state first, so it can be undone.",
+    "back": "All campaigns",
+    "create": "Save snapshot",
+    "listLabel": "Snapshots, newest first",
+    "emptyTitle": "No snapshots yet",
+    "emptyDescription": "Snapshots appear after the first turn, or you save one now.",
+    "entry": "Turn {{turn}} · {{date}}",
+    "restore": "Restore",
+    "restoreOf": "Restore turn {{turn}}, {{date}}",
+    "restoreTitle": "Restore this snapshot?",
+    "restoreDescription": "The campaign returns to turn {{turn}} ({{date}}). The current state is saved as a snapshot first.",
+    "restored": "Snapshot of turn {{turn}} restored.",
+    "reason": {
+      "manual": "Saved by hand",
+      "autosave": "Autosave",
+      "pre-restore": "Before a restore",
+      "pre-migration": "Before an update"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "languageHint": "Only the interface: every campaign narrates in its own language.",
+    "themeHint": "Used for the campaign list and the settings. A campaign can bring its own."
+  },
+  "diagnostics": {
+    "title": "Diagnostics",
+    "intro": "State of the backend and the AI. Never shows keys or addresses.",
+    "backend": "Backend",
+    "status": "Status",
+    "version": "Version",
+    "dataDir": "Data folder",
+    "writable": "Writable",
+    "notWritable": "Not writable",
+    "health": {
+      "ok": "OK",
+      "degraded": "Degraded"
+    },
+    "ai": "AI",
+    "aiStatus": {
+      "configured": "Configured",
+      "unconfigured": "Not configured",
+      "misconfigured": "Invalid configuration"
+    },
+    "providers": "Providers",
+    "noProviders": "No provider configured.",
+    "routes": "Routes per purpose",
+    "defaultRoute": "Default",
+    "errors": "Configuration errors"
   }
 }

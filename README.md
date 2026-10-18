@@ -14,7 +14,7 @@ Produktvision: [docs/vision.md](docs/vision.md)
 > - Speichern, Laden und Snapshots;
 > - Spielleitermodus mit Werkzeugen, Regeln pro Kampagne, Fahrzeuge, Ortsgefahr, versteckte NPCs, Lorebooks, Mysteries, Plotnotizen, Export und Bilder (optional, nur mit Bild-Provider).
 >
-> B6 bis B8 sind nur offline mit Fake-KI getestet; gegen den echten Provider bestätigt ist der Stand von B5 (neues Spiel, Zug, Bewegung). Mit dem Testmodell ist das sehr langsam (neues Spiel 26 min, Zug 5 min); siehe [Bericht B5 §6](docs/reports/2026-10-13-B5-kernschleife-api.md). `frontend/` enthält seit S15 (F0) das Gerüst und seit S16 (F1, 2026-10-18) das Designsystem: drei Themes (`fantasy`, `cyberpunk`, `journal`), Primitives, Effekte, Demo-Seite `/_design` (nur Dev); noch keine Feature-Bildschirme. Docker Compose ist **geplant** und **noch nicht getestet**.
+> B6 bis B8 sind nur offline mit Fake-KI getestet; gegen den echten Provider bestätigt ist der Stand von B5 (neues Spiel, Zug, Bewegung). Mit dem Testmodell ist das sehr langsam (neues Spiel 26 min, Zug 5 min); siehe [Bericht B5 §6](docs/reports/2026-10-13-B5-kernschleife-api.md). `frontend/` enthält seit S15 (F0) das Gerüst und seit S16 (F1, 2026-10-18) das Designsystem: drei Themes (`fantasy`, `cyberpunk`, `journal`), Primitives, Effekte, Demo-Seite `/_design` (nur Dev); seit S17 (F2) App-Shell, Kampagnenliste mit Löschen in den Papierkorb, Spielstände (sichern, wiederherstellen), Einstellungen (UI-Sprache, Standard-Theme), Diagnose und Banner „KI nicht konfiguriert“. Ein neues Spiel lässt sich in der Oberfläche noch nicht anlegen (F3). Docker Compose ist **geplant** und **noch nicht getestet**.
 
 | Bereich | Stand |
 |---|---|
@@ -22,7 +22,7 @@ Produktvision: [docs/vision.md](docs/vision.md)
 | Feature-Inventar | erstellt: 149 Funktionen (FP-001 bis FP-182, nicht lückenlos nummeriert; FP-180 bis FP-182 nach Legacy-Doku rekonstruiert), dazu EX, TI, NF und BUG ([feature-parity.md](docs/feature-parity.md)) |
 | Architektur und Roadmaps | erstellt, Entscheidungen eingearbeitet, freigegeben |
 | Backend | B0–B6 fertig: Gerüst, Domänenkern, Spielzustand und Persistenz (Legacy-Korpus 28/28), KI-Gateway (B4 extern bestätigt), Kernschleife und API v1 (B5), Spielsysteme und lebendige Welt (B6, mit Fake-KI; [Bericht](docs/reports/2026-10-14-B6-spielsysteme-lebendige-welt.md)), Spielleitung, weitere Systeme und Bilder (B7, mit Fake-KI; [Bericht](docs/reports/2026-10-14-B7-spielleitung-systeme-bilder.md)), Härtung und Paritätsabnahme (B8; [Bericht](docs/reports/2026-10-14-B8-haertung-paritaet.md)). `uv run pytest` 1015 grün, 7 übersprungen (macOS und Linux-Container, 2026-10-14) |
-| Frontend | F0 fertig (S15): Vite, React 18, TS strict, Tailwind 4, TanStack Query, React Router, i18n en/de, `schema.d.ts` aus OpenAPI, `client.ts`, `sse.ts`; F1 fertig (S16): Theme-System mit `fantasy`, `cyberpunk`, `journal`, Primitives, Effekte, `/_design`; 58 Vitest-Tests, 4 Playwright-Tests grün. Noch keine Feature-Bildschirme |
+| Frontend | F0 fertig (S15): Vite, React 18, TS strict, Tailwind 4, TanStack Query, React Router, i18n en/de, `schema.d.ts` aus OpenAPI, `client.ts`, `sse.ts`; F1 fertig (S16): Theme-System mit `fantasy`, `cyberpunk`, `journal`, Primitives, Effekte, `/_design`; F2 fertig (S17): App-Shell, Kampagnen, Spielstände, Einstellungen, Diagnose; 84 Vitest-Tests, 10 Playwright-Tests (gegen das Backend mit Fake-KI) grün. Neues Spiel und Abenteuer-Ansicht folgen (F3, F4) |
 | Docker | nur `backend/Dockerfile` (baut, `/health` im Container 200, Suite im Image grün, B8); Compose folgt in Phase I |
 
 ## Architekturüberblick
@@ -52,7 +52,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 ├── .gitignore
 ├── legacy/                 Altprojekt (Node.js, Upstream: envy-ai/ai_rpg) – Vorlage, wird NICHT verändert
 ├── backend/                geplant: FastAPI-Backend   (aktuell nur AGENTS.md)
-├── frontend/               React-Frontend (Gerüst F0, Designsystem F1, noch keine Bildschirme)
+├── frontend/               React-Frontend (Gerüst F0, Designsystem F1, App-Shell und Kampagnen F2)
 └── docs/
     ├── vision.md
     ├── architecture.md
@@ -248,8 +248,8 @@ AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:fre
 | Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (B8, 2026-10-14) |
 | Demo-Kampagne (NF-13) | `cd backend && uv run python -m tests.demo <data_dir>` | nein (Fake-KI) | deterministisch (S14) |
 | Externe KI-Smoke-Tests | `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai` | **ja**, konfigurierter Provider, ggf. Kosten | grün (S10, `z-ai/glm-5.3-flash`: 6 bestanden), siehe [docs/ai-provider-notes.md](docs/ai-provider-notes.md) |
-| Frontend | `cd frontend && npm run typecheck && npm run lint && npm test -- --run && npm run build` | nein | grün (S16): 58 Tests; `build` prüft danach `dist/` auf Secret-Muster (`scripts/check-dist.mjs`); `npm run check:api` ohne Diff |
-| End-to-End | `cd frontend && npm run test:e2e` | nein | F1: 4 Tests gegen den Dev-Server (leere Shell; `/_design` mit Theme-Prüfung, axe, 3 Breiten), Browser einmalig `npx playwright install chromium`; gegen das Backend mit Fake-KI ab F2 |
+| Frontend | `cd frontend && npm run typecheck && npm run lint && npm test -- --run && npm run build` | nein | grün (S17): 84 Tests; `build` prüft danach `dist/` auf Secret-Muster (`scripts/check-dist.mjs`); `npm run check:api` ohne Diff |
+| End-to-End | `cd frontend && npm run test:e2e` | nein | F2 (S17): 10 Tests; startet selbst das Backend mit Fake-KI (`backend/tests/e2e_server.py`, Port 8765) und Vite (Port 5174): Kampagne nach Reload vorhanden, Spielstand sichern und wiederherstellen, Löschen, Sprache, Theme, axe und Screenshots bei 3 Breiten je Route, `/_design`-Theme-Prüfung. Voraussetzungen: `uv sync` in `backend/`, einmalig `npx playwright install chromium` |
 
 Altprojekt, nur Referenz: Die Legacy-Suite wurde am 2026-10-11 in einer **Kopie** ausgeführt.
 
@@ -320,4 +320,4 @@ Stand 2026-10-11. Die getroffenen Entscheidungen sind in alle Dokumente eingearb
 | E-03 | Bildgenerierung | Default: P2 über API- oder selbstgehostete Provider via LiteLLM; ComfyUI zurückgestellt | FP-130 bis FP-134 |
 | E-05 | TinyBrain | Default: zurückgestellt; Neubewertung nach B4/B6 mit Messdaten kleiner Modelle | FP-122 |
 | E-06 | JSON statt XML für KI-Ausgaben | Default: ja | ADR-04 |
-| F-05 | Spielleiter-Werkzeuge | Default: Schalter „Spielleitermodus“ pro Kampagne, standardmäßig aus | FP-007, FP-010, FP-162 |
+| F-06 | Spielleiter-Werkzeuge (bis 2026-10-18 als F-05 geführt; F-05 ist seitdem „Themes je Setting“) | Default: Schalter „Spielleitermodus“ pro Kampagne, standardmäßig aus | FP-007, FP-010, FP-162 |

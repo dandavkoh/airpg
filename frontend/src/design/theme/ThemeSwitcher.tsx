@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { themes } from '../theme/registry'
-import { useTheme } from '../theme/useTheme'
+import { themes } from './registry'
+import { useTheme } from './useTheme'
 
 /** Lists every registered theme; choosing one sets the app default (no reload). */
 export function ThemeSwitcher() {
@@ -11,7 +11,7 @@ export function ThemeSwitcher() {
   return (
     <div className="flex items-center gap-3 font-ui">
       <label htmlFor={id} className="text-text-muted">
-        {t('design.theme')}
+        {t('ui.theme')}
       </label>
       <select
         id={id}

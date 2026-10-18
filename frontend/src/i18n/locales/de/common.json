@@ -24,7 +24,9 @@
     "close": "Schließen",
     "dismiss": "Ausblenden",
     "loading": "Wird geladen …",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "theme": "Theme",
+    "cancel": "Abbrechen"
   },
   "outcome": {
     "critical_success": "Kritischer Erfolg",
@@ -41,7 +43,6 @@
   "design": {
     "title": "Designsystem",
     "intro": "Alle Primitives in allen Zuständen, im aktiven Theme. Nur in der Entwicklung.",
-    "theme": "Theme",
     "replay": "Effekte erneut abspielen",
     "buttons": "Buttons",
     "primary": "Handeln",
@@ -94,5 +95,87 @@
     "fieldLabel": "Name des Charakters",
     "fieldError": "Ein Name braucht mindestens zwei Buchstaben.",
     "effects": "Effekte"
+  },
+  "nav": {
+    "label": "Hauptnavigation",
+    "campaigns": "Kampagnen",
+    "settings": "Einstellungen",
+    "diagnostics": "Diagnose"
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "back": "Zurück zu den Kampagnen"
+  },
+  "aiBanner": {
+    "unconfigured": "Die KI ist nicht konfiguriert. Du kannst Kampagnen ansehen und verwalten, aber nicht spielen.",
+    "misconfigured": "Die KI-Konfiguration ist ungültig, deshalb kann nicht gespielt werden.",
+    "details": "Diagnose anzeigen"
+  },
+  "campaigns": {
+    "title": "Kampagnen",
+    "emptyTitle": "Noch kein Abenteuer",
+    "emptyDescription": "Deine Kampagnen erscheinen hier, sobald du ein neues Spiel beginnst.",
+    "lastPlayed": "Zuletzt gespielt {{date}}",
+    "turns_one": "{{count}} Zug",
+    "turns_other": "{{count}} Züge",
+    "snapshots": "Spielstände",
+    "snapshotsOf": "Spielstände: {{name}}",
+    "delete": "Löschen",
+    "deleteOf": "{{name}} löschen",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "deleteDescription": "Die Kampagne wird in den Papierkorb im Datenordner verschoben. Nichts wird endgültig gelöscht.",
+    "deleteConfirm": "In den Papierkorb",
+    "deleted": "„{{name}}“ liegt jetzt im Papierkorb."
+  },
+  "snapshots": {
+    "intro": "Vor jedem Zug wird ein Spielstand gesichert. Beim Wiederherstellen wird der aktuelle Stand vorher gesichert, es lässt sich also rückgängig machen.",
+    "back": "Alle Kampagnen",
+    "create": "Spielstand sichern",
+    "listLabel": "Spielstände, neueste zuerst",
+    "emptyTitle": "Noch keine Spielstände",
+    "emptyDescription": "Spielstände entstehen ab dem ersten Zug, oder du sicherst jetzt einen.",
+    "entry": "Zug {{turn}} · {{date}}",
+    "restore": "Wiederherstellen",
+    "restoreOf": "Zug {{turn}}, {{date}} wiederherstellen",
+    "restoreTitle": "Diesen Spielstand wiederherstellen?",
+    "restoreDescription": "Die Kampagne kehrt zu Zug {{turn}} ({{date}}) zurück. Der aktuelle Stand wird vorher als Spielstand gesichert.",
+    "restored": "Spielstand von Zug {{turn}} wiederhergestellt.",
+    "reason": {
+      "manual": "Von Hand gesichert",
+      "autosave": "Automatisch gesichert",
+      "pre-restore": "Vor einer Wiederherstellung",
+      "pre-migration": "Vor einer Aktualisierung"
+    }
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "language": "Sprache",
+    "languageHint": "Nur die Oberfläche: Jede Kampagne erzählt in ihrer eigenen Sprache.",
+    "themeHint": "Gilt für die Kampagnenliste und die Einstellungen. Eine Kampagne kann ihr eigenes mitbringen."
+  },
+  "diagnostics": {
+    "title": "Diagnose",
+    "intro": "Zustand von Backend und KI. Zeigt nie Schlüssel oder Adressen.",
+    "backend": "Backend",
+    "status": "Status",
+    "version": "Version",
+    "dataDir": "Datenordner",
+    "writable": "Beschreibbar",
+    "notWritable": "Nicht beschreibbar",
+    "health": {
+      "ok": "OK",
+      "degraded": "Eingeschränkt"
+    },
+    "ai": "KI",
+    "aiStatus": {
+      "configured": "Konfiguriert",
+      "unconfigured": "Nicht konfiguriert",
+      "misconfigured": "Ungültige Konfiguration"
+    },
+    "providers": "Anbieter",
+    "noProviders": "Kein Anbieter konfiguriert.",
+    "routes": "Zuordnung je Zweck",
+    "defaultRoute": "Standard",
+    "errors": "Konfigurationsfehler"
   }
 }

@@ -677,10 +677,10 @@ flowchart LR
 | API | pytest + httpx | ja | Verträge, Statuscodes, Fehlerformat, SSE-Sequenz, Redaktion (Kanarien-Key). |
 | Szenarien | pytest + FakeGateway | ja | Nachbau der 112 Legacy-Szenarien (`followup_api_playtest/scenarios`) als Paritäts-Akzeptanztests, soweit sie auf übernommene Features zielen. |
 | Frontend | Vitest + Testing Library + MSW | ja | Komponenten, Zustände (Laden, Fehler, leer), Formulare. |
-| E2E | Playwright gegen `docker compose` mit `AI_FAKE_SCRIPT` | ja | Neues Spiel → Zug → Speichern → Neustart → Laden. |
+| E2E | Playwright gegen `docker compose` mit `AI_FAKE_SCRIPT` (bis I1: gegen Vite und `backend/tests/e2e_server.py`, Roadmap F2 „Ergebnis (S17)“) | ja | Neues Spiel → Zug → Speichern → Neustart → Laden. |
 | Smoke (extern) | pytest `-m external_ai` | **nein**, konfigurierter Provider | Nur bei `RUN_EXTERNAL_AI_TESTS=1`: 1 Text-, 1 Strukturaufruf, 1 vollständiger Zug. Kosten- und Rate-Limit-Hinweis im Testkopf. |
 
-Der Fake-Provider ist nur aktiv, wenn `APP_ENV=test` gesetzt ist **und** `AI_FAKE_SCRIPT` auf eine Datei zeigt. In Produktion ist er nicht aktivierbar.
+Der Fake-Provider ist nur aktiv, wenn `APP_ENV=test` gesetzt ist **und** `AI_FAKE_SCRIPT` auf eine Datei zeigt. In Produktion ist er nicht aktivierbar. Umgesetzt in S17 als Startskript `backend/tests/e2e_server.py` (prüft beides, liest keine `.env`, leert `AI_PROVIDERS`); `app/` kennt keinen Schalter dafür, und das Image enthält `tests/` nicht.
 
 ---
 
@@ -706,4 +706,4 @@ Die vollständige Liste mit Empfehlungen steht in der [README](../README.md#ents
 - **A-02** Die Parität bezieht sich auf das **Verhalten**, nicht auf die API-Form oder das Prompt-Format.
 - **A-03** Saves sind höchstens etwa 10 MB groß. Darüber wird der Verlauf in JSONL ausgelagert, das ist ein `ponytail:`-Kommentar im Store.
 - **A-04** Fähigkeiten des Testmodells sind unbestätigt (§7.7). **Bestätigt in S10 (2026-10-12)** für das neue Testmodell `nvidia_nim/z-ai/glm-5.3-flash` (Entscheidung des Nutzers; das OpenRouter-Gratis-Modell war durchgehend upstream rate-limitiert): Text, Streaming, JSON-Treue 15/15, Kontext ≥ 30k Tokens, deutsche Erzählung mit kanonischen Feldern. Einschränkungen: Reasoning-Modell mit 22–78 s Latenz pro Aufruf, keine Usage im Stream. Siehe [ai-provider-notes.md](ai-provider-notes.md).
-- **Entschieden am 2026-10-11:** E-02 (alle Anbieter inklusive selbstgehosteter), E-04 (Regelfehler korrigieren), F-01 (keine Altdaten; Startinhalte ableiten), F-02 (Module, Implantate, Zauber als Kern), F-04 (Englisch, i18n für Deutsch, mehrsprachige Erzählung). Offen sind nur noch die Defaults zu E-01, E-03, E-05, E-06 und F-05, siehe README.
+- **Entschieden am 2026-10-11:** E-02 (alle Anbieter inklusive selbstgehosteter), E-04 (Regelfehler korrigieren), F-01 (keine Altdaten; Startinhalte ableiten), F-02 (Module, Implantate, Zauber als Kern), F-04 (Englisch, i18n für Deutsch, mehrsprachige Erzählung). Offen sind nur noch die Defaults zu E-01, E-03, E-05, E-06 und F-06 (Spielleiter-Werkzeuge, früher F-05), siehe README.

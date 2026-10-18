@@ -170,6 +170,16 @@ Abhängigkeiten zum Backend:
 
 **Akzeptanzkriterien:** Jeder Pfad ist auch ohne Maus bedienbar; die Fehlerzustände zeigen die `request_id`.
 
+**Ergebnis (S17, 2026-10-18), Phase F2 abgeschlossen:** alle Akzeptanzkriterien erfüllt, Nachweise in `docs/progress.md`. Abweichungen und Präzisierungen:
+- **Kampagne anlegen** heißt im Backend „neues Spiel“ (`POST /campaigns`, Architektur §9.2) und braucht Weltprofil und Charakter, also die Bildschirme aus F3. Die E2E-Specs legen Kampagnen deshalb über die API an (Fake-KI); der Leerzustand nennt nur den nächsten Schritt, ohne Platzhalter-Knopf. Der Knopf „Neues Spiel“ kommt mit S18.
+- **E2E-Backend:** `backend/tests/e2e_server.py` startet die echte App mit `FakeGateway.from_file(AI_FAKE_SCRIPT)`, nur bei `APP_ENV=test`, ohne `.env` und mit leerem `AI_PROVIDERS`; `--write-script` erzeugt das Skript aus `tests/scripts.py` (Antworten für zehn neue Spiele). Die Datei liegt unter `tests/`, das Docker-Image kopiert nur `app/`: Der Fake ist in Produktion nicht aktivierbar (Architektur §14), ohne einen Schalter in `app/`. Playwright startet Backend (Port 8765) und Vite (Port 5174) selbst, mit frischem Datenordner pro Lauf und einem Worker, weil die Fake-KI in Skriptreihenfolge antwortet. Gegen `docker compose` laufen die E2E-Tests erst ab I1.
+- **Fehlerbehandlung:** Die ErrorBoundary ist das `errorElement` von React Router, einmal an der Wurzel und einmal an einer pfadlosen Kind-Route, damit Kopfzeile, Navigation und KI-Banner bei einem Bildschirmfehler stehen bleiben. Fehler von Mutationen bleiben im Dialog sichtbar (`ErrorState` mit `request_id`) statt als Toast, weil ein Toast nach fünf Sekunden verschwindet und die `request_id` mitnähme. Abfragen wiederholen nur Netzwerk- und Serverfehler (höchstens zweimal), keine 4xx.
+- **Toasts** nur beim Löschen (wohin die Kampagne ging) und Wiederherstellen (keine sichtbare Änderung in der Liste); ein neuer Spielstand erscheint sichtbar in der Liste.
+- **Spielstand von Hand sichern** (`POST …/snapshots`) ist dazugekommen: Eine neue Kampagne hat vor dem ersten Zug keinen Spielstand, Wiederherstellen wäre sonst erst nach dem ersten Zug prüfbar. Umbenennen (`PATCH`) hat noch keine Oberfläche.
+- **„Geöffnete Kampagne in ihrem eigenen Theme“** entfällt in F2: Es gibt noch keine Kampagnenansicht und kein `WorldProfile.theme` (S18/S19). Die Einstellungen setzen den App-Standard.
+- **Primitives:** `Dialog` hat `actions` und `closeLabel` (Bestätigungsdialoge), `buttonClass()` gibt Links das Aussehen eines Buttons, `Panel` beschriftet seine Region jetzt über die Überschrift (`aria-labelledby`, war dokumentiert, aber nicht umgesetzt). `ThemeSwitcher` liegt jetzt in `src/design/theme/` (Einstellungen und `/_design`).
+- **Überschriften:** Jede Seite hat eine eigene `h1`; der App-Name in der Kopfzeile ist ein Link zur Kampagnenliste.
+
 ---
 
 ## F3 – Neues Spiel und Weltprofil (Basis)

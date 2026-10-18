@@ -9,12 +9,16 @@ interface DialogProps {
   title: ReactNode
   description?: ReactNode
   children?: ReactNode
+  /** Confirming buttons next to the close button, e.g. a danger action. */
+  actions?: ReactNode
+  /** Label of the close button; "Cancel" fits a confirmation. */
+  closeLabel?: ReactNode
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }
 
 /** Modal dialog on Radix: focus trap, Escape, focus return (frontend/AGENTS.md §8). */
-export function Dialog({ trigger, title, description, children, open, onOpenChange }: DialogProps) {
+export function Dialog({ trigger, title, description, children, actions, closeLabel, open, onOpenChange }: DialogProps) {
   const { t } = useTranslation()
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -29,10 +33,11 @@ export function Dialog({ trigger, title, description, children, open, onOpenChan
           <RadixDialog.Title className="mb-2 text-2xl">{title}</RadixDialog.Title>
           {description && <RadixDialog.Description className="mb-4 text-text-muted">{description}</RadixDialog.Description>}
           {children}
-          <div className="mt-6 flex justify-end">
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
             <RadixDialog.Close asChild>
-              <Button variant="secondary">{t('ui.close')}</Button>
+              <Button variant="secondary">{closeLabel ?? t('ui.close')}</Button>
             </RadixDialog.Close>
+            {actions}
           </div>
         </RadixDialog.Content>
       </RadixDialog.Portal>
