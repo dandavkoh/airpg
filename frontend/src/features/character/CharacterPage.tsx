@@ -1,11 +1,13 @@
 import { useTranslation } from 'react-i18next'
-import { useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { useScene } from '../../api/queries/adventure'
 import { useAbilitySelection, useIncreaseSkill, useSheet, type CharacterSheet } from '../../api/queries/character'
 import { useActorSheet } from '../../api/queries/people'
-import { Button } from '../../design/primitives/Button'
+import { useGameMaster } from '../../api/queries/rules'
+import { Button, buttonClass } from '../../design/primitives/Button'
 import { ErrorState } from '../../design/primitives/ErrorState'
 import { NeedMeters } from '../../design/game/NeedMeters'
+import { Picture } from '../../design/game/Picture'
 import { Meter } from '../../design/primitives/Meter'
 import { Panel } from '../../design/primitives/Panel'
 import { Skeleton } from '../../design/primitives/Skeleton'
@@ -80,10 +82,13 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
   const raise = useIncreaseSkill(campaignId)
   const free = sheet.points.skill_remaining
   const kind = [player.race, player.class_name].filter(Boolean).join(' · ')
+  const gameMaster = useGameMaster(campaignId)
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1">
+      <header className="flex flex-wrap items-center gap-4">
+        <Picture kind="actor" id={player.id} name={player.name} imageId={player.image_id} size="portrait" />
+        <div className="flex flex-col gap-1">
         <h1 lang={language} className="text-3xl">
           {player.name}
         </h1>
@@ -96,6 +101,16 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
             </>
           )}
         </p>
+        {readOnly && gameMaster && (
+          // FP-050: NPC editing lives with the game master tools
+          <Link
+            to={`/campaigns/${encodeURIComponent(campaignId)}/game-master?npc=${encodeURIComponent(player.id)}`}
+            className={buttonClass('secondary', 'self-start')}
+          >
+            {t('gm.npcs.editOf', { name: player.name })}
+          </Link>
+        )}
+        </div>
       </header>
       {readOnly ? <About campaignId={campaignId} sheet={sheet} language={language} /> : <PendingAbilities campaignId={campaignId} />}
       <div className="grid gap-4 md:grid-cols-2">

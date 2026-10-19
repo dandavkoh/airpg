@@ -4,6 +4,7 @@ import { useParams } from 'react-router'
 import { useScene } from '../../api/queries/adventure'
 import { useFactions, useSaveFaction, useStandings, type Faction, type Standing } from '../../api/queries/people'
 import { FactionFields, newFaction } from '../../design/forms/FactionFields'
+import { Picture } from '../../design/game/Picture'
 import { Button } from '../../design/primitives/Button'
 import { EmptyState } from '../../design/primitives/EmptyState'
 import { ErrorState } from '../../design/primitives/ErrorState'
@@ -88,7 +89,9 @@ function FactionCard({ campaignId, faction, index, others, standing, language }:
     <li>
       <article aria-labelledby={headingId} className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface-raised p-5 shadow-raised">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+          <div className="flex min-w-0 gap-3">
+            <Picture kind="faction" id={faction.id} name={faction.name} imageId={faction.image_id} />
+            <div className="min-w-0">
             <h2 id={headingId} lang={language} className="text-xl">
               {faction.name}
             </h2>
@@ -104,6 +107,7 @@ function FactionCard({ campaignId, faction, index, others, standing, language }:
                   : t('factions.standing', { value: standing.value })}
               </p>
             )}
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button

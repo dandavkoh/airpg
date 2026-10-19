@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from 'react-router'
 import { useCalendar, useHistory, useMove, usePickUp, useScene, type SceneView } from '../../api/queries/adventure'
 import { ApiError } from '../../api/client'
 import { useCampaign } from '../../api/queries/campaigns'
+import { useGameMaster } from '../../api/queries/rules'
 import { Button } from '../../design/primitives/Button'
 import { ErrorState } from '../../design/primitives/ErrorState'
 import { Skeleton } from '../../design/primitives/Skeleton'
@@ -18,6 +19,8 @@ import { SuggestionsButton } from './SuggestionsButton'
 import { TurnProgress } from './TurnProgress'
 import { useFitViewport } from './useFitViewport'
 import { useTurn } from './useTurn'
+import { CommandResult } from './CommandResult'
+import { useSlashCommand, type CommandOutput } from './useSlashCommand'
 
 type View = 'story' | 'scene'
 
@@ -75,6 +78,16 @@ interface AdventureProps {
 function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProps) {
   const { t } = useTranslation()
   const turn = useTurn(campaignId)
+  const gameMaster = useGameMaster(campaignId)
+  const runCommand = useSlashCommand(campaignId, scene, calendar)
+  const [output, setOutput] = useState<CommandOutput | null>(null)
+  const [commandBusy, setCommandBusy] = useState(false)
+  const onCommand = (text: string) => {
+    setCommandBusy(true)
+    void runCommand(text)
+      .then(setOutput)
+      .finally(() => setCommandBusy(false))
+  }
   const move = useMove(campaignId)
   const pickUp = usePickUp(campaignId)
   const [view, setView] = useState<View>('story')
@@ -93,7 +106,7 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
     )
   }, [draft, setParams])
   const [fitRef, fitStyle] = useFitViewport<HTMLDivElement>()
-  const busy = turn.live !== null || move.isPending
+  const busy = turn.live !== null || move.isPending || commandBusy
   const language = scene.language
 
   // FP-020: a blocked turn or move opens the waiting choice (the campaign layout shows the dialog)
@@ -175,7 +188,10 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
               onAnswer={(value) => void turn.answer(value)}
             />
           )}
+          {output && <CommandResult output={output} onClose={() => setOutput(null)} />}
           <ActionInput
+            onCommand={onCommand}
+            gameMaster={gameMaster}
             busy={busy}
             kept={turn.kept ?? draft}
             onSubmit={(text) => void turn.submit(text)}

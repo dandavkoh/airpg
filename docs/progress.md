@@ -7,12 +7,47 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S42** (2026-10-19): Weltgeschehen sichtbar; **Phase F6 abgeschlossen** (S24, S26, S28, S31, S33, S37, S39, S42), dazu **Nachtrag F6** (2026-10-19): Bedürfnisse in der Szene, Seltenheit, Ortshierarchie, Weltbearbeitung, Tracker und Quest-Fristen, Item-Details |
-| Nächste Session | **S21 / I1** (Docker Compose, nginx mit SSE, Volume, Healthchecks, Backup und Restore; Meilenstein „spielbar im Browser“), danach **S47** (F7). Startprompt: `roadmap/prompts.md` |
-| Tests | Frontend (Nachtrag F6): Vitest 235 bestanden (35 Dateien), Playwright 43 bestanden (gegen das Backend mit Fake-KI). Backend (Nachtrag F6, macOS): 1065 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`). Hinweis: Der Sitzungswächter `_no_writes_outside_tmp_path` meldet einen Fehler am letzten Test, wenn während des Laufs Dateien im Repository geändert werden |
-| Offene Überträge | **Alle Überträge sind Sessions zugeordnet (2026-10-18)** und stehen in `roadmap/sessions.md` in der Spalte „Inhalt“ als „Übertrag“: S21 (Bundle ohne Secrets, Compose-Bind, Proxy-Limit), S47 (Debug-Ansicht verworfener Vorschläge, Story-Teleport, Fahrzeug-Generierung, Kontextmenü der Karte und Ausgänge ziehen aus S39), S48 (Lightbox, Bildjobs über Neustart), S50 (`awaiting_input` übersetzbar, Kampagne umbenennen, Papierkorb leeren, Abbruch von `…/move`, Wurfkarten älterer Züge, Verlauf virtualisieren nach Messung), S51 (Provider-Smoke B6/B7 und Bilder). **Offene Entscheidungen:** Papierkorb endgültig leeren (vor S50, AGENTS §8); Tempo des Testmodells `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min; vor S51). **Nutzeraktion:** NVIDIA-Key rotieren. Erledigt bzw. entfallen: Fortschritt der Generierung per SSE (TI-14, S18); Bedürfnis-Overlays sind ausgeschlossen (EX-03). Die F6-Überträge (S24–S42) sind erledigt (2026-10-19). **Offene Entscheidung (neu):** ein eigenes Gerüchtesystem (S42 zeigt nur Gesehenes und bei der Rückkehr Gehörtes). Historie der Überträge: Einträge unten. |
+| Letzte abgeschlossene Session | **S48** (2026-10-19): Bilder-UI, Tooltips, Export, Statistik, Ton; mit **S47** (Story-Tools, Beziehungsgraph, Lorebooks, Spielleitermodus, Slash-Befehle) ist **Phase F7 abgeschlossen**. Vorher: S42 und Nachtrag F6 (2026-10-19) |
+| Nächste Session | **S21 / I1** (Docker Compose, nginx mit SSE, Volume, Healthchecks, Backup und Restore; Meilenstein „spielbar im Browser“; war vor F7 vorgesehen, F7 lief zuerst wie vom Nutzer gestartet), danach **S50** (F8). Startprompt: `roadmap/prompts.md` |
+| Tests | Frontend (S48): Vitest 271 bestanden (44 Dateien), Playwright 50 bestanden (gegen das Backend mit Fake-KI). Backend (S48, macOS): 1067 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`). Hinweis: Der Sitzungswächter `_no_writes_outside_tmp_path` meldet einen Fehler, wenn während des Laufs Dateien im Repository geändert werden (auch durch einen parallelen E2E-Lauf) |
+| Offene Überträge | **Alle Überträge sind Sessions zugeordnet (2026-10-18)** und stehen in `roadmap/sessions.md` in der Spalte „Inhalt“ als „Übertrag“: S21 (Bundle ohne Secrets, Compose-Bind, Proxy-Limit), S50 (`awaiting_input` übersetzbar, Kampagne umbenennen, Abbruch von `…/move`, Wurfkarten älterer Züge, Verlauf virtualisieren nach Messung; gehören zu F8, Lighthouse als Dev-Abhängigkeit erlaubt), S51 (Provider-Smoke B6/B7 und Bilder). **Entschieden (2026-10-19):** Papierkorb leeren entfällt (der Nutzer leert `DATA_DIR/trash` selbst); S50-Überträge gehören zu F8; Lighthouse als Dev-Abhängigkeit. **Offene Entscheidungen:** Tempo des Testmodells `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min; vor S51). **Nutzeraktion:** NVIDIA-Key rotieren. Erledigt bzw. entfallen: Fortschritt der Generierung per SSE (TI-14, S18); Bedürfnis-Overlays sind ausgeschlossen (EX-03). Die F6-Überträge (S24–S42) und die F7-Überträge (S47, S48) sind erledigt (2026-10-19). **Offene Entscheidung (neu):** ein eigenes Gerüchtesystem (S42 zeigt nur Gesehenes und bei der Rückkehr Gehörtes). Historie der Überträge: Einträge unten. |
 
 ## Einträge
+
+### 2026-10-19 – S47, S48: Spielleitung, Story-Tools, Bilder (F7) und Abschluss F7
+
+**Erledigt (S47)**
+- Spielleitermodus (FP-162) deutlich gekennzeichnet: Banner auf jeder Kampagnenansicht, `GmBadge`, Navigationseintrag „Spielleitung“ nur im Modus (`useGameMaster`); ohne Modus ausgeblendet, Backend erzwingt 403.
+- `features/game-master/`: alle 14 Admin-Werkzeuge als Formular, alle NPCs mit Ort, NPC-Bearbeitung (FP-050, `?npc=`, nur geänderte Felder, auch vom Bogen aus).
+- Slash-Befehle (FP-160–162): `lib/slashCommands.ts`, `features/adventure/useSlashCommand.ts`, Listbox-Autovervollständigung im Eingabefeld, `CommandResult`.
+- Story-Tools (FP-147): `features/story/` (Einträge, Szenenzusammenfassungen, geplante Ereignisse, Mysterien und Plotnotizen im Modus, `?tab=`).
+- Lorebooks (FP-154): `features/lorebooks/`. Beziehungsgraph (FP-145): `features/relationships/` mit Liste; Backend `GET …/relationships` (`app/application/relationships.py`, additiv).
+- Überträge: Debug-Details (verworfene Vorschläge) in den Einstellungen; Karte mit Kontextmenü und Umschalt-Ziehen (FP-066, `design/game/Graph.tsx` ersetzt `features/map/MapGraph.tsx`, `WayDialog` steuerbar). Story-Teleport = Werkzeug `teleport` (B8-15), Fahrzeug-Generierung seit B8-08 im Backend ohne eigene UI.
+
+**Erledigt (S48)**
+- Bilder (FP-130, FP-131, FP-133, FP-156): `design/game/Picture.tsx` (Bild oder Platzhalter), `app/PictureDialog.tsx` (`?picture=`, Lightbox, Malen mit Jobstatus, Upload mit verständlichen Fehlern), `api/queries/images.ts`, `apiRequest` sendet `Blob` roh. Bilder an Bogen, Szene (Ort, Figuren, Ausgänge), Beziehungen, Fraktionen, Item-Details. Backend `ExitView.image_id` (additiv). E2E-Fake-KI malt eine 1×1-PNG (`tests/e2e_server.py`).
+- Tooltips (FP-157) für Figuren und Wege (`design/game/EntityTooltip.tsx`), Export (FP-166) in den Story-Tools, Statistik (FP-159, `features/stats/`), Ton (FP-158, `lib/sound.ts`, `design/preferences/usePreference.ts`).
+- i18n: `gm.*`, `slash.*`, `story.*`, `lorebooks.*`, `relationships.*`, `stats.*`, `pictures.*`, `graph.*`, `settings.sound|debug*`, Fehlertexte `upload_too_large`, `unsupported_media`, `images_disabled`, `payload_too_large`, `interrupted` in `en` und `de`.
+- Doku: `feature-parity.md` (FP-026, FP-050, FP-066, FP-130, FP-131, FP-133, FP-145, FP-147, FP-154, FP-156–FP-162, FP-166, NF-12), Roadmap F7 „Ergebnis“, Architektur §9.2, README, `AGENTS.md`, `frontend/AGENTS.md`.
+
+**Tests**
+- Backend neu: `tests/unit/characters/test_relationship_graph.py` (1, zuerst rot), `test_an_exit_picture_shows_in_the_scene` (zuerst rot). `openapi.json` und `schema.d.ts` neu erzeugt.
+- Frontend neu: `lib/slashCommands.test.ts` (4), `features/story/StoryToolsPage.test.tsx` (5), `features/lorebooks/LorebooksPage.test.tsx` (3), `features/relationships/RelationshipsPage.test.tsx` (2), `features/game-master/GameMasterPage.test.tsx` (5), `features/adventure/SlashCommands.test.tsx` (4), `app/PictureDialog.test.tsx` (6), `features/stats/StatsPage.test.tsx` (3), `design/game/EntityTooltip.test.tsx` (1), Ton und Debug-Details in `AdventurePage.test.tsx` (2) und `SettingsPage.test.tsx` (1). E2E neu: `e2e/game-master.spec.ts` (3: Gating mit 403, Modus mit Befehlen und NPC-Bearbeitung, Kartenmenü und Umschalt-Ziehen), `e2e/story.spec.ts` (3), `e2e/pictures.spec.ts` (1); axe ohne serious/critical und 375/768/1280 px.
+- Abschluss Backend: `uv run ruff check .` grün; `ruff format --check .` (198 Dateien) grün; `mypy app` (126 Dateien) grün; `uv run pytest -q` → 1067 bestanden, 12 übersprungen.
+- Abschluss Frontend: `npm run typecheck` grün; `npm run lint` grün (0 Warnungen); `npm test -- --run` → 271 bestanden (44 Dateien, zweimal hintereinander); `npm run build` grün inkl. `check-dist`; `npm run test:e2e` → 50 bestanden. `npm run check:api` meldet erwartungsgemäß den Diff gegen den letzten Commit (API erweitert).
+- Unterwegs behoben: Bildplatzhalter mit Initialen war ein axe-Fund `label-content-name-mismatch` (5 bestehende E2E-Specs rot), jetzt nur Glyphe; Statistik lief bei 375 px über (Raster ohne Spalte, „infinity“ als Riesenzahl), jetzt `grid-cols-1` und „keine Grenze“. Der Tooltip-Test wartete unter Last zu kurz (einzeln 3× grün), jetzt mit längerem Warten.
+
+**Paritätsstatus geändert:** FP-145, FP-147, FP-154, FP-157, FP-159, FP-160, FP-162 → MIGRATED (UI); FP-130 → MIGRATED (UI); FP-156 → MIGRATED (Lightbox); FP-158 PLANNED → MIGRATED; FP-050, FP-066, FP-131, FP-133, FP-161, FP-166, FP-026 um UI-Tests ergänzt (bleiben MIGRATED). NF-12 bleibt PLANNED (Abnahme der Übersetzung in S50).
+
+**Abweichungen von der Planung:** Roadmap F7 „Ergebnis“: zwei additive Backend-Änderungen (`GET …/relationships`, `ExitView.image_id`); Tooltips an Namen in der Szene statt im Erzähltext (Legacy-Auslösung UNBEKANNT); Platzhalter ohne Initialen (axe). Reihenfolge: F7 vor S21, wie vom Nutzer gestartet.
+
+**Offen / Übertrag:** keine neuen. Hinweis: Der Build meldet wie schon vorher einen Chunk über 500 kB (Hauptchunk vor F7 694 kB, gzip 209 kB; jetzt 770 kB, gzip 231 kB); Bewertung in S50 (Performance). Bilder gegen einen echten Provider bleiben S51 (Freigabe).
+
+**Commit-Vorschlag:** `feat: F7 game master and story tools – game master mode clearly marked (banner, tools, NPC editing), slash commands with completion, story tools with export, lorebooks, relationship graph with list, map context menu and shift-drag ways, pictures (placeholder, request with job status, upload with clear errors, lightbox), entity tooltips, statistics page, optional completion sound, debug details`
+
+**Nächste Session:** S21 (I1), danach S50 (F8)
+
+---
 
 ### 2026-10-19 – Nachtrag F6: Bedürfnisse in der Szene, Seltenheit, Ortshierarchie, Weltbearbeitung
 

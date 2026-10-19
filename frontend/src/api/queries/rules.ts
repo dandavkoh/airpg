@@ -41,3 +41,6 @@ export function useSaveGuidance(id: string) {
     onSuccess: (guidance) => client.setQueryData(guidanceKey(id), guidance),
   })
 }
+
+/** FP-162: the game master tools show only in this mode; the backend refuses them otherwise (403). */
+export const useGameMaster = (id: string): boolean => useRules(id).data?.game_master_mode ?? false

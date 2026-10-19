@@ -10,12 +10,17 @@ import { CharacterPage } from '../features/character/CharacterPage'
 import { SnapshotsPage } from '../features/campaigns/SnapshotsPage'
 import { DiagnosticsPage } from '../features/diagnostics/DiagnosticsPage'
 import { FactionsPage } from '../features/factions/FactionsPage'
+import { GameMasterPage } from '../features/game-master/GameMasterPage'
+import { LorebooksPage } from '../features/lorebooks/LorebooksPage'
 import { MapPage } from '../features/map/MapPage'
 import { NewGamePage } from '../features/new-game/NewGamePage'
 import { PartyPage } from '../features/party/PartyPage'
 import { QuestsPage } from '../features/quests/QuestsPage'
+import { RelationshipsPage } from '../features/relationships/RelationshipsPage'
 import { RulesPage } from '../features/rules/RulesPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { StatsPage } from '../features/stats/StatsPage'
+import { StoryToolsPage } from '../features/story/StoryToolsPage'
 import { CampaignCalendarPage } from '../features/world-profiles/CampaignCalendarPage'
 import { WorldNewsPage } from '../features/world-news/WorldNewsPage'
 import { WorldProfileEditorPage } from '../features/world-profiles/WorldProfileEditorPage'
@@ -54,6 +59,11 @@ export const routes: RouteObject[] = [
               { path: 'party', element: <PartyPage /> },
               { path: 'factions', element: <FactionsPage /> },
               { path: 'quests', element: <QuestsPage /> },
+              { path: 'relationships', element: <RelationshipsPage /> },
+              { path: 'story', element: <StoryToolsPage /> },
+              { path: 'lorebooks', element: <LorebooksPage /> },
+              { path: 'stats', element: <StatsPage /> },
+              { path: 'game-master', element: <GameMasterPage /> },
               { path: 'calendar', element: <CampaignCalendarPage /> },
               { path: 'rules', element: <RulesPage /> },
             ],

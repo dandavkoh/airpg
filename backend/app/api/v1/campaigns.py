@@ -21,6 +21,7 @@ from app.application.campaign_service import (
 )
 from app.application.character_sheet import CharacterSheet
 from app.application.crafting_service import Conversion, CraftOutcome, CraftRequest, OpenResult
+from app.application.relationships import RelationshipGraph, relationship_graph
 from app.application.world_news import WorldNews, world_news
 from app.core.errors import responses
 from app.domain.characters.abilities import Selection
@@ -744,6 +745,17 @@ def get_world_news(
     service: Service, campaign_id: CampaignId, limit: Annotated[int, Query(ge=1, le=200)] = 50
 ) -> WorldNews:
     return world_news(service.state(campaign_id), limit)
+
+
+@router.get(
+    "/{campaign_id}/relationships",
+    summary="Relationship graph",
+    description="FP-145: relationships in prose between the characters the player may see; "
+    "hidden characters stay out.",
+    responses=responses(404),
+)
+def get_relationships(service: Service, campaign_id: CampaignId) -> RelationshipGraph:
+    return relationship_graph(service.state(campaign_id))
 
 
 @router.get("/{campaign_id}/map/world", summary="World map", responses=responses(404))

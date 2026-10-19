@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRegionMap, useRemoveExit, useSetFavorite, type WorldMap } from '../../api/queries/map'
 import { Badge } from '../../design/primitives/Badge'
@@ -7,7 +7,7 @@ import { ErrorState } from '../../design/primitives/ErrorState'
 import { RefusalError } from '../../design/primitives/RefusalError'
 import { Skeleton } from '../../design/primitives/Skeleton'
 import { shortMinutes } from '../../lib/numbers'
-import { MapGraph, type GraphNode } from './MapGraph'
+import { Graph, type GraphNode } from '../../design/game/Graph'
 import { PlaceItem } from './PlaceItem'
 import { WayDialog } from './WayDialog'
 import { DeletePlaceDialog, EditPlaceDialog, EditRegionDialog } from './WorldEditors'
@@ -46,6 +46,7 @@ export function RegionView({ campaignId, regionId, regionName, regions, gameMast
   const map = useRegionMap(campaignId, regionId)
   const favorite = useSetFavorite(campaignId)
   const removeExit = useRemoveExit(campaignId)
+  const [way, setWay] = useState<{ from: string; to?: string } | null>(null)
   const data = map.data
   const graph = useMemo(
     () =>
@@ -122,8 +123,37 @@ export function RegionView({ campaignId, regionId, regionName, regions, gameMast
           </ul>
         </section>
       )}
-      <MapGraph nodes={graph.nodes} edges={graph.edges} onSelect={focusPlace} />
-      <p className="text-sm text-text-muted">{t('map.listHint')}</p>
+      <Graph
+        nodes={graph.nodes}
+        edges={graph.edges}
+        onSelect={focusPlace}
+        actions={(id) => {
+          const place = data.nodes.find((n) => n.id === id)
+          if (!place) return []
+          return [
+            ...(place.visited && !place.here ? [{ label: t('map.travelTo', { name: place.name }), onSelect: () => onTravel({ id, name: place.name }) }] : []),
+            ...(!place.stub
+              ? [{ label: place.favorite ? t('map.unfavoriteOf', { name: place.name }) : t('map.favoriteOf', { name: place.name }), onSelect: () => favorite.mutate({ locationId: id, favorite: !place.favorite }) }]
+              : []),
+            ...(place.region_id === data.region_id ? [{ label: t('map.edit.addWayFrom', { name: place.name }), onSelect: () => setWay({ from: id }) }] : []),
+          ]
+        }}
+        onConnect={(from, to) => {
+          const ends = [from, to].map((id) => data.nodes.find((n) => n.id === id))
+          if (ends.every((n) => n?.region_id === data.region_id)) setWay({ from, to })
+        }}
+      />
+      {way && (
+        <WayDialog
+          key={`${way.from}-${way.to ?? ''}`}
+          campaignId={campaignId}
+          from={{ id: way.from, name: nameOf(way.from) }}
+          places={inside.filter((other) => other.id !== way.from)}
+          language={language}
+          control={{ to: way.to, onClose: () => setWay(null) }}
+        />
+      )}
+      <p className="text-sm text-text-muted">{t('map.listHint')} {t('map.graphHint')}</p>
       {favorite.isError && <RefusalError error={favorite.error} prefix="map.refused" />}
       {removeExit.isError && <RefusalError error={removeExit.error} prefix="map.refused" />}
       <ul aria-label={t('map.places', { region: name })} className="grid gap-3 md:grid-cols-2">

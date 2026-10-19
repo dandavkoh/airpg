@@ -11,6 +11,7 @@ Docker image never copies, so the fake cannot be switched on in production.
 No `.env` is read and `AI_PROVIDERS` stays empty: no real provider can be reached.
 """
 
+import base64
 import json
 import os
 import re
@@ -25,6 +26,7 @@ from app.ai.gateway import StructuredRequest, TextRequest
 from app.core.settings import Settings
 from app.main import create_app
 from tests import scripts
+from tests.api.test_images import png
 
 DEFAULT_PORT = 8765
 NARRATION = [  # intro and turns share the purpose; any of them may come first
@@ -190,6 +192,9 @@ def script() -> dict[str, list[dict[str, str]]]:
         "npc_narration": [scripts.dumps({"prose": "The blow is answered at once.", "changes": []})],
         "housekeeping": [scripts.dumps({"changes": []})],
         "npc_memories": [scripts.dumps({"npcs": []})],
+        # F7: pictures on request; the fake paints a 1x1 PNG
+        "image_prompt": ["A small watercolour."],
+        "image": [base64.b64encode(png()).decode()],
     }
     return {key: [{"text": text} for text in texts] for key, texts in answers.items()}
 

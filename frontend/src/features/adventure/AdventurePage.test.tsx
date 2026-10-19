@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { components } from '../../api/schema'
 import type { TurnRecord } from '../../api/sse'
 import { themes } from '../../design/theme/registry'
@@ -542,5 +542,43 @@ describe('action suggestions', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The AI cannot be reached right now.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }))
     expect(await within(dialog).findByRole('button', { name: 'B.' })).toBeInTheDocument()
+  })
+
+  test('[FP-158] the completion sound plays only when switched on in the settings', async () => {
+    const chimes = vi.fn()
+    class FakeAudio {
+      currentTime = 0
+      destination = {}
+      constructor() {
+        chimes()
+      }
+      createOscillator = () => ({ frequency: { value: 0 }, connect: (node: unknown) => node, start: () => undefined, stop: () => undefined })
+      createGain = () => ({ gain: { setValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined }, connect: (node: unknown) => node })
+      close = () => Promise.resolve()
+    }
+    vi.stubGlobal('AudioContext', FakeAudio)
+    renderApp(PATH)
+    let source = await startTurn()
+    act(() => source.emit('turn_completed', { turn: record }))
+    expect(await screen.findByText('The wheel creaks.')).toBeInTheDocument()
+    expect(chimes).not.toHaveBeenCalled()
+
+    localStorage.setItem('completion-sound', 'on')
+    posted = []
+    source = await startTurn('I listen.')
+    act(() => source.emit('turn_completed', { turn: record }))
+    await waitFor(() => expect(chimes).toHaveBeenCalledTimes(1))
+    vi.unstubAllGlobals()
+  })
+
+  test('[FP-026] rejected proposals show only with the debug details switched on', async () => {
+    record = turn({ rejected: [{ change: { type: 'currency', amount: -99 }, code: 'currency_below_zero', reason: 'not enough money' }] })
+    localStorage.setItem('debug-details', 'on')
+    renderApp(PATH)
+    const source = await startTurn()
+    act(() => source.emit('turn_completed', { turn: record }))
+    const debug = await screen.findByRole('region', { name: 'Debug: 1 rejected proposal' })
+    expect(debug).toHaveTextContent('currency_below_zero — not enough money')
+    expect(debug).toHaveTextContent('"amount":-99')
   })
 })

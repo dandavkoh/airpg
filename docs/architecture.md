@@ -147,6 +147,7 @@ Leitregeln:
 - **Radix UI Primitives** für Dialog, Tabs, Popover, Tooltip und DropdownMenu. Begründung: 43 Legacy-Modals und die Barrierefreiheitspflicht. Fokusfallen und Tastaturbedienung nicht selbst bauen.
 - **Cytoscape** für Karten und Graphen. Das ist bereits Legacy-Abhängigkeit, ihr Verhalten ist bekannt. Eingebaut in S39 als `cytoscape@3.34.3` (exakt gepinnt, bringt eigene Typen mit), nur per dynamischem Import in `features/map/MapGraph.tsx` geladen; die Karte ist für Hilfstechnik verborgen, die Liste daneben ist gleichwertig.
 - **Vitest**, **Testing Library**, **MSW** und **Playwright**.
+- **Lighthouse** als Dev-Abhängigkeit für die Performance-Messung in F8 (LCP der Abenteuer-Ansicht), freigegeben vom Nutzer am 2026-10-19; nur lokal, nicht im Bundle.
 - Schriften selbst gehostet über `@fontsource`. Keine CDN-Abhängigkeit.
 - **i18next** mit **react-i18next** für UI-Texte: Interpolation, Plural, Namespaces, Lazy-Loading pro Sprache. Datum, Zahl und relative Zeit formatiert der Browser mit `Intl`, keine Zusatzbibliothek.
 - Festgelegt in F0 (S15): Node 24 (`.nvmrc`), Lockfile `package-lock.json`. **TypeScript 5.9**, nicht 6/7: `openapi-typescript` 7 verlangt `typescript@^5`, `typescript-eslint` 8 höchstens 6.0. **Tailwind CSS 4** über `@tailwindcss/vite`; das „Preset“ aus `src/design/` wird in F1 als CSS-Datei mit `@theme` umgesetzt (Tailwind 4 ist CSS-first). **React Router 7** (Paket `react-router`). **ESLint 10** mit `typescript-eslint` (strict) und `eslint-plugin-react-hooks`. **Vitest 5** mit jsdom, **MSW 3** (nur Tests), **Playwright** (Chromium). Sprachkataloge sind klein und werden gebündelt; Lazy-Loading pro Sprache erst, wenn die Kataloge groß werden.
@@ -570,6 +571,8 @@ Abweichungen sind begründet in der [Backend-Roadmap B5](roadmap/backend.md). Ei
 - S33 (Module, Implantate, Zauber): `CharacterSheet.spells` (`{spell, cost, affordable}`; Kosten aus `spell_cost`, `affordable` aus dem Manabalken wie im Zug) und `CharacterSheet.implant_capacity`.
 - S37 (Quests vollständig): `PUT /campaigns/{id}/quests/{quest_id}` ersetzt eine Quest als Ganzes (Spielleitermodus, 403; 404, 422 bei Verweis- oder ID-Fehlern).
 - S42 (Weltgeschehen): `GET /campaigns/{id}/world-news?limit=` → `WorldNews` (`items` mit `entry` und `heard`, neueste zuerst; `whereabouts` als letzte Sichtungen; `names` für die genannten IDs), `app/application/world_news.py`.
+- S47 (Beziehungsgraph, FP-145): `GET /campaigns/{id}/relationships` → `RelationshipGraph` (`nodes` mit `id`, `name`, `image_id`, `is_player`; `edges` mit `source`, `target`, `label`); nur Figuren, die der Spieler sehen darf, und nur solche mit einer Kante (wie Legacy `buildElements`), `app/application/relationships.py`; additiv.
+- S48 (Bilder an Ausgängen, FP-130): `ExitView.image_id` in der Szene, damit die UI das Bild eines Weges ohne weiteren Aufruf zeigt; additiv.
 
 ### 9.3 SSE-Protokoll (Zug)
 

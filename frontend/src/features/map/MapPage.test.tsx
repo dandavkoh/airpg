@@ -89,7 +89,7 @@ describe('Map', () => {
     expect(green).toHaveTextContent('To Old Mill, 5 min')
     expect(green).toHaveTextContent('To River Dock, 4 min')
     expect(within(list).getByRole('listitem', { name: /^River Dock/ })).toHaveTextContent('Unexplored')
-    expect(screen.getByTestId('map-graph')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByTestId('graph')).toHaveAttribute('aria-hidden', 'true')
   })
 
   test('[FP-065] [FP-146] fast travel shows the route and time first, then travels and returns to the adventure', async () => {

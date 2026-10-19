@@ -5,7 +5,7 @@ import { Badge } from '../../design/primitives/Badge'
 import { Button } from '../../design/primitives/Button'
 import { ErrorState } from '../../design/primitives/ErrorState'
 import { Skeleton } from '../../design/primitives/Skeleton'
-import { MapGraph, type GraphNode } from './MapGraph'
+import { Graph, type GraphNode } from '../../design/game/Graph'
 
 interface WorldViewProps {
   campaignId: string
@@ -53,7 +53,7 @@ export function WorldView({ campaignId, language, onOpenRegion }: WorldViewProps
   }
   return (
     <div className="flex flex-col gap-4">
-      <MapGraph nodes={graph.nodes} edges={graph.edges} onSelect={(id) => document.getElementById(`region-${id}`)?.focus()} />
+      <Graph nodes={graph.nodes} edges={graph.edges} onSelect={(id) => document.getElementById(`region-${id}`)?.focus()} />
       <p className="text-sm text-text-muted">{t('map.listHint')}</p>
       <ul aria-label={t('map.regions')} className="grid gap-3 md:grid-cols-2">
         {data.regions.filter((r) => !r.parent_region_id || !known.has(r.parent_region_id)).map((root) => tree(root, new Set()))}

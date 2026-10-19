@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useParams, useSearchParams } from 'react-router'
 import { useScene, type SceneView } from '../api/queries/adventure'
 import { useAbilitySelection } from '../api/queries/character'
+import { useGameMaster } from '../api/queries/rules'
 import { useTheme } from '../design/theme/useTheme'
 import { CHOICE_PARAM } from '../lib/choice'
 import { ChoiceDialog } from './ChoiceDialog'
 import { ItemDialogs } from './ItemDialogs'
+import { PictureDialog } from './PictureDialog'
 
 const VIEWS = [
   { to: '', key: 'campaignNav.adventure' },
@@ -16,9 +18,15 @@ const VIEWS = [
   { to: 'party', key: 'campaignNav.party' },
   { to: 'factions', key: 'campaignNav.factions' },
   { to: 'quests', key: 'campaignNav.quests' },
+  { to: 'relationships', key: 'campaignNav.relationships' },
+  { to: 'story', key: 'campaignNav.story' },
+  { to: 'lorebooks', key: 'campaignNav.lorebooks' },
+  { to: 'stats', key: 'campaignNav.stats' },
   { to: 'calendar', key: 'campaignNav.calendar' },
   { to: 'rules', key: 'campaignNav.rules' },
 ] as const
+/** FP-162: shown only in game master mode. */
+const GM_VIEW = { to: 'game-master', key: 'campaignNav.gameMaster' } as const
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-11 items-center rounded-md px-3 font-ui font-semibold ${
@@ -32,12 +40,25 @@ export function CampaignLayout() {
   const scene = useScene(campaignId)
   useCampaignTheme(campaignId, scene.data)
   useOpenPendingAbilities(campaignId)
+  const gameMaster = useGameMaster(campaignId)
+  const views = gameMaster ? [...VIEWS, GM_VIEW] : VIEWS
   return (
     <div className="flex flex-col gap-3">
+      {gameMaster && (
+        // FP-162: the mode is always visible while it is on
+        <p role="status" className="flex flex-wrap items-center gap-2 rounded-md border-2 border-status-warning bg-surface-raised px-3 py-2 font-ui">
+          <span aria-hidden="true">⚙</span>
+          <strong>{t('gm.on')}</strong>
+          <span className="text-text-muted">{t('gm.onHint')}</span>
+          <NavLink to="rules" className="underline underline-offset-4 hover:text-accent-action">
+            {t('gm.toRules')}
+          </NavLink>
+        </p>
+      )}
       {/* one row that scrolls sideways on a phone, so the adventure keeps its height (§9) */}
       <nav aria-label={t('campaignNav.label')} className="overflow-x-auto">
         <ul className="flex gap-1 whitespace-nowrap">
-          {VIEWS.map((view) => (
+          {views.map((view) => (
             <li key={view.key}>
               <NavLink to={view.to} end className={linkClass}>
                 {t(view.key)}
@@ -49,6 +70,7 @@ export function CampaignLayout() {
       <Outlet />
       <ChoiceDialog campaignId={campaignId} language={scene.data?.language} />
       <ItemDialogs campaignId={campaignId} playerId={scene.data?.player.id} language={scene.data?.language ?? 'en'} />
+      <PictureDialog campaignId={campaignId} />
     </div>
   )
 }

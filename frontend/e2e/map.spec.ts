@@ -18,7 +18,7 @@ test('[FP-146] [FP-065] [FP-148] the map: graph and list, fast travel by keyboar
   await page.getByRole('navigation', { name: 'Campaign' }).getByRole('link', { name: 'Map', exact: true }).click()
   const list = page.getByRole('list', { name: /^Places in / })
   await expect(list.getByRole('listitem', { name: new RegExp(`^${there}`) })).toContainText('You are here')
-  await expect(page.getByTestId('map-graph').locator('canvas').first()).toBeAttached()
+  await expect(page.getByTestId('graph').locator('canvas').first()).toBeAttached()
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 })
     await expectFitsAt(page, 'map-region', width)

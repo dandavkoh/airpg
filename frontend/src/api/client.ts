@@ -84,6 +84,7 @@ export const API_BASE = '/api/v1'
 
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  /** JSON, or a `Blob` sent as it is (an upload) with its own `type` as `Content-Type`. */
   body?: unknown
   signal?: AbortSignal
 }
@@ -93,11 +94,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const { method = 'GET', body, signal } = options
   let response: Response
   try {
+    const raw = body instanceof Blob
     response = await fetch(API_BASE + path, {
       method,
       signal,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? undefined : { 'Content-Type': raw ? body.type : 'application/json' },
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     })
   } catch (error) {
     if (signal?.aborted) throw error

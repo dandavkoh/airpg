@@ -428,6 +428,28 @@ Die Basis aus S20 bleibt die Grundlage; S37 ergänzt bis zur Parität mit Legacy
 
 **Akzeptanzkriterien:** wie F6.
 
+### Ergebnis (S47, S48, 2026-10-19)
+
+- **Spielleitermodus (FP-162):** Ist er an, steht auf jeder Kampagnenansicht ein Banner (Glyphe ⚙ plus Text, Rand in Warnfarbe) mit Link zu „Regeln & Darstellung“; der Navigationseintrag „Spielleitung“ erscheint nur dann. Ohne Modus fehlen Navigationseintrag, Banner, Spielleiter-Befehle in der Autovervollständigung, die Reiter „Mysterien“ und „Plotnotizen“ und die Bearbeitung; die Seite selbst erklärt nur, wie man den Modus einschaltet. Das Backend antwortet ohnehin mit 403 (im E2E geprüft).
+- **Spielleiter-Seite** `features/game-master/`: alle 14 Werkzeuge von `POST …/admin/commands` als Formular (Eingaben je Werkzeug, `import_item` als JSON, `teleport_thing` mit `art:id`), alle NPCs mit Ort (FP-161 `/list_npcs`), NPC-Bearbeitung (FP-050) als Dialog `?npc=`, auch vom Charakterbogen einer Figur aus. Der Editor schickt nur geänderte Felder (Teil-Update), Feldfehler (422) erscheinen am Feld.
+- **Slash-Befehle (FP-160–162):** `lib/slashCommands.ts` (Tabelle, Parser, Vervollständigung; nur IDs, Namen und Zahlen als Argumente) und `features/adventure/useSlashCommand.ts` (Ausführung). Das Eingabefeld zeigt beim Tippen des Namens eine Listbox (`aria-autocomplete`, `aria-activedescendant`; Pfeile, Tab, Enter, Escape). Info-Befehle antworten aus der Szene (`/weather`, `/vehicle_status`), aus `admin/npcs` (`/locate`) oder öffnen die antwortende Ansicht (`/calendar_info`, `/world_outline`, `/scheduled`, `/scene_summaries`, `/plot_analysis`, `/list_npcs`); `/export_history` lädt Markdown herunter. Ein Slash-Befehl wird nie zu einem Zug.
+- **Story-Tools (FP-147), Export (FP-166):** `/story` mit Reitern Einträge (Filter der geladenen Geschichte, nur Anzeige), Szenenzusammenfassungen und geplante Ereignisse (Suche im Backend), Mysterien und Plotnotizen (Spielleitermodus), `?tab=` für Befehle; darunter Download als Markdown oder JSON.
+- **Lorebooks (FP-154):** `/lorebooks`: SillyTavern-Datei importieren (der Client prüft nur, dass es ein JSON-Objekt ist), Einträge lesen, an/aus, entfernen.
+- **Beziehungsgraph (FP-145):** `/relationships` mit Cytoscape-Graph (gerichtet, `aria-hidden`) und gleichwertiger Liste (ausgehende und eingehende Beziehungen, Link zum Bogen). Dafür neu im Backend `GET …/relationships` (additiv, Architektur §9.2).
+- **Karte (FP-066, Übertrag aus S39):** Der Graph ist nach `design/game/Graph.tsx` gewandert (Karte und Beziehungen). Rechtsklick auf einen Ort öffnet ein Menü (Reisen, Favorit, Weg anlegen); Umschalt + Ziehen von Ort zu Ort öffnet den Weg-Dialog mit vorgewähltem Ziel. Beides ist Zusatz; die Liste bietet alles per Tastatur.
+- **Debug-Ansicht (Übertrag):** „Debug-Details zeigen“ in den Einstellungen; dann stehen unter jedem in diesem Tab gespielten Zug die verworfenen Vorschläge mit Code, Grund und Inhalt.
+- **Bilder (FP-130–133, FP-156):** `design/game/Picture.tsx` zeigt das Bild oder einen gestalteten Platzhalter (gestrichelter Rahmen, Glyphe je Art) als Knopf; er öffnet den Bilddialog `?picture=<art>:<id>` (`app/PictureDialog.tsx`, Lightbox) mit „Bild malen lassen“ (nur mit Bild-Provider, `GET /images/status`), Jobstatus per Polling (1,5 s, `interrupted` nach einem Neustart erklärt) und Upload (Größe und Typ schon vor dem Senden geprüft, 413/415/422 des Backends übersetzt). Bilder an Bogen, Szene (Ort, Figuren, Ausgänge), Beziehungen, Fraktionen und Item-Details. Dafür neu `ExitView.image_id` (additiv). Die E2E-Fake-KI malt eine 1×1-PNG.
+- **Tooltips (FP-157):** `design/game/EntityTooltip.tsx` an Figuren und Wegen der Szene; Inhalt wird beim Öffnen geladen.
+- **Statistik (FP-159):** `/stats` mit Grunddaten, Gesundheit und Bedürfnissen, Punktepools, Attributen, Skills, Fähigkeiten je Typ und Zustand; ein offenes Maximum („infinity“) heißt „keine Grenze“.
+- **Ton (FP-158):** „Ton abspielen, wenn die Erzählung fertig ist“ (standardmäßig aus); ein kurzer Web-Audio-Klang, keine Datei, keine neue Abhängigkeit.
+
+**Abweichungen (begründet):**
+- Zwei additive Backend-Änderungen (`GET …/relationships`, `ExitView.image_id`): Ohne sie bräuchte der Graph einen Aufruf je Figur bzw. die Szene ein Bild pro Ausgang über einen fehlenden Endpunkt.
+- Tooltips hängen an Namen außerhalb der Erzählung (Szene), nicht an Namen im Erzähltext: Wie Legacy `chat.js` sie genau auslöst, ist UNBEKANNT; den Erzähltext nach Namen zu durchsuchen wäre Textauswertung, die die UI vermeidet.
+- Die Platzhalter zeigen keine Initialen: Text im Bildknopf, der nicht zum Namen „Bild von …“ passt, ist ein axe-Fund (`label-content-name-mismatch`).
+- Bildjobs überstehen einen Neustart seit B8-12 (Übertrag S48 war im Backend schon erledigt); die UI erklärt `interrupted`.
+- Fahrzeug-Generierung (Übertrag) ist seit B8-08 Teil der Regionsgenerierung ohne eigene Oberfläche; Story-Teleport (Übertrag) ist das Werkzeug `teleport` (B8-15), erreichbar über die Spielleiter-Seite und `/teleport`.
+
 ---
 
 ## F8 – Qualität und Paritätsabnahme (Frontend)
@@ -435,7 +457,7 @@ Die Basis aus S20 bleibt die Grundlage; S37 ergänzt bis zur Parität mit Legacy
 | Feld | Inhalt |
 |---|---|
 | **Ziel** | Nachweis von Qualität, Barrierefreiheit, Responsivität und Parität. |
-| **Umfang** | Vollständiger axe-Durchlauf aller Routen; Tastatur-Durchlauf; Screenshots bei 3 Breiten; Performance (Lighthouse lokal; LCP der Abenteuer-Ansicht < 2,5 s bei leerem Cache, Bundle-Größe dokumentiert); Abgleich aller UI-FP-Einträge. |
+| **Umfang** | Vollständiger axe-Durchlauf aller Routen; Tastatur-Durchlauf; Screenshots bei 3 Breiten; Performance (Lighthouse lokal; LCP der Abenteuer-Ansicht < 2,5 s bei leerem Cache, Bundle-Größe dokumentiert); Abgleich aller UI-FP-Einträge. Dazu die Überträge aus `sessions.md` S50 (Entscheidung des Nutzers, 2026-10-19: sie gehören zu F8, obwohl sie kleine Funktionen und additive Backend-Änderungen sind); Papierkorb leeren entfällt, der Nutzer leert `DATA_DIR/trash` selbst. |
 | **Voraussetzungen** | F7, B8. |
 
 **Akzeptanzkriterien**

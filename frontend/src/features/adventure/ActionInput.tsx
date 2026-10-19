@@ -3,6 +3,7 @@ import type { SceneView } from '../../api/queries/adventure'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../design/primitives/Button'
 import { Popover } from '../../design/primitives/Popover'
+import { completions, isSlash, usage } from '../../lib/slashCommands'
 import { AbilitiesPanel } from './AbilitiesPanel'
 
 /** Player prefixes of the backend's `parse_action` (FP-006, FP-009); the rest need game-master mode. */
@@ -20,14 +21,28 @@ interface ActionInputProps {
   language?: string
   /** More tools next to the prefix help, e.g. action suggestions. */
   tools?: ReactNode
+  /** FP-160: a text starting with `/` goes here instead of becoming a turn. */
+  onCommand?: (text: string) => void
+  /** Offers the game master commands in the completion (FP-162). */
+  gameMaster?: boolean
 }
 
 /** Free-text action (FP-001): Enter sends, Shift+Enter breaks the line, with a prefix help. */
-export function ActionInput({ onSubmit, busy, kept, abilities = [], language = 'en', tools }: ActionInputProps) {
+export function ActionInput({ onSubmit, busy, kept, abilities = [], language = 'en', tools, onCommand, gameMaster = false }: ActionInputProps) {
   const box = useRef<HTMLTextAreaElement>(null)
   const { t } = useTranslation()
   const id = useId()
   const [text, setText] = useState(kept ?? '')
+  // FP-160: completion of slash commands while the name is typed (listbox under the field)
+  const [active, setActive] = useState(0)
+  const [dismissed, setDismissed] = useState<string | null>(null)
+  const offered = onCommand && dismissed !== text ? completions(text, gameMaster) : []
+  const highlighted = offered[Math.min(active, offered.length - 1)]
+  const complete = (name: string) => {
+    setText(`/${name} `)
+    setActive(0)
+    requestAnimationFrame(() => box.current?.focus())
+  }
   const [shownKept, setShownKept] = useState(kept)
   if (kept !== shownKept) {
     // a turn that did not go through brings its text back (adjusting state while rendering)
@@ -52,9 +67,28 @@ export function ActionInput({ onSubmit, busy, kept, abilities = [], language = '
     const value = text.trim()
     if (busy || !value) return
     setText('')
-    onSubmit(value)
+    if (onCommand && isSlash(value)) onCommand(value)
+    else onSubmit(value)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (highlighted) {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+      if (step) {
+        event.preventDefault()
+        setActive((offered.indexOf(highlighted) + step + offered.length) % offered.length)
+        return
+      }
+      if (event.key === 'Escape') {
+        setDismissed(text)
+        return
+      }
+      // Tab or Enter take the highlighted command unless it is already typed in full
+      if ((event.key === 'Tab' || event.key === 'Enter') && !event.shiftKey && text.trim() !== `/${highlighted.name}`) {
+        event.preventDefault()
+        complete(highlighted.name)
+        return
+      }
+    }
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
       send()
@@ -77,11 +111,44 @@ export function ActionInput({ onSubmit, busy, kept, abilities = [], language = '
         id={id}
         rows={2}
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value)
+          setActive(0)
+        }}
         onKeyDown={onKeyDown}
         placeholder={t('adventure.input.placeholder')}
+        aria-autocomplete={onCommand ? 'list' : undefined}
+        aria-controls={offered.length > 0 ? `${id}-commands` : undefined}
+        aria-activedescendant={highlighted ? `${id}-command-${highlighted.name}` : undefined}
         className="w-full resize-y rounded-md border border-border-strong bg-surface-raised p-3 font-narrative text-text-primary"
       />
+      {offered.length > 0 && (
+        <ul
+          id={`${id}-commands`}
+          role="listbox"
+          aria-label={t('slash.completions')}
+          className="flex max-h-48 flex-col overflow-y-auto rounded-md border border-border-strong bg-surface-raised font-ui text-sm"
+        >
+          {offered.map((command) => (
+            <li
+              key={command.name}
+              id={`${id}-command-${command.name}`}
+              role="option"
+              aria-selected={command === highlighted}
+              // mouse down keeps the focus in the field
+              onMouseDown={(event) => {
+                event.preventDefault()
+                complete(command.name)
+              }}
+              className={`flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 px-3 ${command === highlighted ? 'bg-surface-sunken text-accent-action' : ''}`}
+            >
+              <code>{usage(command)}</code>
+              <span className="text-text-muted">{t(`slash.describe.${command.name}`)}</span>
+              {command.gm && <span className="text-status-warning">{t('gm.badge')}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1">
         <AbilitiesPanel abilities={abilities} language={language} onPick={insert} />

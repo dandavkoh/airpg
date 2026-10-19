@@ -20,7 +20,12 @@
     "campaign_corrupt": "This campaign could not be read.",
     "internal_error": "Unexpected server error.",
     "cancelled": "Cancelled.",
-    "game_master_mode_required": "Only in game master mode."
+    "game_master_mode_required": "Only in game master mode.",
+    "interrupted": "Interrupted when the server stopped; ask again.",
+    "upload_too_large": "The picture is too large (at most 10 MiB).",
+    "unsupported_media": "This file is not a picture the game accepts (PNG, JPEG, WebP or GIF), or it is damaged.",
+    "images_disabled": "Painting pictures needs an image provider (AI_ROUTES.image).",
+    "payload_too_large": "The request is too large."
   },
   "ui": {
     "close": "Close",
@@ -159,7 +164,11 @@
     "title": "Settings",
     "language": "Language",
     "languageHint": "Only the interface: every campaign narrates in its own language.",
-    "themeHint": "Used for the campaign list and the settings. A campaign can bring its own."
+    "themeHint": "Used for the campaign list and the settings. A campaign can bring its own.",
+    "sound": "Play a sound when the narration is done",
+    "soundHint": "A short chime; off by default.",
+    "debug": "Show debug details",
+    "debugHint": "Shows the proposals the backend rejected after each turn."
   },
   "diagnostics": {
     "title": "Diagnostics",
@@ -347,7 +356,10 @@
       "npcs": "People",
       "quests": "Quests",
       "relations": "Relations",
-      "world": "World"
+      "world": "World",
+      "rejected_one": "Debug: {{count}} rejected proposal",
+      "rejected_other": "Debug: {{count}} rejected proposals",
+      "noneRejected": "Nothing was rejected."
     },
     "change": {
       "time_passed_one": "{{count}} minute passes",
@@ -520,7 +532,12 @@
     "factions": "Factions",
     "rules": "Rules & display",
     "map": "Map",
-    "news": "News"
+    "news": "News",
+    "relationships": "Relationships",
+    "story": "Story tools",
+    "lorebooks": "Lorebooks",
+    "stats": "Statistics",
+    "gameMaster": "Game master"
   },
   "choice": {
     "title": "A choice is waiting",
@@ -1286,7 +1303,8 @@
       "deleteDescription": "The place goes with its ways and the things lying there. Earlier snapshots keep it.",
       "deleteConfirm": "Delete place",
       "deleted": "{{name}} deleted."
-    }
+    },
+    "graphHint": "On the graph: right-click a place for its actions, shift and drag from one place to another to add a way."
   },
   "news": {
     "title": "News of the world",
@@ -1346,5 +1364,282 @@
       "out_of_range": "That value is out of range.",
       "invalid": "Name and kind are needed."
     }
+  },
+  "graph": {
+    "menu": "Actions"
+  },
+  "pictures": {
+    "alt": "Picture of {{name}}",
+    "none": "No picture of {{name}} yet",
+    "open": "Picture of {{name}}",
+    "title": "Picture: {{name}}",
+    "paint": "Paint a picture",
+    "repaint": "Paint a new picture",
+    "painting": "Painting: {{status}}",
+    "status": {
+      "queued": "waiting",
+      "running": "in progress",
+      "done": "done",
+      "failed": "failed"
+    },
+    "uploading": "Uploading…",
+    "failed": "The picture could not be painted.",
+    "disabled": "Painting needs an image provider (AI_ROUTES.image). You can still upload a picture.",
+    "upload": "Upload a picture",
+    "uploadHint": "PNG, JPEG, WebP or GIF, at most 10 MiB."
+  },
+  "gm": {
+    "badge": "Game master",
+    "on": "Game master mode is on.",
+    "onHint": "Secrets and game master tools are visible.",
+    "toRules": "Switch in Rules & display",
+    "title": "Game master",
+    "off": "Game master mode is off",
+    "offHint": "The game master tools, NPC editing, mysteries and plot notes show only in game master mode.",
+    "intro": "Changes made here go through the same checks as every other change.",
+    "npcs": {
+      "title": "Every NPC",
+      "none": "No NPCs yet.",
+      "nowhere": "nowhere",
+      "dead": "Dead",
+      "hidden": "Hidden from the player",
+      "at": "At {{place}}",
+      "edit": "Edit",
+      "editOf": "Edit {{name}}"
+    },
+    "npc": {
+      "title": "Edit {{name}}",
+      "saved": "{{name}} saved.",
+      "noFaction": "No faction",
+      "flags": "Flags",
+      "needs": "Needs",
+      "relationships": "Relationships",
+      "towards": "Towards {{name}}",
+      "save": "Save",
+      "fields": {
+        "name": "Name",
+        "short_description": "Short description",
+        "description": "Description",
+        "race": "Race",
+        "class_name": "Class",
+        "gender": "Gender",
+        "currency": "Money",
+        "faction_id": "Faction",
+        "is_hostile": "Hostile",
+        "hidden_from_player": "Hidden from the player",
+        "important": "Important",
+        "willing_to_trade": "Willing to trade",
+        "goals": "Goals (one per line)",
+        "important_memories": "Important memories (one per line)"
+      }
+    },
+    "tools": {
+      "title": "Tools",
+      "tool": "Tool",
+      "run": "Run",
+      "done": "{{tool}}: done.",
+      "player": "The player",
+      "choose": "Choose…",
+      "badJson": "The item is not valid JSON.",
+      "inputs": {
+        "actor": "Character",
+        "anyActor": "Character",
+        "amount": "Experience points",
+        "level": "Level",
+        "need": "Need",
+        "value": "Value",
+        "location": "Place",
+        "minutes": "Minutes",
+        "minutesAgo": "Minutes ago",
+        "from": "From level",
+        "to": "To level (optional)",
+        "thing": "Thing id",
+        "holder": "To",
+        "item": "Item (JSON)"
+      },
+      "hints": {
+        "thing": "The id of the stack, e.g. from its details.",
+        "holder": "kind:id, e.g. location:old-mill or actor:hedda-brook",
+        "item": "A thing as JSON with at least id and name."
+      },
+      "names": {
+        "award_xp": "Award experience",
+        "heal": "Heal",
+        "kill": "Kill",
+        "incapacitate": "Incapacitate",
+        "set_level": "Set level",
+        "set_need": "Set a need",
+        "refill_needs": "Refill needs",
+        "teleport": "Teleport the player",
+        "teleport_thing": "Teleport a thing",
+        "advance_time": "Let time pass",
+        "import_item": "Import an item",
+        "set_last_seen": "Set last seen",
+        "respec_skills": "Redistribute skills",
+        "respec_abilities": "Choose abilities again"
+      }
+    }
+  },
+  "slash": {
+    "completions": "Commands",
+    "result": "Result of {{command}}",
+    "closeResult": "Close the result",
+    "done": "Done.",
+    "exported": "The story is being saved as Markdown.",
+    "errors": {
+      "unknown": "There is no command /{{command}}. /help lists them.",
+      "gm_only": "/{{command}} needs game master mode.",
+      "missing": "/{{command}} needs {{arg}}.",
+      "not_a_number": "{{arg}} must be a whole number.",
+      "too_many": "/{{command}} takes fewer arguments.",
+      "noActor": "Nobody called {{name}} is known.",
+      "noNeed": "There is no need {{name}}."
+    },
+    "describe": {
+      "help": "list the commands",
+      "weather": "the weather here",
+      "calendar_info": "open the calendar",
+      "vehicle_status": "this vehicle's journey",
+      "world_outline": "open the world map",
+      "scheduled": "events planned for later",
+      "scene_summaries": "summaries of past scenes",
+      "export_history": "save the story as Markdown",
+      "list_npcs": "every NPC and where it is",
+      "locate": "where someone is",
+      "plot_analysis": "the narrator's plot notes",
+      "awardxp": "award experience",
+      "heal": "heal fully",
+      "kill": "kill a character",
+      "incapacitate": "knock a character out",
+      "setlevel": "set the level",
+      "needbars": "set a need",
+      "refill_needs": "refill every need",
+      "teleport": "move the player at once",
+      "time": "let minutes pass",
+      "set_last_seen": "when this place was last seen",
+      "respec_skills": "redistribute skill points",
+      "respec_abilities": "choose abilities again from a level"
+    },
+    "vehicle": {
+      "none": "This place is not a vehicle.",
+      "is": "{{name}} is a vehicle.",
+      "departs": "Departs {{when}}.",
+      "arrives": "Arrives {{when}}."
+    },
+    "locate": {
+      "at": "{{name}} is at {{place}}.",
+      "nowhere": "{{name}} is nowhere."
+    }
+  },
+  "story": {
+    "title": "Story tools",
+    "intro": "Search the story, read scene summaries and planned events, and export the story.",
+    "introGm": "Search the story, read scene summaries, planned events and the narrator's secrets, and export the story.",
+    "sections": "Story tools",
+    "search": "Search",
+    "searchEntries": "Search the story",
+    "searchScenes": "Search the scene summaries",
+    "searchScheduled": "Search the planned events",
+    "searchMysteries": "Search the mysteries",
+    "count_one": "{{count}} entry",
+    "count_other": "{{count}} entries",
+    "noEntries": "No entries match.",
+    "entries": "Story entries",
+    "role": {
+      "user": "You",
+      "assistant": "Narrator",
+      "system": "World"
+    },
+    "noScenes": "No scene summaries yet",
+    "noScenesHint": "They are written as the story goes on.",
+    "scenes": "Scene summaries",
+    "quote": "{{character}}: “{{text}}”",
+    "noScheduled": "Nothing is planned.",
+    "scheduled": "Planned events",
+    "status": {
+      "pending": "Planned",
+      "resolved": "Happened",
+      "skipped": "Skipped"
+    },
+    "due": "Due {{day}}. {{month}}, {{time}}",
+    "mysteries": "Mysteries",
+    "plot": "Plot notes",
+    "noMysteries": "No mysteries yet.",
+    "threads": "Threads",
+    "boxes": "Mystery boxes",
+    "thread": {
+      "active": "Active",
+      "inactive": "Resting",
+      "concluded": "Concluded"
+    },
+    "resolved": "Resolved",
+    "noPlot": "No plot notes yet",
+    "noPlotHint": "The narrator writes them every few turns.",
+    "upcoming": "Possible developments",
+    "export": {
+      "title": "Export",
+      "hint": "Save the story with its scene summaries as a file.",
+      "markdown": "Download as Markdown",
+      "json": "Download as JSON"
+    }
+  },
+  "lorebooks": {
+    "title": "Lorebooks",
+    "intro": "World knowledge the narrator reads when its keywords come up (SillyTavern world info format).",
+    "none": "No lorebooks yet",
+    "noneHint": "Import a SillyTavern world info file (JSON).",
+    "import": "Import",
+    "file": "Lorebook file",
+    "fileHint": "A SillyTavern world info export (.json).",
+    "importing": "Importing…",
+    "imported_one": "{{name}} imported with {{count}} entry.",
+    "imported_other": "{{name}} imported with {{count}} entries.",
+    "notJson": "This file is not a lorebook in JSON.",
+    "on": "On",
+    "off": "Off",
+    "size_one": "{{count}} entry, {{tokens}} tokens",
+    "size_other": "{{count}} entries, {{tokens}} tokens",
+    "use": "Use {{name}}",
+    "remove": "Remove",
+    "removeTitle": "Remove {{name}}?",
+    "removeHint": "The lorebook leaves this campaign.",
+    "removeOf": "Remove {{name}}",
+    "read": "Entries",
+    "readOf": "Entries of {{name}}",
+    "keys": "Keys: {{keys}}",
+    "constant": "always included"
+  },
+  "relationships": {
+    "title": "Relationships",
+    "intro": "How the characters you know relate to one another.",
+    "reload": "Reload",
+    "none": "No relationships recorded yet",
+    "noneHint": "They appear as characters come to know one another.",
+    "listHint": "The list below has every relationship of the graph.",
+    "list": "Characters and their relationships",
+    "you": "You",
+    "towards": "Relationships of {{name}}",
+    "from": "Others about {{name}}",
+    "edge": "→ {{to}}: {{label}}",
+    "incoming": "← {{from}}: {{label}}"
+  },
+  "stats": {
+    "title": "Statistics",
+    "basic": "Basic information",
+    "name": "Name",
+    "level": "Level",
+    "kind": "Race and class",
+    "currency": "Money",
+    "vitality": "Health and needs",
+    "points": "Points",
+    "attributePoints": "Attribute points",
+    "skillPoints": "Skill points",
+    "maxAttribute": "Highest attribute",
+    "maxSkill": "Highest skill",
+    "freeOf": "{{free}} free of {{total}}",
+    "status": "Current status",
+    "baseTo": "{{base}} → {{value}}",
+    "toSheet": "To the character sheet",
+    "noLimit": "no limit"
   }
 }

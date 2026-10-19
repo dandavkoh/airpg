@@ -1,11 +1,50 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TurnRecord } from '../../api/sse'
+import { usePreference } from '../../design/preferences/usePreference'
 import { groupChanges } from './changes'
 import { describeChange, type NameOf } from './describeChange'
 
-/** FP-026: what the turn changed, grouped (items, health, needs, quests …); rejected proposals stay out. */
+/**
+ * FP-026: what the turn changed, grouped (items, health, needs, quests …). Rejected proposals show only
+ * with the debug details switched on (settings).
+ */
 export function ChangeSummary({ turn, nameOf }: { turn: TurnRecord; nameOf: NameOf }) {
+  const [debug] = usePreference('debug-details')
+  return (
+    <>
+      <Applied turn={turn} nameOf={nameOf} />
+      {debug && <Rejected turn={turn} />}
+    </>
+  )
+}
+
+/** Debug view (legacy turn-state diff drawer): each proposal the backend refused, with code and reason. */
+function Rejected({ turn }: { turn: TurnRecord }) {
+  const { t } = useTranslation()
+  const headingId = useId()
+  return (
+    <section aria-labelledby={headingId} className="rounded-lg border border-dashed border-status-warning bg-surface-sunken p-4 font-ui text-sm">
+      <h3 id={headingId} className="mb-2 text-base font-semibold">
+        {t('adventure.changes.rejected', { count: turn.rejected.length })}
+      </h3>
+      {turn.rejected.length === 0 ? (
+        <p className="text-text-muted">{t('adventure.changes.noneRejected')}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {turn.rejected.map((item, index) => (
+            <li key={index}>
+              <code>{item.code}</code> — <span lang="en">{item.reason}</span>
+              <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all text-xs text-text-muted">{JSON.stringify(item.change)}</pre>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Applied({ turn, nameOf }: { turn: TurnRecord; nameOf: NameOf }) {
   const { t, i18n } = useTranslation()
   const headingId = useId()
   const groups = groupChanges(turn)

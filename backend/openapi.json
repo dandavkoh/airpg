@@ -4909,6 +4909,60 @@
         }
       }
     },
+    "/api/v1/campaigns/{campaign_id}/relationships": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Relationship graph",
+        "description": "FP-145: relationships in prose between the characters the player may see; hidden characters stay out.",
+        "operationId": "get_relationships_api_v1_campaigns__campaign_id__relationships_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipGraph"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{campaign_id}/map/world": {
       "get": {
         "tags": [
@@ -12911,6 +12965,18 @@
           "explored": {
             "type": "boolean",
             "title": "Explored"
+          },
+          "image_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id"
           }
         },
         "type": "object",
@@ -18349,6 +18415,68 @@
         ],
         "title": "RejectedChange"
       },
+      "Relation": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Target"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "label"
+        ],
+        "title": "Relation"
+      },
+      "RelationNode": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "image_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id"
+          },
+          "is_player": {
+            "type": "boolean",
+            "title": "Is Player"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "image_id",
+          "is_player"
+        ],
+        "title": "RelationNode"
+      },
       "Relationship": {
         "properties": {
           "type": {
@@ -18383,6 +18511,30 @@
         ],
         "title": "Relationship",
         "description": "How one NPC sees another NPC now (directed; the other side is unchanged)."
+      },
+      "RelationshipGraph": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/RelationNode"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Relation"
+            },
+            "type": "array",
+            "title": "Edges"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nodes",
+          "edges"
+        ],
+        "title": "RelationshipGraph"
       },
       "RemoveExit": {
         "properties": {

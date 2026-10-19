@@ -766,7 +766,7 @@ COMMITS: nein
 
 MISSION
 Weise Qualität, Barrierefreiheit, Responsivität, vollständige deutsche Übersetzung und UI-Parität nach.
-Keine neuen Features.
+Keine neuen Features, außer den Überträgen in sessions.md S50 (Entscheidung des Nutzers, 2026-10-19).
 
 LIES ZUSÄTZLICH
 - docs/roadmap/frontend.md „F8“
@@ -774,7 +774,10 @@ LIES ZUSÄTZLICH
 
 UMFANG
 axe auf allen Routen, Tastatur-Durchlauf, Screenshots 375/768/1280 px, Lighthouse lokal
-(LCP Abenteuer-Ansicht < 2,5 s), Bundle-Größe dokumentiert, i18n vollständig, Abgleich aller UI-FP-Zeilen.
+(LCP Abenteuer-Ansicht < 2,5 s; Lighthouse ist als Dev-Abhängigkeit freigegeben), Bundle-Größe dokumentiert,
+i18n vollständig, Abgleich aller UI-FP-Zeilen. Dazu die Überträge aus sessions.md S50 (awaiting_input als Code,
+Kampagne umbenennen, Abbruch von …/move, Wurfkarten älterer Züge, Verlauf virtualisieren nach Messung), jeweils
+mit Tests; Backend-Anteile additiv, mit Backend-Validierung. Papierkorb leeren entfällt.
 
 PHASENSPEZIFISCHE PRÜFUNGEN
 - Keine serious/critical axe-Funde

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useSheet } from '../../api/queries/character'
 import { useThing } from '../../api/queries/items'
 import type { components } from '../../api/schema'
+import { Picture } from '../../design/game/Picture'
 import { bonusText, RarityBadge, rarityText } from '../../design/game/Rarity'
 import { Dialog } from '../../design/primitives/Dialog'
 import { ErrorState } from '../../design/primitives/ErrorState'
@@ -80,11 +81,10 @@ function Details({ campaignId, thing, language }: { campaignId: string; thing: T
   ]
   return (
     <div className="flex flex-col gap-4 font-ui">
-      {thing.rarity && (
-        <p>
-          <RarityBadge rarity={thing.rarity} />
-        </p>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Picture kind="thing" id={thing.id} name={thing.name} imageId={thing.image_id} />
+        {thing.rarity && <RarityBadge rarity={thing.rarity} />}
+      </div>
       {thing.description && (
         <p lang={language} className="font-narrative">
           {thing.description}

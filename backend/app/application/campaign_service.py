@@ -150,6 +150,7 @@ class ExitView(BaseModel):
     to_location_id: Id
     to_region_id: Id
     explored: bool
+    image_id: Id | None = None
 
 
 class ThingStack(BaseModel):
@@ -315,6 +316,7 @@ def scene(state: GameState, rules: CharacterRules) -> SceneView:
                 to_location_id=e.to_location_id,
                 to_region_id=state.locations[e.to_location_id].region_id,
                 explored=not state.locations[e.to_location_id].is_stub,
+                image_id=e.image_id,
             )
             for e in state.exits.values()
             if e.from_location_id == location.id

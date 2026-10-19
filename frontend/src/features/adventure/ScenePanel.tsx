@@ -2,7 +2,9 @@ import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import type { CalendarView, SceneView } from '../../api/queries/adventure'
+import { EntityTooltip } from '../../design/game/EntityTooltip'
 import { NeedMeters } from '../../design/game/NeedMeters'
+import { Picture } from '../../design/game/Picture'
 import { ItemName } from '../../design/game/ItemName'
 import { RarityBadge } from '../../design/game/Rarity'
 import { Badge } from '../../design/primitives/Badge'
@@ -59,9 +61,12 @@ export function ScenePanel({ campaignId, scene, calendar, onMove, onPickUp, busy
         </section>
       )}
       <div>
-        <h2 lang={lang} className="text-2xl">
-          {scene.location.name}
-        </h2>
+        <div className="flex items-center gap-3">
+          <Picture kind="location" id={scene.location.id} name={scene.location.name} imageId={scene.location.image_id} />
+          <h2 lang={lang} className="text-2xl">
+            {scene.location.name}
+          </h2>
+        </div>
         {scene.region && (
           <p lang={lang} className="text-sm text-text-muted">
             {/* FP-061: the regions around this one, e.g. "Goldshire › The Golden Inn" */}
@@ -75,7 +80,7 @@ export function ScenePanel({ campaignId, scene, calendar, onMove, onPickUp, busy
         )}
       </div>
       <Block title={t('adventure.scene.exits')}>
-        <ExitList exits={scene.exits} language={lang} onMove={onMove} busy={busy} moving={moving} />
+        <ExitList campaignId={campaignId} exits={scene.exits} language={lang} onMove={onMove} busy={busy} moving={moving} />
       </Block>
       <Block title={t('adventure.scene.people')}>
         {scene.present.length === 0 ? (
@@ -84,13 +89,18 @@ export function ScenePanel({ campaignId, scene, calendar, onMove, onPickUp, busy
           <ul className="flex flex-col gap-2">
             {scene.present.map((actor) => (
               <li key={actor.id} lang={lang}>
-                <Link
-                  to={`characters/${encodeURIComponent(actor.id)}`}
-                  aria-label={t('adventure.scene.sheetOf', { name: actor.name })}
-                  className="font-semibold text-text-primary underline decoration-dotted underline-offset-4 hover:text-accent-action"
-                >
-                  {actor.name}
-                </Link>{' '}
+                <div className="flex items-center gap-2">
+                  <Picture kind="actor" id={actor.id} name={actor.name} imageId={actor.image_id} />
+                  <EntityTooltip campaignId={campaignId} kind="actor" id={actor.id} language={lang}>
+                    <Link
+                      to={`characters/${encodeURIComponent(actor.id)}`}
+                      aria-label={t('adventure.scene.sheetOf', { name: actor.name })}
+                      className="font-semibold text-text-primary underline decoration-dotted underline-offset-4 hover:text-accent-action"
+                    >
+                      {actor.name}
+                    </Link>
+                  </EntityTooltip>
+                </div>
                 {actor.is_hostile && <Badge tone="danger">{t('adventure.scene.hostile')}</Badge>}
                 {!actor.is_hostile && actor.willing_to_trade !== false && (
                   <Button variant="ghost" aria-label={t('adventure.scene.tradeWith', { name: actor.name })} onClick={() => openDialog({ trade: actor.id })}>

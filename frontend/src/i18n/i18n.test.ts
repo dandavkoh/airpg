@@ -24,7 +24,7 @@ describe('i18n', () => {
     const codes: string[] = openapi.components.schemas.ErrorCode.enum
     const known = Object.keys(resources.en.common.errors)
     // Framework-level codes the UI never shows by code (it falls back to the backend title).
-    const fallback = ['method_not_allowed', 'origin_not_allowed', 'http_error', 'game_master_mode_required', 'upload_too_large', 'unsupported_media', 'images_disabled', 'payload_too_large']
+    const fallback = ['method_not_allowed', 'origin_not_allowed', 'http_error', 'game_master_mode_required']
     expect(codes.filter((c) => !known.includes(c) && !fallback.includes(c))).toEqual([])
   })
 

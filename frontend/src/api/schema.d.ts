@@ -1105,6 +1105,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campaigns/{campaign_id}/relationships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Relationship graph
+         * @description FP-145: relationships in prose between the characters the player may see; hidden characters stay out.
+         */
+        get: operations["get_relationships_api_v1_campaigns__campaign_id__relationships_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campaigns/{campaign_id}/map/world": {
         parameters: {
             query?: never;
@@ -4046,6 +4066,8 @@ export interface components {
             to_region_id: string;
             /** Explored */
             explored: boolean;
+            /** Image Id */
+            image_id?: string | null;
         };
         /**
          * Experience
@@ -6480,6 +6502,26 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** Relation */
+        Relation: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Label */
+            label: string;
+        };
+        /** RelationNode */
+        RelationNode: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Image Id */
+            image_id: string | null;
+            /** Is Player */
+            is_player: boolean;
+        };
         /**
          * Relationship
          * @description How one NPC sees another NPC now (directed; the other side is unchanged).
@@ -6499,6 +6541,13 @@ export interface components {
              * @description Short phrase in the campaign language, e.g. 'trusts him'.
              */
             label: string;
+        };
+        /** RelationshipGraph */
+        RelationshipGraph: {
+            /** Nodes */
+            nodes: components["schemas"]["RelationNode"][];
+            /** Edges */
+            edges: components["schemas"]["Relation"][];
         };
         /** RemoveExit */
         RemoveExit: {
@@ -12336,6 +12385,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorldNews"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_relationships_api_v1_campaigns__campaign_id__relationships_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipGraph"];
                 };
             };
             /** @description Not found (`not_found`). */

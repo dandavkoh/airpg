@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type ErrorCode } from '../../api/client'
 import { answerTurn, cancelTurn, startTurn, useInvalidateCampaignState } from '../../api/queries/adventure'
 import { followTurn, type TurnEvent, type TurnRecord } from '../../api/sse'
+import { usePreference } from '../../design/preferences/usePreference'
+import { playChime } from '../../lib/sound'
 
 export type Phase = 'interpreting' | 'rolling' | 'narrating' | 'applying' | 'npc_turns' | 'events' | 'background'
 
@@ -100,6 +102,12 @@ export function useTurn(campaignId: string) {
   /** Text of a turn that did not go through, for the input to keep (frontend/AGENTS.md §7). */
   const [kept, setKept] = useState<string | null>(null)
   const abort = useRef<AbortController | null>(null)
+  // FP-158: the optional chime once the narration is done (off by default)
+  const [sound] = usePreference('completion-sound')
+  const soundOn = useRef(sound)
+  useEffect(() => {
+    soundOn.current = sound
+  }, [sound])
 
   const follow = useCallback(
     async (pending: Pending) => {
@@ -114,7 +122,10 @@ export function useTurn(campaignId: string) {
           () => setLive(liveOf(pending)),
         )
         writePending(campaignId, null)
-        if (turn.status === 'completed') setFinished((turns) => [...turns, turn])
+        if (turn.status === 'completed') {
+          setFinished((turns) => [...turns, turn])
+          if (soundOn.current) playChime()
+        }
         else {
           setKept(pending.text)
           setFailure(failureOfTurn(turn))

@@ -163,6 +163,9 @@ export const server = setupServer(
   http.get(api('/campaigns/:id/player/ability-selection'), () => HttpResponse.json(null)),
   http.get(api('/campaigns/:id/quests'), () => HttpResponse.json([])),
   http.get(api('/campaigns/:id/quest-offers'), () => HttpResponse.json([])),
+  // F7: the layout asks for the game master mode, pictures for the image provider
+  http.get(api('/campaigns/:id/rules'), () => HttpResponse.json({ game_master_mode: false })),
+  http.get(api('/images/status'), () => HttpResponse.json({ enabled: false })),
 )
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())

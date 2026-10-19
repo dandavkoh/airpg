@@ -20,7 +20,12 @@
     "campaign_corrupt": "Diese Kampagne konnte nicht gelesen werden.",
     "internal_error": "Unerwarteter Serverfehler.",
     "cancelled": "Abgebrochen.",
-    "game_master_mode_required": "Nur im Spielleitermodus."
+    "game_master_mode_required": "Nur im Spielleitermodus.",
+    "interrupted": "Abgebrochen, als der Server anhielt; bitte neu anfordern.",
+    "upload_too_large": "Das Bild ist zu groß (höchstens 10 MiB).",
+    "unsupported_media": "Diese Datei ist kein Bild, das das Spiel annimmt (PNG, JPEG, WebP oder GIF), oder sie ist beschädigt.",
+    "images_disabled": "Zum Malen von Bildern braucht es einen Bild-Provider (AI_ROUTES.image).",
+    "payload_too_large": "Die Anfrage ist zu groß."
   },
   "ui": {
     "close": "Schließen",
@@ -159,7 +164,11 @@
     "title": "Einstellungen",
     "language": "Sprache",
     "languageHint": "Nur die Oberfläche: Jede Kampagne erzählt in ihrer eigenen Sprache.",
-    "themeHint": "Gilt für die Kampagnenliste und die Einstellungen. Eine Kampagne kann ihr eigenes mitbringen."
+    "themeHint": "Gilt für die Kampagnenliste und die Einstellungen. Eine Kampagne kann ihr eigenes mitbringen.",
+    "sound": "Ton abspielen, wenn die Erzählung fertig ist",
+    "soundHint": "Ein kurzer Klang; standardmäßig aus.",
+    "debug": "Debug-Details zeigen",
+    "debugHint": "Zeigt nach jedem Zug die Vorschläge, die das Backend verworfen hat."
   },
   "diagnostics": {
     "title": "Diagnose",
@@ -347,7 +356,10 @@
       "npcs": "Personen",
       "quests": "Quests",
       "relations": "Beziehungen",
-      "world": "Welt"
+      "world": "Welt",
+      "rejected_one": "Debug: {{count}} verworfener Vorschlag",
+      "rejected_other": "Debug: {{count}} verworfene Vorschläge",
+      "noneRejected": "Nichts wurde verworfen."
     },
     "change": {
       "time_passed_one": "{{count}} Minute vergeht",
@@ -520,7 +532,12 @@
     "factions": "Fraktionen",
     "rules": "Regeln & Darstellung",
     "map": "Karte",
-    "news": "Neuigkeiten"
+    "news": "Neuigkeiten",
+    "relationships": "Beziehungen",
+    "story": "Story-Tools",
+    "lorebooks": "Lorebooks",
+    "stats": "Statistik",
+    "gameMaster": "Spielleitung"
   },
   "choice": {
     "title": "Eine Entscheidung wartet",
@@ -1286,7 +1303,8 @@
       "deleteDescription": "Der Ort verschwindet mit seinen Wegen und den Dingen, die dort liegen. Frühere Speicherstände behalten ihn.",
       "deleteConfirm": "Ort löschen",
       "deleted": "{{name}} gelöscht."
-    }
+    },
+    "graphHint": "Im Graphen: Rechtsklick auf einen Ort zeigt seine Aktionen, Umschalt und Ziehen von Ort zu Ort legt einen Weg an."
   },
   "news": {
     "title": "Neuigkeiten aus der Welt",
@@ -1346,5 +1364,282 @@
       "out_of_range": "Dieser Wert liegt außerhalb des erlaubten Bereichs.",
       "invalid": "Name und Art werden gebraucht."
     }
+  },
+  "graph": {
+    "menu": "Aktionen"
+  },
+  "pictures": {
+    "alt": "Bild von {{name}}",
+    "none": "Noch kein Bild von {{name}}",
+    "open": "Bild von {{name}}",
+    "title": "Bild: {{name}}",
+    "paint": "Bild malen lassen",
+    "repaint": "Neues Bild malen lassen",
+    "painting": "Wird gemalt: {{status}}",
+    "status": {
+      "queued": "wartet",
+      "running": "läuft",
+      "done": "fertig",
+      "failed": "fehlgeschlagen"
+    },
+    "uploading": "Wird hochgeladen …",
+    "failed": "Das Bild konnte nicht gemalt werden.",
+    "disabled": "Zum Malen braucht es einen Bild-Provider (AI_ROUTES.image). Hochladen geht trotzdem.",
+    "upload": "Bild hochladen",
+    "uploadHint": "PNG, JPEG, WebP oder GIF, höchstens 10 MiB."
+  },
+  "gm": {
+    "badge": "Spielleitung",
+    "on": "Der Spielleitermodus ist an.",
+    "onHint": "Geheimnisse und Werkzeuge der Spielleitung sind sichtbar.",
+    "toRules": "Umschalten unter Regeln & Darstellung",
+    "title": "Spielleitung",
+    "off": "Der Spielleitermodus ist aus",
+    "offHint": "Werkzeuge der Spielleitung, NPC-Bearbeitung, Mysterien und Plotnotizen gibt es nur im Spielleitermodus.",
+    "intro": "Änderungen hier laufen durch dieselben Prüfungen wie jede andere Änderung.",
+    "npcs": {
+      "title": "Alle NPCs",
+      "none": "Noch keine NPCs.",
+      "nowhere": "nirgends",
+      "dead": "Tot",
+      "hidden": "Vor dem Spieler verborgen",
+      "at": "In {{place}}",
+      "edit": "Bearbeiten",
+      "editOf": "{{name}} bearbeiten"
+    },
+    "npc": {
+      "title": "{{name}} bearbeiten",
+      "saved": "{{name}} gespeichert.",
+      "noFaction": "Keine Fraktion",
+      "flags": "Merkmale",
+      "needs": "Bedürfnisse",
+      "relationships": "Beziehungen",
+      "towards": "Zu {{name}}",
+      "save": "Speichern",
+      "fields": {
+        "name": "Name",
+        "short_description": "Kurzbeschreibung",
+        "description": "Beschreibung",
+        "race": "Volk",
+        "class_name": "Klasse",
+        "gender": "Geschlecht",
+        "currency": "Geld",
+        "faction_id": "Fraktion",
+        "is_hostile": "Feindselig",
+        "hidden_from_player": "Vor dem Spieler verborgen",
+        "important": "Wichtig",
+        "willing_to_trade": "Handelt",
+        "goals": "Ziele (eines pro Zeile)",
+        "important_memories": "Wichtige Erinnerungen (eine pro Zeile)"
+      }
+    },
+    "tools": {
+      "title": "Werkzeuge",
+      "tool": "Werkzeug",
+      "run": "Ausführen",
+      "done": "{{tool}}: erledigt.",
+      "player": "Der Spieler",
+      "choose": "Wählen …",
+      "badJson": "Der Gegenstand ist kein gültiges JSON.",
+      "inputs": {
+        "actor": "Figur",
+        "anyActor": "Figur",
+        "amount": "Erfahrungspunkte",
+        "level": "Stufe",
+        "need": "Bedürfnis",
+        "value": "Wert",
+        "location": "Ort",
+        "minutes": "Minuten",
+        "minutesAgo": "Vor Minuten",
+        "from": "Ab Stufe",
+        "to": "Bis Stufe (optional)",
+        "thing": "ID des Dings",
+        "holder": "Wohin",
+        "item": "Gegenstand (JSON)"
+      },
+      "hints": {
+        "thing": "Die ID des Stapels, z. B. aus seinen Details.",
+        "holder": "art:id, z. B. location:old-mill oder actor:hedda-brook",
+        "item": "Ein Ding als JSON mit mindestens id und name."
+      },
+      "names": {
+        "award_xp": "Erfahrung vergeben",
+        "heal": "Heilen",
+        "kill": "Töten",
+        "incapacitate": "Kampfunfähig machen",
+        "set_level": "Stufe setzen",
+        "set_need": "Bedürfnis setzen",
+        "refill_needs": "Bedürfnisse auffüllen",
+        "teleport": "Spieler teleportieren",
+        "teleport_thing": "Ding teleportieren",
+        "advance_time": "Zeit vergehen lassen",
+        "import_item": "Gegenstand importieren",
+        "set_last_seen": "Zuletzt gesehen setzen",
+        "respec_skills": "Skills neu verteilen",
+        "respec_abilities": "Fähigkeiten neu wählen"
+      }
+    }
+  },
+  "slash": {
+    "completions": "Befehle",
+    "result": "Ergebnis von {{command}}",
+    "closeResult": "Ergebnis schließen",
+    "done": "Erledigt.",
+    "exported": "Die Geschichte wird als Markdown gespeichert.",
+    "errors": {
+      "unknown": "Den Befehl /{{command}} gibt es nicht. /help listet alle.",
+      "gm_only": "/{{command}} braucht den Spielleitermodus.",
+      "missing": "/{{command}} braucht {{arg}}.",
+      "not_a_number": "{{arg}} muss eine ganze Zahl sein.",
+      "too_many": "/{{command}} nimmt weniger Angaben.",
+      "noActor": "Niemand namens {{name}} ist bekannt.",
+      "noNeed": "Ein Bedürfnis {{name}} gibt es nicht."
+    },
+    "describe": {
+      "help": "Befehle auflisten",
+      "weather": "das Wetter hier",
+      "calendar_info": "Kalender öffnen",
+      "vehicle_status": "Fahrt dieses Fahrzeugs",
+      "world_outline": "Weltkarte öffnen",
+      "scheduled": "geplante Ereignisse",
+      "scene_summaries": "Zusammenfassungen früherer Szenen",
+      "export_history": "Geschichte als Markdown speichern",
+      "list_npcs": "alle NPCs und wo sie sind",
+      "locate": "wo jemand ist",
+      "plot_analysis": "Plotnotizen der Erzählung",
+      "awardxp": "Erfahrung vergeben",
+      "heal": "ganz heilen",
+      "kill": "eine Figur töten",
+      "incapacitate": "eine Figur kampfunfähig machen",
+      "setlevel": "Stufe setzen",
+      "needbars": "ein Bedürfnis setzen",
+      "refill_needs": "alle Bedürfnisse auffüllen",
+      "teleport": "den Spieler sofort versetzen",
+      "time": "Minuten vergehen lassen",
+      "set_last_seen": "wann dieser Ort zuletzt gesehen wurde",
+      "respec_skills": "Skillpunkte neu verteilen",
+      "respec_abilities": "Fähigkeiten ab einer Stufe neu wählen"
+    },
+    "vehicle": {
+      "none": "Dieser Ort ist kein Fahrzeug.",
+      "is": "{{name}} ist ein Fahrzeug.",
+      "departs": "Abfahrt {{when}}.",
+      "arrives": "Ankunft {{when}}."
+    },
+    "locate": {
+      "at": "{{name}} ist in {{place}}.",
+      "nowhere": "{{name}} ist nirgends."
+    }
+  },
+  "story": {
+    "title": "Story-Tools",
+    "intro": "Die Geschichte durchsuchen, Szenenzusammenfassungen und geplante Ereignisse lesen und die Geschichte exportieren.",
+    "introGm": "Die Geschichte durchsuchen, Szenenzusammenfassungen, geplante Ereignisse und die Geheimnisse der Erzählung lesen und die Geschichte exportieren.",
+    "sections": "Story-Tools",
+    "search": "Suchen",
+    "searchEntries": "Geschichte durchsuchen",
+    "searchScenes": "Szenenzusammenfassungen durchsuchen",
+    "searchScheduled": "Geplante Ereignisse durchsuchen",
+    "searchMysteries": "Mysterien durchsuchen",
+    "count_one": "{{count}} Eintrag",
+    "count_other": "{{count}} Einträge",
+    "noEntries": "Keine passenden Einträge.",
+    "entries": "Einträge",
+    "role": {
+      "user": "Du",
+      "assistant": "Erzählung",
+      "system": "Welt"
+    },
+    "noScenes": "Noch keine Szenenzusammenfassungen",
+    "noScenesHint": "Sie entstehen im Lauf der Geschichte.",
+    "scenes": "Szenenzusammenfassungen",
+    "quote": "{{character}}: „{{text}}“",
+    "noScheduled": "Nichts ist geplant.",
+    "scheduled": "Geplante Ereignisse",
+    "status": {
+      "pending": "Geplant",
+      "resolved": "Geschehen",
+      "skipped": "Ausgelassen"
+    },
+    "due": "Fällig {{day}}. {{month}}, {{time}}",
+    "mysteries": "Mysterien",
+    "plot": "Plotnotizen",
+    "noMysteries": "Noch keine Mysterien.",
+    "threads": "Fäden",
+    "boxes": "Mystery-Boxen",
+    "thread": {
+      "active": "Aktiv",
+      "inactive": "Ruhend",
+      "concluded": "Abgeschlossen"
+    },
+    "resolved": "Aufgelöst",
+    "noPlot": "Noch keine Plotnotizen",
+    "noPlotHint": "Die Erzählung schreibt sie alle paar Züge.",
+    "upcoming": "Mögliche Entwicklungen",
+    "export": {
+      "title": "Export",
+      "hint": "Die Geschichte mit ihren Szenenzusammenfassungen als Datei speichern.",
+      "markdown": "Als Markdown herunterladen",
+      "json": "Als JSON herunterladen"
+    }
+  },
+  "lorebooks": {
+    "title": "Lorebooks",
+    "intro": "Weltwissen, das die Erzählung liest, sobald seine Schlüsselwörter fallen (Format SillyTavern World Info).",
+    "none": "Noch keine Lorebooks",
+    "noneHint": "Eine SillyTavern-World-Info-Datei (JSON) importieren.",
+    "import": "Importieren",
+    "file": "Lorebook-Datei",
+    "fileHint": "Ein SillyTavern-World-Info-Export (.json).",
+    "importing": "Wird importiert …",
+    "imported_one": "{{name}} mit {{count}} Eintrag importiert.",
+    "imported_other": "{{name}} mit {{count}} Einträgen importiert.",
+    "notJson": "Diese Datei ist kein Lorebook im JSON-Format.",
+    "on": "An",
+    "off": "Aus",
+    "size_one": "{{count}} Eintrag, {{tokens}} Tokens",
+    "size_other": "{{count}} Einträge, {{tokens}} Tokens",
+    "use": "{{name}} verwenden",
+    "remove": "Entfernen",
+    "removeTitle": "{{name}} entfernen?",
+    "removeHint": "Das Lorebook verlässt diese Kampagne.",
+    "removeOf": "{{name}} entfernen",
+    "read": "Einträge",
+    "readOf": "Einträge von {{name}}",
+    "keys": "Schlüssel: {{keys}}",
+    "constant": "immer dabei"
+  },
+  "relationships": {
+    "title": "Beziehungen",
+    "intro": "Wie die Figuren, die du kennst, zueinander stehen.",
+    "reload": "Neu laden",
+    "none": "Noch keine Beziehungen",
+    "noneHint": "Sie entstehen, wenn Figuren einander kennenlernen.",
+    "listHint": "Die Liste unten enthält jede Beziehung des Graphen.",
+    "list": "Figuren und ihre Beziehungen",
+    "you": "Du",
+    "towards": "Beziehungen von {{name}}",
+    "from": "Andere über {{name}}",
+    "edge": "→ {{to}}: {{label}}",
+    "incoming": "← {{from}}: {{label}}"
+  },
+  "stats": {
+    "title": "Statistik",
+    "basic": "Grunddaten",
+    "name": "Name",
+    "level": "Stufe",
+    "kind": "Volk und Klasse",
+    "currency": "Geld",
+    "vitality": "Gesundheit und Bedürfnisse",
+    "points": "Punkte",
+    "attributePoints": "Attributpunkte",
+    "skillPoints": "Skillpunkte",
+    "maxAttribute": "Höchstes Attribut",
+    "maxSkill": "Höchster Skill",
+    "freeOf": "{{free}} frei von {{total}}",
+    "status": "Aktueller Zustand",
+    "baseTo": "{{base}} → {{value}}",
+    "toSheet": "Zum Charakterbogen",
+    "noLimit": "keine Grenze"
   }
 }

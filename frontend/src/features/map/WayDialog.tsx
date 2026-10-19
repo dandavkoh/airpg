@@ -20,20 +20,24 @@ interface WayDialogProps {
   /** Places a way may lead to (the region's other places). */
   places: readonly { id: string; name: string }[]
   language: string
+  /** Opened from the graph (context menu, shift-drag) instead of its own button; `to` is preselected. */
+  control?: { to?: string; onClose: () => void }
 }
 
 /**
  * FP-063 (legacy "add exit"): a way from a place to a known one, or to a new place that is generated
  * when first entered: a room or spot in this region, or a region within it (the inn in the village).
  */
-export function WayDialog({ campaignId, from, places, language }: WayDialogProps) {
+export function WayDialog({ campaignId, from, places, language, control }: WayDialogProps) {
   const { t } = useTranslation()
   const toast = useToast()
   const add = useAddExit(campaignId)
   const choice = useId()
-  const [open, setOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = control ? true : ownOpen
+  const setOpen = (next: boolean) => (control ? !next && control.onClose() : setOwnOpen(next))
   const [target, setTarget] = useState<Target>(places.length > 0 ? 'known' : 'location')
-  const [to, setTo] = useState(places[0]?.id ?? '')
+  const [to, setTo] = useState(control?.to ?? places[0]?.id ?? '')
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [minutes, setMinutes] = useState(DEFAULT_MINUTES)
@@ -63,9 +67,11 @@ export function WayDialog({ campaignId, from, places, language }: WayDialogProps
       open={open}
       onOpenChange={changeOpen}
       trigger={
-        <Button variant="ghost" aria-label={t('map.edit.addWayFrom', { name: from.name })}>
-          {t('map.edit.addWay')}
-        </Button>
+        !control && (
+          <Button variant="ghost" aria-label={t('map.edit.addWayFrom', { name: from.name })}>
+            {t('map.edit.addWay')}
+          </Button>
+        )
       }
       title={t('map.edit.wayTitle', { name: from.name })}
       closeLabel={t('ui.cancel')}

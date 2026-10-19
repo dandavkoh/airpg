@@ -1,9 +1,13 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
+import { usePreference, type Preference } from '../../design/preferences/usePreference'
 import { ThemeSwitcher } from '../../design/theme/ThemeSwitcher'
 import { languages, setLanguage, type Language } from '../../i18n'
 
-/** UI preferences only (frontend/AGENTS.md §6): UI language (NF-12) and the app default theme (NF-15). */
+/**
+ * UI preferences only (frontend/AGENTS.md §6): UI language (NF-12), the app default theme (NF-15), the
+ * completion sound (FP-158, off by default) and the debug details of turns.
+ */
 export function SettingsPage() {
   const { t } = useTranslation()
   return (
@@ -18,8 +22,26 @@ export function SettingsPage() {
           <ThemeSwitcher />
           <p className="text-text-muted">{t('settings.themeHint')}</p>
         </section>
+        <Switch preference="completion-sound" label={t('settings.sound')} hint={t('settings.soundHint')} />
+        <Switch preference="debug-details" label={t('settings.debug')} hint={t('settings.debugHint')} />
       </div>
     </>
+  )
+}
+
+function Switch({ preference, label, hint }: { preference: Preference; label: string; hint: string }) {
+  const [on, setOn] = usePreference(preference)
+  const id = useId()
+  return (
+    <section className="flex flex-col gap-1 font-ui">
+      <label className="flex min-h-11 items-center gap-3">
+        <input type="checkbox" className="size-5" checked={on} aria-describedby={id} onChange={(event) => setOn(event.target.checked)} />
+        {label}
+      </label>
+      <p id={id} className="text-text-muted">
+        {hint}
+      </p>
+    </section>
   )
 }
 

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { useScene } from '../../api/queries/adventure'
 import { useWorldMap, type RegionMap } from '../../api/queries/map'
 import { useRules } from '../../api/queries/rules'
@@ -23,7 +23,9 @@ export function MapPage() {
   const world = useWorldMap(campaignId)
   const gameMaster = useRules(campaignId).data?.game_master_mode ?? false
   const [region, setRegion] = useState<string | null>(null)
-  const [tab, setTab] = useState('region')
+  // `?tab=world` opens the world map (slash command `/world_outline`)
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState(() => (params.get('tab') === 'world' ? 'world' : 'region'))
   const openRegion = (id: string) => {
     setRegion(id)
     setTab('region')

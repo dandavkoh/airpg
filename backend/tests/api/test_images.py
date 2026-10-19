@@ -316,3 +316,14 @@ async def test_npcs_are_edited_only_by_the_game_master_and_validated(make_app: M
     for wrong in ({"faction_id": "ghost"}, {"inventory": {}}, {"need_bars": {"ghost": 1}}):
         assert (await http.put(url, json=wrong)).status_code == 422, wrong
     assert (await http.put(f"{API}/campaigns/{cid}/npcs/player", json={})).status_code == 404
+
+
+@pytest.mark.feature("FP-130")
+async def test_an_exit_picture_shows_in_the_scene(make_app: MakeApp) -> None:
+    """F7: the scene's exits carry their picture, so the UI can show it next to the way."""
+    _, http, cid, _ = await started(make_app)
+    exit_id = (await http.get(f"{API}/campaigns/{cid}/scene")).json()["exits"][0]["id"]
+    uploaded = await _upload(http, cid, png(), kind="exit", target=exit_id)
+    assert uploaded.status_code == 201, uploaded.text
+    exits = (await http.get(f"{API}/campaigns/{cid}/scene")).json()["exits"]
+    assert exits[0]["image_id"] == uploaded.json()["image_id"]
