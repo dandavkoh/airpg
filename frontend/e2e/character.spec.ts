@@ -92,10 +92,9 @@ test('[FP-034] [FP-020] after a level-up the abilities are chosen in the UI, the
 }) => {
   const id = await createCampaign(request, 'Level Up')
   await setLevel(request, id, 3) // two levels wait for their abilities
-  await open(page, id)
+  await page.goto(`/campaigns/${id}`)
 
-  await input(page).fill('I look around.')
-  await input(page).press('Enter')
+  // S37: a pending choice opens by itself when the campaign loads
   const dialog = choice(page)
   await expect(dialog).toContainText('Choose your new abilities before you go on.')
   await dialog.getByRole('button', { name: 'Create the options' }).click()
@@ -106,7 +105,7 @@ test('[FP-034] [FP-020] after a level-up the abilities are chosen in the UI, the
     await expectFitsAt(page, 'abilities', width)
   }
   for (const name of ['Iron Lungs', 'Night Eyes', 'Steady Hands']) {
-    await dialog.getByRole('button', { name: new RegExp(name) }).click()
+    await dialog.getByRole('button', { name: new RegExp(`^${name}`) }).click()
   }
   await dialog.getByRole('button', { name: 'Learn these abilities' }).click()
 
@@ -117,7 +116,7 @@ test('[FP-034] [FP-020] after a level-up the abilities are chosen in the UI, the
   await page.keyboard.press('Enter')
   await expect(dialog.getByRole('heading', { name: 'Level 3' })).toBeVisible()
   for (const name of ['Wolf Tongue', 'Long Stride', 'Calm Mind']) {
-    await tabTo(page, dialog.getByRole('button', { name: new RegExp(name) }))
+    await tabTo(page, dialog.getByRole('button', { name: new RegExp(`^${name}`) }))
     await page.keyboard.press('Space')
   }
   await tabTo(page, dialog.getByRole('button', { name: 'Learn these abilities' }))
@@ -130,4 +129,44 @@ test('[FP-034] [FP-020] after a level-up the abilities are chosen in the UI, the
   await expect(abilities).toContainText('Iron Lungs')
   await expect(abilities).toContainText('Calm Mind')
   await expect(page.getByText(/waits for its abilities/)).toBeHidden()
+})
+
+test('[FP-039] [FP-080] the adventure shows the needs; carried things show their rolled rarity', async ({ page, request }) => {
+  const id = await createCampaign(request, 'Rare Finds')
+  await page.goto(`/campaigns/${id}`)
+  const needs = page.getByRole('complementary', { name: 'Scene' }).getByRole('region', { name: 'Your needs' })
+  await expect(needs.getByRole('meter')).toHaveCount(4)
+  await expect(needs.getByRole('meter', { name: 'Mana' })).toBeVisible()
+  await page.goto(`/campaigns/${id}/character`)
+  const staff = page.getByRole('group', { name: 'Walking Staff (1)' })
+  await expect(staff).toContainText(/Junk|Common|Uncommon|Rare|Epic|Legendary|Artifact/)
+  await expectNoSeriousAxeViolations(page)
+
+  // FP-157: the details of an item, with every value the backend knows
+  await staff.getByRole('button', { name: 'Walking Staff', exact: true }).click()
+  const details = page.getByRole('dialog', { name: 'Walking Staff' })
+  await expect(details.getByLabel('Values')).toContainText('Typeweapon')
+  await expect(details.getByLabel('Values')).toContainText('Weight1.5 kg')
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 })
+    await expectFitsAt(page, 'item-details', width)
+  }
+  await details.getByRole('button', { name: 'Close' }).click()
+  await expect(details).toBeHidden()
+})
+
+test('[FP-053] a deadline is added in the scene and counts down there', async ({ page, request }) => {
+  const id = await createCampaign(request, 'Against the Clock')
+  await page.goto(`/campaigns/${id}`)
+  const trackers = page.getByRole('complementary', { name: 'Scene' }).getByRole('region', { name: 'Trackers' })
+  await expect(trackers).toContainText('Nothing is being tracked.')
+  await trackers.getByRole('button', { name: 'Add tracker' }).click()
+  const dialog = page.getByRole('dialog', { name: 'A new tracker' })
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Save Mira')
+  await expectNoSeriousAxeViolations(page)
+  await dialog.getByRole('button', { name: 'Add tracker' }).click()
+  await expect(trackers).toContainText('Save Mira')
+  await expect(trackers).toContainText('3 days left')
+  await trackers.getByRole('button', { name: 'Remove tracker Save Mira' }).click()
+  await expect(trackers).toContainText('Nothing is being tracked.')
 })

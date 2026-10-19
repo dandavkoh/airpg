@@ -8,11 +8,6 @@
 {% endfor %}
 </recentStory>
 
-<trackers>
-{% for t in trackers %}
-  - [{{ t.id }}] {{ t.name }} ({{ t.kind }}{% if t.hidden_from_player %}, hidden{% endif %}): {{ t.description }}
-{% endfor %}
-</trackers>
 
 1. Quests: something the player is clearly pursuing that is not a quest yet becomes a "quest_received" offer (name, description, objectives, fitting rewards).
 2. Trackers ("tracker" changes): long-term things worth watching — deadlines (countdown with minutes until the deadline), progress (value of total, or percentage), counts, short statuses. Not health, needs, status effects, relationships, objects or ongoing combat. At most {{ max_trackers }} in total. Hidden when the player does not know that it matters.

@@ -21,10 +21,12 @@ from app.core.errors import responses
 from app.domain.characters.actor import Actor
 from app.domain.ids import ID_PATTERN
 from app.domain.rules.campaign import CampaignRules
+from app.domain.story.quests import Quest
 
 router = APIRouter(prefix="/campaigns/{campaign_id}", tags=["game master"])
 CampaignId = Annotated[str, Path(pattern=ID_PATTERN)]
 ActorId = Annotated[str, Path(pattern=ID_PATTERN)]
+QuestId = Annotated[str, Path(pattern=ID_PATTERN)]
 
 
 def game_master(service: Annotated[CampaignService, Depends(campaigns)]) -> GameMaster:
@@ -78,6 +80,19 @@ async def edit_npc(
     master: Master, campaign_id: CampaignId, actor_id: ActorId, patch: ActorPatch
 ) -> Actor:
     return await master.edit_npc(campaign_id, actor_id, patch)
+
+
+@router.put(
+    "/quests/{quest_id}",
+    summary="Edit a quest",
+    description="FP-143 (legacy quest editor): name, giver, texts, secret notes, objectives and "
+    "rewards as a whole; references are checked (422). Needs the game master mode (403).",
+    responses=responses(403, 404, 409, 422),
+)
+async def edit_quest(
+    master: Master, campaign_id: CampaignId, quest_id: QuestId, quest: Quest
+) -> Quest:
+    return await master.edit_quest(campaign_id, quest_id, quest)
 
 
 @router.get(

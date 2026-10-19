@@ -15,10 +15,12 @@ interface DialogProps {
   closeLabel?: ReactNode
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Room for two columns, e.g. a trade. */
+  wide?: boolean
 }
 
 /** Modal dialog on Radix: focus trap, Escape, focus return (frontend/AGENTS.md §8). */
-export function Dialog({ trigger, title, description, children, actions, closeLabel, open, onOpenChange }: DialogProps) {
+export function Dialog({ trigger, title, description, children, actions, closeLabel, open, onOpenChange, wide = false }: DialogProps) {
   const { t } = useTranslation()
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -28,7 +30,7 @@ export function Dialog({ trigger, title, description, children, actions, closeLa
         <RadixDialog.Content
           // without a description Radix needs an explicit "none" to not point at a missing element
           {...(description ? {} : { 'aria-describedby': undefined })}
-          className="fixed inset-x-4 top-1/2 mx-auto max-h-dvh max-w-lg -translate-y-1/2 overflow-y-auto rounded-lg border border-border-strong bg-surface-raised p-6 text-text-primary shadow-overlay"
+          className={`fixed inset-x-4 top-1/2 mx-auto max-h-dvh ${wide ? 'max-w-3xl' : 'max-w-lg'} -translate-y-1/2 overflow-y-auto rounded-lg border border-border-strong bg-surface-raised p-6 text-text-primary shadow-overlay`}
         >
           <RadixDialog.Title className="mb-2 text-2xl">{title}</RadixDialog.Title>
           {description && <RadixDialog.Description className="mb-4 text-text-muted">{description}</RadixDialog.Description>}

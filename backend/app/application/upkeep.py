@@ -104,7 +104,6 @@ class Upkeep:
             HOUSEKEEPING,
             state,
             entries=recent_story(state, interval * 3),
-            trackers=list(state.trackers.values()),
             max_trackers=self.rules.max_trackers,
         )
         if answer is None:

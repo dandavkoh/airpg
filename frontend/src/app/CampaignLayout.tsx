@@ -1,14 +1,23 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet, useParams } from 'react-router'
+import { NavLink, Outlet, useParams, useSearchParams } from 'react-router'
 import { useScene, type SceneView } from '../api/queries/adventure'
+import { useAbilitySelection } from '../api/queries/character'
 import { useTheme } from '../design/theme/useTheme'
+import { CHOICE_PARAM } from '../lib/choice'
 import { ChoiceDialog } from './ChoiceDialog'
+import { ItemDialogs } from './ItemDialogs'
 
 const VIEWS = [
   { to: '', key: 'campaignNav.adventure' },
+  { to: 'map', key: 'campaignNav.map' },
+  { to: 'news', key: 'campaignNav.news' },
   { to: 'character', key: 'campaignNav.character' },
+  { to: 'party', key: 'campaignNav.party' },
+  { to: 'factions', key: 'campaignNav.factions' },
   { to: 'quests', key: 'campaignNav.quests' },
+  { to: 'calendar', key: 'campaignNav.calendar' },
+  { to: 'rules', key: 'campaignNav.rules' },
 ] as const
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -22,10 +31,12 @@ export function CampaignLayout() {
   const { t } = useTranslation()
   const scene = useScene(campaignId)
   useCampaignTheme(campaignId, scene.data)
+  useOpenPendingAbilities(campaignId)
   return (
     <div className="flex flex-col gap-3">
-      <nav aria-label={t('campaignNav.label')}>
-        <ul className="flex flex-wrap gap-1">
+      {/* one row that scrolls sideways on a phone, so the adventure keeps its height (§9) */}
+      <nav aria-label={t('campaignNav.label')} className="overflow-x-auto">
+        <ul className="flex gap-1 whitespace-nowrap">
           {VIEWS.map((view) => (
             <li key={view.key}>
               <NavLink to={view.to} end className={linkClass}>
@@ -37,6 +48,7 @@ export function CampaignLayout() {
       </nav>
       <Outlet />
       <ChoiceDialog campaignId={campaignId} language={scene.data?.language} />
+      <ItemDialogs campaignId={campaignId} playerId={scene.data?.player.id} language={scene.data?.language ?? 'en'} />
     </div>
   )
 }
@@ -51,4 +63,27 @@ function useCampaignTheme(campaignId: string, scene: SceneView | undefined) {
     setCampaign({ campaignId, worldTheme })
     return () => setCampaign(null)
   }, [campaignId, worldTheme, known, setCampaign])
+}
+
+/**
+ * FP-034 (legacy `isPlayerAbilitySelectionBlockingGameplay`): a level waiting for its abilities opens the
+ * choice dialog by itself once when the campaign loads; closed, it is reopened from the sheet or by a
+ * blocked turn (409).
+ */
+function useOpenPendingAbilities(campaignId: string) {
+  const pending = useAbilitySelection(campaignId).data
+  const [, setParams] = useSearchParams()
+  const opened = useRef<string | null>(null)
+  useEffect(() => {
+    if (!pending || opened.current === campaignId) return
+    opened.current = campaignId
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set(CHOICE_PARAM, 'ability_selection')
+        return next
+      },
+      { replace: true },
+    )
+  }, [pending, campaignId, setParams])
 }

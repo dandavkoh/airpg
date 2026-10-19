@@ -1,14 +1,17 @@
 import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { useQuestOffers, useQuests, useScene, type Quest } from '../../api/queries/adventure'
+import { useCompleteObjective, useQuestOffers, useQuests, useScene, type Quest } from '../../api/queries/adventure'
 import { Badge } from '../../design/primitives/Badge'
 import { buttonClass } from '../../design/primitives/Button'
 import { EmptyState } from '../../design/primitives/EmptyState'
 import { ErrorState } from '../../design/primitives/ErrorState'
+import { RefusalError } from '../../design/primitives/RefusalError'
 import { Skeleton } from '../../design/primitives/Skeleton'
+import { QuestActions } from './QuestActions'
 import { QuestDetails } from './QuestDetails'
 import { QuestOffers } from './QuestOffers'
+import { Deadline } from '../../design/game/Deadline'
 
 /** Route `/campaigns/:campaignId/quests` (FP-143): open offers, then the quest log. */
 export function QuestsPage() {
@@ -59,11 +62,11 @@ export function QuestsPage() {
       ) : (
         <>
           <Section title={t('quests.open')}>
-            <QuestList quests={open} language={language} empty={t('quests.noneOpen')} />
+            <QuestList campaignId={campaignId} quests={open} language={language} empty={t('quests.noneOpen')} manage />
           </Section>
           {done.length > 0 && (
             <Section title={t('quests.completed')}>
-              <QuestList quests={done} language={language} />
+              <QuestList campaignId={campaignId} quests={done} language={language} />
             </Section>
           )}
         </>
@@ -84,25 +87,57 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function QuestList({ quests, language, empty }: { quests: Quest[]; language: string | undefined; empty?: string }) {
-  const { t } = useTranslation()
+interface QuestListProps {
+  campaignId: string
+  quests: Quest[]
+  language: string | undefined
+  empty?: string
+  /** Open quests: pause, edit, abandon, objectives by hand (FP-143). */
+  manage?: boolean
+}
+
+function QuestList({ campaignId, quests, language, empty, manage = false }: QuestListProps) {
   if (quests.length === 0) return <p className="text-text-muted">{empty}</p>
   return (
     <ul className="flex flex-col gap-3">
       {quests.map((quest) => (
-        <li key={quest.id} className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-raised p-4">
-          <h3 className="flex flex-wrap items-center gap-2 text-lg">
-            <span lang={language}>{quest.name}</span>
-            {quest.paused && <Badge tone="warning">{t('quests.paused')}</Badge>}
-            {quest.completed && (
-              <Badge tone="success" icon="✓">
-                {t('quests.done')}
-              </Badge>
-            )}
-          </h3>
-          <QuestDetails quest={quest} language={language} />
+        <li key={quest.id}>
+          <QuestCard campaignId={campaignId} quest={quest} language={language} manage={manage} />
         </li>
       ))}
     </ul>
+  )
+}
+
+function QuestCard({ campaignId, quest, language, manage }: { campaignId: string; quest: Quest; language: string | undefined; manage: boolean }) {
+  const { t } = useTranslation()
+  const id = useId()
+  const complete = useCompleteObjective(campaignId)
+  // FP-053: a quest's time limit is the countdown named like it (the story keeps both)
+  const deadline = useScene(campaignId).data?.trackers?.find(
+    (line) => line.tracker.kind === 'countdown' && line.tracker.name.trim().toLowerCase() === quest.name.trim().toLowerCase(),
+  )
+  return (
+    <article aria-labelledby={id} className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-raised p-4">
+      <h3 className="flex flex-wrap items-center gap-2 text-lg">
+        <span id={id} lang={language}>
+          {quest.name}
+        </span>
+        {quest.paused && <Badge tone="warning">{t('quests.paused')}</Badge>}
+        {!quest.completed && deadline?.remaining_minutes != null && <Deadline remaining={deadline.remaining_minutes} />}
+        {quest.completed && (
+          <Badge tone="success" icon="✓">
+            {t('quests.done')}
+          </Badge>
+        )}
+      </h3>
+      <QuestDetails
+        quest={quest}
+        language={language}
+        onComplete={manage ? (objectiveId) => !complete.isPending && complete.mutate({ questId: quest.id, objectiveId }) : undefined}
+      />
+      {complete.isError && <RefusalError error={complete.error} prefix="quests.refused" />}
+      {manage && <QuestActions campaignId={campaignId} quest={quest} language={language} />}
+    </article>
   )
 }

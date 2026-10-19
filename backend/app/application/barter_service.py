@@ -236,7 +236,7 @@ class Barter:
             for plan in prices.new_stock:
                 thing_id = new_id(plan.name, taken, "thing")
                 taken.add(thing_id)
-                thing = created_thing(plan, thing_id, npc.level, plan.kind)
+                thing = created_thing(plan, thing_id, npc.level, plan.kind, state.rng)
                 commands.append(
                     AddThing(thing=thing, count=plan.count, holder=Holder(kind="trade", id=npc.id))
                 )

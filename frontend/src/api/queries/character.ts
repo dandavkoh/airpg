@@ -76,3 +76,15 @@ export function useIncreaseSkill(id: string) {
     onSuccess: () => invalidate(),
   })
 }
+
+/** FP-181: an inventory item goes into (`install`) or out of its body slot; slot and capacity are checked there. */
+export function useSetImplant(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: ({ itemId, install }: { itemId: string; install: boolean }) =>
+      install
+        ? apiRequest<Actor>(`${path(id)}/implants`, { method: 'POST', body: { item_id: itemId } })
+        : apiRequest<Actor>(`${path(id)}/implants/${encodeURIComponent(itemId)}`, { method: 'DELETE' }),
+    onSuccess: () => invalidate(),
+  })
+}

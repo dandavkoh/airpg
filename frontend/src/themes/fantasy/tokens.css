@@ -30,6 +30,14 @@
   --outcome-failure: #e8907e;
   --outcome-critical-failure: #ff8597;
 
+  --rarity-junk: #a39d94;
+  --rarity-common: #d8e6e3;
+  --rarity-uncommon: #7fd67a;
+  --rarity-rare: #8eaaff;
+  --rarity-epic: #d99cf0;
+  --rarity-legendary: #ff9257;
+  --rarity-artifact: #f2cf4a;
+
   --font-narrative: 'Literata', Georgia, serif;
   --font-display: 'Cinzel', 'Times New Roman', serif;
   --font-ui: 'Source Sans 3', system-ui, sans-serif;

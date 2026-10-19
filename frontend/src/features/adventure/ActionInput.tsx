@@ -1,7 +1,9 @@
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { SceneView } from '../../api/queries/adventure'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../design/primitives/Button'
 import { Popover } from '../../design/primitives/Popover'
+import { AbilitiesPanel } from './AbilitiesPanel'
 
 /** Player prefixes of the backend's `parse_action` (FP-006, FP-009); the rest need game-master mode. */
 const PREFIXES = ['#', '?'] as const
@@ -13,10 +15,16 @@ interface ActionInputProps {
   busy: boolean
   /** Text of a turn that did not go through; it comes back into the field. */
   kept: string | null
+  /** FP-034: known abilities to name in the action. */
+  abilities?: SceneView['player']['abilities']
+  language?: string
+  /** More tools next to the prefix help, e.g. action suggestions. */
+  tools?: ReactNode
 }
 
 /** Free-text action (FP-001): Enter sends, Shift+Enter breaks the line, with a prefix help. */
-export function ActionInput({ onSubmit, busy, kept }: ActionInputProps) {
+export function ActionInput({ onSubmit, busy, kept, abilities = [], language = 'en', tools }: ActionInputProps) {
+  const box = useRef<HTMLTextAreaElement>(null)
   const { t } = useTranslation()
   const id = useId()
   const [text, setText] = useState(kept ?? '')
@@ -25,6 +33,19 @@ export function ActionInput({ onSubmit, busy, kept }: ActionInputProps) {
     // a turn that did not go through brings its text back (adjusting state while rendering)
     setShownKept(kept)
     if (kept !== null) setText(kept)
+  }
+
+  // like legacy `insertTextIntoChatInputAtCursor`: replaces the selection, the cursor goes after it
+  const insert = (name: string) => {
+    const node = box.current
+    const piece = `[${name}]`
+    const start = node?.selectionStart ?? text.length
+    const end = node?.selectionEnd ?? text.length
+    setText(text.slice(0, start) + piece + text.slice(end))
+    requestAnimationFrame(() => {
+      node?.focus()
+      node?.setSelectionRange(start + piece.length, start + piece.length)
+    })
   }
 
   const send = () => {
@@ -52,6 +73,7 @@ export function ActionInput({ onSubmit, busy, kept }: ActionInputProps) {
         {t('adventure.input.label')}
       </label>
       <textarea
+        ref={box}
         id={id}
         rows={2}
         value={text}
@@ -61,6 +83,9 @@ export function ActionInput({ onSubmit, busy, kept }: ActionInputProps) {
         className="w-full resize-y rounded-md border border-border-strong bg-surface-raised p-3 font-narrative text-text-primary"
       />
       <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1">
+        <AbilitiesPanel abilities={abilities} language={language} onPick={insert} />
+        {tools}
         <Popover
           label={t('adventure.prefixes.title')}
           trigger={<Button variant="ghost">{t('adventure.prefixes.open')}</Button>}
@@ -78,6 +103,7 @@ export function ActionInput({ onSubmit, busy, kept }: ActionInputProps) {
             ))}
           </dl>
         </Popover>
+        </div>
         <Button type="submit" aria-disabled={busy || !text.trim()}>
           {t('adventure.input.send')}
         </Button>

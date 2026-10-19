@@ -30,6 +30,14 @@
   --outcome-failure: #ff8a5c;
   --outcome-critical-failure: #ff5c9a;
 
+  --rarity-junk: #8d97a6;
+  --rarity-common: #cfe9f2;
+  --rarity-uncommon: #5cff7a;
+  --rarity-rare: #6ea8ff;
+  --rarity-epic: #d27bff;
+  --rarity-legendary: #ff8247;
+  --rarity-artifact: #ffd700;
+
   --font-narrative: 'IBM Plex Sans', system-ui, sans-serif;
   --font-display: 'Orbitron', 'Arial Black', sans-serif;
   --font-ui: 'JetBrains Mono', ui-monospace, monospace;

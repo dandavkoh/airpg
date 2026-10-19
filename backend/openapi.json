@@ -3447,6 +3447,128 @@
         }
       }
     },
+    "/api/v1/campaigns/{campaign_id}/actors/{actor_id}/sheet": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "A character's sheet",
+        "description": "FP-142 (legacy NPC view): the same derived values as the player's sheet for any visible character; hidden characters are 404.",
+        "operationId": "get_actor_sheet_api_v1_campaigns__campaign_id__actors__actor_id__sheet_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "actor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Actor Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterSheet"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/player/standings": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "The player's faction standings",
+        "description": "FP-046, FP-144: value and the reputation tier reached, per faction.",
+        "operationId": "get_standings_api_v1_campaigns__campaign_id__player_standings_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Standing"
+                  },
+                  "title": "Response Get Standings Api V1 Campaigns  Campaign Id  Player Standings Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{campaign_id}/locations/{location_id}": {
       "get": {
         "tags": [
@@ -3558,6 +3680,81 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "story"
+        ],
+        "summary": "Delete a location",
+        "description": "FP-074: with its exits both ways and the things lying there; refused (422) where the player or anyone else is. Earlier snapshots keep it. Needs the game master mode (403).",
+        "operationId": "delete_location_api_v1_campaigns__campaign_id__locations__location_id__delete",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "location_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Location Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "403": {
             "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
@@ -4646,6 +4843,72 @@
         }
       }
     },
+    "/api/v1/campaigns/{campaign_id}/world-news": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "News of the living world",
+        "description": "NF-14, FP-028: what the player knows — comings and goings seen, while-away reports and the offscreen events they tell of (newest first), the last known whereabouts of characters, and the names the items refer to.",
+        "operationId": "get_world_news_api_v1_campaigns__campaign_id__world_news_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorldNews"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{campaign_id}/map/world": {
       "get": {
         "tags": [
@@ -5043,6 +5306,98 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "game master"
+        ],
+        "summary": "Edit a quest",
+        "description": "FP-143 (legacy quest editor): name, giver, texts, secret notes, objectives and rewards as a whole; references are checked (422). Needs the game master mode (403).",
+        "operationId": "edit_quest_api_v1_campaigns__campaign_id__quests__quest_id__put",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "quest_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Quest Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Quest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quest"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found (`not_found`).",
@@ -9144,7 +9499,7 @@
                 "$ref": "#/components/schemas/Combat"
               },
               {
-                "$ref": "#/components/schemas/app__ai__schemas__changes__DispositionChange"
+                "$ref": "#/components/schemas/DispositionChange"
               },
               {
                 "$ref": "#/components/schemas/HostileToFriendly"
@@ -9204,7 +9559,7 @@
                 "danger_level": "#/components/schemas/DangerLevel",
                 "defeated_enemy": "#/components/schemas/DefeatedEnemy",
                 "description": "#/components/schemas/Description",
-                "disposition": "#/components/schemas/app__ai__schemas__changes__DispositionChange",
+                "disposition": "#/components/schemas/DispositionChange",
                 "drop": "#/components/schemas/Drop",
                 "faction_reputation": "#/components/schemas/FactionReputation",
                 "heal": "#/components/schemas/Heal",
@@ -9335,6 +9690,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/RemoveRegionStub"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveLocation"
                 },
                 {
                   "$ref": "#/components/schemas/VisitLocation"
@@ -9573,6 +9931,7 @@
                   "remove_exit": "#/components/schemas/RemoveExit",
                   "remove_faction": "#/components/schemas/RemoveFaction",
                   "remove_implant": "#/components/schemas/RemoveImplant",
+                  "remove_location": "#/components/schemas/RemoveLocation",
                   "remove_lorebook": "#/components/schemas/RemoveLorebook",
                   "remove_module": "#/components/schemas/RemoveModule",
                   "remove_quest": "#/components/schemas/RemoveQuest",
@@ -10979,7 +11338,8 @@
       "CharacterSheet": {
         "properties": {
           "player": {
-            "$ref": "#/components/schemas/Actor"
+            "$ref": "#/components/schemas/Actor",
+            "description": "The character shown: the player, or any visible NPC."
           },
           "max_health": {
             "type": "integer",
@@ -11026,6 +11386,30 @@
             },
             "type": "array",
             "title": "Inventory"
+          },
+          "spells": {
+            "items": {
+              "$ref": "#/components/schemas/SpellLine"
+            },
+            "type": "array",
+            "title": "Spells",
+            "description": "FP-182: cost formula and mana check.",
+            "default": []
+          },
+          "implant_capacity": {
+            "type": "integer",
+            "title": "Implant Capacity",
+            "description": "FP-181: items per implant slot.",
+            "default": 1
+          },
+          "feelings": {
+            "items": {
+              "$ref": "#/components/schemas/FeelingLine"
+            },
+            "type": "array",
+            "title": "Feelings",
+            "description": "An NPC's dispositions toward the player; empty for the player.",
+            "default": []
           }
         },
         "type": "object",
@@ -12077,6 +12461,87 @@
         ],
         "title": "Direction"
       },
+      "DispositionChange": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "disposition",
+            "title": "Type"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "platonic",
+              "romantic",
+              "lust",
+              "respect",
+              "comfort_fear",
+              "trust"
+            ],
+            "title": "Kind"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "actor_id",
+          "kind",
+          "direction"
+        ],
+        "title": "DispositionChange",
+        "description": "How an NPC feels about the player changes by one step on one axis (see the\ndisposition types in the game state)."
+      },
+      "DispositionReward": {
+        "properties": {
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "platonic",
+              "romantic",
+              "lust",
+              "respect",
+              "comfort_fear",
+              "trust"
+            ],
+            "title": "Kind"
+          },
+          "intensity": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": -10.0,
+            "title": "Intensity",
+            "description": "-10 (betrayal) .. 10 (lifelong gratitude)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "kind",
+          "intensity"
+        ],
+        "title": "DispositionReward"
+      },
       "Drop": {
         "properties": {
           "type": {
@@ -12737,6 +13202,40 @@
           "favorite"
         ],
         "title": "FavoriteRequest"
+      },
+      "FeelingLine": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "min": {
+            "type": "integer",
+            "title": "Min"
+          },
+          "max": {
+            "type": "integer",
+            "title": "Max"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "value",
+          "min",
+          "max",
+          "label"
+        ],
+        "title": "FeelingLine",
+        "description": "FP-040: one disposition axis of an NPC toward the player, with its threshold label."
       },
       "Findings": {
         "properties": {
@@ -15584,9 +16083,28 @@
             "title": "From Location Id"
           },
           "to_location_id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "To Location Id"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Location Id",
+            "description": "An existing location, or …"
+          },
+          "new_place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "… a new one (exactly one of both)."
           },
           "name": {
             "anyOf": [
@@ -15617,10 +16135,41 @@
         "type": "object",
         "required": [
           "from_location_id",
-          "to_location_id",
           "travel_minutes"
         ],
         "title": "NewExitRequest"
+      },
+      "NewPlace": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Description",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "location",
+              "region"
+            ],
+            "title": "Kind",
+            "description": "`location`: a new place in the same region (a room, a square); `region`: a new region within the current one, entered through its entrance (an inn).",
+            "default": "location"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NewPlace",
+        "description": "A destination that does not exist yet; generated when first entered (FP-062)."
       },
       "NewSkill": {
         "properties": {
@@ -15663,6 +16212,24 @@
         ],
         "title": "NewSkill",
         "description": "A skill the game does not know yet (it appears in the action or the story)."
+      },
+      "NewsItem": {
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/HistoryEntry"
+          },
+          "heard": {
+            "type": "boolean",
+            "title": "Heard",
+            "description": "Told by a while-away report, not seen by the player."
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry",
+          "heard"
+        ],
+        "title": "NewsItem"
       },
       "NoteMystery": {
         "properties": {
@@ -16760,6 +17327,53 @@
         ],
         "title": "Quest"
       },
+      "QuestDispositionChange": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Type"
+          },
+          "intensity": {
+            "type": "integer",
+            "title": "Intensity"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "intensity"
+        ],
+        "title": "QuestDispositionChange"
+      },
+      "QuestDispositionReward": {
+        "properties": {
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/QuestDispositionChange"
+            },
+            "type": "array",
+            "title": "Changes",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor_id"
+        ],
+        "title": "QuestDispositionReward"
+      },
       "QuestReceived": {
         "properties": {
           "type": {
@@ -16842,7 +17456,7 @@
           },
           "reward_dispositions": {
             "items": {
-              "$ref": "#/components/schemas/app__ai__schemas__changes__DispositionReward"
+              "$ref": "#/components/schemas/DispositionReward"
             },
             "type": "array",
             "maxItems": 5,
@@ -16895,7 +17509,7 @@
           },
           "dispositions": {
             "items": {
-              "$ref": "#/components/schemas/app__domain__story__quests__DispositionReward"
+              "$ref": "#/components/schemas/QuestDispositionReward"
             },
             "type": "array",
             "title": "Dispositions",
@@ -17410,6 +18024,25 @@
         "type": "object",
         "title": "RegionPatch"
       },
+      "RegionRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "RegionRef"
+      },
       "RegionRelation": {
         "type": "string",
         "enum": [
@@ -17603,7 +18236,7 @@
                 "$ref": "#/components/schemas/Combat"
               },
               {
-                "$ref": "#/components/schemas/app__ai__schemas__changes__DispositionChange"
+                "$ref": "#/components/schemas/DispositionChange"
               },
               {
                 "$ref": "#/components/schemas/HostileToFriendly"
@@ -17663,7 +18296,7 @@
                 "danger_level": "#/components/schemas/DangerLevel",
                 "defeated_enemy": "#/components/schemas/DefeatedEnemy",
                 "description": "#/components/schemas/Description",
-                "disposition": "#/components/schemas/app__ai__schemas__changes__DispositionChange",
+                "disposition": "#/components/schemas/DispositionChange",
                 "drop": "#/components/schemas/Drop",
                 "faction_reputation": "#/components/schemas/FactionReputation",
                 "heal": "#/components/schemas/Heal",
@@ -17820,6 +18453,28 @@
           "item_id"
         ],
         "title": "RemoveImplant"
+      },
+      "RemoveLocation": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "remove_location",
+            "title": "Type",
+            "default": "remove_location"
+          },
+          "location_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Location Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location_id"
+        ],
+        "title": "RemoveLocation",
+        "description": "FP-074, legacy `DELETE /api/locations/:id`: the place, every exit to or from it and the\nthings lying there (with their contents). Nobody may be there (legacy deleted the NPCs);\nan unexplored region whose entrance stub it is goes with it. Older snapshots keep it."
       },
       "RemoveLorebook": {
         "properties": {
@@ -18426,6 +19081,48 @@
             ],
             "title": "Ui Theme",
             "description": "Display theme of the world profile (NF-15)."
+          },
+          "in_combat": {
+            "type": "boolean",
+            "title": "In Combat",
+            "description": "FP-097: a fight is going on."
+          },
+          "max_health": {
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9-]{0,63}$": {
+                "type": "integer"
+              }
+            },
+            "type": "object",
+            "title": "Max Health",
+            "description": "FP-095: maximum health of the player and of every present character, for health bars; derived on the server."
+          },
+          "needs": {
+            "items": {
+              "$ref": "#/components/schemas/NeedLine"
+            },
+            "type": "array",
+            "title": "Needs",
+            "description": "FP-039: the player's need bars with the threshold reached.",
+            "default": []
+          },
+          "trackers": {
+            "items": {
+              "$ref": "#/components/schemas/TrackerLine"
+            },
+            "type": "array",
+            "title": "Trackers",
+            "description": "FP-053: the trackers the player knows of, a countdown with its time left (quest time limits).",
+            "default": []
+          },
+          "region_path": {
+            "items": {
+              "$ref": "#/components/schemas/RegionRef"
+            },
+            "type": "array",
+            "title": "Region Path",
+            "description": "FP-061: the regions around the current one, outermost first (e.g. the village around the inn).",
+            "default": []
           }
         },
         "type": "object",
@@ -18440,7 +19137,9 @@
           "things",
           "exits",
           "language",
-          "ui_theme"
+          "ui_theme",
+          "in_combat",
+          "max_health"
         ],
         "title": "SceneView"
       },
@@ -19940,6 +20639,29 @@
         "title": "SpellLearned",
         "description": "A character learns a new spell (from a teacher, a book, a revelation)."
       },
+      "SpellLine": {
+        "properties": {
+          "spell": {
+            "$ref": "#/components/schemas/Spell"
+          },
+          "cost": {
+            "type": "number",
+            "title": "Cost"
+          },
+          "affordable": {
+            "type": "boolean",
+            "title": "Affordable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "spell",
+          "cost",
+          "affordable"
+        ],
+        "title": "SpellLine",
+        "description": "FP-182: a learned spell with its mana cost and whether the mana bar covers it now."
+      },
       "SpellRules": {
         "properties": {
           "base_costs": {
@@ -20059,6 +20781,31 @@
         ],
         "title": "SplitStack",
         "description": "Part of a stack becomes its own stack `new_id` (a copy) at the same holder."
+      },
+      "Standing": {
+        "properties": {
+          "faction_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Faction Id"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "tier": {
+            "type": "string",
+            "title": "Tier",
+            "description": "Label of the reputation tier reached; empty below all."
+          }
+        },
+        "type": "object",
+        "required": [
+          "faction_id",
+          "value",
+          "tier"
+        ],
+        "title": "Standing"
       },
       "StandingRequest": {
         "properties": {
@@ -21234,7 +21981,7 @@
           "action"
         ],
         "title": "TrackerChange",
-        "description": "Add, update or remove a long-term tracker (deadline, progress, status). Values by\nkind: countdown `minutes` until the deadline; count `value`; progress `value` of `total`;\npercentage `value` 0-100; text `text` (4 words or fewer)."
+        "description": "Add, update or remove a long-term tracker (deadline, progress, status). Values by\nkind: countdown `minutes` until the deadline; count `value`; progress `value` of `total`;\npercentage `value` 0-100; text `text` (4 words or fewer). A task with a time limit (three\ndays to save someone) gets a countdown named exactly like its quest; most quests have none."
       },
       "TrackerKind": {
         "type": "string",
@@ -21246,6 +21993,31 @@
           "text"
         ],
         "title": "TrackerKind"
+      },
+      "TrackerLine": {
+        "properties": {
+          "tracker": {
+            "$ref": "#/components/schemas/Tracker"
+          },
+          "remaining_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Minutes",
+            "description": "Countdown only: minutes left; negative once the deadline has passed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tracker"
+        ],
+        "title": "TrackerLine",
+        "description": "A tracker as the story and the player see it now (legacy showed the time left of a\ncountdown from its absolute deadline, too)."
       },
       "TradeRequest": {
         "properties": {
@@ -22275,6 +23047,47 @@
         ],
         "title": "WeatherType"
       },
+      "Whereabout": {
+        "properties": {
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "location_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Location Id"
+          },
+          "location_name": {
+            "type": "string",
+            "title": "Location Name"
+          },
+          "time": {
+            "$ref": "#/components/schemas/GameTime",
+            "description": "When the player last saw the character there."
+          },
+          "here": {
+            "type": "boolean",
+            "title": "Here",
+            "description": "At the player's place now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor_id",
+          "name",
+          "location_id",
+          "location_name",
+          "time",
+          "here"
+        ],
+        "title": "Whereabout"
+      },
       "WorldMap": {
         "properties": {
           "regions": {
@@ -22298,6 +23111,42 @@
           "links"
         ],
         "title": "WorldMap"
+      },
+      "WorldNews": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NewsItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Newest first."
+          },
+          "whereabouts": {
+            "items": {
+              "$ref": "#/components/schemas/Whereabout"
+            },
+            "type": "array",
+            "title": "Whereabouts"
+          },
+          "names": {
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9-]{0,63}$": {
+                "type": "string"
+              }
+            },
+            "type": "object",
+            "title": "Names",
+            "description": "Names of the characters and places the items refer to by id."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "whereabouts",
+          "names"
+        ],
+        "title": "WorldNews"
       },
       "WorldProfile": {
         "properties": {
@@ -22653,134 +23502,6 @@
           "profiles"
         ],
         "title": "WorldProfileList"
-      },
-      "app__ai__schemas__changes__DispositionChange": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "disposition",
-            "title": "Type"
-          },
-          "actor_id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "Actor Id"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "platonic",
-              "romantic",
-              "lust",
-              "respect",
-              "comfort_fear",
-              "trust"
-            ],
-            "title": "Kind"
-          },
-          "direction": {
-            "$ref": "#/components/schemas/Direction"
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 200,
-            "title": "Reason",
-            "default": ""
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "type",
-          "actor_id",
-          "kind",
-          "direction"
-        ],
-        "title": "DispositionChange",
-        "description": "How an NPC feels about the player changes by one step on one axis (see the\ndisposition types in the game state)."
-      },
-      "app__ai__schemas__changes__DispositionReward": {
-        "properties": {
-          "actor_id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "Actor Id"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "platonic",
-              "romantic",
-              "lust",
-              "respect",
-              "comfort_fear",
-              "trust"
-            ],
-            "title": "Kind"
-          },
-          "intensity": {
-            "type": "integer",
-            "maximum": 10.0,
-            "minimum": -10.0,
-            "title": "Intensity",
-            "description": "-10 (betrayal) .. 10 (lifelong gratitude)."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "actor_id",
-          "kind",
-          "intensity"
-        ],
-        "title": "DispositionReward"
-      },
-      "app__domain__story__quests__DispositionChange": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "Type"
-          },
-          "intensity": {
-            "type": "integer",
-            "title": "Intensity"
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 10000,
-            "title": "Reason",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "type",
-          "intensity"
-        ],
-        "title": "DispositionChange"
-      },
-      "app__domain__story__quests__DispositionReward": {
-        "properties": {
-          "actor_id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "Actor Id"
-          },
-          "changes": {
-            "items": {
-              "$ref": "#/components/schemas/app__domain__story__quests__DispositionChange"
-            },
-            "type": "array",
-            "title": "Changes",
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [
-          "actor_id"
-        ],
-        "title": "DispositionReward"
       }
     }
   }

@@ -803,6 +803,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campaigns/{campaign_id}/actors/{actor_id}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A character's sheet
+         * @description FP-142 (legacy NPC view): the same derived values as the player's sheet for any visible character; hidden characters are 404.
+         */
+        get: operations["get_actor_sheet_api_v1_campaigns__campaign_id__actors__actor_id__sheet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/player/standings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The player's faction standings
+         * @description FP-046, FP-144: value and the reputation tier reached, per faction.
+         */
+        get: operations["get_standings_api_v1_campaigns__campaign_id__player_standings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campaigns/{campaign_id}/locations/{location_id}": {
         parameters: {
             query?: never;
@@ -818,7 +858,11 @@ export interface paths {
          */
         put: operations["edit_location_api_v1_campaigns__campaign_id__locations__location_id__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete a location
+         * @description FP-074: with its exits both ways and the things lying there; refused (422) where the player or anyone else is. Earlier snapshots keep it. Needs the game master mode (403).
+         */
+        delete: operations["delete_location_api_v1_campaigns__campaign_id__locations__location_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1041,6 +1085,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campaigns/{campaign_id}/world-news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * News of the living world
+         * @description NF-14, FP-028: what the player knows — comings and goings seen, while-away reports and the offscreen events they tell of (newest first), the last known whereabouts of characters, and the names the items refer to.
+         */
+        get: operations["get_world_news_api_v1_campaigns__campaign_id__world_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campaigns/{campaign_id}/map/world": {
         parameters: {
             query?: never;
@@ -1140,7 +1204,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Edit a quest
+         * @description FP-143 (legacy quest editor): name, giver, texts, secret notes, objectives and rewards as a whole; references are checked (422). Needs the game master mode (403).
+         */
+        put: operations["edit_quest_api_v1_campaigns__campaign_id__quests__quest_id__put"];
         post?: never;
         /** Abandon a quest */
         delete: operations["abandon_quest_api_v1_campaigns__campaign_id__quests__quest_id__delete"];
@@ -2363,9 +2431,9 @@ export interface components {
         /** AppliedChange */
         AppliedChange: {
             /** Change */
-            change: components["schemas"]["ItemAppear"] | components["schemas"]["PickUp"] | components["schemas"]["Drop"] | components["schemas"]["Transfer"] | components["schemas"]["Consume"] | components["schemas"]["Damage"] | components["schemas"]["Heal"] | components["schemas"]["StatusGained"] | components["schemas"]["StatusLost"] | components["schemas"]["NeedChange"] | components["schemas"]["Currency"] | components["schemas"]["Experience"] | components["schemas"]["ItemUsed"] | components["schemas"]["DefeatedEnemy"] | components["schemas"]["Condition"] | components["schemas"]["NewSkill"] | components["schemas"]["NpcAppear"] | components["schemas"]["NpcArrival"] | components["schemas"]["NpcDeparture"] | components["schemas"]["NewExit"] | components["schemas"]["QuestReceived"] | components["schemas"]["ObjectiveCompleted"] | components["schemas"]["Description"] | components["schemas"]["ScheduleEvent"] | components["schemas"]["Combat"] | components["schemas"]["app__ai__schemas__changes__DispositionChange"] | components["schemas"]["HostileToFriendly"] | components["schemas"]["Relationship"] | components["schemas"]["FactionReputation"] | components["schemas"]["Party"] | components["schemas"]["ModuleInstalled"] | components["schemas"]["ModuleRemoved"] | components["schemas"]["ImplantInstalled"] | components["schemas"]["ImplantRemoved"] | components["schemas"]["SpellLearned"] | components["schemas"]["TrackerChange"] | components["schemas"]["VehicleDeparts"] | components["schemas"]["DangerLevel"] | components["schemas"]["Hide"] | components["schemas"]["Mystery"] | components["schemas"]["TimePassed"];
+            change: components["schemas"]["ItemAppear"] | components["schemas"]["PickUp"] | components["schemas"]["Drop"] | components["schemas"]["Transfer"] | components["schemas"]["Consume"] | components["schemas"]["Damage"] | components["schemas"]["Heal"] | components["schemas"]["StatusGained"] | components["schemas"]["StatusLost"] | components["schemas"]["NeedChange"] | components["schemas"]["Currency"] | components["schemas"]["Experience"] | components["schemas"]["ItemUsed"] | components["schemas"]["DefeatedEnemy"] | components["schemas"]["Condition"] | components["schemas"]["NewSkill"] | components["schemas"]["NpcAppear"] | components["schemas"]["NpcArrival"] | components["schemas"]["NpcDeparture"] | components["schemas"]["NewExit"] | components["schemas"]["QuestReceived"] | components["schemas"]["ObjectiveCompleted"] | components["schemas"]["Description"] | components["schemas"]["ScheduleEvent"] | components["schemas"]["Combat"] | components["schemas"]["DispositionChange"] | components["schemas"]["HostileToFriendly"] | components["schemas"]["Relationship"] | components["schemas"]["FactionReputation"] | components["schemas"]["Party"] | components["schemas"]["ModuleInstalled"] | components["schemas"]["ModuleRemoved"] | components["schemas"]["ImplantInstalled"] | components["schemas"]["ImplantRemoved"] | components["schemas"]["SpellLearned"] | components["schemas"]["TrackerChange"] | components["schemas"]["VehicleDeparts"] | components["schemas"]["DangerLevel"] | components["schemas"]["Hide"] | components["schemas"]["Mystery"] | components["schemas"]["TimePassed"];
             /** Commands */
-            commands: (components["schemas"]["AddThing"] | components["schemas"]["MoveThing"] | components["schemas"]["SplitStack"] | components["schemas"]["MergeStacks"] | components["schemas"]["InstallModule"] | components["schemas"]["RemoveModule"] | components["schemas"]["InstallImplant"] | components["schemas"]["RemoveImplant"] | components["schemas"]["SpendNeed"] | components["schemas"]["LearnSpell"] | components["schemas"]["RemoveThing"] | components["schemas"]["ChangeHealth"] | components["schemas"]["AddStatusEffect"] | components["schemas"]["RemoveStatusEffect"] | components["schemas"]["ChangeNeed"] | components["schemas"]["ChangeCurrency"] | components["schemas"]["AwardXp"] | components["schemas"]["AddSkill"] | components["schemas"]["SetCondition"] | components["schemas"]["CountDownCorpses"] | components["schemas"]["Equip"] | components["schemas"]["Unequip"] | components["schemas"]["AddActor"] | components["schemas"]["MoveActor"] | components["schemas"]["AddLocation"] | components["schemas"]["AddExit"] | components["schemas"]["RemoveExit"] | components["schemas"]["UpdateLocation"] | components["schemas"]["AddRegion"] | components["schemas"]["AddRegionStub"] | components["schemas"]["RemoveRegionStub"] | components["schemas"]["VisitLocation"] | components["schemas"]["SetFavorite"] | components["schemas"]["SetCalendar"] | components["schemas"]["AddHistory"] | components["schemas"]["AdvanceTime"] | components["schemas"]["UpdateThing"] | components["schemas"]["AddScheduledEvent"] | components["schemas"]["SettleScheduledEvent"] | components["schemas"]["UseRandomEventSeed"] | components["schemas"]["SetCombat"] | components["schemas"]["ChangeDisposition"] | components["schemas"]["Befriend"] | components["schemas"]["SetRelationship"] | components["schemas"]["ChangeStanding"] | components["schemas"]["SetPartyMember"] | components["schemas"]["AddFaction"] | components["schemas"]["UpdateFaction"] | components["schemas"]["RemoveFaction"] | components["schemas"]["AddMemory"] | components["schemas"]["SetBarterSession"] | components["schemas"]["EndBarterSession"] | components["schemas"]["SetTradeState"] | components["schemas"]["OffscreenUpdate"] | components["schemas"]["CheckOffscreen"] | components["schemas"]["AddSceneSummary"] | components["schemas"]["SetGuidance"] | components["schemas"]["SetShortDescription"] | components["schemas"]["SetAbilityOptions"] | components["schemas"]["ChooseAbilities"] | components["schemas"]["GrantAbilities"] | components["schemas"]["IncreaseSkill"] | components["schemas"]["RaiseAttributes"] | components["schemas"]["AddQuest"] | components["schemas"]["AddQuestOffer"] | components["schemas"]["AnswerQuestOffer"] | components["schemas"]["ClaimQuestReward"] | components["schemas"]["AdjustDisposition"] | components["schemas"]["SetQuestPaused"] | components["schemas"]["RemoveQuest"] | components["schemas"]["SetTracker"] | components["schemas"]["RemoveTracker"] | components["schemas"]["CompleteObjective"] | components["schemas"]["Revive"] | components["schemas"]["SetLevel"] | components["schemas"]["SetNeed"] | components["schemas"]["SetLastSeen"] | components["schemas"]["ResetSkills"] | components["schemas"]["ForgetAbilities"] | components["schemas"]["SetRules"] | components["schemas"]["SetLorebook"] | components["schemas"]["RemoveLorebook"] | components["schemas"]["NoteMystery"] | components["schemas"]["SetPlot"] | components["schemas"]["MarkMysteriesChecked"] | components["schemas"]["UpdateRegion"] | components["schemas"]["SetImage"] | components["schemas"]["UpdateActor"] | components["schemas"]["DepartVehicle"] | components["schemas"]["SetHidden"] | components["schemas"]["CheckHidden"] | components["schemas"]["TryToHide"])[];
+            commands: (components["schemas"]["AddThing"] | components["schemas"]["MoveThing"] | components["schemas"]["SplitStack"] | components["schemas"]["MergeStacks"] | components["schemas"]["InstallModule"] | components["schemas"]["RemoveModule"] | components["schemas"]["InstallImplant"] | components["schemas"]["RemoveImplant"] | components["schemas"]["SpendNeed"] | components["schemas"]["LearnSpell"] | components["schemas"]["RemoveThing"] | components["schemas"]["ChangeHealth"] | components["schemas"]["AddStatusEffect"] | components["schemas"]["RemoveStatusEffect"] | components["schemas"]["ChangeNeed"] | components["schemas"]["ChangeCurrency"] | components["schemas"]["AwardXp"] | components["schemas"]["AddSkill"] | components["schemas"]["SetCondition"] | components["schemas"]["CountDownCorpses"] | components["schemas"]["Equip"] | components["schemas"]["Unequip"] | components["schemas"]["AddActor"] | components["schemas"]["MoveActor"] | components["schemas"]["AddLocation"] | components["schemas"]["AddExit"] | components["schemas"]["RemoveExit"] | components["schemas"]["UpdateLocation"] | components["schemas"]["AddRegion"] | components["schemas"]["AddRegionStub"] | components["schemas"]["RemoveRegionStub"] | components["schemas"]["RemoveLocation"] | components["schemas"]["VisitLocation"] | components["schemas"]["SetFavorite"] | components["schemas"]["SetCalendar"] | components["schemas"]["AddHistory"] | components["schemas"]["AdvanceTime"] | components["schemas"]["UpdateThing"] | components["schemas"]["AddScheduledEvent"] | components["schemas"]["SettleScheduledEvent"] | components["schemas"]["UseRandomEventSeed"] | components["schemas"]["SetCombat"] | components["schemas"]["ChangeDisposition"] | components["schemas"]["Befriend"] | components["schemas"]["SetRelationship"] | components["schemas"]["ChangeStanding"] | components["schemas"]["SetPartyMember"] | components["schemas"]["AddFaction"] | components["schemas"]["UpdateFaction"] | components["schemas"]["RemoveFaction"] | components["schemas"]["AddMemory"] | components["schemas"]["SetBarterSession"] | components["schemas"]["EndBarterSession"] | components["schemas"]["SetTradeState"] | components["schemas"]["OffscreenUpdate"] | components["schemas"]["CheckOffscreen"] | components["schemas"]["AddSceneSummary"] | components["schemas"]["SetGuidance"] | components["schemas"]["SetShortDescription"] | components["schemas"]["SetAbilityOptions"] | components["schemas"]["ChooseAbilities"] | components["schemas"]["GrantAbilities"] | components["schemas"]["IncreaseSkill"] | components["schemas"]["RaiseAttributes"] | components["schemas"]["AddQuest"] | components["schemas"]["AddQuestOffer"] | components["schemas"]["AnswerQuestOffer"] | components["schemas"]["ClaimQuestReward"] | components["schemas"]["AdjustDisposition"] | components["schemas"]["SetQuestPaused"] | components["schemas"]["RemoveQuest"] | components["schemas"]["SetTracker"] | components["schemas"]["RemoveTracker"] | components["schemas"]["CompleteObjective"] | components["schemas"]["Revive"] | components["schemas"]["SetLevel"] | components["schemas"]["SetNeed"] | components["schemas"]["SetLastSeen"] | components["schemas"]["ResetSkills"] | components["schemas"]["ForgetAbilities"] | components["schemas"]["SetRules"] | components["schemas"]["SetLorebook"] | components["schemas"]["RemoveLorebook"] | components["schemas"]["NoteMystery"] | components["schemas"]["SetPlot"] | components["schemas"]["MarkMysteriesChecked"] | components["schemas"]["UpdateRegion"] | components["schemas"]["SetImage"] | components["schemas"]["UpdateActor"] | components["schemas"]["DepartVehicle"] | components["schemas"]["SetHidden"] | components["schemas"]["CheckHidden"] | components["schemas"]["TryToHide"])[];
         };
         /**
          * AreaPosition
@@ -3164,6 +3232,7 @@ export interface components {
         };
         /** CharacterSheet */
         CharacterSheet: {
+            /** @description The character shown: the player, or any visible NPC. */
             player: components["schemas"]["Actor"];
             /** Max Health */
             max_health: number;
@@ -3180,6 +3249,24 @@ export interface components {
             gear: components["schemas"]["SlotLine"][];
             /** Inventory */
             inventory: components["schemas"]["InventoryLine"][];
+            /**
+             * Spells
+             * @description FP-182: cost formula and mana check.
+             * @default []
+             */
+            spells: components["schemas"]["SpellLine"][];
+            /**
+             * Implant Capacity
+             * @description FP-181: items per implant slot.
+             * @default 1
+             */
+            implant_capacity: number;
+            /**
+             * Feelings
+             * @description An NPC's dispositions toward the player; empty for the player.
+             * @default []
+             */
+            feelings: components["schemas"]["FeelingLine"][];
         };
         /**
          * CharacterSpec
@@ -3758,6 +3845,46 @@ export interface components {
          * @enum {string}
          */
         Direction: "increase" | "decrease";
+        /**
+         * DispositionChange
+         * @description How an NPC feels about the player changes by one step on one axis (see the
+         *     disposition types in the game state).
+         */
+        DispositionChange: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "disposition";
+            /** Actor Id */
+            actor_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "platonic" | "romantic" | "lust" | "respect" | "comfort_fear" | "trust";
+            direction: components["schemas"]["Direction"];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** DispositionReward */
+        DispositionReward: {
+            /** Actor Id */
+            actor_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "platonic" | "romantic" | "lust" | "respect" | "comfort_fear" | "trust";
+            /**
+             * Intensity
+             * @description -10 (betrayal) .. 10 (lifelong gratitude).
+             */
+            intensity: number;
+        };
         /** Drop */
         Drop: {
             /**
@@ -4067,6 +4194,22 @@ export interface components {
         FavoriteRequest: {
             /** Favorite */
             favorite: boolean;
+        };
+        /**
+         * FeelingLine
+         * @description FP-040: one disposition axis of an NPC toward the player, with its threshold label.
+         */
+        FeelingLine: {
+            /** Kind */
+            kind: string;
+            /** Value */
+            value: number;
+            /** Min */
+            min: number;
+            /** Max */
+            max: number;
+            /** Label */
+            label: string;
         };
         /** Findings */
         Findings: {
@@ -5342,8 +5485,13 @@ export interface components {
         NewExitRequest: {
             /** From Location Id */
             from_location_id: string;
-            /** To Location Id */
-            to_location_id: string;
+            /**
+             * To Location Id
+             * @description An existing location, or …
+             */
+            to_location_id?: string | null;
+            /** @description … a new one (exactly one of both). */
+            new_place?: components["schemas"]["NewPlace"] | null;
             /**
              * Name
              * @description Default: the destination's name.
@@ -5356,6 +5504,26 @@ export interface components {
              * @default true
              */
             bidirectional: boolean;
+        };
+        /**
+         * NewPlace
+         * @description A destination that does not exist yet; generated when first entered (FP-062).
+         */
+        NewPlace: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Kind
+             * @description `location`: a new place in the same region (a room, a square); `region`: a new region within the current one, entered through its entrance (an inn).
+             * @default location
+             * @enum {string}
+             */
+            kind: "location" | "region";
         };
         /**
          * NewSkill
@@ -5379,6 +5547,15 @@ export interface components {
              * @description Related attribute id, e.g. dexterity.
              */
             attribute?: string | null;
+        };
+        /** NewsItem */
+        NewsItem: {
+            entry: components["schemas"]["HistoryEntry"];
+            /**
+             * Heard
+             * @description Told by a while-away report, not seen by the player.
+             */
+            heard: boolean;
         };
         /**
          * NoteMystery
@@ -5919,6 +6096,28 @@ export interface components {
              */
             reward_claimed: boolean;
         };
+        /** QuestDispositionChange */
+        QuestDispositionChange: {
+            /** Type */
+            type: string;
+            /** Intensity */
+            intensity: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** QuestDispositionReward */
+        QuestDispositionReward: {
+            /** Actor Id */
+            actor_id: string;
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["QuestDispositionChange"][];
+        };
         /**
          * QuestReceived
          * @description A quest is offered to the player; the player accepts or declines it.
@@ -5970,7 +6169,7 @@ export interface components {
              * Reward Dispositions
              * @default []
              */
-            reward_dispositions: components["schemas"]["app__ai__schemas__changes__DispositionReward"][];
+            reward_dispositions: components["schemas"]["DispositionReward"][];
         };
         /** QuestRewards */
         QuestRewards: {
@@ -6000,7 +6199,7 @@ export interface components {
              * Dispositions
              * @default []
              */
-            dispositions: components["schemas"]["app__domain__story__quests__DispositionReward"][];
+            dispositions: components["schemas"]["QuestDispositionReward"][];
         };
         /** Quote */
         Quote: {
@@ -6218,6 +6417,13 @@ export interface components {
             /** Danger Modifier */
             danger_modifier?: number | null;
         };
+        /** RegionRef */
+        RegionRef: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * RegionRelation
          * @enum {string}
@@ -6268,7 +6474,7 @@ export interface components {
         /** RejectedChange */
         RejectedChange: {
             /** Change */
-            change: components["schemas"]["ItemAppear"] | components["schemas"]["PickUp"] | components["schemas"]["Drop"] | components["schemas"]["Transfer"] | components["schemas"]["Consume"] | components["schemas"]["Damage"] | components["schemas"]["Heal"] | components["schemas"]["StatusGained"] | components["schemas"]["StatusLost"] | components["schemas"]["NeedChange"] | components["schemas"]["Currency"] | components["schemas"]["Experience"] | components["schemas"]["ItemUsed"] | components["schemas"]["DefeatedEnemy"] | components["schemas"]["Condition"] | components["schemas"]["NewSkill"] | components["schemas"]["NpcAppear"] | components["schemas"]["NpcArrival"] | components["schemas"]["NpcDeparture"] | components["schemas"]["NewExit"] | components["schemas"]["QuestReceived"] | components["schemas"]["ObjectiveCompleted"] | components["schemas"]["Description"] | components["schemas"]["ScheduleEvent"] | components["schemas"]["Combat"] | components["schemas"]["app__ai__schemas__changes__DispositionChange"] | components["schemas"]["HostileToFriendly"] | components["schemas"]["Relationship"] | components["schemas"]["FactionReputation"] | components["schemas"]["Party"] | components["schemas"]["ModuleInstalled"] | components["schemas"]["ModuleRemoved"] | components["schemas"]["ImplantInstalled"] | components["schemas"]["ImplantRemoved"] | components["schemas"]["SpellLearned"] | components["schemas"]["TrackerChange"] | components["schemas"]["VehicleDeparts"] | components["schemas"]["DangerLevel"] | components["schemas"]["Hide"] | components["schemas"]["Mystery"] | components["schemas"]["TimePassed"];
+            change: components["schemas"]["ItemAppear"] | components["schemas"]["PickUp"] | components["schemas"]["Drop"] | components["schemas"]["Transfer"] | components["schemas"]["Consume"] | components["schemas"]["Damage"] | components["schemas"]["Heal"] | components["schemas"]["StatusGained"] | components["schemas"]["StatusLost"] | components["schemas"]["NeedChange"] | components["schemas"]["Currency"] | components["schemas"]["Experience"] | components["schemas"]["ItemUsed"] | components["schemas"]["DefeatedEnemy"] | components["schemas"]["Condition"] | components["schemas"]["NewSkill"] | components["schemas"]["NpcAppear"] | components["schemas"]["NpcArrival"] | components["schemas"]["NpcDeparture"] | components["schemas"]["NewExit"] | components["schemas"]["QuestReceived"] | components["schemas"]["ObjectiveCompleted"] | components["schemas"]["Description"] | components["schemas"]["ScheduleEvent"] | components["schemas"]["Combat"] | components["schemas"]["DispositionChange"] | components["schemas"]["HostileToFriendly"] | components["schemas"]["Relationship"] | components["schemas"]["FactionReputation"] | components["schemas"]["Party"] | components["schemas"]["ModuleInstalled"] | components["schemas"]["ModuleRemoved"] | components["schemas"]["ImplantInstalled"] | components["schemas"]["ImplantRemoved"] | components["schemas"]["SpellLearned"] | components["schemas"]["TrackerChange"] | components["schemas"]["VehicleDeparts"] | components["schemas"]["DangerLevel"] | components["schemas"]["Hide"] | components["schemas"]["Mystery"] | components["schemas"]["TimePassed"];
             /** Code */
             code: string;
             /** Reason */
@@ -6328,6 +6534,21 @@ export interface components {
             actor_id: string;
             /** Item Id */
             item_id: string;
+        };
+        /**
+         * RemoveLocation
+         * @description FP-074, legacy `DELETE /api/locations/:id`: the place, every exit to or from it and the
+         *     things lying there (with their contents). Nobody may be there (legacy deleted the NPCs);
+         *     an unexplored region whose entrance stub it is goes with it. Older snapshots keep it.
+         */
+        RemoveLocation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "remove_location";
+            /** Location Id */
+            location_id: string;
         };
         /** RemoveLorebook */
         RemoveLorebook: {
@@ -6602,6 +6823,36 @@ export interface components {
              * @description Display theme of the world profile (NF-15).
              */
             ui_theme: string | null;
+            /**
+             * In Combat
+             * @description FP-097: a fight is going on.
+             */
+            in_combat: boolean;
+            /**
+             * Max Health
+             * @description FP-095: maximum health of the player and of every present character, for health bars; derived on the server.
+             */
+            max_health: {
+                [key: string]: number;
+            };
+            /**
+             * Needs
+             * @description FP-039: the player's need bars with the threshold reached.
+             * @default []
+             */
+            needs: components["schemas"]["NeedLine"][];
+            /**
+             * Trackers
+             * @description FP-053: the trackers the player knows of, a countdown with its time left (quest time limits).
+             * @default []
+             */
+            trackers: components["schemas"]["TrackerLine"][];
+            /**
+             * Region Path
+             * @description FP-061: the regions around the current one, outermost first (e.g. the village around the inn).
+             * @default []
+             */
+            region_path: components["schemas"]["RegionRef"][];
         };
         /**
          * ScheduleEvent
@@ -7280,6 +7531,17 @@ export interface components {
             effect_summary: string;
         };
         /**
+         * SpellLine
+         * @description FP-182: a learned spell with its mana cost and whether the mana bar covers it now.
+         */
+        SpellLine: {
+            spell: components["schemas"]["Spell"];
+            /** Cost */
+            cost: number;
+            /** Affordable */
+            affordable: boolean;
+        };
+        /**
          * SpellRules
          * @description Legacy defaults of the spells mod (`manaUsageBaseCosts`, `manaCostFormula`).
          */
@@ -7345,6 +7607,18 @@ export interface components {
             holder: components["schemas"]["Holder"];
             /** New Id */
             new_id: string;
+        };
+        /** Standing */
+        Standing: {
+            /** Faction Id */
+            faction_id: string;
+            /** Value */
+            value: number;
+            /**
+             * Tier
+             * @description Label of the reputation tier reached; empty below all.
+             */
+            tier: string;
         };
         /** StandingRequest */
         StandingRequest: {
@@ -7796,7 +8070,8 @@ export interface components {
          * TrackerChange
          * @description Add, update or remove a long-term tracker (deadline, progress, status). Values by
          *     kind: countdown `minutes` until the deadline; count `value`; progress `value` of `total`;
-         *     percentage `value` 0-100; text `text` (4 words or fewer).
+         *     percentage `value` 0-100; text `text` (4 words or fewer). A task with a time limit (three
+         *     days to save someone) gets a countdown named exactly like its quest; most quests have none.
          */
         TrackerChange: {
             /**
@@ -7841,6 +8116,19 @@ export interface components {
          * @enum {string}
          */
         TrackerKind: "countdown" | "count" | "progress" | "percentage" | "text";
+        /**
+         * TrackerLine
+         * @description A tracker as the story and the player see it now (legacy showed the time left of a
+         *     countdown from its absolute deadline, too).
+         */
+        TrackerLine: {
+            tracker: components["schemas"]["Tracker"];
+            /**
+             * Remaining Minutes
+             * @description Countdown only: minutes left; negative once the deadline has passed.
+             */
+            remaining_minutes?: number | null;
+        };
         /** TradeRequest */
         TradeRequest: {
             /**
@@ -8332,12 +8620,47 @@ export interface components {
             /** Max Minutes */
             max_minutes: number;
         };
+        /** Whereabout */
+        Whereabout: {
+            /** Actor Id */
+            actor_id: string;
+            /** Name */
+            name: string;
+            /** Location Id */
+            location_id: string;
+            /** Location Name */
+            location_name: string;
+            /** @description When the player last saw the character there. */
+            time: components["schemas"]["GameTime"];
+            /**
+             * Here
+             * @description At the player's place now.
+             */
+            here: boolean;
+        };
         /** WorldMap */
         WorldMap: {
             /** Regions */
             regions: components["schemas"]["RegionNode"][];
             /** Links */
             links: components["schemas"]["RegionLink"][];
+        };
+        /** WorldNews */
+        WorldNews: {
+            /**
+             * Items
+             * @description Newest first.
+             */
+            items: components["schemas"]["NewsItem"][];
+            /** Whereabouts */
+            whereabouts: components["schemas"]["Whereabout"][];
+            /**
+             * Names
+             * @description Names of the characters and places the items refer to by id.
+             */
+            names: {
+                [key: string]: string;
+            };
         };
         /** WorldProfile */
         WorldProfile: {
@@ -8542,68 +8865,6 @@ export interface components {
         WorldProfileList: {
             /** Profiles */
             profiles: components["schemas"]["WorldProfileEntry"][];
-        };
-        /**
-         * DispositionChange
-         * @description How an NPC feels about the player changes by one step on one axis (see the
-         *     disposition types in the game state).
-         */
-        app__ai__schemas__changes__DispositionChange: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "disposition";
-            /** Actor Id */
-            actor_id: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "platonic" | "romantic" | "lust" | "respect" | "comfort_fear" | "trust";
-            direction: components["schemas"]["Direction"];
-            /**
-             * Reason
-             * @default
-             */
-            reason: string;
-        };
-        /** DispositionReward */
-        app__ai__schemas__changes__DispositionReward: {
-            /** Actor Id */
-            actor_id: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "platonic" | "romantic" | "lust" | "respect" | "comfort_fear" | "trust";
-            /**
-             * Intensity
-             * @description -10 (betrayal) .. 10 (lifelong gratitude).
-             */
-            intensity: number;
-        };
-        /** DispositionChange */
-        app__domain__story__quests__DispositionChange: {
-            /** Type */
-            type: string;
-            /** Intensity */
-            intensity: number;
-            /**
-             * Reason
-             * @default
-             */
-            reason: string;
-        };
-        /** DispositionReward */
-        app__domain__story__quests__DispositionReward: {
-            /** Actor Id */
-            actor_id: string;
-            /**
-             * Changes
-             * @default []
-             */
-            changes: components["schemas"]["app__domain__story__quests__DispositionChange"][];
         };
     };
     responses: never;
@@ -11072,6 +11333,87 @@ export interface operations {
             };
         };
     };
+    get_actor_sheet_api_v1_campaigns__campaign_id__actors__actor_id__sheet_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                actor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterSheet"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_standings_api_v1_campaigns__campaign_id__player_standings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Standing"][];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_location_api_v1_campaigns__campaign_id__locations__location_id__get: {
         parameters: {
             query?: never;
@@ -11137,6 +11479,63 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Location"];
                 };
+            };
+            /** @description Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_location_api_v1_campaigns__campaign_id__locations__location_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`). */
             403: {
@@ -11917,6 +12316,48 @@ export interface operations {
             };
         };
     };
+    get_world_news_api_v1_campaigns__campaign_id__world_news_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldNews"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     world_map_api_v1_campaigns__campaign_id__map_world_get: {
         parameters: {
             query?: never;
@@ -12125,6 +12566,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Quest"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    edit_quest_api_v1_campaigns__campaign_id__quests__quest_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                quest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Quest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quest"];
+                };
+            };
+            /** @description Origin not allowed (`origin_not_allowed`) or the game master mode is off (`game_master_mode_required`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Not found (`not_found`). */

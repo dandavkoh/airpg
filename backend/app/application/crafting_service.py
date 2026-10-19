@@ -26,6 +26,7 @@ from app.ai.schemas.crafting import (
 )
 from app.ai.schemas.intent import SkillCheck
 from app.domain.characters.actor import check_side
+from app.domain.characters.attributes import default_attributes
 from app.domain.characters.gear import default_gear_slots
 from app.domain.characters.skills import SkillRegistry
 from app.domain.commands import (
@@ -49,7 +50,7 @@ from app.domain.errors import RuleViolation
 from app.domain.fields import Label, LongText, Name
 from app.domain.ids import Id, new_id, slugify
 from app.domain.items.handling import reach, scene_of, usable
-from app.domain.items.rarity import rarities
+from app.domain.items.rarity import rarities, rarity_of, scale_attribute_bonuses
 from app.domain.items.thing import Thing, ThingKind
 from app.domain.modifiers import external_modifiers
 from app.domain.naming import normalize
@@ -62,6 +63,7 @@ from app.domain.rules.checks import (
     bounded_circumstance,
     resolve_check,
 )
+from app.domain.rules.dice import Rng
 from app.domain.state import GameState
 from app.domain.story.history import Role
 
@@ -166,18 +168,17 @@ def result_problems(result: CraftResult, selection: Selection, rules: CampaignRu
             s.type for s in default_gear_slots().values()
         }:
             problems.append(f"{c.name!r}: unknown gear_slot {c.gear_slot!r}")
+        if unknown := set(c.attribute_bonuses) - set(default_attributes()):
+            problems.append(f"{c.name!r}: unknown attributes {sorted(unknown)}")
     return problems
 
 
-def _rarity(label: str | None) -> str:
-    if not label:
-        return rarities()["common"].label
-    key = normalize(label)
-    return next(r.label for k, r in rarities().items() if key in (k, normalize(r.label)))
-
-
-def created_thing(plan: CraftedThing, id: str, level: int, kind: ThingKind) -> Thing:
+def created_thing(
+    plan: CraftedThing, id: str, level: int, kind: ThingKind, rng: Rng | None = None
+) -> Thing:
     scenery = kind is ThingKind.SCENERY or plan.kind is ThingKind.SCENERY
+    gear = None if scenery or not plan.gear_slot else slugify(plan.gear_slot)
+    rarity = None if scenery else rarity_of(plan.rarity).label
     return Thing(
         id=id,
         name=plan.name,
@@ -185,11 +186,14 @@ def created_thing(plan: CraftedThing, id: str, level: int, kind: ThingKind) -> T
         description=plan.description,
         short_description=plan.short_description,
         item_type=plan.item_type,
-        gear_slot=None if scenery or not plan.gear_slot else slugify(plan.gear_slot),
+        gear_slot=gear,
         value=plan.value,
         weight=plan.weight,
         level=level,
-        rarity=None if scenery else _rarity(plan.rarity),
+        rarity=rarity,
+        attribute_bonuses=scale_attribute_bonuses(plan.attribute_bonuses, rarity, level, rng)
+        if gear
+        else {},
     )
 
 
@@ -354,6 +358,7 @@ class Items:
                 thing_id,
                 level,
                 request.intended_kind if request.mode == "craft" else ThingKind.ITEM,
+                state.rng,
             )
             holder = (
                 Holder(kind="location", id=here)
@@ -442,7 +447,7 @@ class Items:
             for plan in contents.things:
                 thing_id = new_id(plan.name, taken, "thing")
                 taken.add(thing_id)
-                thing = created_thing(plan, thing_id, container.level, ThingKind.ITEM)
+                thing = created_thing(plan, thing_id, container.level, ThingKind.ITEM, state.rng)
                 commands.append(AddThing(thing=thing, count=plan.count, holder=holder))
                 created.append(thing_id)
             state = self._apply(state, commands)

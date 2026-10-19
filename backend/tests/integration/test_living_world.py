@@ -328,3 +328,57 @@ def test_a_long_jump_walks_through_every_part_of_the_day() -> None:
         (h.kind, h.time) for h in stepwise.history
     ]
     assert at_once.actors["mira"].location_id == stepwise.actors["mira"].location_id
+
+
+@pytest.mark.anyio
+@pytest.mark.feature("NF-14")
+@pytest.mark.feature("FP-028")
+async def test_world_news_lists_only_what_the_player_witnessed_or_was_told(
+    tmp_path: Path,
+) -> None:
+    """S42: news are comings and goings seen by the player, while-away reports and the
+    offscreen events they tell of; an offscreen event nobody told of stays unknown.
+    Whereabouts are the last sightings."""
+    from app.application.world_news import world_news
+
+    state = _state()
+    state.exits["e5"] = Exit(
+        id="e5", from_location_id="cellar", to_location_id="kitchen", name="Ladder"
+    )
+    state.actors["hero"].abilities = [Ability(name=f"Knack {i}") for i in range(3)]
+    state.scheduled_events = {}
+    service = _service(tmp_path, FakeGateway({}), state)
+    await service.move("c", "e1")
+    await service.move("c", "e4")
+    campaign, state = service.repo.load("c")
+    state = _advance(state, 11 * 60)
+    told = HistoryEntry(
+        id="h-off",
+        role="system",
+        kind="offscreen",
+        content="Mira baked.",
+        location_id="kitchen",
+        time=state.time,
+    )
+    secret = HistoryEntry(
+        id="h-far",
+        role="system",
+        kind="offscreen",
+        content="Far away.",
+        location_id="cellar",
+        time=state.time,
+    )
+    state.history.extend([told, secret])
+    service.repo.save("c", state, campaign.version)
+    await service.move("c", "e5")
+
+    news = world_news(service.state("c"))
+
+    kinds = [(item.entry.kind, item.heard) for item in news.items]
+    assert ("while-away", False) in kinds and ("offscreen", True) in kinds
+    assert "h-far" not in {item.entry.id for item in news.items}
+    times = [item.entry.time.total_minutes for item in news.items if item.entry.time]
+    assert times == sorted(times, reverse=True)
+    mira = next(w for w in news.whereabouts if w.actor_id == "mira")
+    assert mira.name == "Mira" and mira.location_name
+    assert news.names["kitchen"] == service.state("c").locations["kitchen"].name

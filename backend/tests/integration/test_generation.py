@@ -10,6 +10,7 @@ from app.domain.characters.spec import CharacterSpec
 from app.domain.commands import AdvanceTime, DepartVehicle
 from app.domain.content import start_profiles
 from app.domain.errors import RuleViolation
+from app.domain.items.rarity import max_attribute_bonus
 from app.domain.new_game import skeleton
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState, invariant_violations
@@ -68,6 +69,35 @@ async def test_rarity_is_rolled_with_the_campaign_rng() -> None:
     assert rarities["rain-barrel"] is None  # scenery has none
     assert rarities["apple"] and rarities["walking-staff"]
     assert state.rng != _skeleton(seed=3).rng  # the stored RNG advanced
+
+
+@pytest.mark.feature("FP-080")
+async def test_raw_bonuses_of_gear_are_scaled_by_the_rolled_rarity_and_level() -> None:
+    kit = scripts.START_KIT | {
+        "player_items": [
+            scripts.START_KIT["player_items"][0] | {"attribute_bonuses": {"strength": 4}},
+            scripts.START_KIT["player_items"][1] | {"attribute_bonuses": {"wisdom": 2}},
+        ]
+    }
+    answers = scripts.new_game_script()
+    answers[1] = scripts.dumps(kit)
+    fake = FakeGateway({"generation": answers})
+    state = await GenerationService(fake).new_world(_skeleton(seed=3))
+    staff, bread = state.things["walking-staff"], state.things["bread-loaf"]
+    top = max_attribute_bonus(staff.rarity, staff.level)
+    assert staff.attribute_bonuses == {"strength": top}
+    assert bread.attribute_bonuses == {}  # no gear slot, no bonus (legacy prompt rule)
+
+
+@pytest.mark.feature("FP-080")
+async def test_a_bonus_for_an_unknown_attribute_is_refused() -> None:
+    kit = scripts.START_KIT | {
+        "player_items": [scripts.START_KIT["player_items"][0] | {"attribute_bonuses": {"charm": 1}}]
+    }
+    answers = scripts.new_game_script()
+    answers[1] = scripts.dumps(kit)
+    with pytest.raises((AIInvalidOutput, RuleViolation)):
+        await GenerationService(FakeGateway({"generation": answers})).new_world(_skeleton())
 
 
 @pytest.mark.feature("FP-062")

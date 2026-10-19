@@ -34,6 +34,14 @@ export const REQUIRED_TOKENS = [
   '--outcome-partial',
   '--outcome-failure',
   '--outcome-critical-failure',
+  // item rarity (junk … artifact, FP-080)
+  '--rarity-junk',
+  '--rarity-common',
+  '--rarity-uncommon',
+  '--rarity-rare',
+  '--rarity-epic',
+  '--rarity-legendary',
+  '--rarity-artifact',
   // type roles
   '--font-narrative',
   '--font-display',
@@ -77,6 +85,20 @@ export const TEXT_PAIRS: readonly (readonly [foreground: Token, background: Toke
   ['--outcome-partial', '--surface-raised'],
   ['--outcome-failure', '--surface-raised'],
   ['--outcome-critical-failure', '--surface-raised'],
+  ['--rarity-junk', '--surface-raised'],
+  ['--rarity-junk', '--surface-sunken'],
+  ['--rarity-common', '--surface-raised'],
+  ['--rarity-common', '--surface-sunken'],
+  ['--rarity-uncommon', '--surface-raised'],
+  ['--rarity-uncommon', '--surface-sunken'],
+  ['--rarity-rare', '--surface-raised'],
+  ['--rarity-rare', '--surface-sunken'],
+  ['--rarity-epic', '--surface-raised'],
+  ['--rarity-epic', '--surface-sunken'],
+  ['--rarity-legendary', '--surface-raised'],
+  ['--rarity-legendary', '--surface-sunken'],
+  ['--rarity-artifact', '--surface-raised'],
+  ['--rarity-artifact', '--surface-sunken'],
 ]
 
 export const MIN_TEXT_CONTRAST = 4.5

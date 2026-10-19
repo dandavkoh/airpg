@@ -13,6 +13,7 @@ No `.env` is read and `AI_PROVIDERS` stays empty: no real provider can be reache
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -45,6 +46,66 @@ QUEST = {
     "objectives": ["Find the lamb", "Bring it home"],
     "reward_xp": 10,
 }
+# "I attack" starts a fight with whoever is listed first among the present characters (`{npc}`),
+# who strikes back in the NPC turn (S26)
+ATTACK = {
+    "targets": [{"target_id": "{npc}"}],
+    "attack_skill": "Melee Combat",
+    "damage_attribute": "strength",
+}
+FIGHT = scripts.dumps(
+    {
+        "reason": "A fight.",
+        "type": "plausible",
+        "minutes": 1,
+        "attacks": [ATTACK | {"attacker_id": "player"}],
+    }
+)
+STRIKE_BACK = scripts.dumps(
+    {
+        "actions": [
+            {
+                "actor_id": "{npc}",
+                "action": "Strikes back.",
+                "attack": ATTACK | {"attacker_id": "{npc}", "targets": [{"target_id": "player"}]},
+            }
+        ]
+    }
+)
+# crafting always works (trivial check) and makes a whistle from nothing; the first trade with
+# anyone refreshes their stock with a honey jar and buys the start kit's bread (S31)
+CRAFT_CHECK = {
+    "reason": "Simple work.",
+    "type": "plausible",
+    "check": {"reason": "Handiwork.", "skill": "Crafting", "attribute": "dexterity"}
+    | {"difficulty": "trivial"},
+}
+CRAFT_RESULT = {
+    "consumed_ids": [],
+    "created": [{"name": "Twig Whistle {n}", "description": "It whistles."}],
+    "minutes": 20,
+    "prose": "You carve a small whistle.",
+}
+PRICES = {
+    "merchant_currency": 20,
+    "buys": [{"thing_id": "bread-loaf", "unit_price": 2}],
+    "new_stock": [{"name": "Honey Jar {n}", "description": "Sweet.", "unit_price": 3}],
+}
+SUGGESTIONS = ["Ask Hedda about the mill.", "Follow the river road.", "Rest on a bench."]
+# studying the scroll teaches "Spark", and "I cast" casts it (S33)
+SPARK = {
+    "type": "spell_learned",
+    "actor_id": "player",
+    "name": "Spark",
+    "description": "A spark leaps from the fingertips.",
+    "level": 1,
+    "mana_usage": "low",
+    "effect_summary": "Lights a small fire.",
+}
+CAST = {"reason": "Magic.", "type": "plausible", "minutes": 1, "spell": "Spark"}
+# the part of a prompt about this turn: earlier turns sit in the game state above it
+CURRENT = re.compile(r"<(playerAction|narration)>(.*?)</\1>", re.S)
+FIRST_CHARACTER = re.compile(r"<characters>\s*- \[([^\]]+)\]")
 ABILITIES = [  # six options per level; `{n}` keeps them new at every level
     {"name": f"{name} {{n}}", "description": f"{name}.", "type": kind}
     for name, kind in (
@@ -61,10 +122,13 @@ ABILITIES = [  # six options per level; `{n}` keeps them new at every level
 class CyclingFake(FakeGateway):
     """Answers per purpose, or per `purpose:Schema` when the script has that key, in a cycle.
 
-    A key `purpose#words` wins when the newest user message contains the words, so a test
-    can ask for a special answer by what the player types or the narration says.
+    A key `purpose#words` wins when the newest user message contains the words – only its
+    `<playerAction>` or `<narration>` block when it has one, so earlier turns in the game state
+    do not trigger it again – and a test can ask for a special answer by what the player
+    types or the narration says.
     `{n}` in an answer becomes how often its key was asked, so generated names stay unique
-    within a campaign (the generator rejects a second "Hedda Brook").
+    within a campaign (the generator rejects a second "Hedda Brook"). `{npc}` becomes the id of
+    the first present character in the prompt, whose id the script cannot know.
     """
 
     def __init__(self, script: dict[str, list[str]]) -> None:
@@ -77,6 +141,9 @@ class CyclingFake(FakeGateway):
         schema = f"{req.purpose}:{req.schema.__name__}" if structured else ""
         key = schema if schema in self._script else req.purpose
         newest = next((m.content for m in reversed(req.messages) if m.role == "user"), "")
+        current = CURRENT.findall(newest)
+        if current:  # only this turn's action or narration, not the history above it
+            newest = current[-1][1]
         key = next(
             (k for k in self._script if k.startswith(f"{key}#") and k.split("#", 1)[1] in newest),
             key,
@@ -85,7 +152,14 @@ class CyclingFake(FakeGateway):
         if not entries:
             raise AssertionError(f"CyclingFake: no scripted answer for {key!r}")
         self._asked[key] = n = self._asked.get(key, 0) + 1
-        return entries[(n - 1) % len(entries)].replace("{n}", str(n))
+        answer = entries[(n - 1) % len(entries)].replace("{n}", str(n))
+        if "{npc}" in answer:
+            found = (FIRST_CHARACTER.search(m.content) for m in req.messages)
+            npc = next((m.group(1) for m in found if m), None)
+            if npc is None:
+                raise AssertionError(f"CyclingFake: {key!r} needs a present character")
+            answer = answer.replace("{npc}", npc)
+        return answer
 
 
 def script() -> dict[str, list[dict[str, str]]]:
@@ -104,6 +178,16 @@ def script() -> dict[str, list[dict[str, str]]]:
         "narration#for work": ["Hedda sighs. Her lost lamb strayed towards the river."],
         "extraction#lost lamb": [scripts.changes(QUEST)],
         "abilities": [scripts.dumps({"abilities": ABILITIES})],
+        "intent#I attack": [FIGHT],
+        "crafting:CraftCheck": [scripts.dumps(CRAFT_CHECK)],
+        "crafting:CraftResult": [scripts.dumps(CRAFT_RESULT)],
+        "barter": [scripts.dumps(PRICES)],
+        "narration#study the scroll": ["You read the scroll; the word for spark settles in."],
+        "extraction#word for spark": [scripts.changes(SPARK)],
+        "intent#I cast": [scripts.dumps(CAST)],
+        "suggestions": [scripts.dumps({"actions": SUGGESTIONS})],
+        "npc_turns": [STRIKE_BACK],
+        "npc_narration": [scripts.dumps({"prose": "The blow is answered at once.", "changes": []})],
         "housekeeping": [scripts.dumps({"changes": []})],
         "npc_memories": [scripts.dumps({"npcs": []})],
     }

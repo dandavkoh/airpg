@@ -1,6 +1,6 @@
 # frontend/AGENTS.md – Regeln für das Frontend
 
-> **Stand:** Gerüst aus F0 (S15), Designsystem aus F1 (S16) und App-Shell mit Kampagnenliste, Spielständen, Einstellungen und Diagnose aus F2 (S17), Neues Spiel und Weltprofile aus F3 (S18), Abenteuer-Ansicht aus F4 (S19), Charakterbogen, Inventar, Quests und Fähigkeitswahl (Basis) aus F5 (S20, 2026-10-18). Befehle: §10. Die Regeln gelten ab Phase F0 (siehe [Roadmap](../docs/roadmap/frontend.md)).
+> **Stand:** Gerüst aus F0 (S15), Designsystem aus F1 (S16) und App-Shell mit Kampagnenliste, Spielständen, Einstellungen und Diagnose aus F2 (S17), Neues Spiel und Weltprofile aus F3 (S18), Abenteuer-Ansicht aus F4 (S19), Charakterbogen, Inventar, Quests und Fähigkeitswahl (Basis) aus F5 (S20), Oberflächen der großen Systeme und Weltgeschehen aus F6 (S24–S42, 2026-10-19). Befehle: §10. Die Regeln gelten ab Phase F0 (siehe [Roadmap](../docs/roadmap/frontend.md)).
 > Übergeordnete Regeln: [/AGENTS.md](../AGENTS.md). Architektur: [docs/architecture.md](../docs/architecture.md) §6 und §9.
 
 ## 1. React und TypeScript
@@ -31,14 +31,14 @@
 ```
 src/app/        Router, Provider, AppShell, ErrorBoundary
 src/api/        client.ts, sse.ts, schema.d.ts (generiert), queries/<bereich>.ts
-src/design/     semantische Tokens, tailwind-preset, primitives/, effects/
+src/design/     semantische Tokens, tailwind-preset, primitives/, effects/, forms/ (Formularbausteine: ListEditor, NumberField, LinesField, SelectField, FactionFields), game/ (Spielanzeigen in mehreren Features: RollCard, AbilityType, WhileAwayText)
 src/themes/     ein Ordner pro Theme (tokens.css, Schriften, Texturen, theme.ts) + index.ts (Registry)
 src/features/<bereich>/  Bildschirme + bereichsspezifische Komponenten + Hooks
 src/i18n/       i18next-Setup, locales/en, locales/de
 src/lib/        reine Hilfsfunktionen (ohne React)
 ```
 
-- `features/*` dürfen `design`, `api` und `lib` nutzen, aber nicht untereinander importieren. Gemeinsames wandert nach `design` oder `lib`, sobald es **zweimal** gebraucht wird, nicht vorher.
+- `features/*` dürfen `design`, `api` und `lib` nutzen, aber nicht untereinander importieren. Dialoge, die mehrere Ansichten öffnen, hängen im `CampaignLayout` (`src/app/`) und öffnen per Suchparameter: `?choose=` (`lib/choice.ts`), `?container=`, `?craft=`, `?trade=`, `?workbench=` (`lib/itemDialogs.ts`); ein Aktionsentwurf für die Abenteuer-Ansicht per `?action=` (`lib/actionDraft.ts`). Gemeinsames wandert nach `design` oder `lib`, sobald es **zweimal** gebraucht wird, nicht vorher.
 - Jede Oberfläche hat eine definierte Verantwortlichkeit, eine Datenquelle (Query-Key) und die Zustände Laden, Fehler, leer und Erfolg.
 - Keine Platzhalter-Bildschirme ohne echte Funktion.
 
@@ -111,7 +111,7 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 - Alles ist per Tastatur erreichbar und bedienbar. Der Fokus ist sichtbar. Dialoge haben eine Fokusfalle und geben den Fokus zurück.
 - Semantisches HTML zuerst, ARIA nur ergänzend. Laufende Erzählung in `aria-live="polite"` mit gedrosselten Updates.
 - Textkontrast ≥ 4.5:1, große Schrift ≥ 3:1. Information nie nur über Farbe.
-- Graphen und Karten (Cytoscape) brauchen eine gleichwertige Listen-Alternative.
+- Graphen und Karten (Cytoscape) brauchen eine gleichwertige Listen-Alternative. Umsetzung: `features/map/MapGraph.tsx` ist `aria-hidden`, die Liste daneben enthält jeden Knoten mit Zustand, Wegen und Aktionen.
 - Drag-and-drop ist immer optional, jede Aktion geht auch per Klick oder Tastatur.
 - Prüfung: `@axe-core/playwright` auf jeder Route. `serious`/`critical` blockieren den Abschluss einer Phase.
 
@@ -127,7 +127,7 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 |---|---|
 | Vitest + Testing Library | Komponenten und Hooks, Interaktionen per `user-event`, alle Zustände (Laden, Fehler, leer, Erfolg) |
 | MSW | API-Antworten in Komponententests, mit Typen aus `schema.d.ts` |
-| Playwright | E2E gegen das **echte** Backend mit Fake-KI (`AI_FAKE_SCRIPT`); axe-Prüfung; Screenshots bei 3 Breiten. `npm run test:e2e` startet selbst `uv run python -m tests.e2e_server --write-script` (Port 8765, `APP_ENV=test`, frischer Datenordner im Temp-Verzeichnis) und Vite auf Port 5174; nötig sind `uv` mit `backend/`-Abhängigkeiten (`uv sync`) und einmalig `npx playwright install chromium`. Die Fake-KI (`CyclingFake`) antwortet je Zweck bzw. `Zweck:Schema` im Kreis (`Zweck#wörter` gewinnt, wenn die neueste Nutzernachricht die Wörter enthält), Tests dürfen also beliebig viele Spiele starten, Züge spielen und sich bewegen; ein Worker bleibt, weil die Antworten geteilt sind. Test-Helfer: `src/test/renderApp.tsx` (echte Routen und Provider, MSW-Server mit Standardantworten inkl. Szene, Verlauf und Kalender, Fixtures `scene()`, `historyEntry()`, `calendarView()`, `sheet()`, `thing()`, `settled()`), `src/test/FakeEventSource.ts` (SSE von Hand treiben), `e2e/helpers.ts` (`createCampaign`, `tabTo` mit `maxPresses`, axe, `expectFitsAt` für axe + Überlauf + Screenshot je Breite) |
+| Playwright | E2E gegen das **echte** Backend mit Fake-KI (`AI_FAKE_SCRIPT`); axe-Prüfung; Screenshots bei 3 Breiten. `npm run test:e2e` startet selbst `uv run python -m tests.e2e_server --write-script` (Port 8765, `APP_ENV=test`, frischer Datenordner im Temp-Verzeichnis) und Vite auf Port 5174; nötig sind `uv` mit `backend/`-Abhängigkeiten (`uv sync`) und einmalig `npx playwright install chromium`. Die Fake-KI (`CyclingFake`) antwortet je Zweck bzw. `Zweck:Schema` im Kreis (`Zweck#wörter` gewinnt, wenn die neueste Nutzernachricht die Wörter enthält – nur in ihrem `<playerAction>`- bzw. `<narration>`-Block, wenn sie einen hat; `{npc}` wird zur ID der ersten anwesenden Figur im Prompt), Tests dürfen also beliebig viele Spiele starten, Züge spielen und sich bewegen; ein Worker bleibt, weil die Antworten geteilt sind. Test-Helfer: `src/test/renderApp.tsx` (echte Routen und Provider, MSW-Server mit Standardantworten inkl. Szene, Verlauf und Kalender, Fixtures `scene()`, `historyEntry()`, `calendarView()`, `sheet()`, `thing()`, `settled()`), `src/test/FakeEventSource.ts` (SSE von Hand treiben), `e2e/helpers.ts` (`createCampaign`, `tabTo` mit `maxPresses`, axe, `expectFitsAt` für axe + Überlauf + Screenshot je Breite) |
 
 - Testtitel enthalten die Feature-ID: `"[FP-140] zeigt Wurfkarte nach Probe"`.
 - Befehle:

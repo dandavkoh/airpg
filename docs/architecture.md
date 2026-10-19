@@ -145,7 +145,7 @@ Leitregeln:
 - **React 18**, **TypeScript** (strict), **Vite** und **Tailwind CSS**.
 - **TanStack Query** und **React Router**.
 - **Radix UI Primitives** für Dialog, Tabs, Popover, Tooltip und DropdownMenu. Begründung: 43 Legacy-Modals und die Barrierefreiheitspflicht. Fokusfallen und Tastaturbedienung nicht selbst bauen.
-- **Cytoscape** für Karten und Graphen. Das ist bereits Legacy-Abhängigkeit, ihr Verhalten ist bekannt.
+- **Cytoscape** für Karten und Graphen. Das ist bereits Legacy-Abhängigkeit, ihr Verhalten ist bekannt. Eingebaut in S39 als `cytoscape@3.34.3` (exakt gepinnt, bringt eigene Typen mit), nur per dynamischem Import in `features/map/MapGraph.tsx` geladen; die Karte ist für Hilfstechnik verborgen, die Liste daneben ist gleichwertig.
 - **Vitest**, **Testing Library**, **MSW** und **Playwright**.
 - Schriften selbst gehostet über `@fontsource`. Keine CDN-Abhängigkeit.
 - **i18next** mit **react-i18next** für UI-Texte: Interpolation, Plural, Namespaces, Lazy-Loading pro Sprache. Datum, Zahl und relative Zeit formatiert der Browser mit `Intl`, keine Zusatzbibliothek.
@@ -565,6 +565,11 @@ Abweichungen sind begründet in der [Backend-Roadmap B5](roadmap/backend.md). Ei
 - S18 (für das Formular „Neues Spiel“): `POST /world-profiles/{id}/character-check` (der Charakter, wie ein neues Spiel ihn anlegen würde: Attribute und Fertigkeiten mit Werten, freie Punkte, Grenzen; speichert nichts, dieselben Regeln wie `POST /campaigns`); Regelfehler mit Feldbezug tragen im 422 `errors` (`loc`, `msg`, `type` = Regelcode), Schemafehler zusätzlich `type` (für die Übersetzung im Frontend); Punkte werden unabhängig von der Reihenfolge der Anfrage verteilt (Senkungen zuerst, BUG-07); schließt der Client `POST /campaigns`, bricht das Backend die Generierung ab und speichert nichts (Antwort 499 `cancelled`, Fortschritt `failed`); `ProgressEvent` steht als Modell in der OpenAPI.
 - S19 (für die Abenteuer-Ansicht): `SceneView` enthält `language` (Kampagnensprache, BCP-47) und `ui_theme` (Theme-ID des Weltprofils oder `null`); additiv.
 - S20 (für den Charakterbogen): `GET /campaigns/{id}/player/sheet` → `CharacterSheet` (nur lesend, `app/application/character_sheet.py`): effektive Attribute (mit Probenbonus) und Fertigkeiten mit jedem Modifikator (`source`, `origin` = Name von Gegenstand, Effekt oder Ort), maximale Gesundheit, XP-Schwelle, Punktepools, Bedürfnisse mit Spanne und aktueller Schwelle, alle 17 Ausrüstungsplätze, Inventar mit den Dingen. Grund: Das Frontend darf keine Werte berechnen (§6), und `Actor` liefert nur Rohwerte und IDs. `Modifier.origin` ist ein additives Feld mit Standard `""` (nicht persistiert).
+- S26 (Kampf-UI): `SceneView.in_combat` (FP-097) und `SceneView.max_health` (Maximum des Spielers und jeder anwesenden Figur, wie im Charakterbogen abgeleitet), damit Lebensbalken nichts rechnen.
+- S28 (Gruppe, Fraktionen, NPC-Ansicht): `GET /campaigns/{id}/actors/{actor_id}/sheet` → `CharacterSheet` jeder sichtbaren Figur (versteckte 404), mit `feelings` (Dispositionen gegenüber dem Spieler und Schwellen-Label, für den Spieler leer); `GET /campaigns/{id}/player/standings` → je Fraktion `{faction_id, value, tier}` (erreichte Rufstufe, `reached_tier`).
+- S33 (Module, Implantate, Zauber): `CharacterSheet.spells` (`{spell, cost, affordable}`; Kosten aus `spell_cost`, `affordable` aus dem Manabalken wie im Zug) und `CharacterSheet.implant_capacity`.
+- S37 (Quests vollständig): `PUT /campaigns/{id}/quests/{quest_id}` ersetzt eine Quest als Ganzes (Spielleitermodus, 403; 404, 422 bei Verweis- oder ID-Fehlern).
+- S42 (Weltgeschehen): `GET /campaigns/{id}/world-news?limit=` → `WorldNews` (`items` mit `entry` und `heard`, neueste zuerst; `whereabouts` als letzte Sichtungen; `names` für die genannten IDs), `app/application/world_news.py`.
 
 ### 9.3 SSE-Protokoll (Zug)
 

@@ -304,6 +304,15 @@ class AddRegionStub(_Command):
     stub: RegionStub
 
 
+class RemoveLocation(_Command):
+    """FP-074, legacy `DELETE /api/locations/:id`: the place, every exit to or from it and the
+    things lying there (with their contents). Nobody may be there (legacy deleted the NPCs);
+    an unexplored region whose entrance stub it is goes with it. Older snapshots keep it."""
+
+    type: Literal["remove_location"] = "remove_location"
+    location_id: Id
+
+
 class RemoveRegionStub(_Command):
     """The pending region was generated; the stub's id lives on as the region's id."""
 
@@ -796,6 +805,7 @@ Command = Annotated[
     | AddRegion
     | AddRegionStub
     | RemoveRegionStub
+    | RemoveLocation
     | VisitLocation
     | SetFavorite
     | SetCalendar
@@ -859,6 +869,41 @@ Command = Annotated[
     | TryToHide,
     Field(discriminator="type"),
 ]
+
+
+def _remove_location(state: GameState, location_id: str) -> None:
+    loc = state.locations.get(location_id)
+    if loc is None:
+        raise _missing("location", location_id)
+    here = sorted(a.name for a in state.actors.values() if a.location_id == location_id)
+    if here:
+        raise RuleViolation("location_occupied", f"still here: {', '.join(here)}")
+    things = list(loc.things)
+    while things:  # with everything inside containers
+        thing = state.things.pop(things.pop(), None)
+        things += list(thing.contents) if thing else []
+    del state.locations[location_id]
+    state.exits = {
+        k: e
+        for k, e in state.exits.items()
+        if location_id not in (e.from_location_id, e.to_location_id)
+    }
+    if loc.stub and loc.stub.region_stub_id:
+        state.region_stubs.pop(loc.stub.region_stub_id, None)
+    for region in state.regions.values():
+        if region.entrance_location_id == location_id:
+            inside = sorted(
+                i for i, other in state.locations.items() if other.region_id == region.id
+            )
+            region.entrance_location_id = inside[0] if inside else None  # legacy fallback
+    for other in state.locations.values():
+        if other.stub and other.stub.origin_location_id == location_id:
+            other.stub.origin_location_id = None  # only context for its generation
+    for actor in state.actors.values():
+        if actor.previous_location_id == location_id:
+            actor.previous_location_id = None
+        if actor.last_seen and actor.last_seen.location_id == location_id:
+            actor.last_seen = None
 
 
 def _missing(what: str, id: str) -> RuleViolation:
@@ -1290,6 +1335,8 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
             _new(state.region_stubs, stub.id, "region stub")
             _new(state.regions, stub.id, "region")
             state.region_stubs[stub.id] = stub
+        case RemoveLocation(location_id=location_id):
+            _remove_location(state, location_id)
         case RemoveRegionStub(stub_id=stub_id):
             if state.region_stubs.pop(stub_id, None) is None:
                 raise _missing("region stub", stub_id)

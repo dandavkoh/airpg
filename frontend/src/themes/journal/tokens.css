@@ -30,6 +30,14 @@
   --outcome-failure: #b03d1c;
   --outcome-critical-failure: #9b1c3c;
 
+  --rarity-junk: #5f5f5f;
+  --rarity-common: #2b5360;
+  --rarity-uncommon: #20692a;
+  --rarity-rare: #2a3fcf;
+  --rarity-epic: #86279a;
+  --rarity-legendary: #a83700;
+  --rarity-artifact: #7a5900;
+
   --font-narrative: 'Lora', Georgia, serif;
   --font-display: 'Caveat', 'Segoe Print', cursive;
   --font-ui: 'Inter', system-ui, sans-serif;

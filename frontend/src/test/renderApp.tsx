@@ -65,6 +65,8 @@ export const scene = (overrides: Partial<Schemas['SceneView']> = {}): Schemas['S
     aboard: null,
     language: 'en',
     ui_theme: null,
+    in_combat: false,
+    max_health: { player: 30, 'hedda-brook': 30 },
     ...overrides,
   }) as unknown as Schemas['SceneView']
 

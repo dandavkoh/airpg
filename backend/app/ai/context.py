@@ -12,10 +12,11 @@ from app.domain.characters.spells import spell_cost
 from app.domain.combat import is_hostile
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState
-from app.domain.story.factions import ReputationTier
+from app.domain.story.factions import reached_tier
 from app.domain.story.history import HistoryEntry
 from app.domain.story.lorebooks import matching
 from app.domain.story.mysteries import active_threads
+from app.domain.story.trackers import tracker_lines
 from app.domain.world.clock import clock
 from app.domain.world.location import WeatherExposure
 from app.domain.world.profile import WorldProfile
@@ -135,7 +136,7 @@ def game_state(state: GameState, rules: CampaignRules | None = None, at: str | N
         feelings={a.id: _feelings(a, player.id) for a in present},
         recall=rules.max_memories_to_recall,
         standing_labels={
-            f.id: _tier(f.reputation_tiers, player.faction_standings.get(f.id, 0))
+            f.id: reached_tier(f.reputation_tiers, player.faction_standings.get(f.id, 0))
             for f in state.factions.values()
         },
         exits=exits,
@@ -153,6 +154,7 @@ def game_state(state: GameState, rules: CampaignRules | None = None, at: str | N
         else LocalWeather(exposure=WeatherExposure.NONE),
         needs=_needs(player),
         open_quests=[q for q in state.quests.values() if not q.completed],
+        trackers=tracker_lines(state.trackers.values(), state.time),
         mystery_threads=active_threads(state)[: rules.max_mystery_threads],
         plot=state.plot,
     )
@@ -178,11 +180,6 @@ def _feelings(actor: Actor, target_id: str) -> list[str]:
         for kind, v in values.items()
         if v and kind in dispositions().types
     ]
-
-
-def _tier(tiers: list[ReputationTier], standing: int) -> str:
-    reached = [t for t in sorted(tiers, key=lambda t: t.threshold) if standing >= t.threshold]
-    return reached[-1].label if reached else ""
 
 
 def disposition_types() -> list[dict[str, object]]:

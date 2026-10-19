@@ -37,6 +37,7 @@ from app.domain.characters.actor import (
 from app.domain.characters.needs import default_need_bars
 from app.domain.characters.skills import SkillRegistry
 from app.domain.commands import (
+    AddQuest,
     AddThing,
     AdvanceTime,
     AwardXp,
@@ -48,6 +49,7 @@ from app.domain.commands import (
     MoveActor,
     MoveThing,
     RaiseAttributes,
+    RemoveQuest,
     ResetSkills,
     Revive,
     SetCondition,
@@ -68,6 +70,7 @@ from app.domain.naming import normalize
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState
 from app.domain.story.history import HistoryEntry, Role, SceneSummary
+from app.domain.story.quests import Quest
 from app.domain.world.time import GameTime
 
 log = logging.getLogger(__name__)
@@ -380,7 +383,7 @@ class GameMaster:
             isinstance(tool, RefillNeedsTool) and not tool.actor_id
         ):
             changed = state.actors[tool.actor_id or state.player_id]
-        return AdminResult(scene=scene(state), actor=changed)
+        return AdminResult(scene=scene(state, campaigns.rules_of(state).character), actor=changed)
 
     async def _npc_progression(
         self, state: GameState, before: GameState, tool: AdminTool
@@ -489,6 +492,21 @@ class GameMaster:
 
         state = await self.campaigns._change(campaign_id, commands)
         return state.actors[actor_id]
+
+    async def edit_quest(self, campaign_id: str, quest_id: str, quest: Quest) -> Quest:
+        """FP-143 (legacy quest editor): the quest as a whole, secret notes and rewards too, so
+        only in game master mode; replaced atomically and checked like every change."""
+
+        def commands(state: GameState) -> list[Command]:
+            require_game_master(self.campaigns.rules_of(state))
+            if quest_id not in state.quests:
+                raise AppError(ErrorCode.NOT_FOUND, 404, "Not found", f"no quest {quest_id!r}")
+            if quest.id != quest_id:
+                raise AppError(ErrorCode.VALIDATION_ERROR, 422, "Validation failed", "id mismatch")
+            return [RemoveQuest(quest_id=quest_id), AddQuest(quest=quest)]
+
+        state = await self.campaigns._change(campaign_id, commands)
+        return state.quests[quest_id]
 
     def npcs(self, campaign_id: str) -> list[NpcInfo]:
         state = self.campaigns.state(campaign_id)

@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import type { TurnRecord } from '../../api/sse'
-import { DiceReveal } from '../../design/effects/DiceReveal'
-import { OutcomeBadge, type Degree } from '../../design/primitives/OutcomeBadge'
-import type { RollEvent } from './useTurn'
+import type { components } from '../../api/schema'
+import { DiceReveal } from '../effects/DiceReveal'
+import { OutcomeBadge, type Degree } from '../primitives/OutcomeBadge'
 
 /** A check as the backend reported it; every number is shown unchanged (no client-side maths). */
 export interface RollView {
@@ -15,26 +14,15 @@ export interface RollView {
   parts?: { skill: number; attribute: number; circumstance: number }
 }
 
-export const rollOfEvent = (roll: RollEvent): RollView => ({
-  check: roll.check,
-  die: roll.die,
-  total: roll.total,
-  dc: roll.dc,
-  degree: roll.outcome ?? null,
+/** A check of crafting, opening or haggling (`CheckResult`) for the card; the check has no name there. */
+export const rollOfCheck = (result: components['schemas']['CheckResult']): RollView => ({
+  check: null,
+  die: result.die,
+  total: result.total,
+  dc: result.dc,
+  degree: result.degree,
+  parts: { skill: result.skill, attribute: result.attribute_bonus, circumstance: result.circumstance },
 })
-
-export function rollOfTurn(turn: TurnRecord): RollView | null {
-  if (!turn.roll) return null
-  const { result } = turn.roll
-  return {
-    check: turn.roll.skill ?? turn.roll.attribute,
-    die: result.die,
-    total: result.total,
-    dc: result.dc,
-    degree: result.degree,
-    parts: { skill: result.skill, attribute: result.attribute_bonus, circumstance: result.circumstance },
-  }
-}
 
 /** FP-003 display: die (with the theme's dice effect), total, DC, and the grade as colour, glyph and text. */
 export function RollCard({ roll }: { roll: RollView }) {

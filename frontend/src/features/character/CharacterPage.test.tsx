@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, test } from 'vitest'
-import { api, problem, renderApp, server, sheet } from '../../test/renderApp'
+import { api, problem, renderApp, server, sheet, thing } from '../../test/renderApp'
 
 const PATH = '/campaigns/valley-days/character'
 
@@ -13,6 +13,31 @@ const refused = (code: string) =>
   )
 
 describe('character sheet', () => {
+  test('[FP-080] an item shows its rarity as colour, glyph and text, and its scaled bonuses', async () => {
+    server.use(
+      http.get(api('/campaigns/:id/player/sheet'), () =>
+        HttpResponse.json(
+          sheet({
+            inventory: [
+              {
+                thing: thing({ id: 'blade', name: 'Fine Blade', rarity: 'Rare', gear_slot: 'hands', attribute_bonuses: { strength: 8, luck: -2 } }),
+                count: 1,
+                slots: [],
+              },
+              { thing: thing({ id: 'odd', name: 'Odd Stone', rarity: 'Homebrew', gear_slot: null }), count: 1, slots: [] },
+            ],
+          } as unknown as Parameters<typeof sheet>[0]),
+        ),
+      ),
+    )
+    renderApp(PATH)
+    const blade = await screen.findByRole('group', { name: 'Fine Blade (1)' })
+    expect(within(blade).getByText('Rare')).toHaveClass('text-rarity-rare')
+    expect(within(blade).getByText('Fine Blade', { exact: false })).toHaveClass('text-rarity-rare')
+    expect(blade).toHaveTextContent('Bonuses: Strength +8, luck −2') // label from the sheet, else the id
+    expect(within(screen.getByRole('group', { name: 'Odd Stone (1)' })).getByText('Homebrew')).toBeInTheDocument()
+  })
+
   test('[FP-141] shows health, experience, needs and status exactly as the backend derived them', async () => {
     renderApp(PATH)
     expect(await screen.findByRole('heading', { name: 'Ash', level: 1 })).toBeInTheDocument()
@@ -168,4 +193,146 @@ describe('equipment', () => {
     expect(await screen.findByText('You carry nothing.')).toBeInTheDocument()
     expect(screen.getByText('7 coins')).toBeInTheDocument()
   })
+})
+
+describe('NPC view', () => {
+  const npcSheet = () =>
+    sheet({
+      player: {
+        ...sheet().player,
+        id: 'hedda-brook',
+        name: 'Hedda Brook',
+        is_npc: true,
+        description: 'A farmer with flour on her sleeves.',
+        faction_id: 'valley-wardens',
+        personality: { goals: ['Find the lost lamb'] },
+        important_memories: ['Ash helped with the cart.'],
+        abilities: [],
+      },
+      feelings: [{ kind: 'platonic', value: 60, min: -200, max: 200, label: 'friend (+4 to relevant circumstance modifier)' }],
+    } as unknown as Parameters<typeof sheet>[0])
+
+  test('[FP-142] another character’s sheet shows the backend’s values read-only, with feelings, goals and memories', async () => {
+    server.use(
+      http.get(api('/campaigns/:id/actors/:actorId/sheet'), ({ params }) =>
+        params.actorId === 'hedda-brook' ? HttpResponse.json(npcSheet()) : problem(404, 'not_found'),
+      ),
+      http.get(api('/campaigns/:id/factions'), () => HttpResponse.json([{ id: 'valley-wardens', name: 'Valley Wardens' }])),
+    )
+    renderApp('/campaigns/valley-days/characters/hedda-brook')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hedda Brook' })).toBeInTheDocument()
+    expect(screen.getByText('A farmer with flour on her sleeves.')).toBeInTheDocument()
+    expect(await screen.findByText('Valley Wardens')).toBeInTheDocument()
+    expect(screen.getByText('Find the lost lamb')).toBeInTheDocument()
+    expect(screen.getByText('Ash helped with the cart.')).toBeInTheDocument()
+    const feeling = screen.getByRole('meter', { name: 'Friendship' })
+    expect(feeling).toHaveAttribute('aria-valuenow', '60')
+    expect(screen.getByText('friend (+4 to relevant circumstance modifier)')).toBeInTheDocument()
+    expect(screen.getByRole('meter', { name: 'Health' })).toHaveAttribute('aria-valuemax', '30')
+    // read-only: no skill points, no wearing, no level-up hint
+    expect(screen.queryByRole('button', { name: /^Raise / })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Wear / })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Take off / })).not.toBeInTheDocument()
+  })
+
+  test('[FP-142] an unknown or hidden character is not found', async () => {
+    server.use(http.get(api('/campaigns/:id/actors/:actorId/sheet'), () => problem(404, 'not_found', 'req-npc')))
+    renderApp('/campaigns/valley-days/characters/nobody')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not found.')
+  })
+})
+
+describe('inventory actions', () => {
+  const twoBreads = () =>
+    sheet({
+      player: { ...sheet().player, location_id: 'village-green' },
+      inventory: [
+        ...sheet().inventory,
+        { thing: thing({ id: 'bread-2', name: 'Bread Loaf', gear_slot: null, description: '' }), count: 1, slots: [] },
+        { thing: thing({ id: 'satchel', name: 'Satchel', gear_slot: null, is_container: true, is_salvageable: true }), count: 1, slots: [] },
+      ],
+    } as unknown as Parameters<typeof sheet>[0])
+
+  const record = (sent: { url: string; body: unknown }[]) => async ({ request }: { request: Request }) => {
+    sent.push({ url: new URL(request.url).pathname, body: await request.json() })
+    return HttpResponse.json({})
+  }
+
+  test('[FP-081] part of a stack is dropped here or given to someone present', async () => {
+    const sent: { url: string; body: unknown }[] = []
+    server.use(
+      http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(twoBreads())),
+      http.post(api('/campaigns/:id/things/:tid/move'), record(sent)),
+    )
+    renderApp(PATH)
+    const bread = await screen.findByRole('group', { name: 'Bread Loaf (2)' })
+    const amount = within(bread).getByLabelText('Amount')
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '1')
+    await userEvent.click(within(bread).getByRole('button', { name: 'Drop' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toEqual({ url: '/api/v1/campaigns/valley-days/things/bread/move', body: { target: { kind: 'location', id: 'village-green' }, count: 1 } })
+    await userEvent.selectOptions(within(bread).getByLabelText('Give to'), 'Hedda Brook')
+    await userEvent.click(within(bread).getByRole('button', { name: 'Give' }))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1]?.body).toEqual({ target: { kind: 'actor', id: 'hedda-brook' }, count: 1 }) // the amount applies to every action
+  })
+
+  test('[FP-081] a stack is split, and stacks of the same thing are merged', async () => {
+    const sent: { url: string; body: unknown }[] = []
+    server.use(
+      http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(twoBreads())),
+      http.post(api('/campaigns/:id/things/:tid/split'), record(sent)),
+      http.post(api('/campaigns/:id/things/merge'), record(sent)),
+    )
+    renderApp(PATH)
+    const bread = await screen.findByRole('group', { name: 'Bread Loaf (2)' })
+    const amount = within(bread).getByLabelText('Amount')
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '1')
+    await userEvent.click(within(bread).getByRole('button', { name: 'Split off' }))
+    await waitFor(() => expect(sent).toEqual([{ url: '/api/v1/campaigns/valley-days/things/bread/split', body: { count: 1 } }]))
+    await userEvent.click(within(bread).getByRole('button', { name: 'Merge stacks' }))
+    await waitFor(() => expect(sent[1]).toEqual({ url: '/api/v1/campaigns/valley-days/things/merge', body: { keep_id: 'bread', merge_ids: ['bread-2'] } }))
+    expect(within(screen.getByRole('group', { name: 'Iron Helm (1)' })).queryByRole('button', { name: 'Merge stacks' })).not.toBeInTheDocument()
+  })
+
+  test('[FP-082] [FP-083] a carried container opens its dialog; salvaging opens the crafting dialog', async () => {
+    server.use(
+      http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(twoBreads())),
+      http.get(api('/campaigns/:id/things/satchel'), () => HttpResponse.json({ thing: thing({ id: 'satchel', name: 'Satchel', is_container: true }), contents: [] })),
+    )
+    const { router } = renderApp(PATH)
+    const satchel = await screen.findByRole('group', { name: 'Satchel (1)' })
+    await userEvent.click(within(satchel).getByRole('button', { name: 'Open' }))
+    expect(await screen.findByRole('dialog', { name: 'Satchel' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?container=satchel')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(within(satchel).getByRole('button', { name: 'Salvage' }))
+    expect(await screen.findByRole('dialog', { name: 'Crafting' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?craft=salvage&target=satchel')
+  })
+})
+
+test('[FP-034] known abilities are grouped by type on the sheet', async () => {
+  server.use(
+    http.get(api('/campaigns/:id/player/sheet'), () =>
+      HttpResponse.json(
+        sheet({
+          player: {
+            ...sheet().player,
+            abilities: [
+              { name: 'Trail Sense', description: 'Finds paths.', short_description: '', type: 'Passive', level: 1 },
+              { name: 'Quick Draw', description: 'Draws fast.', short_description: '', type: 'Active', level: 2 },
+            ],
+          },
+        } as unknown as Parameters<typeof sheet>[0]),
+      ),
+    ),
+  )
+  renderApp(PATH)
+  const panel = await screen.findByRole('region', { name: 'Abilities' })
+  const groups = within(panel).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+  expect(groups).toEqual(['Active', 'Passive'])
+  expect(within(panel).getByRole('list', { name: 'Active' })).toHaveTextContent('Quick Draw')
 })

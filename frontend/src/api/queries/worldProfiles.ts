@@ -6,10 +6,14 @@ export type WorldProfileEntry = components['schemas']['WorldProfileEntry']
 export type StartProfile = components['schemas']['StartProfile']
 export type CharacterSpec = components['schemas']['CharacterSpec']
 export type CharacterCheck = components['schemas']['CharacterCheck']
+export type WorldProfile = components['schemas']['WorldProfile']
+export type Calendar = components['schemas']['Calendar']
+export type Faction = components['schemas']['Faction']
 type WorldProfileList = components['schemas']['WorldProfileList']
 
 export const worldProfileKeys = {
   all: ['world-profiles'] as const,
+  detail: (profileId: string) => ['world-profiles', profileId] as const,
   check: (profileId: string, character: CharacterSpec) => ['world-profiles', profileId, 'check', character] as const,
 }
 
@@ -43,3 +47,46 @@ export function useCreateWorldProfile() {
     onSuccess: () => client.invalidateQueries({ queryKey: worldProfileKeys.all, exact: true }),
   })
 }
+
+const profilePath = (id: string) => `/world-profiles/${encodeURIComponent(id)}`
+
+/** FP-150: one profile with its calendar and start time; `builtin` ones are read-only. */
+export const useWorldProfile = (profileId: string, enabled = true) =>
+  useQuery({
+    queryKey: worldProfileKeys.detail(profileId),
+    queryFn: ({ signal }) => apiRequest<WorldProfileEntry>(profilePath(profileId), { signal }),
+    enabled,
+  })
+
+/** Replaces an own profile (FP-150); shipped ones are a 409. */
+export function useUpdateWorldProfile() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (profile: StartProfile) =>
+      apiRequest<WorldProfileEntry>(profilePath(profile.profile.id), { method: 'PUT', body: profile }),
+    onSuccess: (entry) => {
+      client.setQueryData(worldProfileKeys.detail(entry.profile.id), entry)
+      return client.invalidateQueries({ queryKey: worldProfileKeys.all, exact: true })
+    },
+  })
+}
+
+/** Moves an own profile to the trash (AGENTS.md §8); shipped ones are a 409. */
+export function useDeleteWorldProfile() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (profileId: string) => apiRequest<undefined>(profilePath(profileId), { method: 'DELETE' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: worldProfileKeys.all, exact: true }),
+  })
+}
+
+/** The Gregorian calendar as a starting point (FP-070). */
+export const useDefaultCalendar = () =>
+  useMutation({ mutationFn: () => apiRequest<Calendar>('/world-profiles/calendar/default') })
+
+/** One AI call: a calendar fitting the profile; nothing is stored (FP-070). */
+export const useGenerateCalendar = () =>
+  useMutation({
+    mutationFn: (profile: WorldProfile) =>
+      apiRequest<Calendar>('/world-profiles/calendar/generate', { method: 'POST', body: profile }),
+  })

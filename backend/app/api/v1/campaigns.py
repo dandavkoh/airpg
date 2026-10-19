@@ -16,10 +16,12 @@ from app.application.campaign_service import (
     NewExitRequest,
     RegionView,
     SceneView,
+    Standing,
     ThingView,
 )
 from app.application.character_sheet import CharacterSheet
 from app.application.crafting_service import Conversion, CraftOutcome, CraftRequest, OpenResult
+from app.application.world_news import WorldNews, world_news
 from app.core.errors import responses
 from app.domain.characters.abilities import Selection
 from app.domain.characters.actor import Actor, PointPools
@@ -545,6 +547,29 @@ def get_sheet(service: Service, campaign_id: CampaignId) -> CharacterSheet:
 
 
 @router.get(
+    "/{campaign_id}/actors/{actor_id}/sheet",
+    summary="A character's sheet",
+    description="FP-142 (legacy NPC view): the same derived values as the player's sheet for any "
+    "visible character; hidden characters are 404.",
+    responses=responses(404),
+)
+def get_actor_sheet(
+    service: Service, campaign_id: CampaignId, actor_id: EntityId
+) -> CharacterSheet:
+    return service.sheet(campaign_id, actor_id)
+
+
+@router.get(
+    "/{campaign_id}/player/standings",
+    summary="The player's faction standings",
+    description="FP-046, FP-144: value and the reputation tier reached, per faction.",
+    responses=responses(404),
+)
+def get_standings(service: Service, campaign_id: CampaignId) -> list[Standing]:
+    return service.standings(campaign_id)
+
+
+@router.get(
     "/{campaign_id}/locations/{location_id}", summary="Get a location", responses=responses(404)
 )
 def get_location(service: Service, campaign_id: CampaignId, location_id: EntityId) -> Location:
@@ -705,6 +730,20 @@ async def set_favorite(
 )
 def region_map(service: Service, campaign_id: CampaignId, region_id: Id | None = None) -> RegionMap:
     return service.region_map(campaign_id, region_id)
+
+
+@router.get(
+    "/{campaign_id}/world-news",
+    summary="News of the living world",
+    description="NF-14, FP-028: what the player knows — comings and goings seen, while-away "
+    "reports and the offscreen events they tell of (newest first), the last known whereabouts "
+    "of characters, and the names the items refer to.",
+    responses=responses(404),
+)
+def get_world_news(
+    service: Service, campaign_id: CampaignId, limit: Annotated[int, Query(ge=1, le=200)] = 50
+) -> WorldNews:
+    return world_news(service.state(campaign_id), limit)
 
 
 @router.get("/{campaign_id}/map/world", summary="World map", responses=responses(404))

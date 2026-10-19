@@ -141,6 +141,19 @@ async def edit_location(
     return await tools.edit_location(campaign_id, location_id, patch)
 
 
+@router.delete(
+    "/locations/{location_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a location",
+    description="FP-074: with its exits both ways and the things lying there; refused (422) "
+    "where the player or anyone else is. Earlier snapshots keep it. Needs the game master "
+    "mode (403).",
+    responses=responses(403, 404, 409, 422),
+)
+async def delete_location(tools: Tools, campaign_id: CampaignId, location_id: EntityId) -> None:
+    await tools.delete_location(campaign_id, location_id)
+
+
 @router.put(
     "/regions/{region_id}",
     summary="Edit a region",

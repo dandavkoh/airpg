@@ -7,12 +7,259 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S20** (2026-10-18): Charakterbogen (Gesundheit, Erfahrung, Bedürfnisse, Status, Werte mit Aufschlüsselung, Fertigkeit steigern, Fähigkeiten), Inventar und Ausrüstung, Aufheben in der Szene, Quests mit Angeboten, Fähigkeitswahl (Basis); **Phase F5 abgeschlossen** |
-| Nächste Session | **S21 / I1** (Docker Compose, nginx mit SSE, Volume, Healthchecks, Backup und Restore; Meilenstein „spielbar im Browser“). Startprompt: `roadmap/prompts.md` |
-| Tests | Frontend (S20): Vitest 137 bestanden (23 Dateien), Playwright 23 bestanden (gegen das Backend mit Fake-KI). Backend 1040 bestanden, 12 übersprungen (S20, macOS); Stand B8: Linux-Container aus `backend/Dockerfile` (Python 3.12.15) 1015 bestanden, 7 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`) (2026-10-14, Abschluss B8) |
-| Offene Überträge | **Alle Überträge sind Sessions zugeordnet (2026-10-18)** und stehen in `roadmap/sessions.md` in der Spalte „Inhalt“ als „Übertrag“: S21 (Bundle ohne Secrets, Compose-Bind, Proxy-Limit), S24 (Weltprofile bearbeiten/löschen, Kalender ersetzen), S26 (Angriffskarten, NPC-Züge), S28 (NPCs aus `npc_appear`, NPC-Level-ups PROG-9, NPC-Fertigkeiten nach Respec), S31 (Ablegen, Geben, Teilen), S33 (Implantate und Zauber im Bogen), S37 (FP-034 vollständig laut Liste in Roadmap F6, Aktionsvorschläge, Quest-UI vollständig, E2E-Fake-Questangebot), S42 („Während du weg warst“, Gerüchte), S47 (Debug-Ansicht verworfener Vorschläge, Story-Teleport, Fahrzeug-Generierung), S48 (Lightbox, Bildjobs über Neustart), S50 (`awaiting_input` übersetzbar, Kampagne umbenennen, Papierkorb leeren, Abbruch von `…/move`, Wurfkarten älterer Züge, Verlauf virtualisieren nach Messung), S51 (Provider-Smoke B6/B7 und Bilder). **Offene Entscheidungen:** Papierkorb endgültig leeren (vor S50, AGENTS §8); Tempo des Testmodells `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min; vor S51). **Nutzeraktion:** NVIDIA-Key rotieren. Erledigt bzw. entfallen: Fortschritt der Generierung per SSE (TI-14, S18); Bedürfnis-Overlays sind ausgeschlossen (EX-03). Historie der Überträge: Einträge S01–S20 unten. |
+| Letzte abgeschlossene Session | **S42** (2026-10-19): Weltgeschehen sichtbar; **Phase F6 abgeschlossen** (S24, S26, S28, S31, S33, S37, S39, S42), dazu **Nachtrag F6** (2026-10-19): Bedürfnisse in der Szene, Seltenheit, Ortshierarchie, Weltbearbeitung, Tracker und Quest-Fristen, Item-Details |
+| Nächste Session | **S21 / I1** (Docker Compose, nginx mit SSE, Volume, Healthchecks, Backup und Restore; Meilenstein „spielbar im Browser“), danach **S47** (F7). Startprompt: `roadmap/prompts.md` |
+| Tests | Frontend (Nachtrag F6): Vitest 235 bestanden (35 Dateien), Playwright 43 bestanden (gegen das Backend mit Fake-KI). Backend (Nachtrag F6, macOS): 1065 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`). Hinweis: Der Sitzungswächter `_no_writes_outside_tmp_path` meldet einen Fehler am letzten Test, wenn während des Laufs Dateien im Repository geändert werden |
+| Offene Überträge | **Alle Überträge sind Sessions zugeordnet (2026-10-18)** und stehen in `roadmap/sessions.md` in der Spalte „Inhalt“ als „Übertrag“: S21 (Bundle ohne Secrets, Compose-Bind, Proxy-Limit), S47 (Debug-Ansicht verworfener Vorschläge, Story-Teleport, Fahrzeug-Generierung, Kontextmenü der Karte und Ausgänge ziehen aus S39), S48 (Lightbox, Bildjobs über Neustart), S50 (`awaiting_input` übersetzbar, Kampagne umbenennen, Papierkorb leeren, Abbruch von `…/move`, Wurfkarten älterer Züge, Verlauf virtualisieren nach Messung), S51 (Provider-Smoke B6/B7 und Bilder). **Offene Entscheidungen:** Papierkorb endgültig leeren (vor S50, AGENTS §8); Tempo des Testmodells `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min; vor S51). **Nutzeraktion:** NVIDIA-Key rotieren. Erledigt bzw. entfallen: Fortschritt der Generierung per SSE (TI-14, S18); Bedürfnis-Overlays sind ausgeschlossen (EX-03). Die F6-Überträge (S24–S42) sind erledigt (2026-10-19). **Offene Entscheidung (neu):** ein eigenes Gerüchtesystem (S42 zeigt nur Gesehenes und bei der Rückkehr Gehörtes). Historie der Überträge: Einträge unten. |
 
 ## Einträge
+
+### 2026-10-19 – Nachtrag F6: Bedürfnisse in der Szene, Seltenheit, Ortshierarchie, Weltbearbeitung
+
+Auftrag des Nutzers nach der Paritätsfrage: Bedürfnisleisten in der Hauptansicht, Seltenheit in Darstellung und Mechanik, Orte in Orten mit schöner Darstellung und Bearbeitung wie in Legacy.
+
+**Erledigt**
+- Backend: Attributboni nach Seltenheit und Stufe (`app/domain/items/rarity.py`: `rarity_of`, `max_attribute_bonus`, `scale_attribute_bonuses`, Rundung von null weg wie Legacy); `ThingPlan.attribute_bonuses` (Rohwerte −4…4, nur Ausrüstung) in Generierung, Crafting, Handel und Behälterinhalt; unbekannte Attribute werden abgelehnt.
+- Backend: `SceneView.needs` (`need_lines` aus dem Charakterbogen) und `SceneView.region_path`; `NewExitRequest.new_place` (`kind` `location` oder `region` *innerhalb*, `new_place_commands` in `app/ai/proposals.py`); `RemoveLocation` und `DELETE …/locations/{lid}` (Spielleitermodus; abgelehnt, solange jemand dort ist oder ein Weg in eine ausstehende Region dort beginnt). `openapi.json` und `schema.d.ts` neu.
+- Frontend: Token `--rarity-junk` … `--rarity-artifact` je Theme (Kontrast ≥ 4,5:1 auf `surface-raised` und `surface-sunken`, in `REQUIRED_TOKENS`/`TEXT_PAIRS`); `design/game/Rarity.tsx` (Farbe, Symbol, Text, Boni) in Inventar, Ausrüstung, Szene, Behälter, Handel; `design/game/NeedMeters.tsx` im Bogen und im Szenenpanel; Regionspfad in der Szene.
+- Frontend Karte: `WayDialog` (Weg zu bekanntem Ort, neuem Ort hier oder neuer Region darin), Weg entfernen, `WorldEditors` (Ort/Region bearbeiten, Ort löschen; nur im Spielleitermodus sichtbar), Pfad und „Regionen darin“ in der Regionsansicht, verschachtelte Weltliste.
+- i18n `items.rarity.*`, `items.bonuses`, `adventure.scene.needs`, `map.edit.*`, `map.refused.*` in `en` und `de`.
+- Doku: `feature-parity.md` (FP-039, FP-061, FP-063, FP-074 mit Abweichung, FP-080), Roadmap F6 „Nachtrag“, `sessions.md` (S47-Übertrag präzisiert).
+
+**Tests**
+- Backend neu: `tests/unit/items/test_rarity.py` (8), in `test_generation.py` 2, in `test_campaigns.py` 2, in `test_story_api.py` 1 plus Parameter für das Gating.
+- Frontend neu: Karte 7 (`MapPage.test.tsx`), Bogen 1, Szene 1; E2E `map.spec.ts` (neuer Raum betreten und erzeugt, Region darin, Bearbeiten, Löschen mit Ablehnung, axe, 375/768/1280 px) und `character.spec.ts` (Bedürfnisse, Seltenheit, axe).
+- Abschluss Backend: `ruff check .` grün, `ruff format --check .` grün, `mypy app` grün, `uv run pytest -q` → 1063 bestanden, 12 übersprungen.
+- Abschluss Frontend: `npm run lint` grün, `npm run typecheck` grün, Vitest 230 bestanden (34 Dateien), `npm run build` grün inkl. `check-dist`, Playwright 42 bestanden.
+
+**Teil 2 (gleicher Tag, Auftrag des Nutzers):**
+- Seltenheit: Seltenere Gegenstände behalten mehr der vorgeschlagenen Boni (`bonus_count` in `defs/rarities.yaml` aus den Legacy-Beschreibungen, gewürfelt mit dem Kampagnen-RNG; in Generierung, Crafting, Handel, Behältern).
+- Quest-Zeitlimits wie Legacy über Countdown-Tracker: Tracker stehen jetzt im Erzählkontext (`prompts/trackers.j2`, vorher fehlten sie dort ganz), `SceneView.trackers` mit Restzeit, Tracker-Panel in der Szene (anlegen in Minuten/Stunden/Tagen, entfernen), Restzeit an der gleichnamigen Quest (`design/game/Deadline.tsx`, `durationText`).
+- Item-Details (FP-157 für Items vorgezogen): Name überall klickbar (`design/game/ItemName.tsx`), Dialog `?item=` mit Typ, Stufe, Wert, Gewicht, Slot, Boni, Eigenschaften, Wirkungen und Verwendung; legt sich über Handel und Behälter und schließt allein.
+- Test angepasst: `test_hide2_hide3_…` setzt seinen Zufallsstrom selbst (`HIDER_SEED`), weil die neuen Würfe für die Boni-Anzahl den Strom des neuen Spiels verschieben.
+- Tests neu: Backend 2 (Boni-Anzahl, Tracker in Szene und Kontext); Frontend `ItemDetails.test.tsx` (3), Tracker 1, Quest-Frist 1; E2E Item-Details (375/768/1280 px) und Tracker (axe). Prompt-Snapshots `game_state`/`housekeeping` neu erzeugt.
+- Abschluss: Backend 1065 bestanden, 12 übersprungen; Frontend Lint, Typen, Vitest 235, Build, Playwright 43 grün. Einmal fiel `[FP-034] an option is declined explicitly …` im vollen Vitest-Lauf aus (einzeln 3× grün, im nächsten vollen Lauf grün): Zeitwackler unter Last, beobachten.
+
+**Offen**
+- Kontextmenü und Ziehen auf dem Kartengraphen (S47); die Liste bietet dieselben Aktionen.
+- Tooltips für NPCs und Orte (FP-157, S48).
+- Ob echte Modelle Zimmer und Unterregionen gut ausgestalten, ist erst mit dem Provider-Smoke (S51) belegt.
+
+### 2026-10-19 – S42: Weltgeschehen sichtbar (F6, Meilenstein) und Abschluss F6
+
+**Erledigt**
+- Backend (additiv): `GET …/world-news` (`app/application/world_news.py`): bekannte Neuigkeiten (gesehenes Kommen und Gehen, Berichte `while-away`, von ihnen erzählte Offscreen-Ereignisse mit `heard`), letzte Sichtungen, Namen. `openapi.json` und `schema.d.ts` neu.
+- Frontend: `features/world-news/WorldNewsPage` (`/campaigns/:id/news`, Navigation „Neuigkeiten“), `WhileAwayText` (`design/game/`) im Verlauf und auf der Seite, `momentText` in `lib/gameTime.ts`, `api/queries/worldNews.ts`.
+- i18n: `news.*`, `whileAway.*`, `campaignNav.news` in `en` und `de`.
+- Doku: Roadmap F6 „Ergebnis (S42)“ und „Abschluss F6“, Architektur §9.2, `feature-parity.md`, README, `AGENTS.md`, `frontend/AGENTS.md`, `sessions.md` (Hinweis zu S28).
+
+**Tests**
+- Backend neu: `test_world_news_lists_only_what_the_player_witnessed_or_was_told` (zuerst rot).
+- Frontend neu: `src/features/world-news/WorldNewsPage.test.tsx` (4, davon einer für den Bericht im Verlauf); E2E `e2e/news.spec.ts` (1, axe und 375/768/1280 px).
+- Abschluss Backend: `uv run ruff check .` grün; `ruff format --check` (195 Dateien) grün; `mypy app` (125 Dateien) grün; `uv run pytest -q` → 1049 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`).
+- Abschluss Frontend: `npm run typecheck` grün; `npm run lint` grün (0 Warnungen); `npm test -- --run` → 221 bestanden (34 Dateien); `npm run build` grün inkl. `check-dist`; `npm run test:e2e` → 40 bestanden. `npm run check:api` meldet erwartungsgemäß den Diff gegen den letzten Commit (API erweitert); `generate:api` ist idempotent, `tests/api/test_openapi.py` grün.
+
+**Paritätsstatus geändert:** FP-028 → MIGRATED (UI); NF-14 → MIGRATED (UI).
+
+**Abweichungen von der Planung:** Roadmap F6 „Ergebnis (S42)“: „Gerüchte“ = bei der Rückkehr Gehörtes (kein eigenes Gerüchtesystem im Backend).
+
+**Offen / Übertrag:** Kontextmenü der Karte und Ausgänge ziehen (S47); ein Gerüchtesystem wäre eine neue Funktion (Entscheidung des Nutzers).
+
+**Commit-Vorschlag:** `feat: S42 world news – what the player saw or was told on returning (world-news view), last sightings, while-away report as a sentence; F6 complete`
+
+**Nächste Session:** S21 (I1), danach S47 (F7)
+
+---
+
+### 2026-10-19 – S39: Regions- und Weltkarte, Favoriten, Schnellreise (F6, Meilenstein)
+
+**Erledigt**
+- Abhängigkeit `cytoscape@3.34.3` (Architektur §4, exakt gepinnt, eigene Typen).
+- Frontend `features/map/`: `MapPage` (`/campaigns/:id/map`, Navigation „Karte“) mit Reitern Region, Welt, Favoriten; `MapGraph` (Cytoscape, dynamisch geladen, Farben aus Tokens, `aria-hidden`), `RegionView` und `WorldView` mit gleichwertigen Listen, `PlaceItem`, `FavoritesView`, `TravelDialog` (Vorschau, dann Reise). `api/queries/map.ts`. `Tabs` steuerbar, `shortMinutes` in `lib/numbers.ts`.
+- i18n: `map.*`, `campaignNav.map` in `en` und `de`.
+- Doku: Roadmap F6 „Ergebnis (S39)“, Architektur §4, `feature-parity.md`.
+
+**Tests**
+- Frontend neu: `src/features/map/MapPage.test.tsx` (7); E2E `e2e/map.spec.ts` (1: Bewegung, Karte mit Canvas und Liste, Favorit, Schnellreise nur per Tastatur, Weltansicht; axe und 375/768/1280 px).
+- Abschluss Frontend: typecheck grün; lint grün (nach Verschieben eines Ref-Schreibens in einen Effekt); `npm test -- --run` → 217 bestanden (33 Dateien); build grün inkl. `check-dist`; `npm run test:e2e` → 39 bestanden. Backend unverändert seit S37 (1048 bestanden, 12 übersprungen).
+- Rot gesehen: axe `label-content-name-mismatch` bei „Karte zeigen“; im vollen E2E-Lauf einmal ein Strict-Mode-Fehler, weil der gestreamte und der fertige Absatz kurz gleichzeitig im Verlauf stehen (Locator nimmt den letzten; betraf auch `guidance.spec.ts`).
+
+**Paritätsstatus geändert:** FP-146 → MIGRATED; FP-148 → MIGRATED; FP-065, FP-066, FP-067 um UI-Tests ergänzt.
+
+**Abweichungen von der Planung:** Roadmap F6 „Ergebnis (S39)“: Kontextmenü und Ausgänge per Shift-Drag mit S47; keine Begleiterauswahl bei der Schnellreise.
+
+**Offen / Übertrag:** Kontextmenü der Karte und Ausgänge ziehen (Spielleiter, S47).
+
+**Commit-Vorschlag:** `feat(frontend): S39 region and world map with Cytoscape and an equivalent keyboard list, fast travel with route preview, favorites`
+
+**Nächste Session:** S42
+
+---
+
+### 2026-10-19 – S37: Fähigkeitswahl vollständig, Aktionsvorschläge, Quest-UI, Regeln & Darstellung (F6)
+
+**Erledigt**
+- Backend: `PUT …/quests/{id}` (Spielleitermodus) über `GameMaster.edit_quest`; Quest-Klassen umbenannt (`QuestDispositionChange`, `QuestDispositionReward`) gegen OpenAPI-Namenskollisionen. E2E-Fake: `#wörter` nur im Block des aktuellen Zugs (`<playerAction>`, `<narration>`), Antwort für `suggestions`. `openapi.json` und `schema.d.ts` neu.
+- Frontend: `AbilitySelection` neu (Ablehnen je Option, Live-Region, Typkarten mit `AbilityType`), automatisches Öffnen in `CampaignLayout`, `AbilityGroup` im Bogen, `AbilitiesPanel` an der Eingabe (Klick setzt `[Name]`, Taste „A“), `SuggestionsButton`, Quest-Verwaltung (`QuestActions`, `QuestEditor`, Ziel per Hand), `features/rules/` (`RulesPage`, generisches `RuleFields`), Navigation „Regeln & Darstellung“. `Popover` steuerbar, `CampaignThemeSelect` nach `design/theme/`. Queries: `useActionSuggestions`, `usePauseQuest`, `useAbandonQuest`, `useCompleteObjective`, `useEditQuest`, `api/queries/rules.ts`.
+- i18n: `abilities.*` (Ablehnen, Typen, Status), `adventure.abilities.*`, `adventure.suggestions.*`, `quests.*` (Verwaltung, Editor), `rules.*` (jedes Regelfeld), `campaignNav.rules` in `en` und `de`.
+- Doku: Roadmap F6 „Ergebnis (S37)“, Architektur §9.2, `feature-parity.md`.
+
+**Tests**
+- Backend neu: `test_the_game_master_edits_a_quest_as_a_whole_and_it_stays_valid` (zuerst rot); im E2E-Server-Test: nach angenommenem Angebot bringt ein weiterer Zug kein neues (zuerst rot – das war der Übertrag), drei Vorschläge.
+- Frontend neu: in `AbilitySelection.test.tsx` 4, `CharacterPage.test.tsx` 1, `AdventurePage.test.tsx` 4 (Panel, Vorschläge), `QuestsPage.test.tsx` 3, `src/features/rules/RulesPage.test.tsx` (5); E2E `e2e/guidance.spec.ts` (4, axe und Breiten für Fähigkeitswahl, Questverwaltung, Regeln). Angepasst: Tests, die die Wahl über den Bogen öffneten (öffnet jetzt selbst), Namen der Optionen verankert (`^Name`, wegen der Ablehnen-Knöpfe), E2E-Level-up ohne vorherigen Zug.
+- Abschluss Backend: ruff, format, mypy (124 Dateien) grün; `uv run pytest -q` → 1048 bestanden, 12 übersprungen.
+- Abschluss Frontend: typecheck, lint grün; `npm test -- --run` → 210 bestanden (32 Dateien); build grün inkl. `check-dist`; `npm run test:e2e` → 38 bestanden.
+- Rot gesehen: Speichern der Regeln zeigte keinen Hinweis, weil `key={JSON.stringify(rules)}` das Formular neu einhängte und den `onSuccess` des Aufrufs verwarf (Key entfernt); axe `label-content-name-mismatch` bei „Ablehnung zurücknehmen“; OpenAPI teilte `Quest` in `-Input`/`-Output` (Namenskollision, siehe oben); Zeitlimit der automatisch öffnenden Wahl im vollen Lauf (5 s Wartezeit im Test).
+
+**Paritätsstatus geändert:** FP-143 → MIGRATED; FP-151 → MIGRATED; FP-034 UI vollständig (bleibt MIGRATED, Legacy-UI-Test als Verhalten nachgebaut); FP-015, FP-025, FP-105 um UI-Tests ergänzt.
+
+**Abweichungen von der Planung:** Roadmap F6 „Ergebnis (S37)“: neuer GM-Endpunkt für Quests; Vorschlag spielt den Zug sofort; Präfixhilfe ohne `/` und `\`.
+
+**Offen / Übertrag:** keiner.
+
+**Commit-Vorschlag:** `feat: S37 complete ability choice (declines, type cards, live status, opens on load, abilities panel with A hotkey), action suggestions, quest management with GM quest editor (PUT quests/{id}), rules & display page with narrator notes`
+
+**Nächste Session:** S39
+
+---
+
+### 2026-10-19 – S33: Modul-Werkbank, Implantate, Zauber (F6)
+
+**Erledigt**
+- Backend (additiv): `CharacterSheet.spells` (`SpellLine`: Zauber, Kosten, `affordable`) und `CharacterSheet.implant_capacity`. E2E-Fake: „study the scroll“ → `spell_learned` „Spark“, `intent#I cast` → Zauber im Zug. `openapi.json` und `schema.d.ts` neu.
+- Frontend: `Spells` und `Implants` im Charakterbogen (bei NPCs nur lesend), `WorkbenchDialog` (`?workbench=`) mit Knopf und optionalem Drag-and-drop, eingebaute Module unter dem Basis-Item statt lose im Inventar, Aktionsentwurf `?action=` in der Abenteuer-Ansicht, `SpellLine` im Verlauf. Queries `useSetImplant`, `useInstallModule`, `useRemoveModule`.
+- i18n: `character.spells.*`, `character.implants.*`, `items.workbench.*`, `items.refused.slots_full`, `adventure.spell.*` in `en` und `de`.
+- Doku: Roadmap F6 „Ergebnis (S33)“, Architektur §9.2, `feature-parity.md`.
+
+**Tests**
+- Backend neu: `test_the_sheet_names_each_spells_cost_whether_mana_suffices_and_the_implant_capacity` (zuerst rot), `test_the_script_teaches_spark_from_a_scroll_and_casts_it` (mit dem Fake geschrieben).
+- Frontend neu: `src/features/character/Attachments.test.tsx` (5), `src/features/items/WorkbenchDialog.test.tsx` (4), in `AdventurePage.test.tsx` 2 (Zauber im Verlauf); E2E `e2e/attachments.spec.ts` (3, axe und Breiten für Zauber und Werkbank, Implantate bei 1280 px).
+- Abschluss Backend: ruff, format, mypy (124 Dateien) grün; `uv run pytest -q` → 1047 bestanden, 12 übersprungen.
+- Abschluss Frontend: typecheck grün; lint grün (nach Entfernen zweier Non-null-Assertions im Test); `npm test -- --run` → 193 bestanden (31 Dateien); build grün inkl. `check-dist`; `npm run test:e2e` → 34 bestanden.
+- Nachweise der Abnahme „E2E: Modul einbauen, Zauber wirken“: `[FP-180] a module goes into a free slot at the workbench and comes out again`, `[FP-182] a learned spell is cast from the spell list as an action and spends mana`; Validierungsfehler: `[FP-180] a refused install says why`, `[FP-181] a full slot is refused with the reason`.
+
+**Paritätsstatus geändert:** FP-180, FP-181, FP-182 um UI-Tests ergänzt (bleiben MIGRATED).
+
+**Abweichungen von der Planung:** Roadmap F6 „Ergebnis (S33)“: Wirken als Entwurf in der Eingabe statt sofortigem Zug; zwei additive Felder am Charakterbogen.
+
+**Offen / Übertrag:** keiner.
+
+**Commit-Vorschlag:** `feat: S33 module workbench with optional drag and drop, implant slots and spell list on the sheet (spell cost and mana check from the backend), cast as a drafted action`
+
+**Nächste Session:** S37
+
+---
+
+### 2026-10-19 – S31: Behälter, Crafting, Handel, Inventaraktionen (F6)
+
+**Erledigt**
+- Frontend `features/items/`: `ContainerDialog` (verschlossen mit beschriebenem Versuch und Wurfkarte, ungeöffnet erzeugt den Inhalt, offen: nehmen und einlegen), `CraftingDialog` (vier Modi, Werkplatz oder Ziel, Zutaten, Absicht, Art, Notizen; Ergebnis mit Begründung, Wurf, Erzählung, Dauer, Hergestelltem und Verbrauchtem), `TradeDialog` (Preise vom Backend, Mengen, Feilschen mit Wurf und Antwort, Abschluss mit Abrechnung, „Weniger annehmen“, Verweigerung, „Gehen“ beendet die Sitzung). Geöffnet über `?container=`, `?craft=`, `?trade=` (`src/lib/itemDialogs.ts`), angezeigt von `ItemDialogs` (`src/app/`). Szene: Öffnen, Benutzen, Ernten, Handeln, „Etwas herstellen“. Charakterbogen: `ItemActions` (Anzahl, Ablegen, Geben, Abteilen, Stapel zusammenlegen, Öffnen, Zerlegen). `api/queries/items.ts`. `RollCard` nach `design/game/` (mit `rollOfCheck`), `RefusalError` nach `design/primitives/`, `Dialog` mit `wide`.
+- Backend (nur Test-Fake): `tests/e2e_server.py` antwortet auf `crafting:CraftCheck`/`crafting:CraftResult` (triviale Probe, „Twig Whistle“ aus nichts) und `barter` (Bestand auffrischen mit Honigglas, kauft das Brot des Startpakets).
+- i18n: `items.*`, `adventure.scene.{trade,tradeWith,open,openThing,use,useStation,harvest,harvestThing,craft}` in `en` und `de`.
+- Doku: Roadmap F6 „Ergebnis (S31)“, `feature-parity.md`.
+
+**Tests**
+- Frontend neu: `src/features/items/ItemDialogs.test.tsx` (8), in `CharacterPage.test.tsx` 3 (Inventaraktionen); E2E `e2e/items.spec.ts` (3, axe und Breiten für Crafting und Handel, Behälter bei 1280 px).
+- Backend neu: `test_the_script_crafts_from_nothing_and_a_merchant_buys_bread_and_sells_honey` (zusammen mit den Fake-Antworten geschrieben, nicht vorher rot gesehen).
+- Abschluss Backend: ruff, format, mypy (124 Dateien) grün; `uv run pytest -q` → 1045 bestanden, 12 übersprungen (sauberer Lauf ohne gleichzeitige Änderungen; ein Lauf davor meldete den Sitzungswächter, weil ich währenddessen Doku schrieb).
+- Abschluss Frontend: typecheck grün; lint grün (nach Korrektur einer überflüssigen Zuweisung); `npm test -- --run` → 182 bestanden (29 Dateien); build grün inkl. `check-dist`; `npm run test:e2e` → 31 bestanden.
+- Nachweise: E2E Crafting `[FP-083] [FP-155] something is crafted from the scene and lands in the inventory`, Handel `[FP-084] [FP-155] a trade: prices from the backend, quantities chosen, the settlement shown`, Behälter und Ablegen `[FP-082] [FP-081] a carried container takes things and gives them back; a stack is dropped`; Validierungsfehler je Dialog: `[FP-082] something carried goes into an open container; a refusal says why`, `[FP-083] an implausible attempt says why; an AI outage keeps the choices`, `[FP-084] a merchant who will not trade at all says why`, Unterdeckung `[FP-084] prices come from the backend; quantities, haggling and the settlement`.
+- Rot gesehen: mein Test erwartete `conclude` nach einer Verweigerung – das Backend beendet die Sitzung dann selbst (Test korrigiert); axe `label-content-name-mismatch` bei „Put in“/„Put … in“ (jetzt „Einlegen“/„… einlegen“); falscher Regionsname im E2E.
+
+**Paritätsstatus geändert:** FP-155 → MIGRATED; FP-081 bis FP-084 um UI-Tests ergänzt (bleiben MIGRATED).
+
+**Abweichungen von der Planung:** Roadmap F6 „Ergebnis (S31)“: Dialoge über Suchparameter; keine eigenen Summen im Handelsdialog; ganze Stapel beim Nehmen und Einlegen.
+
+**Offen / Übertrag:** keiner.
+
+**Commit-Vorschlag:** `feat(frontend): S31 container, crafting and trade dialogs over every campaign view, inventory actions (drop, give, split, merge), fake AI crafting and barter for E2E`
+
+**Nächste Session:** S33
+
+---
+
+### 2026-10-19 – S28: Gruppe, Fraktionen, NPC-Ansicht (F6)
+
+**Erledigt**
+- Übertrag-Prüfung: NPCs aus `npc_appear` (B8-09), NPC-Level-ups PROG-9 (B8-03) und NPC-Fertigkeiten nach `/respec_skills` (B8-04) sind seit S49 umgesetzt und getestet; nichts neu gebaut (Roadmap F6 „Ergebnis (S28)“).
+- Backend (additiv): `GET …/actors/{id}/sheet` (Charakterbogen jeder sichtbaren Figur, `character_sheet(state, rules, actor_id)`), neues Feld `CharacterSheet.feelings` (Dispositionen gegenüber dem Spieler mit Label), `GET …/player/standings` (Wert und Rufstufe, `reached_tier` in `app/domain/story/factions.py`). `openapi.json` und `schema.d.ts` neu.
+- Frontend: `features/party/PartyPage` (`…/party`), `features/factions/` (`FactionsPage`, `StandingForm`, `DeleteFactionDialog`; `…/factions`), NPC-Ansicht über `CharacterPage` unter `…/characters/:actorId` (nur lesend, `About` mit Beschreibung, Fraktion, Zielen, Erinnerungen, Gefühlen), Namen in der Szene verlinkt, Kampagnennavigation „Gruppe“ und „Fraktionen“. `api/queries/people.ts`. Formularbausteine nach `src/design/forms/` (`ListEditor`, `NumberField`, `LinesField`, `SelectField`, `FactionFields`). `Equipment` mit `readOnly`.
+- i18n: `party.*`, `factions.*`, `character.about.*`, `campaignNav.{party,factions}`, `adventure.scene.sheetOf` in `en` und `de`.
+- Doku: Roadmap F6 „Ergebnis (S28)“, Architektur §9.2, `feature-parity.md`.
+
+**Tests**
+- Backend neu: `test_every_visible_character_has_a_sheet_like_the_player` (zuerst rot), `test_the_players_standings_name_the_reached_reputation_tier` (zuerst rot).
+- Frontend neu: `src/features/party/PartyPage.test.tsx` (4), `src/features/factions/FactionsPage.test.tsx` (6), in `CharacterPage.test.tsx` 2 (NPC-Ansicht); E2E `e2e/people.spec.ts` (2, axe und 375/768/1280 px). Angepasst: `[FP-020] [FP-034] a turn blocked by a level-up …` wartet auf die Optionen (`findByRole`), weil es im vollen Lauf einmal vor dem Laden klickte.
+- Abschluss Backend: ruff, format, mypy (124 Dateien) grün; `uv run pytest -q` → 1044 bestanden, 12 übersprungen. Ein früherer Lauf meldete einen Fehler beim Teardown von `test_the_script_fights_whoever_is_present_and_the_npc_strikes_back`; Ursache (in S31 gefunden): der Sitzungswächter `_no_writes_outside_tmp_path` (`tests/conftest.py`) meldet Repository-Dateien, die sich während des Laufs ändern – ich hatte parallel Doku bearbeitet. Kein Testfehler; Schlussläufe ohne gleichzeitige Änderungen.
+- Abschluss Frontend: typecheck, lint grün; `npm test -- --run` → 171 bestanden (28 Dateien); build grün inkl. `check-dist`; `npm run test:e2e` → 28 bestanden.
+- Nachweise: E2E `[FP-142] [FP-041] a companion joins the party and their sheet opens read-only`, `[FP-144] [FP-046] factions show standings, take a new standing and a new faction`; Validierungsfehler `[FP-144] a new faction is created; a refused one keeps the form with the field error`, `[FP-144] a faction in use cannot be deleted; the dialog says why`, `[FP-142] a refused invitation says why`.
+
+**Paritätsstatus geändert:** FP-142 → MIGRATED; FP-144 → MIGRATED.
+
+**Abweichungen von der Planung:** Roadmap F6 „Ergebnis (S28)“: Übertrag schon erledigt; zwei additive Backend-Ansichten; keine Punktverteilung für Begleiter (kein Backend-Endpunkt).
+
+**Offen / Übertrag:** keiner.
+
+**Commit-Vorschlag:** `feat: S28 party page, factions page with standings and editing, read-only NPC sheet with feelings (actors/{id}/sheet, player/standings), shared form blocks in design/forms`
+
+**Nächste Session:** S31
+
+---
+
+### 2026-10-19 – S26: Kampf-UI (F6)
+
+**Erledigt**
+- Backend (additiv): `SceneView.in_combat` (FP-097) und `SceneView.max_health` (Spieler und anwesende Figuren, `max_health` mit äußeren Modifikatoren wie im Bogen); `scene(state, rules)` in allen Aufrufern. E2E-Fake: `intent#I attack` greift die erste anwesende Figur an, `npc_turns` lässt sie zurückschlagen, `npc_narration` erzählt es; Platzhalter `{npc}` im `CyclingFake` (erste ID im Block `<characters>` des Prompts). `openapi.json` und `schema.d.ts` neu.
+- Frontend `features/adventure/`: `AttackCard` (Würfel mit Theme-Effekt, Trefferwert, nötiger Wert, Abwehr, Treffer/Daneben mit Glyphe, Schaden, Gesundheit übrig, „Besiegt“, Flächenangriff mit Lage), Angriffe des Spielers nach der Erzählung des Zugs, NPC-Züge als eigener Abschnitt „Die anderen handeln“ mit ihren Angriffskarten. Szene: Hinweis „Im Kampf“, Lebensbalken für den Spieler und jede anwesende Figur. `numbers.ts` nach `lib/` (zweite Verwendung).
+- i18n: `adventure.attack.*`, `adventure.npcTurn`, `adventure.scene.{inCombat,yourHealth,healthOf,healthValue}` in `en` und `de`.
+- Doku: Roadmap F6 „Ergebnis (S26)“, `feature-parity.md`, Architektur §9.2.
+
+**Tests**
+- Backend neu: `test_the_scene_shows_the_combat_state_and_everyones_maximum_health` (zuerst rot), `test_the_script_fights_whoever_is_present_and_the_npc_strikes_back` (zuerst rot; dann rot, weil `intent#attack` auf das Wort „attacks“ im Prompt passte, und weil der Kampf ohne feindliche Figur sofort endet – richtiges Verhalten, der Test macht sie feindlich). Angepasst: `test_aboard_a_huge_vehicle_anywhere_in_its_region` (ruft `scene` direkt).
+- Frontend neu: `src/features/adventure/Combat.test.tsx` (5), E2E `e2e/combat.spec.ts` (1, axe und 375/768/1280 px).
+- Abschluss Backend: `uv run ruff check .` grün; `ruff format --check` grün; `mypy app` (124 Dateien) grün; `uv run pytest -q` → 1042 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`).
+- Abschluss Frontend: typecheck, lint grün; `npm test -- --run` → 159 bestanden (26 Dateien); build grün inkl. `check-dist`; `npm run test:e2e` → 26 bestanden.
+- Nachweise: E2E Kampfrunde `[FP-095] [FP-096] [FP-097] a combat round: attack card, the NPC strikes back, health bars and combat state`; Werte unverändert `[FP-095] an attack card shows attacker, target and every number of the answer unchanged`; NPC-Züge im Verlauf `[FP-096] the NPC turn follows in the story with its own attack card; a miss says so`.
+
+**Paritätsstatus geändert:** FP-095, FP-096, FP-097 um UI-Tests ergänzt (bleiben MIGRATED).
+
+**Abweichungen von der Planung:** Roadmap F6 „Ergebnis (S26)“ (zwei additive Felder an `SceneView`).
+
+**Offen / Übertrag:** keiner (Angriffskarten älterer Züge mit der Zugliste in S50).
+
+**Commit-Vorschlag:** `feat: S26 combat UI – attack cards, NPC turns in the story, health bars and combat state in the scene (SceneView.in_combat/max_health), fake AI fight for E2E`
+
+**Nächste Session:** S28
+
+---
+
+### 2026-10-19 – S24: Zeit und Wetter, Weltprofil-Editor, Kalender (F6)
+
+**Erledigt**
+- Szene: `GameClock` (`features/adventure/`) zeigt Datum, Uhrzeit, Tagesabschnitt, Jahr (mit Jahresname), Jahreszeit, Feiertag, Licht und Wetter mit Exposition („drinnen – kein Wetter“, „hier gibt es kein Wetter“); Namen per Index aus Kalender und Region, Zahlen und Uhrzeit per `Intl`.
+- `features/world-profiles/`: `/world-profiles` (Hauptnavigation „Weltprofile“) listet mitgelieferte (nur Kopieren) und eigene Profile (Bearbeiten, Kopieren, Löschen in den Papierkorb mit Bestätigung). `/world-profiles/new?from=<id>` und `/world-profiles/:id`: Editor mit jedem Feld von `WorldProfile` in Abschnitten (Allgemein mit Theme-Vorschau, Erzählvorgaben mit tonaler Skala, Spieler, Fraktionen mit Besitz, Beziehungen und Rufstufen, Kalender mit Startdatum, Regeln & Module mit Modulplatzarten, Bilder); 422 am Feld, Abschnitt markiert. `CalendarEditor` (Monate, Wochentage, Jahreszeiten mit Lichttexten, Feiertage, Tagesabschnitte; „Gregorianisch“ und „Von der KI erzeugen“). `/campaigns/:id/calendar` (Navigation „Kalender“): Kalender der laufenden Kampagne ersetzen, 403 ohne Spielleitermodus erklärt.
+- Queries: `useWorldProfile`, `useUpdateWorldProfile`, `useDeleteWorldProfile`, `useDefaultCalendar`, `useGenerateCalendar`, `useReplaceCalendar`. `Field` mit `type` nach `design/primitives/`, `fieldMessages` nach `lib/fieldErrors.ts`, `profileIdOf` nach `lib/ids.ts`. `Tabs` bricht um. Haupt- und Kampagnennavigation bleiben eine Zeile und scrollen auf dem Telefon seitlich.
+- i18n: `adventure.time.*`, `adventure.weather.*`, `worldProfiles.*`, `campaignCalendar.*`, `campaignNav.calendar`, `nav.worldProfiles`, `errors.game_master_mode_required` in `en` und `de`.
+- Doku: Roadmap F6 „Ergebnis (S24)“, `feature-parity.md`, README, `AGENTS.md`, `frontend/AGENTS.md`.
+
+**Tests**
+- Eingangsprüfung (Stand S20): Frontend typecheck, lint, Vitest 137, build, Playwright 23 grün; Backend ruff, format, mypy grün, pytest 1040 bestanden, 12 übersprungen, 1 Fehler in `tests/unit/test_e2e_server.py` – lief, während ich Dateien im Repository änderte; der Sitzungswächter `_no_writes_outside_tmp_path` meldet das am letzten Test (Ursache in S31 gefunden), einzeln 4 bestanden.
+- Neu: `src/features/adventure/GameClock.test.tsx` (4), `src/features/world-profiles/WorldProfiles.test.tsx` (13), E2E `e2e/world-profiles.spec.ts` (2, mit axe und 375/768/1280 px).
+- Abschluss Frontend: `npm run typecheck` grün; `npm run lint` grün; `npm test -- --run` → 154 bestanden (25 Dateien); `npm run build` grün inkl. `check-dist`; `npm run test:e2e` → 25 bestanden. Backend unverändert (Stand Eingangsprüfung).
+- Nachweise: Formatierung aus Indizes `[FP-070] [FP-071] date, time, segment, season and weather come from indices and world data` und `[FP-070] numbers and times follow the UI language, names stay world data`; Editor und Validierungsfehler `[FP-150] field errors of the backend show at their field and mark their section`; Löschen in den Papierkorb `[FP-150] deleting an own profile asks first and moves it to the trash`; KI-Ausfall beim Kalender `[FP-070] the calendar is replaced by the default one or generated by the AI; an outage says so`; E2E `[FP-150] [FP-070] a copied world profile is edited, saved, reloaded and moved to the trash`, `[FP-070] [FP-071] the scene shows time and weather; the calendar of a campaign is replaced in GM mode`.
+- Rot gesehen: jsdom tippt nicht stückweise in `type="time"` (Test setzt den ganzen Wert); Theme-Name „fantasy“ in einer Test-ID (Lint); die versteckte Überschrift „Zeit und Wetter“ war ein zweites `h2` in der Szene (jetzt `aria-label`); bei 375 px schob die umbrechende Navigation die Erzählung aus dem Bild; zwei lange Tipp-Tests brauchen im vollen Lauf mehr als 5 s (20 s Grenze).
+
+**Paritätsstatus geändert:** FP-070 → MIGRATED (UI ergänzt); FP-150 → MIGRATED; FP-071 um UI-Tests ergänzt.
+
+**Abweichungen von der Planung:** Roadmap F6 „Ergebnis (S24)“: kein Backend-Feld nötig; Charaktervorlage nicht im Editor; `POST /world-profiles/{id}/fill` gibt es im Backend nicht.
+
+**Offen / Übertrag:** keiner.
+
+**Commit-Vorschlag:** `feat(frontend): S24 time and weather in the scene, world profile editor with every section, calendar editor (default, AI, by hand), campaign calendar replace, profiles to the trash`
+
+**Nächste Session:** S26
+
+---
 
 ### 2026-10-18 – S20: Charakterbogen, Inventar, Ausrüstung, Quests, Fähigkeitswahl (F5)
 

@@ -56,6 +56,11 @@
   - [broth] Broth
     - [obj-1] Make 50 bowls
 </quests>
+<trackers>
+  Long-term things the story keeps watching (deadlines, progress, counts). Countdowns run by themselves; refer to a tracker by the ID in brackets.
+  - [bowls] Bowls (progress): 0 of 50
+  - [noon] Noon (countdown): 120 minutes left
+</trackers>
 <storySoFar>
   - Arrival. Mira: "Welcome."
 </storySoFar>

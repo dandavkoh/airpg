@@ -12,13 +12,16 @@ interface TabsProps {
   label: string
   items: readonly TabItem[]
   defaultValue?: string
+  /** Controlled use, e.g. switching tabs from inside a panel. */
+  value?: string
+  onValueChange?: (value: string) => void
 }
 
 /** Tabs on Radix: arrow keys move between tabs, Tab moves into the panel. */
-export function Tabs({ label, items, defaultValue = items[0]?.value }: TabsProps) {
+export function Tabs({ label, items, defaultValue = items[0]?.value, value, onValueChange }: TabsProps) {
   return (
-    <RadixTabs.Root defaultValue={defaultValue}>
-      <RadixTabs.List aria-label={label} className="flex gap-1 border-b border-border-subtle">
+    <RadixTabs.Root defaultValue={defaultValue} value={value} onValueChange={onValueChange}>
+      <RadixTabs.List aria-label={label} className="flex flex-wrap gap-1 border-b border-border-subtle">
         {items.map((item) => (
           <RadixTabs.Trigger
             key={item.value}

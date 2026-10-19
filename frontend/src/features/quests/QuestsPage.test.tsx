@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, test } from 'vitest'
 import type { components } from '../../api/schema'
-import { api, problem, renderApp, server } from '../../test/renderApp'
+import { api, problem, renderApp, scene, server } from '../../test/renderApp'
 
 type Quest = components['schemas']['Quest']
 const PATH = '/campaigns/valley-days/quests'
@@ -27,6 +27,29 @@ const quest = (overrides: Partial<Quest> = {}): Quest =>
   }) as Quest
 
 describe('quests', () => {
+  test('[FP-053] [FP-090] a quest with a time limit shows the time left; others have none', async () => {
+    server.use(
+      http.get(api('/campaigns/:id/quests'), () =>
+        HttpResponse.json([quest({ id: 'rescue', name: 'Save Mira' }), quest({ id: 'other', name: 'Count Sheep' })]),
+      ),
+      http.get(api('/campaigns/:id/scene'), () =>
+        HttpResponse.json(
+          scene({
+            trackers: [
+              {
+                tracker: { id: 'save-mira', name: 'Save Mira', kind: 'countdown', until: { day_index: 3, minute: 0 }, updated: { day_index: 0, minute: 0 } },
+                remaining_minutes: 4320,
+              },
+            ],
+          } as unknown as Parameters<typeof scene>[0]),
+        ),
+      ),
+    )
+    renderApp(PATH)
+    expect(await screen.findByRole('article', { name: 'Save Mira' })).toHaveTextContent('3 days left')
+    expect(screen.getByRole('article', { name: 'Count Sheep' })).not.toHaveTextContent('left')
+  })
+
   test('[FP-143] without quests the page says what comes next', async () => {
     renderApp(PATH)
     expect(await screen.findByText('No quests yet')).toBeInTheDocument()
@@ -86,4 +109,80 @@ describe('quests', () => {
     expect(await screen.findByText('Request ID: req-q')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
+})
+
+describe('quest management (S37)', () => {
+  const calls: string[] = []
+  const withQuest = () => {
+    calls.length = 0
+    server.use(
+      http.get(api('/campaigns/:id/quests'), () => HttpResponse.json([quest()])),
+      http.put(api('/campaigns/:id/quests/:qid/paused'), async ({ request }) => {
+        calls.push(`paused ${String(((await request.json()) as { paused: boolean }).paused)}`)
+        return HttpResponse.json(quest({ paused: true }))
+      }),
+      http.delete(api('/campaigns/:id/quests/:qid'), () => {
+        calls.push('abandon')
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.post(api('/campaigns/:id/quests/:qid/objectives/:oid/complete'), ({ params }) => {
+        calls.push(`complete ${String(params.oid)}`)
+        return HttpResponse.json(quest())
+      }),
+    )
+  }
+
+  test('[FP-143] a quest is paused, an objective is ticked by hand, and abandoning asks first', async () => {
+    withQuest()
+    renderApp(PATH)
+    const card = await screen.findByRole('article', { name: 'Lost Lamb' })
+    await userEvent.click(within(card).getByRole('button', { name: 'Pause Lost Lamb' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'Mark done: Bring it home' }))
+    expect(within(card).queryByRole('button', { name: 'Mark done: Find the lamb' })).not.toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('button', { name: 'Abandon Lost Lamb' }))
+    const dialog = screen.getByRole('dialog', { name: 'Abandon “Lost Lamb”?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abandon quest' }))
+    await waitFor(() => expect(calls).toEqual(['paused true', 'complete home', 'abandon']))
+  })
+
+  test('[FP-143] a paused quest is resumed', async () => {
+    withQuest()
+    server.use(http.get(api('/campaigns/:id/quests'), () => HttpResponse.json([quest({ paused: true })])))
+    renderApp(PATH)
+    await userEvent.click(await screen.findByRole('button', { name: 'Resume Lost Lamb' }))
+    await waitFor(() => expect(calls).toEqual(['paused false']))
+  })
+
+  test('[FP-143] the quest editor sends the whole quest; without game master mode it says why', async () => {
+    let sent: Quest | undefined
+    let allowed = false
+    withQuest()
+    server.use(
+      http.put(api('/campaigns/:id/quests/:qid'), async ({ request }) => {
+        if (!allowed) {
+          allowed = true
+          return HttpResponse.json(
+            { type: 'about:blank', title: 'Forbidden', status: 403, code: 'game_master_mode_required', request_id: 'req-q' },
+            { status: 403 },
+          )
+        }
+        sent = (await request.json()) as Quest
+        return HttpResponse.json(sent)
+      }),
+    )
+    renderApp(PATH)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Lost Lamb' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit “Lost Lamb”' })
+    expect(within(dialog).getByLabelText('Secret notes')).toHaveValue('The wolf took it.')
+    await userEvent.clear(within(dialog).getByLabelText('Name'))
+    await userEvent.type(within(dialog).getByLabelText('Name'), 'The Lost Lamb')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add objective' }))
+    await userEvent.type(within(dialog).getByLabelText('Objective 4'), 'Thank Hedda')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save quest' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Only in game master mode.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save quest' }))
+    await waitFor(() => expect(sent?.name).toBe('The Lost Lamb'))
+    expect(sent?.objectives.at(-1)).toMatchObject({ id: 'thank-hedda', description: 'Thank Hedda', optional: false, completed: false })
+    expect(sent?.secret_notes).toBe('The wolf took it.')
+  }, 20_000)
 })

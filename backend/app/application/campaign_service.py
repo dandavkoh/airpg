@@ -10,8 +10,9 @@ import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from app.ai.context import system_prompt, user_prompt
 from app.ai.gateway import AIError, AIGateway, AIUnavailable, Message, StructuredRequest
@@ -20,6 +21,7 @@ from app.ai.proposals import (
     arrival_commands,
     exit_between,
     history_command,
+    new_place_commands,
     to_commands,
 )
 from app.ai.schemas.changes import ObjectiveCompleted, TrackerChange
@@ -27,7 +29,12 @@ from app.ai.schemas.generation import AbilityOptions, HostileArrival
 from app.ai.schemas.intent import ActionSuggestions
 from app.application.barter_service import Barter, SessionView, TradeResult
 from app.application.barter_service import view as barter_view
-from app.application.character_sheet import CharacterSheet, character_sheet
+from app.application.character_sheet import (
+    CharacterSheet,
+    NeedLine,
+    character_sheet,
+    need_lines,
+)
 from app.application.crafting_service import (
     Conversion,
     CraftOutcome,
@@ -46,7 +53,14 @@ from app.application.world_events import WorldEvents
 from app.application.world_profiles import get_profile
 from app.core.errors import AppError, ErrorCode
 from app.domain.characters import abilities
-from app.domain.characters.actor import Ability, Actor, PointPools, point_pools
+from app.domain.characters.actor import (
+    Ability,
+    Actor,
+    CharacterRules,
+    PointPools,
+    max_health,
+    point_pools,
+)
 from app.domain.characters.skills import SkillRegistry
 from app.domain.characters.spec import CharacterSpec
 from app.domain.commands import (
@@ -77,17 +91,18 @@ from app.domain.commands import (
     VisitLocation,
 )
 from app.domain.errors import RuleViolation
-from app.domain.fields import Language, Name
+from app.domain.fields import Language, Name, Text
 from app.domain.ids import Id, new_id
 from app.domain.items.barter import Line
 from app.domain.items.thing import Thing
+from app.domain.modifiers import external_modifiers
 from app.domain.new_game import skeleton
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState
-from app.domain.story.factions import Faction
+from app.domain.story.factions import Faction, reached_tier
 from app.domain.story.history import HistoryEntry, Role
 from app.domain.story.quests import Quest
-from app.domain.story.trackers import Tracker
+from app.domain.story.trackers import Tracker, TrackerLine, tracker_lines
 from app.domain.world.calendar import Calendar
 from app.domain.world.clock import Clock, clock
 from app.domain.world.danger import plan_arrival
@@ -142,6 +157,11 @@ class ThingStack(BaseModel):
     count: int
 
 
+class RegionRef(BaseModel):
+    id: Id
+    name: str
+
+
 class SceneView(BaseModel):
     time: GameTime
     clock: Clock = Field(description="Segment, calendar date (indices) and lighting text.")
@@ -157,14 +177,51 @@ class SceneView(BaseModel):
     )
     language: Language = Field(description="Narration language of the campaign (BCP-47).")
     ui_theme: Id | None = Field(description="Display theme of the world profile (NF-15).")
+    in_combat: bool = Field(description="FP-097: a fight is going on.")
+    max_health: dict[Id, int] = Field(
+        description="FP-095: maximum health of the player and of every present character, "
+        "for health bars; derived on the server."
+    )
+    needs: list[NeedLine] = Field(
+        default=[], description="FP-039: the player's need bars with the threshold reached."
+    )
+    trackers: list[TrackerLine] = Field(
+        default=[],
+        description="FP-053: the trackers the player knows of, a countdown with its time left "
+        "(quest time limits).",
+    )
+    region_path: list[RegionRef] = Field(
+        default=[],
+        description="FP-061: the regions around the current one, outermost first "
+        "(e.g. the village around the inn).",
+    )
+
+
+class NewPlace(BaseModel):
+    """A destination that does not exist yet; generated when first entered (FP-062)."""
+
+    name: Name
+    description: Text = ""
+    kind: Literal["location", "region"] = Field(
+        "location",
+        description="`location`: a new place in the same region (a room, a square); `region`: "
+        "a new region within the current one, entered through its entrance (an inn).",
+    )
 
 
 class NewExitRequest(BaseModel):
     from_location_id: Id
-    to_location_id: Id
+    to_location_id: Id | None = Field(None, description="An existing location, or …")
+    new_place: NewPlace | None = Field(None, description="… a new one (exactly one of both).")
     name: Name | None = Field(None, description="Default: the destination's name.")
     travel_minutes: int = Field(ge=0, le=7 * 1440)
     bidirectional: bool = True
+
+    @model_validator(mode="after")
+    def _one_destination(self) -> Self:
+        if (self.to_location_id is None) == (self.new_place is None):
+            raise ValueError("give either to_location_id or new_place")
+        return self
 
 
 class EquipRequest(BaseModel):
@@ -175,6 +232,12 @@ class EquipRequest(BaseModel):
 class ThingView(BaseModel):
     thing: Thing
     contents: list[ThingStack] = Field(description="A container's opened contents.")
+
+
+class Standing(BaseModel):
+    faction_id: Id
+    value: int
+    tier: str = Field(description="Label of the reputation tier reached; empty below all.")
 
 
 class CalendarView(BaseModel):
@@ -202,11 +265,27 @@ def invalid(exc: RuleViolation, loc: tuple[str, ...] = ("body",)) -> AppError:
     return AppError(ErrorCode.INVALID_ACTION, 422, "Invalid action", detail, errors)
 
 
-def scene(state: GameState) -> SceneView:
+def region_path(state: GameState, region_id: str) -> list[RegionRef]:
+    """The parents of a region, outermost first; the invariants rule out cycles."""
+    path: list[RegionRef] = []
+    parent = state.regions[region_id].parent_region_id if region_id in state.regions else None
+    while parent is not None and parent in state.regions:
+        region = state.regions[parent]
+        path.insert(0, RegionRef(id=region.id, name=region.name))
+        parent = region.parent_region_id
+    return path
+
+
+def scene(state: GameState, rules: CharacterRules) -> SceneView:
     player = state.actors[state.player_id]
     if player.location_id is None:
         raise AppError(ErrorCode.CONFLICT, 409, "No scene", "the player has no location")
     location = state.locations[player.location_id]
+    present = [
+        a
+        for a in state.actors.values()
+        if a.location_id == location.id and a.id != player.id and not a.hidden_from_player
+    ]
     return SceneView(
         time=state.time,
         clock=clock(state.calendar, state.time),
@@ -217,12 +296,17 @@ def scene(state: GameState) -> SceneView:
         language=state.language,
         ui_theme=state.world.ui_theme,
         player=player,
-        present=[
-            a
-            for a in state.actors.values()
-            if a.location_id == location.id and a.id != player.id and not a.hidden_from_player
-        ],
+        present=present,
+        in_combat=state.in_combat,
+        max_health={
+            a.id: max_health(a, rules, external_modifiers(state, a)) for a in [player, *present]
+        },
         things=[ThingStack(thing=state.things[i], count=n) for i, n in location.things.items()],
+        needs=need_lines(player),
+        region_path=region_path(state, location.region_id),
+        trackers=tracker_lines(
+            (t for t in state.trackers.values() if not t.hidden_from_player), state.time
+        ),
         exits=[
             ExitView(
                 id=e.id,
@@ -393,7 +477,8 @@ class CampaignService:
     # --- world (FP-063, FP-064, FP-062) ----------------------------------------------
 
     def scene(self, campaign_id: str) -> SceneView:
-        return scene(self.state(campaign_id))
+        state = self.state(campaign_id)
+        return scene(state, self.rules_of(state).character)
 
     def location(self, campaign_id: str, location_id: str) -> Location:
         state = self.state(campaign_id)
@@ -502,7 +587,7 @@ class CampaignService:
     async def _sync(self, campaign_id: str, change: Callable[[GameState], GameState]) -> SceneView:
         async def run(state: GameState) -> tuple[GameState, SceneView]:
             changed = change(state)
-            return changed, scene(changed)
+            return changed, scene(changed, self.rules_of(changed).character)
 
         return await self._with_state(campaign_id, run)
 
@@ -781,9 +866,24 @@ class CampaignService:
         registry = SkillRegistry(skills=state.skills)
         return point_pools(found, self.rules_of(state).character, registry)
 
-    def sheet(self, campaign_id: str) -> CharacterSheet:
+    def sheet(self, campaign_id: str, actor_id: str | None = None) -> CharacterSheet:
         state = self.state(campaign_id)
-        return character_sheet(state, self.rules_of(state))
+        if actor_id is not None:
+            self.actor(campaign_id, actor_id)  # 404 for unknown and hidden characters
+        return character_sheet(state, self.rules_of(state), actor_id)
+
+    def standings(self, campaign_id: str) -> list[Standing]:
+        """FP-046: the player's standing with every faction and the tier it reaches."""
+        state = self.state(campaign_id)
+        player = state.actors[state.player_id]
+        return [
+            Standing(
+                faction_id=f.id,
+                value=(value := player.faction_standings.get(f.id, 0)),
+                tier=reached_tier(f.reputation_tiers, value),
+            )
+            for f in state.factions.values()
+        ]
 
     def quests(self, campaign_id: str) -> list[Quest]:
         return list(self.state(campaign_id).quests.values())
@@ -810,13 +910,26 @@ class CampaignService:
         async with self.exclusive(campaign_id):
             campaign, state = self.repo.load(campaign_id)
             origin = state.locations.get(request.from_location_id)
-            target = state.locations.get(request.to_location_id)
+            commands: list[Command] = []
+            target: Location | None = state.locations.get(request.to_location_id or "")
+            if origin is not None and request.new_place is not None:
+                place = request.new_place
+                commands, target = new_place_commands(
+                    state,
+                    origin.id,
+                    name=place.name,
+                    description=place.description,
+                    kind=place.kind,
+                    minutes=request.travel_minutes,
+                    rules=self.rules_of(state),
+                )
+                state = self.apply(state, commands)
             if origin is None or target is None or origin.id == target.id:
                 raise invalid(RuleViolation("unknown_reference", "two different locations needed"))
             forward = exit_between(
                 state, origin.id, target.id, request.name or target.name, request.travel_minutes
             ).model_copy(update={"bidirectional": request.bidirectional})
-            commands: list[Command] = [AddExit(exit=forward)]
+            commands = [AddExit(exit=forward)]
             if request.bidirectional and not target.is_stub:
                 taken = {*state.exits, forward.id}
                 back = forward.model_copy(
@@ -871,7 +984,7 @@ class CampaignService:
                 state, exit.to_location_id, exit.travel_minutes, companion_ids, "move"
             )
             self.repo.save(campaign_id, state, campaign.version)
-            return scene(state)
+            return scene(state, self.rules_of(state).character)
 
     def fast_travel_preview(self, campaign_id: str, destination_id: str) -> Route:
         """FP-065, FAST-1: the shortest known route; nothing changes."""
@@ -896,7 +1009,7 @@ class CampaignService:
                 state, destination_id, route.travel_minutes, companion_ids, "fast-travel"
             )
             self.repo.save(campaign_id, state, campaign.version)
-            return scene(state)
+            return scene(state, self.rules_of(state).character)
 
     def _may_travel(self, state: GameState, companion_ids: Sequence[str]) -> None:
         player = state.actors[state.player_id]

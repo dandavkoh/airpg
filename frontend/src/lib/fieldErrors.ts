@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { ApiError } from '../../api/client'
+import { ApiError } from '../api/client'
 
 /**
  * 422 field errors by path, translated by their `type` (`fieldErrors.<type>`, the backend's English

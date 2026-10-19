@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { InlineFieldError } from '../../design/primitives/InlineFieldError'
+import { InlineFieldError } from './InlineFieldError'
 
 const INPUT =
   'min-h-11 w-full rounded-md border border-border-strong bg-surface-raised px-3 py-2 text-text-primary aria-invalid:border-status-danger'
@@ -15,10 +15,12 @@ interface FieldProps {
   suggestions?: readonly { value: string; label?: string }[]
   multiline?: boolean
   lang?: string
+  /** Native input type; the value stays a string, the caller converts it. */
+  type?: 'text' | 'number' | 'time'
 }
 
 /** Labelled text input with hint and inline backend error, linked for screen readers. */
-export function Field({ label, value, onChange, error, hint, suggestions, multiline = false, lang }: FieldProps) {
+export function Field({ label, value, onChange, error, hint, suggestions, multiline = false, lang, type = 'text' }: FieldProps) {
   const id = useId()
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
   const shared = {
@@ -42,7 +44,7 @@ export function Field({ label, value, onChange, error, hint, suggestions, multil
       {multiline ? (
         <textarea {...shared} rows={3} onChange={(event) => onChange(event.target.value)} />
       ) : (
-        <input {...shared} list={suggestions && `${id}-list`} onChange={(event) => onChange(event.target.value)} />
+        <input {...shared} type={type} list={suggestions && `${id}-list`} onChange={(event) => onChange(event.target.value)} />
       )}
       {suggestions && (
         <datalist id={`${id}-list`}>

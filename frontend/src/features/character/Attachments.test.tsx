@@ -1,0 +1,108 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, test } from 'vitest'
+import type { components } from '../../api/schema'
+import { api, renderApp, server, sheet, thing } from '../../test/renderApp'
+
+type Schemas = components['schemas']
+const PATH = '/campaigns/valley-days/character'
+
+const spell = (id: string, name: string, level: number, mana_usage: Schemas['ManaUsage']): Schemas['Spell'] => ({
+  id,
+  name,
+  description: `${name}.`,
+  level,
+  mana_usage,
+  effect_summary: `${name} happens.`,
+})
+
+const withSpells = () =>
+  sheet({
+    spells: [
+      { spell: spell('spark', 'Spark', 1, 'low'), cost: 10, affordable: true },
+      { spell: spell('storm', 'Storm', 2, 'high'), cost: 100, affordable: false },
+    ],
+  } as unknown as Parameters<typeof sheet>[0])
+
+const blade = thing({ id: 'arm-blade', name: 'Arm Blade', gear_slot: null, implant_slot: 'arm' })
+const eye = thing({ id: 'glass-eye', name: 'Glass Eye', gear_slot: null, implant_slot: 'eye' })
+
+const withImplants = () =>
+  sheet({
+    player: { ...sheet().player, implants: { arm: ['arm-blade'] } },
+    implant_capacity: 1,
+    inventory: [...sheet().inventory, { thing: blade, count: 1, slots: [] }, { thing: eye, count: 1, slots: [] }],
+  } as unknown as Parameters<typeof sheet>[0])
+
+describe('spells', () => {
+  test('[FP-182] each spell shows level, mana cost from the backend and its effect; casting drafts the action', async () => {
+    server.use(http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(withSpells())))
+    const { router } = renderApp(PATH)
+    const spells = await screen.findByRole('region', { name: 'Spells' })
+    const spark = within(spells).getByRole('listitem', { name: 'Spark' })
+    expect(spark).toHaveTextContent('Level 1 · costs 10 mana')
+    expect(spark).toHaveTextContent('Spark happens.')
+    await userEvent.click(within(spark).getByRole('button', { name: 'Cast Spark' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/valley-days'))
+    expect(await screen.findByRole('textbox', { name: 'Your action' })).toHaveValue('I cast Spark.')
+    await waitFor(() => expect(router.state.location.search).toBe(''))
+  })
+
+  test('[FP-182] without enough mana the spell cannot be cast; the backend decides that', async () => {
+    server.use(http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(withSpells())))
+    const { router } = renderApp(PATH)
+    const storm = await screen.findByRole('listitem', { name: 'Storm' })
+    const cast = within(storm).getByRole('button', { name: 'Cast Storm' })
+    expect(cast).toHaveAttribute('aria-disabled', 'true')
+    expect(storm).toHaveTextContent('Not enough mana')
+    await userEvent.click(cast)
+    expect(router.state.location.pathname).toBe(PATH)
+  })
+
+  test('[FP-182] no spells', async () => {
+    renderApp(PATH)
+    expect(await screen.findByText('No spells learned.')).toBeInTheDocument()
+  })
+})
+
+describe('implants', () => {
+  test('[FP-181] implanted items show per slot with the capacity; carried implants go in, implanted ones come out', async () => {
+    const sent: string[] = []
+    server.use(
+      http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(withImplants())),
+      http.post(api('/campaigns/:id/player/implants'), async ({ request }) => {
+        sent.push(`in ${((await request.json()) as { item_id: string }).item_id}`)
+        return HttpResponse.json(sheet().player)
+      }),
+      http.delete(api('/campaigns/:id/player/implants/:itemId'), ({ params }) => {
+        sent.push(`out ${String(params.itemId)}`)
+        return HttpResponse.json(sheet().player)
+      }),
+    )
+    renderApp(PATH)
+    const implants = await screen.findByRole('region', { name: 'Implants' })
+    expect(within(implants).getByText('arm: 1 of 1')).toBeInTheDocument()
+    expect(implants).toHaveTextContent('Arm Blade')
+    expect(within(implants).queryByRole('button', { name: 'Implant Arm Blade' })).not.toBeInTheDocument()
+    await userEvent.click(within(implants).getByRole('button', { name: 'Remove implant Arm Blade' }))
+    await userEvent.click(within(implants).getByRole('button', { name: 'Implant Glass Eye' }))
+    await waitFor(() => expect(sent).toEqual(['out arm-blade', 'in glass-eye']))
+  })
+
+  test('[FP-181] a full slot is refused with the reason', async () => {
+    server.use(
+      http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(withImplants())),
+      http.post(api('/campaigns/:id/player/implants'), () =>
+        HttpResponse.json(
+          { type: 'about:blank', title: 'Invalid action', status: 422, code: 'invalid_action', detail: 'slots_full: slot eye is full', request_id: 'req-i' },
+          { status: 422 },
+        ),
+      ),
+    )
+    renderApp(PATH)
+    const implants = await screen.findByRole('region', { name: 'Implants' })
+    await userEvent.click(within(implants).getByRole('button', { name: 'Implant Glass Eye' }))
+    expect(await within(implants).findByRole('alert')).toHaveTextContent('That slot is full.')
+  })
+})

@@ -54,15 +54,15 @@ beforeEach(() => {
   )
 })
 
+// S37: a pending choice opens its dialog by itself when the campaign loads
 const openFromSheet = async () => {
   renderApp('/campaigns/valley-days/character')
-  expect(await screen.findByText('Level 2 waits for its abilities. Turns are paused until you choose.')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Choose abilities' }))
-  return screen.findByRole('dialog', { name: 'A choice is waiting' })
+  // opened after the selection query answers: give the full parallel run time
+  return screen.findByRole('dialog', { name: 'A choice is waiting' }, { timeout: 5000 })
 }
 
 const pick = async (dialog: HTMLElement, ...names: string[]) => {
-  for (const name of names) await userEvent.click(within(dialog).getByRole('button', { name: new RegExp(name) }))
+  for (const name of names) await userEvent.click(within(dialog).getByRole('button', { name: new RegExp(`^${name}`) }))
 }
 
 describe('ability selection', () => {
@@ -110,7 +110,7 @@ describe('ability selection', () => {
   test('[FP-034] preselected abilities of the level start chosen', async () => {
     pending = [selection(2, true, { preselected: ['Iron Lungs 2'] })]
     const dialog = await openFromSheet()
-    expect(within(dialog).getByRole('button', { name: /Iron Lungs 2/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(dialog).getByRole('button', { name: /^Iron Lungs 2/ })).toHaveAttribute('aria-pressed', 'true')
     expect(within(dialog).getByRole('status')).toHaveTextContent('1 of 3 chosen')
   })
 
@@ -157,5 +157,62 @@ describe('ability selection', () => {
     renderApp('/campaigns/valley-days/character')
     expect(await screen.findByRole('heading', { name: 'Ash', level: 1 })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Choose abilities' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ability selection, complete (S37)', () => {
+  test('[FP-034] the dialog opens by itself on load, and again from the sheet after closing it', async () => {
+    const dialog = await openFromSheet()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(await screen.findByText('Level 2 waits for its abilities. Turns are paused until you choose.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Choose abilities' }))
+    expect(await screen.findByRole('dialog', { name: 'A choice is waiting' })).toBeInTheDocument()
+  })
+
+  test('[FP-034] an option is declined explicitly: marked, not choosable, and sent as declined', async () => {
+    pending = [selection(2, true)]
+    const dialog = await openFromSheet()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Decline Wolf Tongue 2' }))
+    const declined = within(dialog).getByRole('button', { name: /^Wolf Tongue 2/ })
+    expect(declined).toHaveAttribute('aria-disabled', 'true')
+    expect(declined).toHaveTextContent('Declined')
+    await pick(dialog, 'Wolf Tongue 2')
+    expect(declined).toHaveAttribute('aria-pressed', 'false')
+    await pick(dialog, 'Iron Lungs 2', 'Night Eyes 2', 'Calm Mind 2')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Learn these abilities' }))
+    await waitFor(() => expect(chosen).toHaveLength(1))
+    expect(chosen[0]).toEqual({ level: 2, selected: ['Iron Lungs 2', 'Night Eyes 2', 'Calm Mind 2'], declined: ['Wolf Tongue 2'] })
+  })
+
+  test('[FP-034] cards name their type with text and symbol and show short and long description', async () => {
+    pending = [
+      selection(2, true, {
+        options: [
+          { name: 'Quick Draw', description: 'Draw before anyone else in a duel.', short_description: 'Fast hands.', type: 'Active', level: 2 },
+          { name: 'Thick Skin', description: 'Shrug off small cuts.', short_description: '', type: 'Passive', level: 2 },
+          { name: 'Last Stand', description: 'Rise once more when felled.', short_description: '', type: 'Triggered', level: 2 },
+        ],
+      }),
+    ]
+    const dialog = await openFromSheet()
+    const quick = within(dialog).getByRole('button', { name: /^Quick Draw/ })
+    expect(quick).toHaveTextContent('Active')
+    expect(quick).toHaveTextContent('Fast hands.')
+    expect(quick).toHaveTextContent('Draw before anyone else in a duel.')
+    expect(within(dialog).getByRole('button', { name: /^Thick Skin/ })).toHaveTextContent('Passive')
+    expect(within(dialog).getByRole('button', { name: /^Last Stand/ })).toHaveTextContent('Triggered')
+    expect(within(dialog).getAllByTestId('ability-type-symbol')).toHaveLength(3)
+  })
+
+  test('[FP-034] the dialog reports its status in a live region', async () => {
+    const dialog = await openFromSheet()
+    const status = within(dialog).getByRole('status')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create the options' }))
+    await waitFor(() => expect(status).toHaveTextContent('0 of 3 chosen'))
+    await pick(dialog, 'Iron Lungs 2')
+    expect(status).toHaveTextContent('1 of 3 chosen')
+    await pick(dialog, 'Night Eyes 2', 'Calm Mind 2')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Learn these abilities' }))
+    await waitFor(() => expect(within(dialog).getByRole('status')).toHaveTextContent('Learned for level 2.'))
   })
 })

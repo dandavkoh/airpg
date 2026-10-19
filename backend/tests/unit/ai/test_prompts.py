@@ -170,7 +170,6 @@ TASKS |= {
     "quest_check": {"quests": list(_STATE.quests.values()), "entries": _STATE.history},
     "housekeeping": {
         "entries": _STATE.history,
-        "trackers": list(_STATE.trackers.values()),
         "max_trackers": 15,
     },
     "npc_memories": {

@@ -4,6 +4,7 @@ import { AiStatusBanner } from './AiStatusBanner'
 
 const NAV = [
   { to: '/', key: 'nav.campaigns' },
+  { to: '/world-profiles', key: 'nav.worldProfiles' },
   { to: '/settings', key: 'nav.settings' },
   { to: '/diagnostics', key: 'nav.diagnostics' },
 ] as const
@@ -21,12 +22,13 @@ export function AppShell() {
         {t('app.skipToContent')}
       </a>
       <header className="border-b border-border-subtle bg-surface-raised">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-2">
-          <Link to="/" className="font-display text-2xl text-text-primary">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2">
+          <Link to="/" className="shrink-0 font-display text-2xl text-text-primary">
             {t('app.name')}
           </Link>
-          <nav aria-label={t('nav.label')}>
-            <ul className="flex flex-wrap gap-1">
+          {/* one row that scrolls sideways on a phone, so the header keeps its height (§9) */}
+          <nav aria-label={t('nav.label')} className="min-w-0 overflow-x-auto">
+            <ul className="flex gap-1 whitespace-nowrap">
               {NAV.map((item) => (
                 <li key={item.to}>
                   <NavLink to={item.to} end className={navClass}>

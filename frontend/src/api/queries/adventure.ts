@@ -137,3 +137,71 @@ export const answerTurn = (id: string, turnId: string, value: string) =>
     method: 'POST',
     body: { value },
   })
+
+/** FP-070: replaces the calendar of a running campaign (game master mode, else 403); dates keep their place in time. */
+export function useReplaceCalendar(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (calendar: components['schemas']['Calendar']) =>
+      apiRequest<CalendarView>(`${path(id)}/calendar`, { method: 'PUT', body: calendar }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+/** FP-015: exactly three suggested actions from one AI call; nothing changes. */
+export const useActionSuggestions = (id: string) =>
+  useMutation({
+    mutationFn: () =>
+      apiRequest<components['schemas']['Suggestions']>(`${path(id)}/action-suggestions`, { method: 'POST' }),
+  })
+
+const questPath = (id: string, questId: string) => `${path(id)}/quests/${encodeURIComponent(questId)}`
+
+/** FP-143: pause or resume a quest. */
+export function usePauseQuest(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: ({ questId, paused }: { questId: string; paused: boolean }) =>
+      apiRequest<Quest>(`${questPath(id, questId)}/paused`, { method: 'PUT', body: { paused } }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+/** FP-143: the player gives a quest up; it leaves the journal. */
+export function useAbandonQuest(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (questId: string) => apiRequest<undefined>(questPath(id, questId), { method: 'DELETE' }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+/** FP-143 (legacy quest editor): an objective done by hand; the last required one gives the rewards once. */
+export function useCompleteObjective(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: ({ questId, objectiveId }: { questId: string; objectiveId: string }) =>
+      apiRequest<Quest>(`${questPath(id, questId)}/objectives/${encodeURIComponent(objectiveId)}/complete`, { method: 'POST' }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+/** FP-143: the whole quest replaced (game master mode, else 403). */
+export function useEditQuest(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (quest: Quest) => apiRequest<Quest>(questPath(id, quest.id), { method: 'PUT', body: quest }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export type TrackerChange = components['schemas']['TrackerChange']
+
+/** FP-053: the same checked change the story proposes (add, update, remove; typed per kind). */
+export function useChangeTracker(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (change: TrackerChange) => apiRequest(`${path(id)}/trackers`, { method: 'POST', body: change }),
+    onSuccess: () => invalidate(),
+  })
+}

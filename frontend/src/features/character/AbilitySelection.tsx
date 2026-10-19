@@ -8,8 +8,9 @@ import {
 } from '../../api/queries/character'
 import { Button } from '../../design/primitives/Button'
 import { ErrorState } from '../../design/primitives/ErrorState'
+import { RefusalError } from '../../design/primitives/RefusalError'
 import { Skeleton } from '../../design/primitives/Skeleton'
-import { refusalCode } from './numbers'
+import { AbilityType } from '../../design/game/AbilityType'
 
 interface AbilitySelectionProps {
   campaignId: string
@@ -18,31 +19,79 @@ interface AbilitySelectionProps {
   onDone: () => void
 }
 
+interface Draft {
+  level: number
+  selected: string[]
+  declined: string[]
+}
+
 /**
- * FP-034 (basis, S20): options per level from the AI, then exactly `required` of them. The backend
- * decides count and validity; the client only sends `{level, selected}`. Complete in S37.
+ * FP-034 (legacy `playerAbilitySelectionModal`): options per level from the AI, then exactly `required`
+ * of them; options can be declined explicitly (`declined`, never offered again). One live region reports
+ * every step. The backend decides count and validity.
  */
 export function AbilitySelection({ campaignId, language, onDone }: AbilitySelectionProps) {
   const { t } = useTranslation()
   const selection = useAbilitySelection(campaignId)
   const generate = useGenerateAbilityOptions(campaignId)
-  // here, not in `Choice`: the choice of the last level unmounts it before the answer arrives;
-  // explicit declines come in S37 (the backend already remembers every option not chosen)
+  // here, not per level: the choice of the last level unmounts the options before the answer arrives
   const choose = useChooseAbilities(campaignId)
-  const submit = (level: number, selected: string[]) =>
-    !choose.isPending && choose.mutate({ level, selected, declined: [] }, { onSuccess: (next) => next === null && onDone() })
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [hint, setHint] = useState(false)
+  const [learned, setLearned] = useState<number | null>(null)
+  const pending = selection.data ?? null
+  // a new level starts with its own preselection (adjusting state while rendering)
+  if (pending?.options_ready && draft?.level !== pending.level) {
+    setDraft({ level: pending.level, selected: pending.preselected, declined: [] })
+    setHint(false)
+    setLearned(null)
+  }
+  const current = pending?.options_ready && draft?.level === pending.level ? draft : null
 
-  if (selection.isPending) return <Skeleton lines={3} />
-  if (selection.isError) return <ErrorState error={selection.error} onRetry={() => void selection.refetch()} />
-  if (selection.data === null) return <p>{t('abilities.none')}</p>
-  const pending = selection.data
-  if (!pending.options_ready) {
-    return (
+  const toggle = (name: string) => {
+    if (!current || current.declined.includes(name)) return
+    setHint(false)
+    const selected = current.selected.includes(name) ? current.selected.filter((n) => n !== name) : [...current.selected, name]
+    setDraft({ ...current, selected })
+  }
+  const decline = (name: string) => {
+    if (!current) return
+    const declined = current.declined.includes(name) ? current.declined.filter((n) => n !== name) : [...current.declined, name]
+    setDraft({ ...current, declined, selected: current.selected.filter((n) => n !== name) })
+  }
+  const submit = () => {
+    if (!pending || !current || choose.isPending) return
+    if (current.selected.length !== pending.required) {
+      setHint(true)
+      return
+    }
+    const level = pending.level
+    choose.mutate(
+      { level, selected: current.selected, declined: current.declined },
+      {
+        onSuccess: (next) => {
+          setLearned(level)
+          if (next === null) onDone()
+        },
+      },
+    )
+  }
+
+  const parts: string[] = learned === null ? [] : [t('abilities.learned', { level: learned })]
+  if (generate.isPending) parts.push(t('abilities.generating'))
+  else if (choose.isPending) parts.push(t('abilities.saving'))
+  else if (pending && current)
+    parts.push(hint ? t('abilities.exactly', { required: pending.required }) : t('abilities.count', { count: current.selected.length, required: pending.required }))
+  const status = parts.join(' ')
+
+  let body
+  if (selection.isPending) body = <Skeleton lines={3} />
+  else if (selection.isError) body = <ErrorState error={selection.error} onRetry={() => void selection.refetch()} />
+  else if (pending === null) body = <p>{t('abilities.none')}</p>
+  else if (!pending.options_ready)
+    body = (
       <div className="flex flex-col items-start gap-3">
         <p>{t('abilities.intro', { level: pending.level, required: pending.required })}</p>
-        <p role="status" className="text-sm text-text-muted">
-          {generate.isPending && t('abilities.generating')}
-        </p>
         {generate.isError ? (
           <ErrorState error={generate.error} onRetry={() => generate.mutate()} />
         ) : (
@@ -52,101 +101,96 @@ export function AbilitySelection({ campaignId, language, onDone }: AbilitySelect
         )}
       </div>
     )
-  }
-  // a new level starts with its own preselection
-  return (
-    <Choice
-      key={pending.level}
-      language={language}
-      pending={pending}
-      onSubmit={(selected) => submit(pending.level, selected)}
-      busy={choose.isPending}
-      error={choose.isError ? choose.error : null}
-    />
-  )
-}
+  else if (current)
+    body = (
+      <Options
+        language={language}
+        pending={pending}
+        selected={current.selected}
+        declined={current.declined}
+        onToggle={toggle}
+        onDecline={decline}
+        onSubmit={submit}
+        busy={choose.isPending}
+        error={choose.isError ? choose.error : null}
+      />
+    )
 
-interface ChoiceProps {
-  language: string | undefined
-  pending: Selection
-  onSubmit: (selected: string[]) => void
-  busy: boolean
-  error: Error | null
-}
-
-function Choice({ language, pending, onSubmit, busy, error }: ChoiceProps) {
-  const { t } = useTranslation()
-  const [selected, setSelected] = useState<string[]>(pending.preselected)
-  const [hint, setHint] = useState(false)
-  const complete = selected.length === pending.required
-
-  const toggle = (name: string) => {
-    setHint(false)
-    setSelected((current) => (current.includes(name) ? current.filter((n) => n !== name) : [...current, name]))
-  }
-  const submit = () => {
-    if (complete) onSubmit(selected)
-    else setHint(true)
-  }
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-lg">{t('abilities.level', { level: pending.level })}</h3>
-      <p>{t('abilities.choose', { required: pending.required, options: pending.options.length })}</p>
-      <ul className="flex flex-col gap-2">
-        {pending.options.map((option) => {
-          const on = selected.includes(option.name)
-          return (
-            <li key={option.name}>
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggle(option.name)}
-                className={`flex min-h-11 w-full flex-col items-start gap-1 rounded-md border p-3 text-left font-ui ${
-                  on ? 'border-accent-action bg-surface-sunken' : 'border-border-subtle bg-surface-raised'
-                }`}
-              >
-                <span className="flex flex-wrap items-baseline gap-2">
-                  <span aria-hidden="true">{on ? '☑' : '☐'}</span>
-                  <span lang={language} className="font-semibold">
-                    {option.name}
-                  </span>
-                  <span className="text-sm text-text-muted">
-                    {t('abilities.meta', { type: option.type || t('abilities.untyped'), level: option.level })}
-                  </span>
-                </span>
-                {(option.short_description || option.description) && (
-                  <span lang={language} className="text-sm">
-                    {option.short_description || option.description}
-                  </span>
-                )}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-      <p role="status" className="text-sm">
-        {hint
-          ? t('abilities.exactly', { required: pending.required })
-          : t('abilities.count', { count: selected.length, required: pending.required })}
+      {body}
+      <p role="status" className="min-h-6 text-sm">
+        {status}
       </p>
-      {error && <ChoiceError error={error} />}
-      <div>
-        <Button onClick={submit} aria-disabled={!complete || busy}>
-          {t('abilities.submit')}
-        </Button>
-      </div>
     </div>
   )
 }
 
-/** A refused choice (422) says why by its rule code; the selection stays as it was. */
-function ChoiceError({ error }: { error: Error }) {
+interface OptionsProps {
+  language: string | undefined
+  pending: Selection
+  selected: string[]
+  declined: string[]
+  onToggle: (name: string) => void
+  onDecline: (name: string) => void
+  onSubmit: () => void
+  busy: boolean
+  error: Error | null
+}
+
+function Options({ language, pending, selected, declined, onToggle, onDecline, onSubmit, busy, error }: OptionsProps) {
   const { t } = useTranslation()
-  const code = refusalCode(error)
-  if (!code) return <ErrorState error={error} />
   return (
-    <p role="alert" className="font-semibold text-status-danger">
-      {t(`abilities.refused.${code}`, { defaultValue: t('errors.invalid_action') })}
-    </p>
+    <div className="flex flex-col gap-3">
+      <h3 className="text-lg">{t('abilities.level', { level: pending.level })}</h3>
+      <p>{t('abilities.choose', { required: pending.required, options: pending.options.length })}</p>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {pending.options.map((option) => {
+          const on = selected.includes(option.name)
+          const off = declined.includes(option.name)
+          return (
+            <li key={option.name} className="flex flex-col gap-1">
+              <button
+                type="button"
+                aria-pressed={on}
+                aria-disabled={off}
+                onClick={() => onToggle(option.name)}
+                className={`flex min-h-11 w-full flex-col items-start gap-1 rounded-md border p-3 text-left font-ui ${
+                  on ? 'border-accent-action bg-surface-sunken' : 'border-border-subtle bg-surface-raised'
+                } ${off ? 'opacity-70' : ''}`}
+              >
+                <span className="flex flex-wrap items-baseline gap-2">
+                  <span lang={language} className={`font-semibold ${off ? 'line-through' : ''}`}>
+                    {option.name}
+                  </span>
+                  <span aria-hidden="true">{on ? '☑' : off ? '⊘' : '☐'}</span>
+                </span>
+                <AbilityType type={option.type} level={option.level} />
+                {off && <span className="text-sm font-semibold text-status-warning">{t('abilities.declined')}</span>}
+                {option.short_description && (
+                  <span lang={language} className="text-sm font-semibold">
+                    {option.short_description}
+                  </span>
+                )}
+                {option.description && (
+                  <span lang={language} className="text-sm">
+                    {option.description}
+                  </span>
+                )}
+              </button>
+              <Button variant="ghost" onClick={() => onDecline(option.name)} aria-label={off ? t('abilities.undeclineOf', { name: option.name }) : t('abilities.declineOf', { name: option.name })}>
+                {off ? t('abilities.undecline') : t('abilities.decline')}
+              </Button>
+            </li>
+          )
+        })}
+      </ul>
+      {error && <RefusalError error={error} prefix="abilities.refused" />}
+      <div>
+        <Button onClick={onSubmit} aria-disabled={selected.length !== pending.required || busy}>
+          {t('abilities.submit')}
+        </Button>
+      </div>
+    </div>
   )
 }

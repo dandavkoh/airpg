@@ -8,9 +8,10 @@ import { useToast } from '../../design/primitives/useToast'
 import { themes } from '../../design/theme/registry'
 import { ThemePreview } from '../../design/theme/ThemePreview'
 import { formatHour, startDateOf, startTimeOf, type StartDate } from '../../lib/calendar'
-import { profileIdOf, type Draft } from './draft'
-import { Field } from './Field'
-import { fieldMessages } from './fieldErrors'
+import { profileIdOf } from '../../lib/ids'
+import type { Draft } from './draft'
+import { Field } from '../../design/primitives/Field'
+import { fieldMessages } from '../../lib/fieldErrors'
 
 const SELECT = 'min-h-11 w-full rounded-md border border-border-strong bg-surface-raised px-3 text-text-primary'
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)

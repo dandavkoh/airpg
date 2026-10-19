@@ -3,10 +3,13 @@ import { useTranslation } from 'react-i18next'
 import type { HistoryEntry } from '../../api/queries/adventure'
 import type { TurnRecord } from '../../api/sse'
 import { TextReveal } from '../../design/effects/TextReveal'
+import { AttackCard } from './AttackCard'
 import { ChangeSummary } from './ChangeSummary'
 import type { NameOf } from './describeChange'
 import { paragraphs } from './paragraphs'
-import { RollCard, rollOfEvent, rollOfTurn } from './RollCard'
+import { RollCard } from '../../design/game/RollCard'
+import { rollOfEvent, rollOfTurn } from './rolls'
+import { SpellLine } from './SpellLine'
 import { StoryEntry } from './StoryEntry'
 import type { LiveTurn } from './useTurn'
 
@@ -33,6 +36,7 @@ export function StoryLog({ campaignId, entries, language, live, finished, nameOf
   const scroller = useRef<HTMLDivElement>(null)
   const [initial] = useState(() => new Set(entries.map((entry) => entry.id)))
   const byNarration = new Map(finished.map((turn) => [turn.narration, turn]))
+  const byNpcProse = new Map(finished.flatMap((turn) => (turn.npc_turns?.prose ? [[turn.npc_turns.prose, turn] as const] : [])))
 
   // the newest text is where the reader is: keep the log scrolled to its end
   const end = `${shown}:${entries.length}:${live?.narration.length ?? 0}:${live?.roll ? 1 : 0}`
@@ -53,8 +57,11 @@ export function StoryLog({ campaignId, entries, language, live, finished, nameOf
       <ol className="flex flex-col gap-4">
         {entries.map((entry) => {
           // only entries that arrived after the page opened can belong to a turn played here
-          const turn = entry.role === 'assistant' && !initial.has(entry.id) ? byNarration.get(entry.content) : undefined
+          const fresh = entry.role === 'assistant' && !initial.has(entry.id)
+          const npcTurn = fresh && entry.kind === 'npc-turn' ? byNpcProse.get(entry.content) : undefined
+          const turn = fresh && !npcTurn ? byNarration.get(entry.content) : undefined
           const roll = turn && rollOfTurn(turn)
+          const attacks = (npcTurn ? npcTurn.npc_turns?.attacks : turn?.attacks) ?? []
           return (
             <li key={entry.id} className="flex flex-col gap-3">
               {roll && <RollCard roll={roll} />}
@@ -62,8 +69,13 @@ export function StoryLog({ campaignId, entries, language, live, finished, nameOf
                 campaignId={campaignId}
                 entry={entry}
                 language={language}
-                animate={!initial.has(entry.id) && !turn}
-              />
+                animate={!initial.has(entry.id) && !turn && !npcTurn}
+              >
+                {attacks.map((attack, index) => (
+                  <AttackCard key={index} attack={attack} nameOf={nameOf} />
+                ))}
+              </StoryEntry>
+              {turn?.spell && <SpellLine spell={turn.spell} />}
               {turn && <ChangeSummary turn={turn} nameOf={nameOf} />}
             </li>
           )

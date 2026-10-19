@@ -9,6 +9,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
+from app.ai.context import game_state
 from app.ai.fake import FakeGateway
 from app.ai.gateway import AIUnavailable
 from app.application.campaign_service import CampaignService
@@ -399,6 +400,84 @@ async def test_manual_exits_are_stored_once_per_direction_and_deleted_in_pairs(
     names = sorted((e["from_location_id"], e["name"]) for e in again.json())
     assert names == [("old-mill", "Shortcut"), ("village-green", "Old Mill")]
     assert (await http.delete(f"{url}/missing")).status_code == 404
+
+
+@pytest.mark.feature("FP-063")
+async def test_an_exit_to_a_new_place_makes_a_room_or_a_region_within_this_one(
+    make_app: MakeApp,
+) -> None:
+    app, http, cid = await new_game(make_app, scripts.dumps(scripts.details("Baker Bo")))
+    url = f"{API}/campaigns/{cid}/exits"
+    origin = {"from_location_id": "village-green", "travel_minutes": 1}
+    for wrong in ({}, {"to_location_id": "old-mill", "new_place": {"name": "Bakery"}}):
+        assert (await http.post(url, json=origin | wrong)).status_code == 422
+    room = await http.post(
+        url, json=origin | {"new_place": {"name": "Bakery", "description": "Warm ovens."}}
+    )
+    assert room.status_code == 201 and len(room.json()) == 1  # back edge when it is generated
+    bakery = state(app, cid).locations[room.json()[0]["to_location_id"]]
+    assert (
+        bakery.is_stub and bakery.region_id == state(app, cid).locations["village-green"].region_id
+    )
+    inn = await http.post(
+        url, json=origin | {"new_place": {"name": "Golden Inn", "kind": "region"}}
+    )
+    assert inn.status_code == 201
+    s = state(app, cid)
+    entrance = s.locations[inn.json()[0]["to_location_id"]]
+    pending = s.region_stubs[entrance.region_id]
+    assert pending.relation == "within"
+    assert pending.parent_region_id == s.locations["village-green"].region_id
+    world = (await http.get(f"{API}/campaigns/{cid}/map/world")).json()
+    node = next(r for r in world["regions"] if r["id"] == pending.id)
+    assert node["pending"] and node["parent_region_id"] == pending.parent_region_id
+    entered = (await move(http, cid, room.json()[0]["id"])).json()  # generated on the way in
+    assert entered["location"]["name"] == "Bakery" and not entered["location"]["is_stub"]
+    assert any(e["to_location_id"] == "village-green" for e in entered["exits"])
+
+
+@pytest.mark.feature("FP-039")
+@pytest.mark.feature("FP-061")
+async def test_the_scene_shows_the_needs_and_the_regions_around_this_one(
+    make_app: MakeApp,
+) -> None:
+    app, http, cid = await new_game(make_app)
+    service: CampaignService = app.state.campaigns
+    s = service.state(cid)
+    rid = s.locations["village-green"].region_id
+    vale = s.regions[rid].model_copy(update={"id": "vale", "name": "The Vale"})
+    s.regions["vale"] = vale.model_copy(update={"entrance_location_id": None})
+    s.regions[rid].parent_region_id = "vale"
+    campaign, _ = service.repo.load(cid)
+    service.repo.save(cid, s, campaign.version)
+    scene = (await http.get(f"{API}/campaigns/{cid}/scene")).json()
+    assert scene["region_path"] == [{"id": "vale", "name": "The Vale"}]
+    needs = {n["id"]: n for n in scene["needs"]}
+    assert {"food", "stamina", "rest", "mana"} <= needs.keys()
+    assert all(n["min"] <= n["value"] <= n["max"] for n in needs.values())
+
+
+@pytest.mark.feature("FP-053")
+@pytest.mark.feature("FP-090")
+async def test_a_quest_deadline_counts_down_in_the_scene_and_in_the_story_context(
+    make_app: MakeApp,
+) -> None:
+    app, http, cid = await new_game(make_app)
+    url = f"{API}/campaigns/{cid}/trackers"
+    three_days = {"action": "add", "name": "Save Mira", "kind": "countdown", "minutes": 4320}
+    assert (await http.post(url, json={"type": "tracker", **three_days})).status_code == 200
+    secret = {"type": "tracker", "action": "add", "name": "Cult Plan", "kind": "count", "value": 1}
+    await http.post(url, json=secret | {"hidden_from_player": True})
+    scene = (await http.get(f"{API}/campaigns/{cid}/scene")).json()
+    assert [(t["tracker"]["name"], t["remaining_minutes"]) for t in scene["trackers"]] == [
+        ("Save Mira", 4320)
+    ]  # the hidden one stays with the story
+    s = state(app, cid)
+    context = game_state(s)
+    assert "Save Mira (countdown): 4320 minutes left" in context
+    assert "Cult Plan (count, hidden from the player): 1" in context
+    late = s.model_copy(update={"time": s.time.plus(4400)})
+    assert "Save Mira (countdown): the deadline passed 80 minutes ago" in game_state(late)
 
 
 @pytest.mark.feature("NF-13")

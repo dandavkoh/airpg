@@ -261,3 +261,40 @@ async def test_prose_rewrites_never_take_the_calls_the_enemies_need(make_app: Ma
     assert turn["npc_turns"] and turn["npc_turns"]["attacks"], "the wolf acted"
     assert turn["slop"] is not None  # found and reported
     assert [c["purpose"] for c in turn["ai_calls"]].count("slop") == 1
+
+
+@pytest.mark.feature("FP-095")
+@pytest.mark.feature("FP-097")
+async def test_the_scene_shows_the_combat_state_and_everyones_maximum_health(
+    make_app: MakeApp,
+) -> None:
+    """S26 (combat UI): health bars need the maximum from the server, the client computes none."""
+    app, http, cid, _ = await started(
+        make_app,
+        scripts.turn(
+            "You raise your staff.",
+            scripts.intent(),
+            scripts.changes({"type": "combat", "state": "started"}),
+        ),
+        npc_plan(),
+        npc_prose(),
+    )
+    hostile(app, cid, "Grey Wolf")
+    before = (await http.get(f"/api/v1/campaigns/{cid}/scene")).json()
+    assert before["in_combat"] is False
+    rules = CampaignRules().character
+    s = state(app, cid)
+    shown = ["player", *(a["id"] for a in before["present"])]
+    assert "grey-wolf" in shown
+    assert before["max_health"] == {i: max_health_of(s, i, rules) for i in shown}
+    turn, _ = await play(http, cid, "I brace for the wolf.")
+    assert turn["status"] == "completed", turn["error"]
+    assert (await http.get(f"/api/v1/campaigns/{cid}/scene")).json()["in_combat"] is True
+
+
+def max_health_of(s: Any, actor_id: str, rules: Any) -> int:
+    from app.domain.characters.actor import max_health
+    from app.domain.modifiers import external_modifiers
+
+    actor = s.actors[actor_id]
+    return max_health(actor, rules, external_modifiers(s, actor))

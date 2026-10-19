@@ -110,6 +110,66 @@ describe('AdventurePage', () => {
     expect(await within(sceneArea).findByText('Moonday, Mud 1, 8:00 AM')).toBeInTheDocument()
   })
 
+  test('[FP-039] [FP-061] [FP-080] the scene shows the needs, the regions around this one and the rarity of things', async () => {
+    const base = scene()
+    server.use(
+      http.get(api('/campaigns/:id/scene'), () =>
+        HttpResponse.json(
+          scene({
+            needs: [{ id: 'mana', name: 'Mana', value: 20, min: 0, max: 100, state: { value: 25, name: 'Drained', sentence: '', effect: '' } }],
+            region_path: [{ id: 'vale', name: 'The Vale' }],
+            things: [{ thing: { ...base.things[0]?.thing, id: 'gem', name: 'Star Gem', kind: 'item', rarity: 'Legendary' } as components['schemas']['Thing'], count: 1 }],
+          }),
+        ),
+      ),
+    )
+    renderApp(PATH)
+    const needs = await screen.findByRole('region', { name: 'Your needs' })
+    expect(within(needs).getByRole('meter', { name: 'Mana' })).toHaveAttribute('aria-valuetext', 'Drained (20 / 100)')
+    expect(screen.getByText(/The Vale › /)).toBeInTheDocument()
+    expect(screen.getByText('Legendary')).toHaveClass('text-rarity-legendary')
+  })
+
+  test('[FP-053] trackers show time left, time up and progress; one is added in days and one removed', async () => {
+    const tracker = (id: string, name: string, kind: components['schemas']['Tracker']['kind'], extra: object) =>
+      ({ id, name, kind, updated: { day_index: 0, minute: 0 }, description: '', note: '', hidden_from_player: false, ...extra }) as components['schemas']['Tracker']
+    const sent: unknown[] = []
+    server.use(
+      http.get(api('/campaigns/:id/scene'), () =>
+        HttpResponse.json(
+          scene({
+            trackers: [
+              { tracker: tracker('save-mira', 'Save Mira', 'countdown', { until: { day_index: 2, minute: 365 } }), remaining_minutes: 3245 },
+              { tracker: tracker('noon', 'Noon', 'countdown', { until: { day_index: 0, minute: 720 } }), remaining_minutes: -5 },
+              { tracker: tracker('bowls', 'Bowls', 'progress', { value: 2, total: 5 }), remaining_minutes: null },
+            ],
+          }),
+        ),
+      ),
+      http.post(api('/campaigns/:id/trackers'), async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json([])
+      }),
+    )
+    renderApp(PATH)
+    const block = await screen.findByRole('region', { name: 'Trackers' })
+    expect(block).toHaveTextContent('Save Mira')
+    expect(block).toHaveTextContent('2 days, 6 hours left')
+    expect(block).toHaveTextContent('Time is up')
+    expect(within(block).getByRole('meter', { name: 'Progress' })).toHaveAttribute('aria-valuetext', '2 / 5')
+    await userEvent.click(within(block).getByRole('button', { name: 'Remove tracker Noon' }))
+    await userEvent.click(within(block).getByRole('button', { name: 'Add tracker' }))
+    const dialog = await screen.findByRole('dialog', { name: 'A new tracker' })
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Find the Key')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add tracker' }))
+    await waitFor(() =>
+      expect(sent).toEqual([
+        { type: 'tracker', action: 'remove', tracker_id: 'noon' },
+        { type: 'tracker', action: 'add', name: 'Find the Key', kind: 'countdown', description: '', minutes: 4320 },
+      ]),
+    )
+  })
+
   test('[FP-140] shows a skeleton while loading and the error with its request id', async () => {
     server.use(http.get(api('/campaigns/:id/scene'), () => problem(404, 'not_found', 'req-scene')))
     renderApp(PATH)
@@ -157,6 +217,22 @@ describe('AdventurePage', () => {
     expect(within(card).getByTestId('roll-dc')).toHaveTextContent('31')
     expect(card).toHaveTextContent('skill 2, attribute 1, circumstances 0')
     expect(card).toHaveTextContent('Barely failed')
+  })
+
+  test('[FP-182] a spell cast in the turn shows with the mana the backend took; too little mana says so', async () => {
+    record = turn({ spell: { spell_id: 'spark', name: 'Spark', effect_summary: 'Light.', cost: 10, cast: true } })
+    renderApp(PATH)
+    const source = await startTurn('I cast Spark.')
+    act(() => source.emit('turn_completed', { turn: record }))
+    expect(await screen.findByText('You cast Spark (10 mana).')).toBeInTheDocument()
+  })
+
+  test('[FP-182] a spell without enough mana is named as failed', async () => {
+    record = turn({ spell: { spell_id: 'storm', name: 'Storm', effect_summary: 'Rain.', cost: 100, cast: false } })
+    renderApp(PATH)
+    const source = await startTurn('I cast Storm.')
+    act(() => source.emit('turn_completed', { turn: record }))
+    expect(await screen.findByText('Not enough mana for Storm (100 needed).')).toBeInTheDocument()
   })
 
   test('[FP-026] the changes are grouped and game-master knowledge stays hidden', async () => {
@@ -316,11 +392,15 @@ describe('AdventurePage', () => {
       }),
     )
     renderApp(PATH)
+    // S37: the pending choice opens by itself on load; closed, a blocked turn opens it again
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'A choice is waiting' })).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await userEvent.type(await input(), 'I look around.{Enter}')
     const dialog = await screen.findByRole('dialog', { name: 'A choice is waiting' })
     expect(dialog).toHaveTextContent('Choose your new abilities before you go on.')
+    // the options load after the dialog opens
     for (const name of ['Iron Lungs', 'Night Eyes', 'Calm Mind'])
-      await userEvent.click(within(dialog).getByRole('button', { name: new RegExp(name) }))
+      await userEvent.click(await within(dialog).findByRole('button', { name: new RegExp(`^${name}`) }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Learn these abilities' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
@@ -382,5 +462,85 @@ describe('text effects', () => {
     renderApp(PATH)
     const intro = await screen.findByText('Morning mist lies on the Village Green.')
     expect(intro.className).not.toMatch(/effect-text/)
+  })
+})
+
+describe('abilities panel (legacy player_abilities_modal_ui)', () => {
+  const ability = (name: string, type: string) => ({ name, description: `${name}, long.`, short_description: `${name}, short.`, type, level: 1 })
+  const withAbilities = () =>
+    server.use(
+      http.get(api('/campaigns/:id/scene'), () =>
+        HttpResponse.json(
+          scene({
+            player: { id: 'player', name: 'Ash', health: 10, attributes: {}, abilities: [ability('Quick Draw', 'Active'), ability('Thick Skin', 'Passive')] },
+          } as unknown as Partial<Schemas['SceneView']>),
+        ),
+      ),
+    )
+
+  test('[FP-034] known abilities show as cards by type; a click puts [Name] at the cursor', async () => {
+    withAbilities()
+    renderApp(PATH)
+    const box = (await input()) as HTMLTextAreaElement
+    await userEvent.type(box, 'I use  now.')
+    box.setSelectionRange(6, 6)
+    await userEvent.click(screen.getByRole('button', { name: 'Abilities' }))
+    const panel = await screen.findByRole('dialog', { name: 'Your abilities' })
+    expect(within(panel).getByText('Active')).toBeInTheDocument()
+    expect(within(panel).getByText('Passive')).toBeInTheDocument()
+    await userEvent.click(within(panel).getByRole('button', { name: /^Quick Draw/ }))
+    expect(box).toHaveValue('I use [Quick Draw] now.')
+  })
+
+  test('[FP-034] "a" opens the panel, but not while typing', async () => {
+    withAbilities()
+    renderApp(PATH)
+    const box = await input()
+    await userEvent.type(box, 'a')
+    expect(screen.queryByRole('dialog', { name: 'Your abilities' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('heading', { level: 1 }))
+    box.blur()
+    await userEvent.keyboard('a')
+    expect(await screen.findByRole('dialog', { name: 'Your abilities' })).toBeInTheDocument()
+  })
+})
+
+describe('action suggestions', () => {
+  test('[FP-015] three suggestions come from the backend; choosing one plays it as the turn', async () => {
+    let asked = 0
+    server.use(
+      http.post(api('/campaigns/:id/action-suggestions'), () => {
+        asked += 1
+        return HttpResponse.json({ actions: ['Ask Hedda about the mill.', 'Follow the river.', 'Rest on a bench.'] })
+      }),
+    )
+    renderApp(PATH)
+    await userEvent.click(await screen.findByRole('button', { name: 'Suggest actions' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Suggested actions' })
+    const options = await within(dialog).findAllByRole('button', { name: /\.$/ })
+    expect(options.map((b) => b.textContent)).toEqual(['Ask Hedda about the mill.', 'Follow the river.', 'Rest on a bench.'])
+    await userEvent.click(options[1] as HTMLElement)
+    await waitFor(() => expect(posted[0]?.text).toBe('Follow the river.'))
+    expect(screen.queryByRole('dialog', { name: 'Suggested actions' })).not.toBeInTheDocument()
+    expect(asked).toBe(1)
+  })
+
+  test('[FP-015] an AI outage says so and can be retried', async () => {
+    let fail = true
+    server.use(
+      http.post(api('/campaigns/:id/action-suggestions'), () => {
+        if (fail) {
+          fail = false
+          return problem(503, 'ai_unavailable', 'req-sug')
+        }
+        return HttpResponse.json({ actions: ['A.', 'B.', 'C.'] })
+      }),
+    )
+    renderApp(PATH)
+    await userEvent.click(await screen.findByRole('button', { name: 'Suggest actions' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Suggested actions' })
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The AI cannot be reached right now.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }))
+    expect(await within(dialog).findByRole('button', { name: 'B.' })).toBeInTheDocument()
   })
 })

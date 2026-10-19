@@ -37,3 +37,9 @@ class Faction(BaseModel):
     relations: dict[Id, FactionRelation] = {}  # other faction id -> relation
     reputation_tiers: list[ReputationTier] = []
     image_id: Id | None = None
+
+
+def reached_tier(tiers: list[ReputationTier], standing: int) -> str:
+    """Label of the highest tier whose threshold the standing reaches; "" below every tier."""
+    reached = [t for t in sorted(tiers, key=lambda t: t.threshold) if standing >= t.threshold]
+    return reached[-1].label if reached else ""

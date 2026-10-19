@@ -6,7 +6,7 @@ Format only. Places inside one plan refer to each other by name (nothing has an 
 `app/ai/proposals.py` resolves names, enforces bounds and builds the commands.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 
@@ -36,6 +36,13 @@ class ThingPlan(_Plan):
     value: int = Field(0, ge=0, description="Value in currency.")
     weight: float = Field(0, ge=0, description="Kilograms.")
     relative_level: int = Level
+    attribute_bonuses: dict[str, Annotated[int, Field(ge=-4, le=4)]] = Field(
+        default={},
+        max_length=6,
+        description="Only for items with a gear slot: up to 6 attributes that fit the item, "
+        "most fitting first, each -4 (much worse) to 4 (much better). The item's rarity decides "
+        "how many of them count (rarer: more) and how strong they get.",
+    )
 
 
 class NpcPlan(_Plan):

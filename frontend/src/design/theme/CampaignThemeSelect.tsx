@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { themes } from '../../design/theme/registry'
-import { useTheme } from '../../design/theme/useTheme'
+import { themes } from './registry'
+import { useTheme } from './useTheme'
 
 const FROM_WORLD = ''
 

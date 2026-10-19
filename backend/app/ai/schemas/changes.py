@@ -213,7 +213,8 @@ class QuestReceived(_Change):
 class TrackerChange(_Change):
     """Add, update or remove a long-term tracker (deadline, progress, status). Values by
     kind: countdown `minutes` until the deadline; count `value`; progress `value` of `total`;
-    percentage `value` 0-100; text `text` (4 words or fewer)."""
+    percentage `value` 0-100; text `text` (4 words or fewer). A task with a time limit (three
+    days to save someone) gets a countdown named exactly like its quest; most quests have none."""
 
     type: Literal["tracker"]
     action: Literal["add", "update", "remove"]

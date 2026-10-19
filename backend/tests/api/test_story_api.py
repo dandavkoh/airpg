@@ -96,10 +96,11 @@ async def test_story_tools_search_and_page(make_app: MakeApp) -> None:
     [
         ("put", "locations/village-green", {"name": "Muddy Green"}),
         ("put", "regions/{rid}", {"danger_modifier": 1}),
+        ("delete", "locations/old-mill", None),
     ],
 )
 async def test_world_editing_needs_the_game_master_mode(
-    make_app: MakeApp, method: str, route: str, body: dict[str, Any]
+    make_app: MakeApp, method: str, route: str, body: dict[str, Any] | None
 ) -> None:
     app, http, cid, _ = await started(make_app)
     rid = state(app, cid).locations["village-green"].region_id
@@ -144,3 +145,40 @@ async def test_locations_and_regions_are_edited_and_checked(make_app: MakeApp) -
     assert after.regions[rid].entrance_location_id is None  # no foreign entrance left behind
     region = await http.put(f"{API}/campaigns/{cid}/regions/outskirts", json={"danger_modifier": 2})
     assert region.json()["danger_modifier"] == 2
+
+
+@pytest.mark.feature("FP-074")
+async def test_a_location_is_deleted_with_its_exits_and_things_but_not_where_someone_is(
+    make_app: MakeApp,
+) -> None:
+    app, http, cid, _ = await started(make_app)
+    await gm(http, cid)
+    url = f"{API}/campaigns/{cid}/locations"
+    here = await http.delete(f"{url}/village-green")
+    assert here.status_code == 422 and "Ash" in here.json()["detail"]  # the player is there
+
+    def hedda_at_the_mill(s: Any) -> None:
+        s.actors["hedda-brook"].location_id = "old-mill"
+
+    edit(app, cid, hedda_at_the_mill)
+    occupied = await http.delete(f"{url}/old-mill")
+    assert occupied.status_code == 422 and "Hedda Brook" in occupied.json()["detail"]
+
+    def hedda_back_and_the_apple_at_the_dock(s: Any) -> None:
+        s.actors["hedda-brook"].location_id = "village-green"
+        s.locations["river-dock"].things["apple"] = s.locations["village-green"].things.pop("apple")
+
+    edit(app, cid, hedda_back_and_the_apple_at_the_dock)
+    blocked = await http.delete(f"{url}/river-dock")
+    assert blocked.status_code == 422 and "Thornwood" in blocked.json()["detail"]  # way in
+    entrance = state(app, cid).region_stubs["thornwood"].entrance_stub_id
+    assert (await http.delete(f"{url}/{entrance}")).status_code == 204
+    assert "thornwood" not in state(app, cid).region_stubs  # the pending region goes with it
+    gone = await http.delete(f"{url}/river-dock")
+    assert gone.status_code == 204, gone.text
+    after = state(app, cid)
+    assert "river-dock" not in after.locations and "apple" not in after.things
+    assert not any(
+        "river-dock" in (e.from_location_id, e.to_location_id) for e in after.exits.values()
+    )
+    assert (await http.delete(f"{url}/river-dock")).status_code == 404

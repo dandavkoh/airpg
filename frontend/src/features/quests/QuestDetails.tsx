@@ -1,14 +1,17 @@
 import { useTranslation } from 'react-i18next'
 import type { Quest } from '../../api/queries/adventure'
 import { Badge } from '../../design/primitives/Badge'
+import { Button } from '../../design/primitives/Button'
 
 interface QuestDetailsProps {
   quest: Quest
   language: string | undefined
+  /** FP-143: ticks an open objective by hand; without it the objectives are read only. */
+  onComplete?: (objectiveId: string) => void
 }
 
 /** FP-090: description, objectives (optional, done) and rewards; secret notes stay hidden. */
-export function QuestDetails({ quest, language }: QuestDetailsProps) {
+export function QuestDetails({ quest, language, onComplete }: QuestDetailsProps) {
   const { t } = useTranslation()
   const { rewards } = quest
   const hasRewards = rewards.xp > 0 || rewards.currency > 0 || rewards.items.length > 0
@@ -29,6 +32,11 @@ export function QuestDetails({ quest, language }: QuestDetailsProps) {
               </span>
               {objective.completed && <span className="sr-only">{t('quests.done')}</span>}
               {objective.optional && <Badge>{t('quests.optional')}</Badge>}
+              {onComplete && !objective.completed && (
+                <Button variant="ghost" aria-label={t('quests.markDoneOf', { name: objective.description })} onClick={() => onComplete(objective.id)}>
+                  {t('quests.markDone')}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

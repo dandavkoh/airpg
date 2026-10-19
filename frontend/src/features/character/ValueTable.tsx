@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { components } from '../../api/schema'
 import { Button } from '../../design/primitives/Button'
 import { Popover } from '../../design/primitives/Popover'
-import { signed } from './numbers'
+import { signed } from '../../lib/numbers'
 
 type ValueLine = components['schemas']['ValueLine'] & { bonus?: number }
 

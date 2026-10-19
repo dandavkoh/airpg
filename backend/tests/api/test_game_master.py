@@ -515,3 +515,50 @@ async def test_an_npc_respec_without_an_answer_changes_nothing(make_app: MakeApp
     respec = await tool(http, cid, type="respec_skills", actor_id="hedda-brook")
     assert respec.status_code == 503
     assert state(app, cid) == before
+
+
+@pytest.mark.feature("FP-143")
+@pytest.mark.feature("FP-090")
+async def test_the_game_master_edits_a_quest_as_a_whole_and_it_stays_valid(
+    make_app: MakeApp,
+) -> None:
+    """S37 (legacy quest editor): name, texts, objectives and rewards; only in GM mode."""
+    from app.domain.story.quests import Objective, Quest
+
+    app, http, cid, _ = await started(make_app)
+    service: CampaignService = app.state.campaigns
+    campaign, s = service.repo.load(cid)
+    s.quests["lost-lamb"] = Quest(
+        id="lost-lamb",
+        name="Lost Lamb",
+        objectives=[Objective(id="find", description="Find the lamb")],
+    )
+    service.repo.save(cid, s, campaign.version)
+    url = f"{API}/campaigns/{cid}"
+    edited = (await http.get(f"{url}/quests")).json()[0] | {
+        "name": "The Lost Lamb",
+        "secret_notes": "It is with the wolves.",
+        "objectives": [
+            {"id": "find", "description": "Find the lamb", "completed": True},
+            {"id": "home", "description": "Bring it home", "optional": True},
+        ],
+        "rewards": {"currency": 5, "xp": 10},
+    }
+    forbidden = await http.put(f"{url}/quests/lost-lamb", json=edited)
+    assert forbidden.status_code == 403
+
+    rules = (await http.get(f"{url}/rules")).json() | {"game_master_mode": True}
+    assert (await http.put(f"{url}/rules", json=rules)).status_code == 200
+    saved = await http.put(f"{url}/quests/lost-lamb", json=edited)
+    assert saved.status_code == 200, saved.text
+    quest = state(app, cid).quests["lost-lamb"]
+    assert quest.name == "The Lost Lamb" and [o.id for o in quest.objectives] == ["find", "home"]
+    assert quest.rewards.currency == 5 and quest.secret_notes == "It is with the wolves."
+
+    other = await http.put(f"{url}/quests/lost-lamb", json=edited | {"id": "other"})
+    assert other.status_code == 422
+    unknown = await http.put(f"{url}/quests/nothing", json=edited | {"id": "nothing"})
+    assert unknown.status_code == 404
+    bad = await http.put(f"{url}/quests/lost-lamb", json=edited | {"giver_id": "nobody-here"})
+    assert bad.status_code == 422
+    assert state(app, cid).quests["lost-lamb"].name == "The Lost Lamb"

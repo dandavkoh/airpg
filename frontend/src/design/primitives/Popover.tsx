@@ -6,12 +6,15 @@ interface PopoverProps {
   /** Accessible name of the popover content. */
   label: string
   children: ReactNode
+  /** Controlled use, e.g. opened by a hotkey; leave out for a self-managed popover. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
 /** Non-modal panel anchored to its trigger; Escape and outside click close it. */
-export function Popover({ trigger, label, children }: PopoverProps) {
+export function Popover({ trigger, label, children, open, onOpenChange }: PopoverProps) {
   return (
-    <RadixPopover.Root>
+    <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
       <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
       <RadixPopover.Portal>
         <RadixPopover.Content

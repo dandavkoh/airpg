@@ -37,15 +37,3 @@ export function stepOf(path: string): Step {
 
 /** Common narration languages offered as suggestions; any BCP-47 code can be typed. */
 export const LANGUAGE_SUGGESTIONS = ['en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'cs', 'sv', 'da', 'nb', 'fi', 'ru', 'uk', 'tr', 'ja', 'zh', 'ko'] as const
-
-const MAX_ID_LENGTH = 64
-
-/** A profile id from its name ("Grüne Täler" → "grune-taler"); the backend checks the format and refuses taken ids (409). */
-export const profileIdOf = (name: string): string =>
-  name
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, MAX_ID_LENGTH)

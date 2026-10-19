@@ -10,6 +10,7 @@ import logging
 import math
 from collections.abc import Collection, Iterable, Sequence
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
@@ -133,7 +134,7 @@ from app.domain.commands import (
 from app.domain.errors import RuleViolation
 from app.domain.ids import new_id, slugify
 from app.domain.items.handling import scene_of
-from app.domain.items.rarity import roll_rarity
+from app.domain.items.rarity import roll_rarity, scale_attribute_bonuses
 from app.domain.items.thing import Thing, ThingKind
 from app.domain.naming import name_problems, normalize
 from app.domain.rules.campaign import CampaignRules
@@ -142,11 +143,11 @@ from app.domain.rules.progression import defeat_xp
 from app.domain.state import GameState, invariant_violations
 from app.domain.story.factions import Faction, FactionRelation
 from app.domain.story.history import HistoryEntry, Role
-from app.domain.story.quests import DispositionChange as QuestDispositionChange
 from app.domain.story.quests import (
-    DispositionReward,
     Objective,
     Quest,
+    QuestDispositionChange,
+    QuestDispositionReward,
     QuestRewards,
     completes,
     disposition_reward_delta,
@@ -276,7 +277,9 @@ def _offer(state: GameState, change: QuestReceived, rules: CampaignRules) -> Que
             xp=change.reward_xp,
             items=list(change.reward_items),
             faction_reputation={r.faction_id: r.amount for r in change.reward_reputation},
-            dispositions=[DispositionReward(actor_id=a, changes=c) for a, c in by_actor.items()],
+            dispositions=[
+                QuestDispositionReward(actor_id=a, changes=c) for a, c in by_actor.items()
+            ],
         ),
     )
 
@@ -841,6 +844,11 @@ def _thing(plan: ThingPlan, id: str, level: int, rng: Rng) -> Thing:
     slot = slugify(plan.gear_slot) if plan.gear_slot else None
     if slot is not None and slot not in _slot_types():
         raise _reject("unknown_reference", f"unknown gear slot {plan.gear_slot!r}")
+    if unknown := set(plan.attribute_bonuses) - set(default_attributes()):
+        raise _reject("unknown_reference", f"unknown attributes {sorted(unknown)}")
+    item = plan.kind is ThingKind.ITEM
+    rarity = roll_rarity(rng).label if item else None
+    gear = slot if item else None
     return Thing(
         id=id,
         name=plan.name,
@@ -848,12 +856,16 @@ def _thing(plan: ThingPlan, id: str, level: int, rng: Rng) -> Thing:
         description=plan.description,
         short_description=plan.short_description,
         item_type=plan.item_type,
-        gear_slot=slot if plan.kind is ThingKind.ITEM else None,
+        gear_slot=gear,
         value=plan.value,
         weight=plan.weight,
         level=level,
         relative_level=plan.relative_level,
-        rarity=roll_rarity(rng).label if plan.kind is ThingKind.ITEM else None,
+        rarity=rarity,
+        # FP-080: only gear carries bonuses (legacy prompt rule), scaled by rarity and level
+        attribute_bonuses=scale_attribute_bonuses(plan.attribute_bonuses, rarity, level, rng)
+        if gear
+        else {},
     )
 
 
@@ -1457,6 +1469,47 @@ def location_commands(
             target = next(c.location for c in entry if isinstance(c, AddLocation))
         commands.append(AddExit(exit=_exit(exit_ids, expanded, target, new.travel_minutes)))
     return commands
+
+
+def new_place_commands(
+    state: GameState,
+    origin_id: str,
+    *,
+    name: str,
+    description: str,
+    kind: Literal["location", "region"],
+    minutes: int,
+    rules: CampaignRules,
+) -> tuple[list[Command], Location]:
+    """FP-063, legacy `POST /api/locations/:id/exits` with a new destination: a stub in the
+    origin's region, or the entrance stub of a new region *within* it (an inn in the village);
+    either is generated when first entered (FP-062). Returns the commands and the new stub."""
+    origin = state.locations[origin_id]
+    ids = _Ids(state.locations)
+    if kind == "location":
+        target = Location(
+            id=ids(name, "location"),
+            name=name,
+            short_description=description,
+            region_id=origin.region_id,
+            base_level=origin.base_level,
+            is_stub=True,
+            stub=StubInfo(origin_location_id=origin_id, short_description=description),
+        )
+        return [AddLocation(location=target)], target
+    entry = _region_entry(
+        state,
+        ids,
+        _Ids(state.regions, state.region_stubs),
+        origin,
+        name=name,
+        description=description,
+        relation=RegionRelation.WITHIN,
+        relative_level=0,
+        minutes=minutes,
+        rules=rules,
+    )
+    return entry, next(c.location for c in entry if isinstance(c, AddLocation))
 
 
 def arrival_commands(

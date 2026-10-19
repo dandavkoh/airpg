@@ -16,7 +16,14 @@ from app.application.campaign_service import (
     invalid,
     require_game_master,
 )
-from app.domain.commands import Command, RemoveLorebook, SetLorebook, UpdateLocation, UpdateRegion
+from app.domain.commands import (
+    Command,
+    RemoveLocation,
+    RemoveLorebook,
+    SetLorebook,
+    UpdateLocation,
+    UpdateRegion,
+)
 from app.domain.errors import RuleViolation
 from app.domain.fields import Level, Name, Text
 from app.domain.ids import Id, new_id
@@ -211,6 +218,24 @@ class StoryTools:
 
         state = await self.campaigns._change(campaign_id, commands)
         return state.locations[location_id]
+
+    async def delete_location(self, campaign_id: str, location_id: str) -> None:
+        """FP-074: not where the player is, nor with anyone there; a pending region whose way
+        in starts here must go first (its entrance would hang in the air)."""
+
+        def commands(state: GameState) -> list[Command]:
+            require_game_master(self.campaigns.rules_of(state))
+            if location_id not in state.locations:
+                raise _not_found(f"location {location_id!r}")
+            for stub in state.region_stubs.values():
+                if stub.exit_location_id == location_id and stub.entrance_stub_id != location_id:
+                    entrance = state.locations[stub.entrance_stub_id].name
+                    raise invalid(
+                        RuleViolation("location_in_use", f"the way into {entrance} starts here")
+                    )
+            return [RemoveLocation(location_id=location_id)]
+
+        await self.campaigns._change(campaign_id, commands)
 
     async def edit_region(self, campaign_id: str, region_id: str, patch: RegionPatch) -> Region:
         def commands(state: GameState) -> list[Command]:

@@ -92,7 +92,7 @@ Legende: **B** = Backend, **F** = Frontend, **I** = Integration. Die IDs beziehe
 | S25 | B6 (b) | Kampf: Angriffe, Flächenangriffe, Kampfstatus, NPC-Züge | FP-095–097, BUG-14 | Szenarien COMBAT-1 bis COMBAT-3 |
 | S26 | F6 | Kampf-UI: Angriffskarten, Lebensbalken von NPCs, NPC-Züge im Verlauf | FP-095 (UI) | E2E: Kampfrunde |
 | S27 | B6 (c) | Party, Dispositionen, Beziehungen, Fraktionen und Ansehen, NPC-Aliase, Erinnerungen | FP-040, FP-041, FP-044–046, FP-054, FP-092 | Szenarien REL-* und FAST-4 |
-| S28 | F6 | Party-Tab, Fraktionen-Tab, NPC-Ansicht; **Übertrag (2026-10-18):** Backend: NPCs aus `npc_appear` vollständig nachgenerieren, NPC-Level-ups (PROG-9), NPC-Fertigkeiten nach `/respec_skills` neu verteilen | FP-142, FP-144 | E2E |
+| S28 | F6 | Party-Tab, Fraktionen-Tab, NPC-Ansicht; **Übertrag (2026-10-18):** Backend: NPCs aus `npc_appear` vollständig nachgenerieren, NPC-Level-ups (PROG-9), NPC-Fertigkeiten nach `/respec_skills` neu verteilen (war bereits mit B8-09/B8-03/B8-04 in S49 erledigt, festgestellt 2026-10-19) | FP-142, FP-144 | E2E |
 | S29 | B6 (e) | Behälter, Stapel, Crafting (4 Modi) | FP-081–083 | Crafting-Tests pro Modus |
 | S30 | B6 (e) | Handel und Feilschen | FP-084, BUG-12 | Abrechnung atomar; Sitzung übersteht Save und Reload |
 | S31 | F6 | Dialoge für Crafting, Behälter und Handel; **Übertrag (2026-10-18):** Ablegen, Geben, Teilen und Zusammenlegen im Inventar (aus S20) | FP-155 | E2E |
@@ -121,7 +121,7 @@ Legende: **B** = Backend, **F** = Frontend, **I** = Integration. Die IDs beziehe
 | S44 | B7 | Fahrzeuge, Ortsgefahr, feindliche Ankünfte, versteckte NPCs und Wahrnehmung | FP-068, FP-073, FP-052, BUG-10 | Szenarien TIME-5 und HIDE-* |
 | S45 | B7 | Story-Tools, Mysteries, Plot-Hintergrundprompts, Lorebooks, Ortsbearbeitung | FP-024, FP-074, FP-075, FP-093, FP-094, FP-105 | Tests |
 | S46 | B7 | Bilder: Provider-Route, Jobs, Upload, Porträts | FP-049, FP-130, FP-131, FP-133, FP-086, FP-050 | Upload-Fehlerfälle; ohne Provider sauber deaktiviert |
-| S47 | F7 | Story-Tools, Beziehungsgraph, Lorebooks, Spielleitermodus, Slash-Befehle; **Übertrag (2026-10-18):** Debug-Ansicht für verworfene KI-Vorschläge; Story-Teleport; KI-Generierung von Fahrzeugen und Fahrzeug-Regionen | FP-145, FP-147, FP-154, FP-050, FP-160–162 | E2E und axe |
+| S47 | F7 | Story-Tools, Beziehungsgraph, Lorebooks, Spielleitermodus, Slash-Befehle; **Übertrag (2026-10-18):** Debug-Ansicht für verworfene KI-Vorschläge; Story-Teleport; KI-Generierung von Fahrzeugen und Fahrzeug-Regionen; **Übertrag (2026-10-19, aus S39):** Kontextmenü der Karte und Ausgänge per Ziehen anlegen (FP-066; dieselben Aktionen gibt es seit dem Nachtrag F6 in der Kartenliste) | FP-145, FP-147, FP-154, FP-050, FP-160–162 | E2E und axe |
 | S48 | F7 | Bilder-UI, Tooltips, Export, Statistikseite, optionaler Ton; **Übertrag (2026-10-18):** Lightbox (FP-156); Bildjobs überstehen einen Neustart | FP-130–133 (UI), FP-157–159 | E2E |
 
 ### Abschluss

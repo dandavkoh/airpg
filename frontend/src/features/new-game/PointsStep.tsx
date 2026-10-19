@@ -5,7 +5,7 @@ import { characterCheckOptions, type CharacterCheck } from '../../api/queries/wo
 import { ErrorState } from '../../design/primitives/ErrorState'
 import { Meter } from '../../design/primitives/Meter'
 import { Skeleton } from '../../design/primitives/Skeleton'
-import { fieldMessages } from './fieldErrors'
+import { fieldMessages } from '../../lib/fieldErrors'
 import { PointRow } from './PointRow'
 import { StepForm } from './StepForm'
 import type { StepProps } from './stepProps'

@@ -2,22 +2,48 @@ import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router'
 import { useScene } from '../../api/queries/adventure'
 import { useAbilitySelection, useIncreaseSkill, useSheet, type CharacterSheet } from '../../api/queries/character'
-import { Badge } from '../../design/primitives/Badge'
+import { useActorSheet } from '../../api/queries/people'
 import { Button } from '../../design/primitives/Button'
 import { ErrorState } from '../../design/primitives/ErrorState'
+import { NeedMeters } from '../../design/game/NeedMeters'
 import { Meter } from '../../design/primitives/Meter'
 import { Panel } from '../../design/primitives/Panel'
 import { Skeleton } from '../../design/primitives/Skeleton'
 import { CHOICE_PARAM } from '../../lib/choice'
 import { Equipment } from './Equipment'
-import { minutes, whole } from './numbers'
+import { minutes, whole } from '../../lib/numbers'
+import { About } from './About'
+import { AbilityGroup } from './AbilityGroup'
+import { groupByType } from '../../design/game/abilityGroups'
+import { Implants } from './Implants'
+import { Spells } from './Spells'
 import { ValueTable } from './ValueTable'
 
-/** Route `/campaigns/:campaignId/character` (FP-141): values, needs, status, abilities, gear. */
+/**
+ * Route `/campaigns/:campaignId/character` (FP-141): values, needs, status, abilities, gear. The same page
+ * shows any other visible character read-only at `…/characters/:actorId` (FP-142, legacy NPC view).
+ */
 export function CharacterPage() {
-  const { campaignId = '' } = useParams()
+  const { campaignId = '', actorId } = useParams()
+  return actorId ? <OtherSheet campaignId={campaignId} actorId={actorId} /> : <PlayerSheet campaignId={campaignId} />
+}
+
+function PlayerSheet({ campaignId }: { campaignId: string }) {
+  return <SheetPage campaignId={campaignId} sheet={useSheet(campaignId)} readOnly={false} />
+}
+
+function OtherSheet({ campaignId, actorId }: { campaignId: string; actorId: string }) {
+  return <SheetPage campaignId={campaignId} sheet={useActorSheet(campaignId, actorId)} readOnly />
+}
+
+interface SheetPageProps {
+  campaignId: string
+  sheet: ReturnType<typeof useSheet>
+  readOnly: boolean
+}
+
+function SheetPage({ campaignId, sheet, readOnly }: SheetPageProps) {
   const { t } = useTranslation()
-  const sheet = useSheet(campaignId)
   const language = useScene(campaignId).data?.language ?? 'en'
 
   if (sheet.isError) {
@@ -36,10 +62,18 @@ export function CharacterPage() {
       </>
     )
   }
-  return <Sheet campaignId={campaignId} sheet={sheet.data} language={language} />
+  return <Sheet campaignId={campaignId} sheet={sheet.data} language={language} readOnly={readOnly} />
 }
 
-function Sheet({ campaignId, sheet, language }: { campaignId: string; sheet: CharacterSheet; language: string }) {
+interface SheetProps {
+  campaignId: string
+  sheet: CharacterSheet
+  language: string
+  /** Another character: nothing to spend, wear or choose. */
+  readOnly: boolean
+}
+
+function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
   const { t, i18n } = useTranslation()
   const { player } = sheet
   const ui = i18n.language
@@ -63,7 +97,7 @@ function Sheet({ campaignId, sheet, language }: { campaignId: string; sheet: Cha
           )}
         </p>
       </header>
-      <PendingAbilities campaignId={campaignId} />
+      {readOnly ? <About campaignId={campaignId} sheet={sheet} language={language} /> : <PendingAbilities campaignId={campaignId} />}
       <div className="grid gap-4 md:grid-cols-2">
         <Panel heading={t('character.condition')}>
           <div className="flex flex-col gap-3">
@@ -84,21 +118,7 @@ function Sheet({ campaignId, sheet, language }: { campaignId: string; sheet: Cha
               })}
               tone="ai"
             />
-            {sheet.needs.map((need) => (
-              <Meter
-                key={need.id}
-                label={need.name}
-                value={need.value}
-                min={need.min}
-                max={need.max}
-                valueText={
-                  need.state
-                    ? t('character.needState', { state: need.state.name, value: whole(need.value, ui), max: whole(need.max, ui) })
-                    : t('character.ofMax', { value: whole(need.value, ui), max: whole(need.max, ui) })
-                }
-                tone="info"
-              />
-            ))}
+            <NeedMeters needs={sheet.needs} />
           </div>
         </Panel>
         <Panel heading={t('character.status.title')}>
@@ -128,11 +148,11 @@ function Sheet({ campaignId, sheet, language }: { campaignId: string; sheet: Cha
           <ValueTable caption={t('character.attributes')} lines={sheet.attributes} />
         </Panel>
         <Panel heading={t('character.skills')}>
-          <p className="mb-2 font-ui text-sm">{t('character.freeSkillPoints', { count: free })}</p>
+          {!readOnly && <p className="mb-2 font-ui text-sm">{t('character.freeSkillPoints', { count: free })}</p>}
           <ValueTable
             caption={t('character.skills')}
             lines={sheet.skills}
-            action={(line) => (
+            action={readOnly ? undefined : (line) => (
               <Button
                 variant="ghost"
                 className="px-2"
@@ -151,24 +171,16 @@ function Sheet({ campaignId, sheet, language }: { campaignId: string; sheet: Cha
         {player.abilities.length === 0 ? (
           <p className="text-text-muted">{t('character.noAbilities')}</p>
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2">
-            {player.abilities.map((ability) => (
-              <li key={`${ability.level}-${ability.name}`}>
-                <span lang={language} className="font-semibold">
-                  {ability.name}
-                </span>{' '}
-                <Badge>{t('abilities.meta', { type: ability.type || t('abilities.untyped'), level: ability.level })}</Badge>
-                {(ability.short_description || ability.description) && (
-                  <p lang={language} className="text-sm">
-                    {ability.short_description || ability.description}
-                  </p>
-                )}
-              </li>
+          <div className="flex flex-col gap-4">
+            {groupByType(player.abilities).map((group) => (
+              <AbilityGroup key={group.type} type={group.type} abilities={group.abilities} language={language} />
             ))}
-          </ul>
+          </div>
         )}
       </Panel>
-      <Equipment campaignId={campaignId} sheet={sheet} language={language} />
+      <Spells campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
+      <Implants campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
+      <Equipment campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
     </div>
   )
 }

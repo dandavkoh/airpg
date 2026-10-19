@@ -2,7 +2,7 @@
 derived here so the client computes nothing (legacy `player-stats.js` read `Player.getStatus`).
 """
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.domain.characters.actor import (
     Actor,
@@ -14,9 +14,11 @@ from app.domain.characters.actor import (
     point_pools,
 )
 from app.domain.characters.attributes import Modifier, ModifierSource, default_attributes
+from app.domain.characters.dispositions import dispositions, label
 from app.domain.characters.gear import default_gear_slots
 from app.domain.characters.needs import Threshold, default_need_bars, threshold
 from app.domain.characters.skills import SkillRegistry
+from app.domain.characters.spells import Spell, spell_cost
 from app.domain.ids import Id
 from app.domain.items.thing import Thing
 from app.domain.modifiers import external_modifiers
@@ -64,8 +66,43 @@ class InventoryLine(BaseModel):
     slots: list[Id]  # where it is worn; empty when carried
 
 
+class FeelingLine(BaseModel):
+    """FP-040: one disposition axis of an NPC toward the player, with its threshold label."""
+
+    kind: str
+    value: int
+    min: int
+    max: int
+    label: str
+
+
+class SpellLine(BaseModel):
+    """FP-182: a learned spell with its mana cost and whether the mana bar covers it now."""
+
+    spell: Spell
+    cost: float
+    affordable: bool
+
+
+def need_lines(actor: Actor) -> list[NeedLine]:
+    """FP-039: each need bar with its range and the threshold reached (for bars in the UI)."""
+    bars = default_need_bars().bars
+    return [
+        NeedLine(
+            id=key,
+            name=bars[key].name,
+            value=value,
+            min=bars[key].min,
+            max=bars[key].max,
+            state=threshold(bars[key], value),
+        )
+        for key, value in actor.need_bars.items()
+        if key in bars
+    ]
+
+
 class CharacterSheet(BaseModel):
-    player: Actor
+    player: Actor = Field(description="The character shown: the player, or any visible NPC.")
     max_health: int
     xp_threshold: float
     points: PointPools
@@ -74,6 +111,11 @@ class CharacterSheet(BaseModel):
     needs: list[NeedLine]
     gear: list[SlotLine]
     inventory: list[InventoryLine]
+    spells: list[SpellLine] = Field(default=[], description="FP-182: cost formula and mana check.")
+    implant_capacity: int = Field(1, description="FP-181: items per implant slot.")
+    feelings: list[FeelingLine] = Field(
+        default=[], description="An NPC's dispositions toward the player; empty for the player."
+    )
 
 
 def _lines(mods: list[Modifier], kind: str, target: str) -> list[ModifierLine]:
@@ -84,12 +126,13 @@ def _lines(mods: list[Modifier], kind: str, target: str) -> list[ModifierLine]:
     ]
 
 
-def character_sheet(state: GameState, rules: CampaignRules) -> CharacterSheet:
-    player = state.actors[state.player_id]
+def character_sheet(
+    state: GameState, rules: CampaignRules, actor_id: str | None = None
+) -> CharacterSheet:
+    player = state.actors[actor_id or state.player_id]
     external = external_modifiers(state, player)
     every = [m for e in player.status_effects for m in e.modifiers()] + external
     labels = default_attributes()
-    bars = default_need_bars().bars
     return CharacterSheet(
         player=player,
         max_health=max_health(player, rules.character, external),
@@ -119,18 +162,7 @@ def character_sheet(state: GameState, rules: CampaignRules) -> CharacterSheet:
             ),
             key=lambda line: line.label.lower(),
         ),
-        needs=[
-            NeedLine(
-                id=key,
-                name=bars[key].name,
-                value=value,
-                min=bars[key].min,
-                max=bars[key].max,
-                state=threshold(bars[key], value),
-            )
-            for key, value in player.need_bars.items()
-            if key in bars
-        ],
+        needs=need_lines(player),
         gear=[
             SlotLine(id=s.id, type=s.type, label=s.label, item_id=player.gear.get(s.id))
             for s in default_gear_slots().values()
@@ -143,4 +175,25 @@ def character_sheet(state: GameState, rules: CampaignRules) -> CharacterSheet:
             )
             for key, count in player.inventory.items()
         ],
+        feelings=_feelings(player, state.player_id),
+        spells=[
+            SpellLine(
+                spell=spell,
+                cost=(cost := spell_cost(spell, rules.spells)),
+                affordable=player.need_bars.get(rules.spells.need_bar, 0) >= cost,
+            )
+            for spell in player.spells
+        ],
+        implant_capacity=rules.implant_capacity,
     )
+
+
+def _feelings(actor: Actor, player_id: str) -> list[FeelingLine]:
+    if actor.id == player_id:
+        return []
+    known = dispositions()
+    return [
+        FeelingLine(kind=kind, value=value, min=known.min, max=known.max, label=label(kind, value))
+        for kind, value in actor.dispositions.get(player_id, {}).items()
+        if kind in known.types
+    ]

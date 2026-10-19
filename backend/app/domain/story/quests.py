@@ -20,15 +20,15 @@ class Objective(BaseModel):
     completed: bool = False
 
 
-class DispositionChange(BaseModel):
+class QuestDispositionChange(BaseModel):
     type: Id  # a disposition type from defs/dispositions.yaml
     intensity: int
     reason: Text = ""
 
 
-class DispositionReward(BaseModel):
+class QuestDispositionReward(BaseModel):
     actor_id: Id
-    changes: list[DispositionChange] = []
+    changes: list[QuestDispositionChange] = []
 
 
 class QuestRewards(BaseModel):
@@ -36,7 +36,7 @@ class QuestRewards(BaseModel):
     xp: int = Field(0, ge=0)
     items: list[Text] = []  # item descriptions; generated when the reward is claimed
     faction_reputation: dict[Id, int] = {}
-    dispositions: list[DispositionReward] = []
+    dispositions: list[QuestDispositionReward] = []
 
 
 class Quest(BaseModel):

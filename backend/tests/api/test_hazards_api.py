@@ -7,6 +7,7 @@ import pytest
 from fastapi import FastAPI
 
 from app.application.campaign_service import CampaignService
+from app.domain.rules.dice import Rng
 from app.domain.state import GameState
 from app.domain.world.exits import Exit
 from app.domain.world.location import GenerationHints, Location, VehicleInfo
@@ -25,6 +26,9 @@ def edit(app: FastAPI, cid: str, change: Any) -> None:
     service.repo.save(cid, GameState.model_validate(s.model_dump()), campaign.version)
 
 
+HIDER_SEED = 1
+
+
 def search() -> str:
     return scripts.dumps(
         {"reason": "Searching.", "type": "plausible", "minutes": 5, "search": True}
@@ -41,6 +45,7 @@ async def test_hide2_hide3_an_explicit_search_rolls_against_the_hidden(
 
     def hide(s: GameState) -> None:
         s.actors["old-tam"].hidden_from_player = True
+        s.rng = Rng(state=HIDER_SEED)  # Old Tam's own roll stays mid-range, whatever came before
 
     edit(app, cid, hide)
     turn, _ = await play(http, cid, f"<{die}> I search the green for anyone hiding.")

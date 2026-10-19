@@ -106,6 +106,16 @@ async def test_the_script_has_gear_to_find_quests_to_take_and_abilities_to_choos
         assert [q["name"] for q in (await http.get(f"{url}/quest-offers")).json()] == [
             "Lost Lamb 1"
         ]
+        offer = (await http.get(f"{url}/quest-offers")).json()[0]["id"]
+        answer = await http.post(f"{url}/quest-offers/{offer}", json={"accept": True})
+        assert answer.status_code == 200, answer.text
+        turn, _ = await play(http, url.rsplit("/", 1)[1], "I look around again.", "again")
+        assert turn["status"] == "completed", turn
+        # S37: only the turn that asks for work brings the offer, not every later one
+        assert (await http.get(f"{url}/quest-offers")).json() == []
+        suggested = await http.post(f"{url}/action-suggestions")
+        assert suggested.status_code == 200, suggested.text
+        assert len(suggested.json()["actions"]) == 3
 
         rules = (await http.get(f"{url}/rules")).json() | {"game_master_mode": True}
         assert (await http.put(f"{url}/rules", json=rules)).status_code == 200
@@ -120,3 +130,94 @@ async def test_the_script_has_gear_to_find_quests_to_take_and_abilities_to_choos
             )
             assert chosen.status_code == 200, chosen.text
         assert (await http.get(f"{url}/player/ability-selection")).json() is None
+
+
+@pytest.mark.feature("FP-095")
+@pytest.mark.feature("FP-096")
+async def test_the_script_fights_whoever_is_present_and_the_npc_strikes_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = tmp_path / "fake.json"
+    fake.write_text(json.dumps(e2e_server.script()), encoding="utf-8")
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("AI_FAKE_SCRIPT", str(fake))
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    app = e2e_server.build()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://e2e") as http:
+        created = await http.post("/api/v1/campaigns", json=scripts.NEW_GAME_REQUEST)
+        cid = created.json()["campaign"]["id"]
+        url = f"/api/v1/campaigns/{cid}"
+        npc = (await http.get(f"{url}/scene")).json()["present"][0]["id"]
+        # a hostile opponent keeps the fight going (game master edit, FP-050)
+        rules = (await http.get(f"{url}/rules")).json() | {"game_master_mode": True}
+        assert (await http.put(f"{url}/rules", json=rules)).status_code == 200
+        edit = await http.put(f"{url}/npcs/{npc}", json={"is_hostile": True})
+        assert edit.status_code == 200, edit.text
+        turn, _ = await play(http, cid, "I attack Hedda.", "fight")
+        assert turn["status"] == "completed", turn
+        (attack,) = turn["attacks"]
+        assert (attack["attacker_id"], attack["target_id"]) == ("player", npc)
+        assert turn["npc_turns"]["prose"]
+        assert [a["attacker_id"] for a in turn["npc_turns"]["attacks"]] == [npc]
+        assert (await http.get(f"{url}/scene")).json()["in_combat"] is True
+
+
+@pytest.mark.feature("FP-083")
+@pytest.mark.feature("FP-084")
+async def test_the_script_crafts_from_nothing_and_a_merchant_buys_bread_and_sells_honey(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = tmp_path / "fake.json"
+    fake.write_text(json.dumps(e2e_server.script()), encoding="utf-8")
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("AI_FAKE_SCRIPT", str(fake))
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    app = e2e_server.build()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://e2e") as http:
+        created = await http.post("/api/v1/campaigns", json=scripts.NEW_GAME_REQUEST)
+        url = f"/api/v1/campaigns/{created.json()['campaign']['id']}"
+        crafted = await http.post(f"{url}/craft", json={"intended_name": "Whistle"})
+        assert crafted.status_code == 200, crafted.text
+        assert crafted.json()["plausible"] and len(crafted.json()["created_ids"]) == 1
+
+        npc = (await http.get(f"{url}/scene")).json()["present"][0]["id"]
+        started = await http.post(f"{url}/npcs/{npc}/trade")
+        assert started.status_code == 200, started.text
+        session = started.json()
+        assert [o["thing"]["id"] for o in session["buys"]] == ["bread-loaf"]
+        (honey,) = session["sells"]
+        trade = {
+            "player_items": [{"thing_id": "bread-loaf", "count": 1}],
+            "merchant_items": [{"thing_id": honey["thing"]["id"], "count": 1}],
+        }
+        done = await http.post(f"{url}/trade/{session['session_id']}/commit", json=trade)
+        assert done.status_code == 200, done.text
+        assert done.json()["settlement"]["player_pays"] == 1  # 3 for the honey, 2 for the bread
+
+
+@pytest.mark.feature("FP-182")
+async def test_the_script_teaches_spark_from_a_scroll_and_casts_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = tmp_path / "fake.json"
+    fake.write_text(json.dumps(e2e_server.script()), encoding="utf-8")
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("AI_FAKE_SCRIPT", str(fake))
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    app = e2e_server.build()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://e2e") as http:
+        created = await http.post("/api/v1/campaigns", json=scripts.NEW_GAME_REQUEST)
+        cid = created.json()["campaign"]["id"]
+        url = f"/api/v1/campaigns/{cid}"
+        turn, _ = await play(http, cid, "I study the scroll.", "study")
+        assert turn["status"] == "completed", turn
+        sheet = (await http.get(f"{url}/player/sheet")).json()
+        assert [line["spell"]["name"] for line in sheet["spells"]] == ["Spark"]
+
+        rules = (await http.get(f"{url}/rules")).json() | {"game_master_mode": True}
+        assert (await http.put(f"{url}/rules", json=rules)).status_code == 200
+        mana = {"type": "set_need", "bar_id": "mana", "value": 50}
+        assert (await http.post(f"{url}/admin/commands", json=mana)).status_code == 200
+        turn, _ = await play(http, cid, "I cast Spark.", "cast")
+        assert turn["status"] == "completed", turn
+        assert turn["spell"]["cast"] is True and turn["spell"]["name"] == "Spark"

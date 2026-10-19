@@ -1,0 +1,11 @@
+{# FP-053: trackers with their current values; legacy base-context.xml.njk `<trackers>`. #}
+{% if trackers %}
+<trackers>
+  Long-term things the story keeps watching (deadlines, progress, counts). Countdowns run by themselves; refer to a tracker by the ID in brackets.
+{% for line in trackers %}
+{% set t = line.tracker %}
+  - [{{ t.id }}] {{ t.name }} ({{ t.kind }}{% if t.hidden_from_player %}, hidden from the player{% endif %}): {% if t.kind == "countdown" %}{% if line.remaining_minutes > 0 %}{{ line.remaining_minutes }} minutes left{% else %}the deadline passed {{ -line.remaining_minutes }} minutes ago{% endif %}{% elif t.kind == "progress" %}{{ t.value | int }} of {{ t.total | int }}{% elif t.kind == "percentage" %}{{ t.value }}%{% elif t.kind == "count" %}{{ t.value }}{% else %}{{ t.text }}{% endif %}{% if t.description %}. {{ t.description }}{% endif %}{% if t.note %} (note: {{ t.note }}){% endif %}
+
+{% endfor %}
+</trackers>
+{% endif %}

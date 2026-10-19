@@ -13,10 +13,10 @@ from app.domain.story.factions import Faction, FactionRelation, ReputationTier
 from app.domain.story.history import HistoryEntry, Quote, Role, SceneSummary
 from app.domain.story.mysteries import MysteryBox, MysteryThread
 from app.domain.story.quests import (
-    DispositionChange,
-    DispositionReward,
     Objective,
     Quest,
+    QuestDispositionChange,
+    QuestDispositionReward,
     QuestRewards,
 )
 from app.domain.story.trackers import Tracker, TrackerKind
@@ -208,8 +208,9 @@ def small_state() -> GameState:
                     currency=5,
                     faction_reputation={"hearth": 5},
                     dispositions=[
-                        DispositionReward(
-                            actor_id="mira", changes=[DispositionChange(type="trust", intensity=2)]
+                        QuestDispositionReward(
+                            actor_id="mira",
+                            changes=[QuestDispositionChange(type="trust", intensity=2)],
                         )
                     ],
                 ),

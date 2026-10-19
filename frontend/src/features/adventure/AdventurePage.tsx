@@ -7,12 +7,14 @@ import { useCampaign } from '../../api/queries/campaigns'
 import { Button } from '../../design/primitives/Button'
 import { ErrorState } from '../../design/primitives/ErrorState'
 import { Skeleton } from '../../design/primitives/Skeleton'
+import { ACTION_PARAM } from '../../lib/actionDraft'
 import { CHOICE_PARAM, choiceOf } from '../../lib/choice'
 import { ActionInput } from './ActionInput'
 import type { NameOf } from './describeChange'
 import { completedParagraphs, paragraphs } from './paragraphs'
 import { ScenePanel } from './ScenePanel'
 import { StoryLog } from './StoryLog'
+import { SuggestionsButton } from './SuggestionsButton'
 import { TurnProgress } from './TurnProgress'
 import { useFitViewport } from './useFitViewport'
 import { useTurn } from './useTurn'
@@ -76,7 +78,20 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
   const move = useMove(campaignId)
   const pickUp = usePickUp(campaignId)
   const [view, setView] = useState<View>('story')
-  const [, setParams] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  // FP-182: "Cast" in the spell list drafts the action here; the parameter is read once, then dropped
+  const [draft] = useState(() => params.get(ACTION_PARAM))
+  useEffect(() => {
+    if (draft === null) return
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete(ACTION_PARAM)
+        return next
+      },
+      { replace: true },
+    )
+  }, [draft, setParams])
   const [fitRef, fitStyle] = useFitViewport<HTMLDivElement>()
   const busy = turn.live !== null || move.isPending
   const language = scene.language
@@ -160,7 +175,14 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
               onAnswer={(value) => void turn.answer(value)}
             />
           )}
-          <ActionInput busy={busy} kept={turn.kept} onSubmit={(text) => void turn.submit(text)} />
+          <ActionInput
+            busy={busy}
+            kept={turn.kept ?? draft}
+            onSubmit={(text) => void turn.submit(text)}
+            abilities={scene.player.abilities}
+            language={scene.language}
+            tools={<SuggestionsButton campaignId={campaignId} language={scene.language} busy={busy} onPick={(text) => void turn.submit(text)} />}
+          />
         </section>
         <aside
           aria-label={t('adventure.view.scene')}
@@ -171,6 +193,7 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
           {move.isError && !isLock(move.error) && <ErrorState error={move.error} />}
           {pickUp.isError && <ErrorState error={pickUp.error} />}
           <ScenePanel
+            campaignId={campaignId}
             scene={scene}
             calendar={calendar}
             onMove={onMove}
