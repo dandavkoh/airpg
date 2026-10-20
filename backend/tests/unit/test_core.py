@@ -14,7 +14,12 @@ FORBIDDEN_IN_DOMAIN = {"fastapi", "starlette", "litellm", "os", "time", "random"
 def test_settings_defaults_without_env_file() -> None:
     settings = Settings(_env_file=None)
     assert settings.app_env == "development"
-    assert settings.allowed_origins == ["http://localhost:5173", "http://127.0.0.1:8080"]
+    # the Vite dev server under both host names (README), the Docker stack
+    assert settings.allowed_origins == [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:8080",
+    ]
     assert settings.ai_max_calls_per_turn == 6
 
 

@@ -1,0 +1,56 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Backend: uvicorn (local)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["app.main:app", "--port", "8000", "--reload"],
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/bin/python",
+      "justMyCode": true
+    },
+    {
+      "name": "Backend: E2E server with fake AI (local)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "tests.e2e_server",
+      "args": ["--write-script"],
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/bin/python",
+      "env": { "APP_ENV": "test", "DATA_DIR": "${workspaceFolder}/backend/.e2e-data", "AI_FAKE_SCRIPT": "${workspaceFolder}/backend/.e2e-fake-ai.json" }
+    },
+    {
+      "name": "Backend: attach to Docker (compose.dev.yaml)",
+      "type": "debugpy",
+      "request": "attach",
+      "connect": { "host": "127.0.0.1", "port": 5678 },
+      "pathMappings": [{ "localRoot": "${workspaceFolder}/backend/app", "remoteRoot": "/app/app" }],
+      "justMyCode": true
+    },
+    {
+      "name": "Frontend: Chrome (Vite, 5173)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/frontend",
+      "preLaunchTask": "frontend: dev"
+    },
+    {
+      "name": "Frontend: Chrome (Docker dev, 8080)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://127.0.0.1:8080",
+      "webRoot": "${workspaceFolder}/frontend",
+      "pathMapping": { "/": "${workspaceFolder}/frontend/" }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full stack (local)",
+      "configurations": ["Backend: uvicorn (local)", "Frontend: Chrome (Vite, 5173)"],
+      "stopAll": true
+    }
+  ]
+}

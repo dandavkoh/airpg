@@ -41,6 +41,7 @@ plugins = ["pydantic.mypy"]
 
 [dependency-groups]
 dev = [
+    "debugpy>=1.8.22",
     "httpx>=0.28.1",
     "mypy>=2.4.0",
     "pytest>=9.1.1",

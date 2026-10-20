@@ -1,8 +1,8 @@
-// Lighthouse on the production build (F8): starts the E2E backend with the fake AI and `vite preview`,
+// Lighthouse on the production build: starts the E2E backend with the fake AI and `vite preview`,
 // creates a campaign and audits its adventure view with an empty cache, desktop and mobile.
 // Run `npm run build` first. Fails when the LCP of the adventure view on the desktop preset reaches the
-// budget (roadmap F8; the app runs locally for one player). The mobile preset (simulated slow 4G, 4× CPU)
-// is reported, not gated: docs/roadmap/frontend.md F8 "Ergebnis".
+// budget (the app runs locally for one player). The mobile preset (simulated slow 4G, 4× CPU) is
+// reported, not gated (docs/backlog.md BL-44).
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

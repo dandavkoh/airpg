@@ -1,5 +1,6 @@
-# Backend image (architecture §13). Targets: `runtime` (default, last stage) and `e2e` (fake AI for
-# the E2E suite, compose.e2e.yaml). Only `e2e` copies tests/; secrets come from env at runtime only.
+# Backend image. Targets: `runtime` (default, last stage), `dev` (debugpy and --reload,
+# compose.dev.yaml) and `e2e` (fake AI for the E2E suite, compose.e2e.yaml).
+# Only `e2e` copies tests/; secrets come from env at runtime only.
 FROM python:3.12-slim AS build
 
 COPY --from=ghcr.io/astral-sh/uv:0.10.10 /uv /bin/uv
@@ -11,6 +12,18 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY app ./app
 # Bytecode at build time: the root filesystem is read-only at runtime.
 RUN python -m compileall -q app
+
+
+FROM build AS dev
+# Dev group (debugpy); the source is mounted over /app/app by compose.dev.yaml.
+RUN uv sync --frozen --no-install-project
+RUN useradd --system --uid 10001 app && mkdir /data && chown app /data
+USER app
+ENV PATH="/app/.venv/bin:$PATH" DATA_DIR=/data PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+EXPOSE 8000 5678
+# The debugger listens on 5678 without waiting; compose publishes it on 127.0.0.1 only.
+CMD ["python", "-m", "debugpy", "--listen", "0.0.0.0:5678", "-m", "uvicorn", "app.main:app", \
+     "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
 
 FROM build AS e2e

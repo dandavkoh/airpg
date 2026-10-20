@@ -1,12 +1,17 @@
-# Development: backend with --reload on the mounted source, frontend as Vite dev server (proxy /api).
+# Development: backend with --reload on the mounted source and debugpy on 127.0.0.1:5678
+# (VS Code: "Backend: attach to Docker"), frontend as Vite dev server (proxy /api).
 #   docker compose -f compose.yaml -f compose.dev.yaml up --build
 services:
   backend:
+    build:
+      context: ./backend
+      target: dev
     environment:
       APP_ENV: development
     volumes:
       - ./backend/app:/app/app:ro
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    ports:
+      - "127.0.0.1:5678:5678"
 
   frontend:
     build: !reset null

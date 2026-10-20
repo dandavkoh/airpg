@@ -1,143 +1,286 @@
-# AI RPG – Migration zu FastAPI + React
+# AI RPG
 
-Ein Solo-Tabletop-Rollenspiel mit KI-Spielleitung. Es spielt in beliebigen Welten, löst Aktionen mit echten Regeln und Würfeln auf und hält einen dauerhaften Weltzustand. Dieses Repository überführt das bestehende Node.js-Projekt (`legacy/`) in eine modulare Architektur: **Python/FastAPI-Backend**, **React/TypeScript-Frontend** und **Docker**.
+Ein **Solo-Tabletop-Rollenspiel mit KI-Spielleitung**. Du beschreibst frei, was deine Figur tut; eine KI erzählt, und das Spiel löst Aktionen mit echten Regeln und echten Würfeln auf. Die Welt bleibt bestehen: Orte, Personen, Gegenstände, Fraktionen, Quests und Zeit, und sie lebt weiter, auch wenn du nicht hinsiehst.
 
-Produktvision: [docs/vision.md](docs/vision.md)
-
-## Status
-
-> **Stand 2026-10-20: lauffähig (Docker), abgenommen (I2, S51).** `docker compose up -d --build` startet die ganze Anwendung unter `http://127.0.0.1:8080`; mit echter KI im Container geprüft: neues Spiel → 5 Züge → Bewegung → Speichern → Neustart → Weiterspielen (Modell `nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b`, siehe [Provider-Notizen](docs/ai-provider-notes.md)). Tests am 2026-10-20: Backend 1072 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`); externe Smoke-Tests 12/12 mit nemotron; Frontend Vitest 278; Playwright 57 (lokal) und 54 + 3 übersprungen (gegen Docker); Backup und Restore real durchgespielt. Abnahme-Checkliste mit Nachweisen: [progress.md, Eintrag S51](docs/progress.md).
-
-> **Stand 2026-10-14: Backend-Phasen B0–B8 abgeschlossen (S01–S14, S22–S41, S43–S46, S49). Das Backend ist im Backend-Anteil paritätsvollständig und gehärtet; das Spiel ist über die HTTP-API spielbar** (siehe „Spielen über die API“). Die API umfasst:
-> - neues Spiel aus einem Weltprofil, mit KI-generierter Startregion und Intro;
-> - Züge mit Präfixen, Deutung, Probe, Erzählung, Kampf, NPC-Zügen, Ereignissen und validierten Zustandsänderungen;
-> - Bewegung, Schnellreise, Karten, Party, Dispositionen, Fraktionen, Handel, Crafting, Module, Implantate, Zauber, Quests, Fähigkeitswahl;
-> - Kalender und Wetter, eine lebendige Welt (Tagesabläufe, Offscreen-Aktionen wichtiger NPCs) und Hintergrundjobs mit Budget;
-> - Speichern, Laden und Snapshots;
-> - Spielleitermodus mit Werkzeugen, Regeln pro Kampagne, Fahrzeuge, Ortsgefahr, versteckte NPCs, Lorebooks, Mysteries, Plotnotizen, Export und Bilder (optional, nur mit Bild-Provider).
->
-> B6 bis B8 sind nur offline mit Fake-KI getestet; gegen den echten Provider bestätigt ist der Stand von B5 (neues Spiel, Zug, Bewegung). Mit dem Testmodell ist das sehr langsam (neues Spiel 26 min, Zug 5 min); siehe [Bericht B5 §6](docs/reports/2026-10-13-B5-kernschleife-api.md). `frontend/` enthält seit S15 (F0) das Gerüst und seit S16 (F1, 2026-10-18) das Designsystem: drei Themes (`fantasy`, `cyberpunk`, `journal`), Primitives, Effekte, Demo-Seite `/_design` (nur Dev); seit S17 (F2) App-Shell, Kampagnenliste mit Löschen in den Papierkorb, Spielstände (sichern, wiederherstellen), Einstellungen (UI-Sprache, Standard-Theme), Diagnose und Banner „KI nicht konfiguriert“; seit S18 (F3) das Formular „Neues Spiel“ (Weltprofil mit Theme-Vorschau, Kampagnensprache, Charakter, Punkte nach Backend-Grenzen, Fortschritt per SSE mit Abbruch, als Weltprofil speichern); seit S19 (F4) die Abenteuer-Ansicht (Verlauf, Eingabe mit Präfixhilfe, Live-Erzählung per SSE, Wurfkarten, gruppierte Änderungen, Szene mit Ausgängen, Sperren-Dialog, mobil Geschichte/Szene, im Theme des Weltprofils); seit S20 (F5) Charakterbogen (Gesundheit, Erfahrung, Bedürfnisse, Status, Werte mit Aufschlüsselung der Modifikatoren, Fertigkeit steigern, Fähigkeiten), Ausrüstung und Inventar (Anlegen, Ablegen, Aufheben in der Szene), Quests mit Angeboten und die Fähigkeitswahl nach einem Level-up (Basis). Seit S21 (I1, 2026-10-20) startet die Anwendung per `docker compose up -d --build` und ist unter `http://127.0.0.1:8080` im Browser spielbar (siehe „Docker“); seit S51 (2026-10-20) ist das auch mit echter KI im Container abgenommen.
-
-| Bereich | Stand |
-|---|---|
-| Altprojekt `legacy/` | vorhanden und unverändert; Legacy-Tests: 2235 von 2290 grün (Lauf in einer Scratch-Kopie) |
-| Feature-Inventar | erstellt: 149 Funktionen (FP-001 bis FP-182, nicht lückenlos nummeriert; FP-180 bis FP-182 nach Legacy-Doku rekonstruiert), dazu EX, TI, NF und BUG ([feature-parity.md](docs/feature-parity.md)) |
-| Architektur und Roadmaps | erstellt, Entscheidungen eingearbeitet, freigegeben |
-| Backend | B0–B6 fertig: Gerüst, Domänenkern, Spielzustand und Persistenz (Legacy-Korpus 28/28), KI-Gateway (B4 extern bestätigt), Kernschleife und API v1 (B5), Spielsysteme und lebendige Welt (B6, mit Fake-KI; [Bericht](docs/reports/2026-10-14-B6-spielsysteme-lebendige-welt.md)), Spielleitung, weitere Systeme und Bilder (B7, mit Fake-KI; [Bericht](docs/reports/2026-10-14-B7-spielleitung-systeme-bilder.md)), Härtung und Paritätsabnahme (B8; [Bericht](docs/reports/2026-10-14-B8-haertung-paritaet.md)). `uv run pytest` 1072 grün, 12 übersprungen (S51, 2026-10-20) |
-| Frontend | F0 fertig (S15): Vite, React 18, TS strict, Tailwind 4, TanStack Query, React Router, i18n en/de, `schema.d.ts` aus OpenAPI, `client.ts`, `sse.ts`; F1 fertig (S16): Theme-System mit `fantasy`, `cyberpunk`, `journal`, Primitives, Effekte, `/_design`; F2 fertig (S17): App-Shell, Kampagnen, Spielstände, Einstellungen, Diagnose; F3 fertig (S18): neues Spiel und Weltprofile (Basis); F4 fertig (S19): Abenteuer-Ansicht; F5 fertig (S20): Charakterbogen, Inventar, Ausrüstung, Quests, Fähigkeitswahl (Basis); F6 fertig (S24–S42): Zeit und Wetter, Weltprofil-Editor mit Kalender, Kampf-UI, Gruppe, Fraktionen, NPC-Ansicht, Behälter, Crafting, Handel, Modul-Werkbank, Implantate, Zauber, Fähigkeitswahl vollständig, Aktionsvorschläge, Quest-Verwaltung, Regeln & Darstellung, Karten mit Listen-Alternative, Favoriten, Schnellreise, Neuigkeiten; F7 fertig (S47, S48): Spielleitermodus (deutlich gekennzeichnet) mit Werkzeugen und NPC-Bearbeitung, Slash-Befehle mit Autovervollständigung, Story-Tools mit Export, Lorebooks, Beziehungsgraph mit Liste, Kontextmenü und Wege per Ziehen auf der Karte, Bilder (Anzeige, Anfrage, Upload, Jobstatus, Platzhalter, Lightbox), Tooltips, Statistik, optionaler Ton, Debug-Details; F8 fertig (S50): Qualitätsabnahme – axe ohne serious/critical, kein Überlauf und Screenshots bei 375/768/1280 px für jede Route in jedem Theme, deutsche UI vollständig, Tastatur-Durchlauf, Lighthouse (LCP Abenteuer 0,7 s Desktop; Mobil-4G 3,3 s, siehe Einschränkungen), Bildschirme bei Bedarf geladen; dazu Kampagne umbenennen, Reise abbrechen, Wurfkarten älterer Züge. 278 Vitest-Tests, 57 Playwright-Tests (gegen das Backend mit Fake-KI) grün |
-| Docker | I1 fertig (S21, 2026-10-20): `compose.yaml` (Backend und nginx, non-root, read-only, Healthchecks, Volume `ai_rpg_data`, nur `127.0.0.1:8080`), `compose.dev.yaml` (Hot-Reload), `compose.e2e.yaml` (Fake-KI); E2E-Suite gegen Docker grün, Neustart behält Kampagnen, Backup und Restore real durchgespielt, keine Secrets in den Images. Abnahme I2 (S51, 2026-10-20): echte KI im Container, E2E gegen Docker 54 + 3 übersprungen, Backup und Restore mit einer echten Kampagne; `DATA_DIR` im Compose fest auf `/data` (eine `.env` aus `.env.example` zeigte sonst auf das schreibgeschützte `/app/data`) |
-
-## Architekturüberblick
+- **Beliebige Welten:** Weltprofile für Fantasy, Raumstation, Gegenwart oder eigene Settings, mit passendem Aussehen (Themes `fantasy`, `cyberpunk`, `journal`).
+- **Echte Regeln:** W20-Proben gegen DCs nach Schwierigkeit und Ortslevel, Kampf, Erfahrung, Bedürfnisse, Ausrüstung mit Seltenheit, Crafting, Handel, Module, Implantate, Zauber. Die KI schlägt vor, das Backend rechnet und prüft.
+- **Lebendige Welt:** Kalender, Wetter, Tagesabläufe von NPCs, Ereignisse, Fraktionen und Ruf, Neuigkeiten bei der Rückkehr.
+- **Werkzeuge:** Spielleitermodus, Slash-Befehle, Story-Tools mit Export, Lorebooks, Karten, Spielstände mit Wiederherstellung, optionale Bilder.
+- **Jeder KI-Anbieter**, den LiteLLM kennt: extern (NVIDIA, OpenRouter …) oder selbstgehostet (Ollama, vLLM, llama.cpp-Server, LM Studio).
+- **Mehrsprachig:** Oberfläche Englisch und Deutsch, Erzählung in jeder Sprache des Modells.
 
 ```
 Browser ──► frontend (nginx: React-Build, Proxy /api) ──► backend (FastAPI)
-                                                           ├─ domain/       Regeln & Zustand (autoritativ)
+                                                           ├─ domain/       Regeln und Zustand (autoritativ)
                                                            ├─ ai/           LiteLLM-Gateway, Prompts, Validierung
                                                            └─ persistence/  JSON-Dateien atomar → Volume /data
 ```
 
-- Das **Backend** ist die einzige Quelle für Spielzustand, Regeln und Würfe.
-- Die **KI** schlägt nur vor; das Backend validiert und wendet atomar an.
-- **Provider** werden über LiteLLM angebunden (extern oder selbstgehostet) und ausschließlich per Umgebungsvariable konfiguriert.
-- **Sprache:** UI auf Englisch und Deutsch (i18n), Erzählung in der Sprache der Kampagne, Spieldaten sprachneutral.
+**Status:** spielbar im Browser per Docker; Backend-, Frontend- und E2E-Suiten grün, Spielfluss mit echter KI geprüft (Stand 2026-10-20). Für eine Person auf dem eigenen Rechner gedacht: Es gibt keinen Login (siehe [Sicherheit](#sicherheit)).
 
-Details: [docs/architecture.md](docs/architecture.md).
+## Inhalt
 
-## Verzeichnisstruktur
+- [Schnellstart mit Docker](#schnellstart-mit-docker)
+- [Konfiguration](#konfiguration)
+- [Entwicklung](#entwicklung)
+- [VS Code](#vs-code)
+- [Debugging](#debugging)
+- [Tests](#tests)
+- [API](#api)
+- [Betrieb, Backup und Wiederherstellung](#betrieb-backup-und-wiederherstellung)
+- [Projektstruktur](#projektstruktur)
+- [Dokumentation](#dokumentation)
+- [Bekannte Einschränkungen](#bekannte-einschränkungen)
+- [Sicherheit](#sicherheit)
 
-```
-.
-├── AGENTS.md               Projektregeln (Phasen, Freigabe, Sicherheit, Tests)
-├── README.md               dieses Dokument
-├── .env.example            Vorlage für lokale Konfiguration (keine echten Werte)
-├── .env                    lokale Konfiguration inkl. OpenRouter-Dev-Key (gitignored)
-├── .gitignore
-├── compose.yaml            Docker: Backend und nginx-Frontend (Produktion)
-├── compose.dev.yaml        Docker: Hot-Reload (Überlagerung)
-├── compose.e2e.yaml        Docker: Backend mit Fake-KI für die E2E-Suite (Überlagerung)
-├── legacy/                 Altprojekt (Node.js, Upstream: envy-ai/ai_rpg) – Vorlage, wird NICHT verändert
-├── backend/                FastAPI-Backend (B0–B8), Dockerfile mit Zielen runtime und e2e
-├── frontend/               React-Frontend (F0–F8), Dockerfile und nginx.conf
-└── docs/
-    ├── vision.md
-    ├── architecture.md
-    ├── feature-parity.md
-    ├── progress.md         Übergabeprotokoll zwischen Sessions
-    └── roadmap/
-        ├── backend.md
-        ├── frontend.md
-        ├── sessions.md     S01–S51, eine Claude-Sitzung pro Session
-        └── prompts.md      Loop-Prompts pro Phase (B0–B8, F0–F8, I1–I2)
-```
+## Schnellstart mit Docker
 
-## Voraussetzungen
-
-Auf dem Entwicklungsrechner am 2026-10-11 gefunden:
-
-| Werkzeug | Gefundene Version | Bedarf |
-|---|---|---|
-| Python | 3.14.7 (System) | Das Backend nutzt **3.12** (`backend/.python-version`); uv lädt 3.12.13 beim ersten `uv sync` selbst. |
-| uv | 0.10.10 | |
-| Node.js | 24.13.0 | |
-| npm | 11.6.2 | |
-| Docker | 28.3.2 | |
-| Docker Compose | 2.38.2 | |
-
-Mit diesen Versionen wurden in S01 `uv sync`, die Backend-Tests und `docker build backend` erfolgreich ausgeführt.
-
-## Lokale Entwicklung
+Voraussetzung: Docker mit Compose v2 (getestet mit Docker 28.3, Compose 2.38, macOS).
 
 ```bash
 cp .env.example .env
 ```
 
-Danach in `.env` im Eintrag von `AI_PROVIDERS` den Wert von `api_key` eintragen (selbstgehostete Server brauchen keinen).
-
-Backend (getestet in S01). Es liest `.env` aus dem Projektroot, startet aber auch ohne:
+In `.env` bei `AI_PROVIDERS` den `api_key` eintragen (oder einen anderen Provider, siehe [Konfiguration](#konfiguration)). Dann:
 
 ```bash
-cd backend && uv sync && uv run uvicorn app.main:app --reload --port 8000
+docker compose up -d --build --wait
 ```
 
-Prüfen: `curl http://127.0.0.1:8000/api/v1/health`. Die API-Doku liegt unter `/api/v1/docs`.
-
-Frontend (ab Phase F0):
+Das Spiel läuft unter **http://127.0.0.1:8080**. Über „Neues Spiel“ eine Welt wählen, eine Figur bauen, losspielen.
 
 ```bash
-cd frontend && npm ci && npm run dev
+docker compose down
 ```
 
-Das Frontend läuft dann unter http://127.0.0.1:5173 und leitet `/api` an das Backend weiter (Ziel `BACKEND_URL`, Standard `http://127.0.0.1:8000`; nur Dev-Server, nie im Bundle). Node-Version: `frontend/.nvmrc`. API-Typen neu erzeugen: `npm run generate:api` (liest `backend/openapi.json`).
+Die Daten bleiben dabei im Volume `ai_rpg_data`. Ohne `.env` (oder ohne Provider) startet die Anwendung trotzdem; die Oberfläche meldet dann „KI nicht konfiguriert“, bestehende Kampagnen lassen sich ansehen.
 
-## Spielen über die API
+## Konfiguration
 
-Stand B5 (S11–S14): Ein Spiel läuft komplett über die HTTP-API. Voraussetzung: das Backend läuft (siehe oben) und `AI_PROVIDERS` in `.env` enthält einen Provider. Ohne Provider antworten die KI-Routen mit 503 `ai_unavailable`. Ein KI-Aufruf kann je nach Modell eine Minute oder länger dauern (B4: 22–78 s).
+Alle Variablen gelten nur für das Backend und stehen in `.env` im Projektordner (Vorlage: [.env.example](.env.example)). Das Frontend bekommt nie Secrets.
+
+| Variable | Bedeutung | Standard |
+|---|---|---|
+| `APP_ENV` | `development` \| `test` \| `production` | `development` (Docker: `production`) |
+| `DATA_DIR` | Datenverzeichnis für Kampagnen, Snapshots, Bilder | `./data` relativ zu `backend/`; im Container immer `/data` |
+| `ALLOWED_ORIGINS` | erlaubte Origins für Mutationen und SSE | `http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:8080` |
+| `AI_PROVIDERS` | JSON-Liste der Provider, Reihenfolge = Fallback | – |
+| `AI_ROUTES` | optional: Zweck → Provider (`narration`, `generation`, `image` …), `null` schaltet ab | erster Provider, Bilder aus |
+| `AI_TIMEOUT_SECONDS` / `AI_MAX_RETRIES` | Zeitgrenze (bei Streaming: Stille) und Transport-Retries | 120 / 2 |
+| `AI_MAX_CALLS_PER_TURN` | Kostenbremse: KI-Aufrufe pro Zug | 6 |
+| `AI_MAX_TOKENS` | Ausgabe-Tokens pro Aufruf (Reasoning-Modelle denken zuerst) | 16000 |
+| `AI_GENERATION_TIMEOUT_SECONDS` | Zeitgrenze für Weltgenerierung | 600 |
+| `AI_BACKGROUND_ENABLED` | Hintergrundprompts (Zusammenfassungen, Offscreen-NPCs, Plot) | `true` |
+| `AI_DEBUG_LOG_PROMPTS` | Volltext-Prompts nach `DATA_DIR/debug/` | `false` |
+| `RUN_EXTERNAL_AI_TESTS` | aktiviert die Smoke-Tests gegen echte Provider (nur aus der Shell, nie aus `.env`) | `0` |
+
+### KI-Provider
+
+Jeder Eintrag in `AI_PROVIDERS` trägt seinen Key selbst im Feld `api_key`. Empfohlen (gemessen in [docs/ai-provider-notes.md](docs/ai-provider-notes.md)):
+
+```dotenv
+AI_PROVIDERS=[{"name":"nvidia-nemotron","model":"nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b","api_base":"https://integrate.api.nvidia.com/v1","api_key":"<dein-key>","stream":true}]
+```
+
+- **`stream`** ist Pflicht. `true` streamt jeden Aufruf; die Zeitgrenze misst dann nur die Stille, langsame Modelle laufen durch. `false` nur für Server ohne Streaming.
+- **Weitere Felder:** `timeout`, `max_concurrency`, `system_prompt_append`, `prefill`, `extra` (LiteLLM-Optionen wie `{"temperature":0.7}`).
+- **Mehrere Provider:** weitere Einträge; die Reihenfolge ist die Fallback-Reihenfolge.
+- **Selbstgehostet** (Server läuft separat): `{"name":"local","model":"ollama/qwen2.5:14b","api_base":"http://localhost:11434","stream":true}`. Aus Docker heraus heißt der Host `host.docker.internal`.
+- **Bilder** nur mit einem Provider unter `AI_ROUTES.image`.
+- Prüfen: `curl -s http://127.0.0.1:8080/api/v1/ai/health` zeigt Namen, Modelle und Routen, nie Keys.
+
+## Entwicklung
+
+### Voraussetzungen
+
+| Werkzeug | Version | Wofür |
+|---|---|---|
+| [uv](https://docs.astral.sh/uv/) | 0.10+ | Python 3.12 und Backend-Abhängigkeiten (`uv` lädt Python selbst) |
+| Node.js | 24 (`frontend/.nvmrc`) | Frontend |
+| Docker + Compose v2 | 28 / 2.38 | Container-Betrieb, Dev-Stack, E2E gegen Docker |
+| VS Code | aktuell | empfohlene IDE, siehe [VS Code](#vs-code) |
+
+### Einrichten
+
+```bash
+cp .env.example .env
+```
+
+```bash
+cd backend && uv sync
+```
+
+```bash
+cd frontend && npm ci && npx playwright install chromium
+```
+
+`uv sync` legt `backend/.venv` an (mit Dev-Werkzeugen: pytest, ruff, mypy, debugpy). Playwright braucht Chromium nur für die E2E-Tests.
+
+### Lokal starten
+
+Backend (liest `.env` aus dem Projektordner, startet aber auch ohne):
+
+```bash
+cd backend && uv run uvicorn app.main:app --reload --port 8000
+```
+
+Frontend in einem zweiten Terminal:
+
+```bash
+cd frontend && npm run dev
+```
+
+Das Spiel läuft unter **http://localhost:5173**; Vite leitet `/api` an `http://127.0.0.1:8000` weiter (anderes Ziel: `BACKEND_URL`). Die API-Doku liegt unter http://127.0.0.1:8000/api/v1/docs.
+
+Spielen ohne echte KI: Das Backend mit Fake-KI ist das, was auch die E2E-Tests nutzen.
+
+```bash
+cd backend && APP_ENV=test DATA_DIR=.e2e-data AI_FAKE_SCRIPT=.e2e-fake-ai.json uv run python -m tests.e2e_server --write-script
+```
+
+Es lauscht auf Port 8765; das Frontend dazu mit `BACKEND_URL=http://127.0.0.1:8765 npm run dev`.
+
+### Entwicklung in Docker
+
+```bash
+docker compose -f compose.yaml -f compose.dev.yaml up --build
+```
+
+Backend mit `uvicorn --reload` auf dem eingebundenen `backend/app` und **debugpy auf 127.0.0.1:5678**, Frontend als Vite-Dev-Server mit Hot Reload, beides unter http://127.0.0.1:8080. Änderungen am Code wirken sofort; neue Abhängigkeiten brauchen `--build`.
+
+### Entwicklungszyklus
+
+1. **Branch** von `main` anlegen.
+2. **Test zuerst** schreiben (Backend `backend/tests/…`, Frontend `*.test.tsx` neben der Komponente, E2E `frontend/e2e/`).
+3. **Umsetzen** in der richtigen Schicht (Regeln in `domain/`, Abläufe in `application/`, HTTP in `api/v1/`; im Frontend nur Darstellung). Regeln: [AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md), [frontend/AGENTS.md](frontend/AGENTS.md).
+4. **Gezielt testen** im Test Explorer von VS Code oder per `uv run pytest tests/…` bzw. `npm test -- <datei>`.
+5. **API geändert?** OpenAPI neu exportieren und Typen erzeugen:
+   ```bash
+   cd backend && uv run python -m tests.api.test_openapi
+   ```
+   ```bash
+   cd frontend && npm run generate:api
+   ```
+6. **Vollständig prüfen** (Tasks `backend: check`, `frontend: check`, `e2e: local` in VS Code oder die Befehle unter [Tests](#tests)).
+7. **Doku** nachziehen (README, Architektur, Regeln, Backlog) und mit Conventional Commits committen (`feat:`, `fix:`, `docs:` …).
+
+## VS Code
+
+Das Repository bringt eine Konfiguration mit (`.vscode/`). Beim Öffnen schlägt VS Code die empfohlenen Erweiterungen vor.
+
+| Erweiterung | Wofür |
+|---|---|
+| Python (`ms-python.python`), Python Debugger (`ms-python.debugpy`) | Interpreter `backend/.venv`, pytest im Test Explorer, Debugging |
+| Ruff (`charliermarsh.ruff`) | Lint und Formatierung beim Speichern |
+| Mypy Type Checker (`ms-python.mypy-type-checker`) | strikte Typprüfung im Editor |
+| ESLint (`dbaeumer.vscode-eslint`) | Lint im Frontend |
+| Tailwind CSS IntelliSense (`bradlc.vscode-tailwindcss`) | Klassen und Tokens |
+| Vitest (`vitest.explorer`) | Frontend-Tests im Test Explorer, inkl. Debug |
+| Playwright Test (`ms-playwright.playwright`) | E2E-Tests starten, debuggen, Locator wählen |
+| Container Tools (`ms-azuretools.vscode-containers`) | Container, Logs, Compose |
+| YAML (`redhat.vscode-yaml`), DotENV (`mikestead.dotenv`) | Compose, Definitionen, `.env` |
+
+**Einstellungen** (`.vscode/settings.json`): Interpreter `backend/.venv/bin/python`, pytest mit Arbeitsverzeichnis `backend/`, Formatieren mit Ruff beim Speichern, TypeScript aus `frontend/node_modules`, ESLint und Vitest auf `frontend/`.
+
+**Debug-Konfigurationen** (`.vscode/launch.json`, Run and Debug):
+
+| Konfiguration | Was passiert |
+|---|---|
+| Backend: uvicorn (local) | startet das Backend mit `--reload` unter dem Debugger auf Port 8000 |
+| Backend: E2E server with fake AI (local) | Backend mit Fake-KI auf Port 8765, Daten in `backend/.e2e-data/` |
+| Backend: attach to Docker (compose.dev.yaml) | hängt sich an das Backend im Dev-Container (Port 5678) |
+| Frontend: Chrome (Vite, 5173) | startet den Task `frontend: dev` und öffnet Chrome mit Breakpoints im TypeScript-Code |
+| Frontend: Chrome (Docker dev, 8080) | Chrome gegen den Vite-Server im Dev-Container |
+| Full stack (local) | Backend und Frontend zusammen |
+
+**Tasks** (`.vscode/tasks.json`, „Run Task“): `frontend: dev`, `docker: dev up`, `backend: check`, `frontend: check`, `e2e: local`.
+
+## Debugging
+
+### Lokal
+
+- **Backend:** Breakpoint setzen, „Backend: uvicorn (local)“ starten (F5), im Browser oder per `curl` die Route auslösen. Ohne VS Code: `uv run python -m debugpy --listen 127.0.0.1:5679 --wait-for-client -m uvicorn app.main:app --port 8000` und mit einem beliebigen DAP-Client verbinden.
+- **Frontend:** „Frontend: Chrome (Vite, 5173)“ starten; Breakpoints in `.tsx`-Dateien greifen über die Source Maps von Vite. Alternativ die Chrome DevTools mit React Developer Tools; Serverantworten im Netzwerk-Tab.
+- **Tests:** Im Test Explorer neben jedem Test „Debug Test“ (pytest, Vitest). Playwright: über die Erweiterung oder `cd frontend && npx playwright test e2e/<datei> --debug` bzw. `--ui`.
+
+### In Docker (Remote-Debugging)
+
+1. Dev-Stack starten (Task `docker: dev up` oder `docker compose -f compose.yaml -f compose.dev.yaml up --build`). Das Backend läuft unter debugpy, der Port 5678 ist nur auf `127.0.0.1` veröffentlicht.
+2. In VS Code „Backend: attach to Docker (compose.dev.yaml)“ starten. Die Pfade werden abgebildet (`backend/app` ↔ `/app/app`); VS Code hängt sich automatisch auch an den uvicorn-Worker, der die Anfragen bearbeitet.
+3. Breakpoint setzen (z. B. in `backend/app/api/v1/health.py`) und http://127.0.0.1:8080/api/v1/health aufrufen.
+
+Nach einer Codeänderung startet uvicorn den Worker neu; der Debugger bleibt verbunden und hängt sich an den neuen Worker.
+
+### Nützliche Spuren
+
+- **Logs:** `docker compose logs -f backend` (JSON, eine Zeile pro Ereignis, mit `request_id`, `campaign_id`, `turn_id`). KI-Aufrufe loggen Zweck, Modell, Tokens, Latenz, Versuche und Ergebnis, nie Prompt-Text. Filtern z. B. mit `| grep '"ai_'`.
+- **`request_id`:** steht in jeder Fehlerantwort und in der UI bei Fehlern; damit die passende Logzeile finden.
+- **Zugprotokoll:** `DATA_DIR/campaigns/<id>/turns/<turn_id>.json` mit Würfen, DCs, angewandten und verworfenen Vorschlägen samt Grund. In der UI: Einstellungen → Debug-Details.
+- **Prompts im Volltext:** `AI_DEBUG_LOG_PROMPTS=true` schreibt sie nach `DATA_DIR/debug/` (nur lokal einschalten).
+- **Zustand:** `DATA_DIR/campaigns/<id>/state.json` ist lesbares JSON; im Container: `docker compose exec backend cat /data/campaigns/<id>/state.json`.
+- **Diagnose-Seite** in der UI und `GET /api/v1/health`, `GET /api/v1/ai/health`.
+
+## Tests
+
+| Was | Befehl | Netz |
+|---|---|---|
+| Backend: Lint, Format, Typen, Tests | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run pytest -q` | nein |
+| Frontend: Typen, Lint, Tests, Build | `cd frontend && npm run typecheck && npm run lint && npm test -- --run && npm run build` | nein |
+| E2E (startet Backend mit Fake-KI und Vite selbst) | `cd frontend && npm run test:e2e` | nein |
+| E2E gegen Docker | siehe unten | nein |
+| Performance (nach `npm run build`) | `cd frontend && npm run lighthouse` | nein |
+| API-Typen ohne Drift | `cd frontend && npm run check:api` | nein |
+| Docker-Basis | `docker compose build && docker compose up -d --wait && curl -fsS http://127.0.0.1:8080/api/v1/health && docker compose down` | Registry |
+| Smoke gegen echte Provider (kostet) | `cd backend && RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai -s` | **ja** |
+
+Stand 2026-10-20: Backend 1072 bestanden, 12 übersprungen (die Smoke-Tests); Vitest 278; Playwright 57 lokal, 54 gegen Docker (3 Tests der Dev-Seite `/_design` nur lokal); Smoke 12/12 mit nemotron.
+
+- Die Backend-Suite ist **offline**: Jeder Netzwerkversuch lässt den Test scheitern, jede Antwort wird auf einen Kanarien-Key geprüft, und Tests dürfen nur unter `tmp_path` schreiben (während eines Laufs keine Dateien im Repository ändern, sonst meldet der Wächter einen Fehler).
+- Die E2E-Suite braucht `uv sync` im Backend und einmalig `npx playwright install chromium`; sie nutzt die Ports 8765 und 5174.
+- Prompt-Snapshots neu erzeugen: `cd backend && uv run python -m tests.unit.ai.test_prompts`.
+- Demo-Kampagne (deterministisch, Fake-KI): `cd backend && uv run python -m tests.demo <data_dir>`.
+
+**E2E gegen Docker** (Produktions-Stack vorher stoppen, beide nutzen Port 8080):
+
+```bash
+docker compose -p ai_rpg_e2e -f compose.yaml -f compose.e2e.yaml up -d --build --wait
+```
+
+```bash
+cd frontend && E2E_BASE_URL=http://127.0.0.1:8080 npm run test:e2e
+```
+
+```bash
+docker compose -p ai_rpg_e2e -f compose.yaml -f compose.e2e.yaml down -v
+```
+
+`down -v` löscht nur das Test-Volume `ai_rpg_e2e_data`.
+
+## API
+
+REST unter `/api/v1`, Zugfortschritt per SSE. Vertrag: `backend/openapi.json` bzw. Swagger unter `/api/v1/docs`. Fehler kommen als Problem Details mit stabilem `code` und `request_id`. Details: [Architektur §9](docs/architecture.md#9-api).
+
+Ein Spiel komplett per `curl` (lokales Backend; mit Docker `API=http://127.0.0.1:8080/api/v1`):
 
 ```bash
 API=http://127.0.0.1:8000/api/v1
 ```
 
-Mit Docker statt lokalem Backend: `API=http://127.0.0.1:8080/api/v1` (nginx leitet weiter).
-
-Weltprofile ansehen (zwei sind mitgeliefert):
-
 ```bash
 curl -s $API/world-profiles | jq -r '.profiles[].profile.id'
 ```
 
-Neues Spiel anlegen (drei KI-Aufrufe: Startregion, Start-Ort, Intro). Ohne `character` gilt die Vorlage des Profils, `language` setzt die Erzählsprache:
+Neues Spiel (mehrere KI-Aufrufe, je nach Modell einige Minuten; `language` setzt die Erzählsprache):
 
 ```bash
 curl -s -X POST $API/campaigns -H 'Content-Type: application/json' -d '{"name": "Valley Days", "world_profile_id": "frontier-fantasy", "language": "de"}' | jq -r '.intro'
 ```
 
-Szene und Ausgänge:
-
 ```bash
 curl -s $API/campaigns/valley-days/scene | jq '{ort: .location.name, ausgaenge: [.exits[] | {id, to_location_id, travel_minutes, explored}]}'
 ```
 
-Einen Zug spielen (202), die Ereignisse per SSE verfolgen, danach das Ergebnis abrufen. Eine wiederholte `client_turn_id` spielt den Zug nicht noch einmal:
+Ein Zug (202), Ereignisse per SSE, dann das Ergebnis. Eine wiederholte `client_turn_id` spielt den Zug nicht noch einmal:
 
 ```bash
 curl -s -X POST $API/campaigns/valley-days/turns -H 'Content-Type: application/json' -d '{"client_turn_id": "t1", "text": "Ich sehe mich auf dem Platz um."}' | jq -r '.status'
@@ -148,200 +291,126 @@ curl -sN $API/campaigns/valley-days/turns/t1/events
 ```
 
 ```bash
-curl -s $API/campaigns/valley-days/turns/t1 | jq '{status, outcome, narration, applied: [.applied[].change.type], rejected: [.rejected[].code], calls: [.ai_calls[].purpose]}'
+curl -s $API/campaigns/valley-days/turns/t1 | jq '{status, outcome, narration, applied: [.applied[].change.type], rejected: [.rejected[].code]}'
 ```
 
-Durch einen Ausgang gehen (die erste `id` aus der Szene; ein unerkundeter Ort wird dabei erzeugt):
+Bietet die Geschichte eine Quest an, antwortet der nächste Zug mit 409 `pending_choice`, bis das Angebot beantwortet ist (die UI zeigt dafür einen Dialog):
+
+```bash
+curl -s $API/campaigns/valley-days/quest-offers | jq '.'
+```
+
+Durch einen Ausgang gehen (ein unerkundeter Ort wird dabei erzeugt):
 
 ```bash
 EXIT=$(curl -s $API/campaigns/valley-days/scene | jq -r '.exits[0].id')
 curl -s -X POST $API/campaigns/valley-days/move -H 'Content-Type: application/json' -d "{\"exit_id\": \"$EXIT\"}" | jq -r '.location.name'
 ```
 
-Verlauf, Quests, Snapshots (nach jedem Zug entsteht ein Autosave):
+Verlauf und Spielstände:
 
 ```bash
 curl -s "$API/campaigns/valley-days/history?limit=5" | jq -r '.[] | "\(.kind): \(.content)"'
 ```
 
 ```bash
-curl -s $API/campaigns/valley-days/snapshots | jq -r '.[].id'
+curl -s -X POST $API/campaigns/valley-days/snapshots | jq -r '.id'
 ```
 
-Bietet die Geschichte eine Quest an, antwortet ein weiterer Zug mit 409 `pending_choice`, bis das Angebot beantwortet ist (die UI zeigt dafür einen Dialog):
-
-```bash
-curl -s $API/campaigns/valley-days/quest-offers | jq '.'
-```
-
-Alle Routen mit Schemas: `/api/v1/docs` (Swagger) oder `backend/openapi.json`. Geprüft am 2026-10-12 mit genau diesen Befehlen gegen ein Backend mit Fake-KI und am 2026-10-20 (S51) gegen Docker mit echtem Provider (`nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b`): neues Spiel 270 s, Züge 27–148 s, Bewegung mit neuem Ort 89 s.
-
-## Docker
-
-Seit I1 (S21, 2026-10-20) startet die ganze Anwendung per Compose: `backend` (uvicorn, non-root, Dateisystem schreibgeschützt bis auf `/data` und `/tmp`) und `frontend` (nginx, non-root, liefert das Bundle aus und leitet `/api` ohne Pufferung weiter, damit SSE live ankommt). Die Daten liegen im Volume `ai_rpg_data`. `.env` ist optional und wird nur dem Backend übergeben.
+## Betrieb, Backup und Wiederherstellung
 
 | Zweck | Befehl |
 |---|---|
-| Bauen und starten | `docker compose up -d --build` (mit `--wait`: kehrt zurück, sobald beide Healthchecks grün sind) |
-| App im Browser | `http://127.0.0.1:8080` |
+| Bauen und starten | `docker compose up -d --build --wait` |
 | Status und Health | `docker compose ps` · `curl -fsS http://127.0.0.1:8080/api/v1/health` |
 | Logs | `docker compose logs -f backend` |
-| Neustart | `docker compose restart` (Kampagnen bleiben erhalten) |
-| Stoppen | `docker compose down` (Daten bleiben im Volume `ai_rpg_data`) |
-| Entwicklung mit Hot-Reload | `docker compose -f compose.yaml -f compose.dev.yaml up --build` (Backend `--reload` auf `backend/app`, Frontend als Vite-Dev-Server auf demselben Port 8080) |
-| E2E gegen Docker (Fake-KI) | `docker compose -p ai_rpg_e2e -f compose.yaml -f compose.e2e.yaml up -d --build --wait`, dann `cd frontend && E2E_BASE_URL=http://127.0.0.1:8080 npm run test:e2e`; aufräumen mit `docker compose -p ai_rpg_e2e -f compose.yaml -f compose.e2e.yaml down -v` (löscht nur das Test-Volume `ai_rpg_e2e_data`) |
+| Neustart (Kampagnen bleiben) | `docker compose restart` |
+| Stoppen (Daten bleiben im Volume) | `docker compose down` |
+| Update | `git pull`, dann `docker compose up -d --build --wait` |
 
-`compose.e2e.yaml` baut das Backend-Ziel `e2e` (mit `tests/` und Fake-KI, liest keine `.env`). Das Produktions-Image (Ziel `runtime`) enthält weder `tests/` noch die Fake-KI. Vor dem E2E-Lauf den Produktions-Stack stoppen, beide nutzen Port 8080.
+**Backup** des Volumes `ai_rpg_data` als Archiv im aktuellen Verzeichnis:
 
-Backup und Wiederherstellung (Volume `ai_rpg_data`, Archiv im aktuellen Verzeichnis):
+```bash
+docker run --rm -v ai_rpg_data:/data -v "$PWD":/backup alpine tar czf /backup/ai_rpg_data-$(date +%F).tgz /data
+```
 
-| Zweck | Befehl |
-|---|---|
-| Backup | `docker run --rm -v ai_rpg_data:/data -v "$PWD":/backup alpine tar czf /backup/ai_rpg_data-$(date +%F).tgz /data` |
-| Wiederherstellung | `docker compose stop backend`, dann `docker run --rm -v ai_rpg_data:/data -v "$PWD":/backup alpine sh -c "cd / && tar xzf /backup/<datei>.tgz"`, dann `docker compose start backend` |
+**Wiederherstellung** (überschreibt gleichnamige Dateien, neuere Kampagnen bleiben stehen):
 
-Die Wiederherstellung überschreibt gleichnamige Dateien und lässt neuere Kampagnen stehen. Für einen exakten Stand des Archivs vorher ein Backup des aktuellen Stands ziehen und das Volume leeren (`docker compose down`, `docker volume rm ai_rpg_data`; das löscht alle Spielstände im Volume).
+```bash
+docker compose stop backend
+```
 
-Aufbau des Datenverzeichnisses (seit B2, Architektur §8.1):
+```bash
+docker run --rm -v ai_rpg_data:/data -v "$PWD":/backup alpine sh -c "cd / && tar xzf /backup/<datei>.tgz"
+```
+
+```bash
+docker compose start backend
+```
+
+Für einen exakten Stand des Archivs vorher ein Backup ziehen und das Volume leeren (`docker compose down`, `docker volume rm ai_rpg_data`; das löscht alle Spielstände im Volume).
+
+**Eine einzelne Kampagne zurückholen:**
+
+- **Aus einem Snapshot:** in der UI unter „Spielstände“ oder per `POST /api/v1/campaigns/{id}/snapshots/{sid}/restore`. Der aktuelle Stand wird vorher als `pre-restore` gesichert, die Wiederherstellung ist also umkehrbar.
+- **Gelöschte Kampagne:** Löschen verschiebt nach `trash/campaigns/<id>-<zeitstempel>/`. Bei gestopptem Backend das Verzeichnis nach `campaigns/<id>/` zurückverschieben.
+- **Beschädigter Spielstand** (`campaign_corrupt`): wird nie automatisch repariert oder gelöscht. Einen Snapshot wiederherstellen oder die Datei aus dem Backup zurückspielen.
+
+**Datenverzeichnis:**
 
 | Pfad | Inhalt |
 |---|---|
 | `campaigns/<id>/campaign.json` | Name, Besitzer, Version, Zeitstempel |
-| `campaigns/<id>/state.json` | der gesamte Spielzustand, atomar geschrieben |
-| `campaigns/<id>/snapshots/<seq>-t<zug>-<grund>.json` | Kopien von `state.json` (Standard: die letzten 20; vor jeder Migration und jeder Wiederherstellung automatisch) |
-| `trash/campaigns/<id>-<zeitstempel>/` | gelöschte Kampagnen, vollständig |
-| `trash/snapshots/<id>/` | aus der Rotation gefallene Snapshots |
+| `campaigns/<id>/state.json` | gesamter Spielzustand, atomar geschrieben |
+| `campaigns/<id>/snapshots/` | Autosaves und manuelle Spielstände (die letzten 20) |
+| `campaigns/<id>/turns/` | Zugprotokolle |
+| `world-profiles/` | eigene Weltprofile |
+| `images/` | Bilder und Bildjobs |
+| `trash/` | gelöschte Kampagnen und aus der Rotation gefallene Snapshots (wird nie automatisch geleert) |
 
-Eine einzelne Kampagne wiederherstellen:
+## Projektstruktur
 
-- **Aus einem Snapshot:** künftig per `POST /api/v1/campaigns/{id}/snapshots/{sid}/restore` (Phase B5). Im Code heute `CampaignRepository.restore`; der aktuelle Stand wird vorher als Snapshot `pre-restore` gesichert, die Wiederherstellung ist also selbst umkehrbar.
-- **Gelöschte Kampagne:** bei gestopptem Backend das Verzeichnis aus `trash/campaigns/` nach `campaigns/<id>/` zurückverschieben (Suffix `-<zeitstempel>` entfernen).
-- **Beschädigter Spielstand** (`campaign_corrupt`): Die Datei wird nie automatisch repariert oder gelöscht. Einen Snapshot wiederherstellen oder die Datei aus dem Backup zurückspielen.
-
-Hinweise zum Container-Betrieb:
-
-- Ohne `.env` (oder ohne Provider in `AI_PROVIDERS`) startet die Anwendung trotzdem. Die UI zeigt dann „KI nicht konfiguriert“, bestehende Kampagnen lassen sich ansehen.
-- Der Port ist nur an `127.0.0.1:8080` gebunden. Es gibt noch keine Authentifizierung, die Anwendung ist für lokale Einzelnutzung gedacht.
-- Selbstgehostete Modellserver auf dem Host erreicht das Backend über `http://host.docker.internal:<port>` (unter Linux per `extra_hosts` mitgeliefert).
-- nginx begrenzt Anfragekörper wie das Backend auf 16 MiB und hält Antworten bis zu 1 h offen (Weltgenerierung bis `AI_GENERATION_TIMEOUT_SECONDS`).
-
-## Umgebungsvariablen
-
-Alle Variablen gelten nur für das Backend. Das Frontend erhält keine Secrets.
-
-| Variable | Bedeutung | Standard |
-|---|---|---|
-| `APP_ENV` | `development` \| `test` \| `production` | `development` |
-| `DATA_DIR` | Datenverzeichnis für Kampagnen, Snapshots, Bilder | `./data` (Container: `/data`) |
-| `ALLOWED_ORIGINS` | erlaubte Origins für SSE und Mutationen | `http://localhost:5173,http://127.0.0.1:8080` |
-| `AI_PROVIDERS` | JSON-Liste der Provider (siehe unten) | – |
-| `AI_ROUTES` | optionale Zuordnung von Zweck zu Provider | erster Provider |
-| `AI_TIMEOUT_SECONDS` / `AI_MAX_RETRIES` | Timeout und Transport-Retries | 120 / 2 |
-| `AI_MAX_CALLS_PER_TURN` | Kostenbremse pro Zug | 6 |
-| `AI_MAX_TOKENS` | Ausgabe-Tokens pro Aufruf (Reasoning-Modelle denken zuerst) | 16000 |
-| `AI_GENERATION_TIMEOUT_SECONDS` | Timeout für Weltgenerierung (neues Spiel, unerkundete Orte) | 600 |
-| `AI_BACKGROUND_ENABLED` | Hintergrundprompts (Zusammenfassungen, Plot) | `true` |
-| `AI_DEBUG_LOG_PROMPTS` | Volltext-Prompts in `DATA_DIR/debug/`, nur lokal | `false` |
-| `RUN_EXTERNAL_AI_TESTS` | aktiviert die externen Smoke-Tests | `0` |
-
-## Provider-Konfiguration (Beispiel OpenRouter)
-
-Jeder Eintrag in `AI_PROVIDERS` trägt seinen Key selbst im Feld `api_key` (optional). Es gibt keine Key-Variablen pro Anbieter und keine Sonderregeln für einzelne Provider. Die Log-Redaktion kennt die Keys aus `AI_PROVIDERS` und maskiert sie überall.
-
-```dotenv
-AI_PROVIDERS=[{"name":"openrouter","model":"openrouter/google/gemma-4-31b-it:free","api_base":"https://openrouter.ai/api/v1","api_key":"<dein-key>","stream":true}]
 ```
-
-- **Streaming (`"stream"`, Pflichtfeld ohne Standardwert):** Bei `true` wird jeder Aufruf dieses Providers gestreamt. Die Zeitgrenze (`AI_TIMEOUT_SECONDS` bzw. `"timeout"`) misst dann nur die Stille zwischen zwei Teilen der Antwort, langsame Modelle laufen also durch. `false` nur für Server, die nicht streamen können; die Erzählung erscheint dann in einem Stück.
-
-- **Weitere Provider:** zusätzliche Einträge in der Liste. Die Reihenfolge ist zugleich die Fallback-Reihenfolge. Jeder von LiteLLM unterstützte Anbieter ist möglich.
-- **Selbstgehostet** (z. B. Ollama auf dem Host, Zugriff aus Docker): `{"name":"local","model":"ollama/qwen2.5:14b","api_base":"http://host.docker.internal:11434"}`. Ein Key ist nicht nötig. Der Modellserver muss separat laufen.
-- **Kompatibilität:** Ein Eintrag mit `"api_key"` direkt im JSON wird akzeptiert, ist aber nicht empfohlen.
-- **Testmodell (A-04):** In B4 (S10) wurde das Testmodell auf `z-ai/glm-5.3-flash` über NVIDIA gewechselt (das OpenRouter-Gratis-Modell war rate-limitiert) und per Smoke-Test bestätigt; hohe Latenz (22–78 s pro Aufruf), siehe [docs/ai-provider-notes.md](docs/ai-provider-notes.md).
-
-> ℹ️ **Lokaler Dev-Key:** Der OpenRouter-Dev-Key ist bereits in der lokalen `.env` eingetragen (Entscheidung des Nutzers, 2026-10-11). `.env` ist durch `.gitignore` ausgeschlossen. Der Key steht in keiner anderen Datei und darf auch künftig nur in `.env` stehen.
-
-## Tests
-
-| Was | Befehl | Netz? | Stand |
-|---|---|---|---|
-| Backend, alles offline | `cd backend && uv run pytest` | nein (DNS und Verbindungen gesperrt; jeder Versuch lässt den Test scheitern) | 1072 grün, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`) unter macOS (S51, 2026-10-20); B8 zusätzlich im Linux-Container aus `backend/Dockerfile` geprüft; unter Windows ohne Entwicklermodus zusätzlich der Symlink-Test übersprungen (zuletzt B7: 986/8). Davon 59 im Legacy-Testkorpus (liest `legacy/tests/…` nur lesend). Enthalten: suiteweite Kanarien-Prüfung jeder Antwort, Pfad-Fuzzing über alle Routen, Performance (Zug ohne KI-Zeit < 200 ms, 4-MB-Spielstand schreiben < 100 ms) |
-| Backend, Lint und Typen | `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | nein | grün (S51, 2026-10-20) |
-| Demo-Kampagne (NF-13) | `cd backend && uv run python -m tests.demo <data_dir>` | nein (Fake-KI) | deterministisch (S14) |
-| Externe KI-Smoke-Tests | `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai` | **ja**, konfigurierter Provider, ggf. Kosten | S51 (2026-10-20): 12/12 mit `nvidia/nemotron-3-ultra-550b-a55b` in 17 min; mit `z-ai/glm-5.3-flash` 9/12 (Zeitüberschreitungen, neues Spiel 502), siehe [docs/ai-provider-notes.md](docs/ai-provider-notes.md) |
-| Frontend | `cd frontend && npm run typecheck && npm run lint && npm test -- --run && npm run build` | nein | grün (S50): 278 Tests; `build` prüft danach `dist/` auf Secret-Muster und MSW (`scripts/check-dist.mjs`); Performance: `npm run lighthouse` nach dem Build |
-| End-to-End | `cd frontend && npm run test:e2e` | nein | S51: 57 bestanden; startet selbst das Backend mit Fake-KI (`backend/tests/e2e_server.py`, Port 8765) und Vite (Port 5174): Kampagne nach Reload vorhanden, Spielstand sichern und wiederherstellen, Löschen, Sprache, Theme, axe und Screenshots bei 3 Breiten je Route, `/_design`-Theme-Prüfung. Voraussetzungen: `uv sync` in `backend/`, einmalig `npx playwright install chromium` |
-| End-to-End gegen Docker | `docker compose -p ai_rpg_e2e -f compose.yaml -f compose.e2e.yaml up -d --build --wait`, dann `cd frontend && E2E_BASE_URL=http://127.0.0.1:8080 npm run test:e2e` | nein | S51: 54 bestanden, 3 übersprungen (`/_design` nur im Dev-Build) |
-| Docker-Basis | `docker compose build && docker compose up -d && curl -fsS http://127.0.0.1:8080/api/v1/health && docker compose down` | nein (Images bauen braucht Registry-Zugriff) | grün (S51; Health `ok`, `data_dir_writable: true`) |
-
-Altprojekt, nur Referenz: Die Legacy-Suite wurde am 2026-10-11 in einer **Kopie** ausgeführt.
-
-```bash
-node --test tests/*.test.js
+.
+├── README.md, AGENTS.md      Einstieg und Projektregeln
+├── .env.example              Vorlage für die lokale Konfiguration (.env ist gitignored)
+├── compose.yaml              Betrieb: Backend + nginx-Frontend, Volume ai_rpg_data, nur 127.0.0.1:8080
+├── compose.dev.yaml          Überlagerung: Hot Reload, debugpy auf 127.0.0.1:5678, Vite-Dev-Server
+├── compose.e2e.yaml          Überlagerung: Backend mit Fake-KI für Playwright
+├── .vscode/                  Erweiterungen, Einstellungen, Debug-Konfigurationen, Tasks
+├── backend/                  FastAPI-Backend (app/, tests/, Dockerfile mit Zielen runtime, dev, e2e)
+├── frontend/                 React-Frontend (src/, e2e/, scripts/, Dockerfile, nginx.conf)
+└── docs/                     Vision, Architektur, Regeln, Datenmodell, Provider-Notizen, Backlog
 ```
-
-Das Ergebnis und die Fehlerursachen stehen in [feature-parity.md §0.3](docs/feature-parity.md).
 
 ## Dokumentation
 
-- [Vision](docs/vision.md)
-- [Architektur](docs/architecture.md)
-- [Feature-Parität](docs/feature-parity.md)
-- [Backend-Roadmap](docs/roadmap/backend.md)
-- [Frontend-Roadmap](docs/roadmap/frontend.md)
-- [Session-Plan](docs/roadmap/sessions.md): eine Claude-Sitzung pro Session, S01–S51
-- [Loop-Prompts pro Phase](docs/roadmap/prompts.md): Startprompts für neue Claude-Sitzungen
-- [Fortschritt](docs/progress.md): Übergabeprotokoll zwischen den Sitzungen
-- [Backlog](docs/backlog.md): offene Punkte für Iterationen nach der Parität (Vereinfachungen, neue Funktionen, Verschobenes)
-- Projektregeln: [AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md), [frontend/AGENTS.md](frontend/AGENTS.md)
+- [Vision](docs/vision.md): was das Spiel sein soll
+- [Architektur](docs/architecture.md): Aufbau, Entscheidungen, KI, Persistenz, API, Docker, Tests
+- [Spielregeln](docs/rules.md): alle Formeln und Grenzen
+- [Datenmodell](docs/data-model.md): Spielzustand und Invarianten
+- [KI-Provider-Notizen](docs/ai-provider-notes.md): gemessene Modelle, Empfehlung
+- [Backlog](docs/backlog.md): Vereinfachungen, Ideen, offene Punkte
+- Regeln für Mitwirkende und Agenten: [AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md), [frontend/AGENTS.md](frontend/AGENTS.md)
 
 ## Bekannte Einschränkungen
 
-**Projektstand**
+- **Eine Person, ein Rechner:** kein Login, ein Backend-Prozess pro Datenverzeichnis (ein zweiter gleichzeitiger Schreiber bekommt 409).
+- **Modellabhängig:** Tempo und Zuverlässigkeit hängen stark vom Modell ab. Mit `nvidia/nemotron-3-ultra-550b-a55b` dauert ein neues Spiel rund 4–5 min und ein Zug 30–150 s; langsame Reasoning-Modelle brauchen ein Vielfaches und scheitern öfter an Schemas ([Provider-Notizen](docs/ai-provider-notes.md)). Ein Zug braucht meist 3 KI-Aufrufe (höchstens `AI_MAX_CALLS_PER_TURN`), jeder mit bis zu 3 Reparaturversuchen.
+- **Ein Zug bewegt nicht:** Er erkennt ein Reiseziel als Vorschlag; bewegt wird über die Wege in der Szene (`POST …/move`) oder Schnellreise.
+- **Neue NPCs aus einem Zug** sind zunächst schlicht; ein Hintergrundjob ergänzt ihre Werte (nur mit Hintergrundaufrufen).
+- **Bilder** gibt es nur mit einem unter `AI_ROUTES.image` gerouteten Provider; getestet sind sie bisher nur mit der Fake-KI. Uploads bis 10 MiB, Anfragen bis 16 MiB.
+- **Sprachlisten** (Slopwords, Namen, Tropen) gibt es auf Englisch und Deutsch; in anderen Kampagnensprachen sind diese Detektoren aus.
+- **Oberfläche:** Tooltips stehen an Namen in der Szene, nicht im Erzähltext; der Handelsdialog zeigt Stückpreise und die Abrechnung, keine eigenen Summen; Wurfkarten gibt es für die letzten 50 Züge.
+- **Mobil:** Die Abenteuer-Ansicht lädt im Lighthouse-Desktop-Profil in 0,7 s, im simulierten langsamen 4G in 3,3 s.
+- **Papierkorb** wird nie geleert; wer Platz braucht, leert `DATA_DIR/trash` selbst.
+- **Plattform:** Docker-Betrieb ist unter macOS getestet. Hängt `docker build` bei „load metadata for docker.io/library/…“, liegt es am Registry-Proxy von Docker Desktop: das Image einzeln ziehen (`docker pull python:3.12-slim`, `docker pull node:24-alpine`) oder Docker Desktop neu starten.
 
-- Die Oberfläche deckt neues Spiel, Abenteuer, Charakterbogen, Inventar, Quests und die großen Systeme ab (F3–F6: Karten, Gruppe, Fraktionen, Handel, Crafting, Module, Zauber, Kampf, Weltprofile, Neuigkeiten). Seit F7 (S47, S48) gibt es auch Story-Werkzeuge, Spielleiter-Oberfläche, Bilder und das Kontextmenü der Karte; Bilder sind nur mit der Fake-KI (1×1-PNG) getestet, ein echter Bild-Provider braucht Freigabe (S51). Tooltips stehen an Namen in der Szene, nicht im Erzähltext. „Gerüchte“ sind das bei der Rückkehr an einen Ort Gehörte; ein eigenes Gerüchtesystem gibt es nicht, auch nicht im Altprojekt (dort nur als Seeds der Zufallsereignisse, migriert mit FP-018). Der Handelsdialog zeigt keine eigenen Summen, nur Stückpreise und die Abrechnung des Backends. Wurfkarten und Änderungen zeigt die Ansicht für die letzten 50 Züge (auch nach dem Neuladen); Züge aus der Zeit vor S50 haben keine Verknüpfung zum Verlauf und zeigen keine Karte. Die UI-Suiten laufen offline mit Fake-KI; in S51 wurde der Spielfluss zusätzlich im Browser mit echter KI im Container gespielt (Quest-Angebot, Zug, Bewegung, Speichern, Weiterspielen nach Neustart). Mit `z-ai/glm-5.3-flash` startete am 2026-10-20 kein neues Spiel (leere Antworten, Schemaverletzungen); empfohlen ist `nvidia/nemotron-3-ultra-550b-a55b` ([Provider-Notizen](docs/ai-provider-notes.md)).
-- Ein Zug braucht 3 KI-Aufrufe, ein neues Spiel 4 (mit neuen Fraktionen 5), das Betreten eines unerkundeten Orts 1, einer unerkundeten Region 2. Mit dem B4-Testmodell (22–78 s pro Aufruf) dauert ein Zug also mehrere Minuten. Für `ollama/…` fragt LiteLLM beim Bau des Gateways (erster KI-Bedarf) den Modellserver. Der Import von LiteLLM dauert ca. 8 s.
-- Ein Zug bewegt den Spieler nicht: Er liefert ein erkanntes Reiseziel als Vorschlag (`travel`), bewegt wird über `POST …/move`. Neue NPCs aus einem Zug sind zunächst schlicht; ein Hintergrundjob ergänzt ihre Werte (nur mit Hintergrundaufrufen). Schnellreise (`POST …/fast-travel`) bewegt in einem Schritt.
-- Ein neues Spiel und das Betreten unerkundeter Orte dauern mit dem B4-Testmodell mehrere Minuten pro KI-Aufruf (Startregion: 227 s). Die Anfrage bleibt so lange offen; Den Fortschritt zeigt `GET /api/v1/progress/{id}/events`, wenn die Anfrage eine `progress_id` trägt (TI-14).
-- Kampagnenregeln sind pro Kampagne editierbar (`PUT …/rules`); der Spielleitermodus wird dort geschaltet. Er schützt vor versehentlichem Schummeln, nicht vor Angriffen (lokale Einzelnutzung).
-- Bilder gibt es nur mit einem in `AI_ROUTES.image` gerouteten Provider; ein beim Neustart laufender Bildjob endet als `interrupted` und wird neu angefordert. Uploads werden als Rohdaten gesendet (kein `multipart`).
-- Sprachlisten (Slopwords, Namen, Tropen) gibt es auf Englisch und Deutsch; in anderen Kampagnensprachen sind diese Detektoren aus (Warnung im Log).
-- Die B6- bis B8-Prompts (`npc_progression`, `npc_details`, Fahrzeuge in der Regionsgenerierung, Jahreszeiten im Kalender) sind seit S51 mit `nvidia/nemotron-3-ultra-550b-a55b` per Smoke-Test bestätigt. Ein Zug kann bis zu 6 KI-Aufrufe brauchen (Budget `AI_MAX_CALLS_PER_TURN`), dazu höchstens 2 Hintergrundaufrufe (abschaltbar). Jeder Aufruf hat bis zu 3 Reparaturversuche (wie Legacy, seit S51); im ungünstigsten Fall stellt ein Aufruf also 4 Anfragen an den Provider.
-- Die Abenteuer-Ansicht erreicht das LCP-Budget von 2,5 s im Lighthouse-Desktop-Profil (0,7 s), im simulierten Mobilprofil über langsames 4G nicht (3,3 s); beobachtet lokal rund 0,3 s. Entscheidung des Nutzers (2026-10-20): Das LCP-Budget gilt für das Desktop-Profil; der Mobilwert wird nur berichtet.
-- Anfragekörper sind auf 16 MiB begrenzt (angegebene Länge); Uploads auf 10 MiB.
-- Hängt `docker build` bei „load metadata for docker.io/library/python:3.12-slim“, liegt es am Registry-Proxy von Docker Desktop (in S49 einmal aufgetreten, danach nicht mehr reproduzierbar): `docker pull python:3.12-slim` einzeln ausführen oder Docker Desktop neu starten.
-- Persistenz: genau ein Backend-Prozess pro Datenverzeichnis (Lock pro Kampagne im Prozess, kein Datei-Lock). Ein zweiter gleichzeitiger Schreiber bekommt 409.
-- Der Papierkorb (`trash/`) wird nie geleert, weder automatisch noch per UI (Entscheidung, 2026-10-19); wer Platz braucht, löscht `DATA_DIR/trash` selbst. Aus der Rotation gefallene Snapshots landen ebenfalls dort.
+Alle offenen Punkte und Ideen: [Backlog](docs/backlog.md).
 
-**Lücken in der Analysegrundlage**
+## Sicherheit
 
-- Es gibt keine Nutzer-Spielstände (F-01). Das Datenmodell wird aus dem Code und 28 Test-Spielständen abgeleitet.
-- Der Code der Mods für Module, Implantate und Zauber fehlt in dieser Kopie. Die Funktionen werden nach Doku, Spezifikationen und den zwei vorhandenen Hilfsklassen neu gebaut (FP-180 bis FP-182); Details können vom Original abweichen.
-
-**Altprojekt**
-
-- Das Altprojekt hat belegte Sicherheitslücken: Prozessausführung über die API, Anzeige des API-Keys, Betrieb ohne Authentifizierung auf `0.0.0.0`. Es sollte bis zur Ablösung **nicht** in einem fremden Netzwerk laufen. Details: [Architektur §12](docs/architecture.md#12-sicherheitskonzept).
-
-**Zielanwendung**
-
-- Die Zielanwendung ist für **eine** lokale Person und **einen** Backend-Prozess ausgelegt. Konten und SQL sind nur vorbereitet.
-
-## Entscheidungen
-
-Stand 2026-10-11. Die getroffenen Entscheidungen sind in alle Dokumente eingearbeitet.
-
-| ID | Thema | Entscheidung | Folgen |
-|---|---|---|---|
-| E-02 | KI-Anbieter | **Entschieden (Nutzer):** Alle Anbieter sind erlaubt, auch selbstgehostete. Das „Verbot lokaler Inferenz“ war ein Versehen. | Ollama, vLLM, llama.cpp-Server, LM Studio usw. per `AI_PROVIDERS`. Die App startet oder verwaltet aber keine Modellserver (Sicherheit). CLI-Bridges bleiben ausgeschlossen. TinyBrain und LiveDeslop sind von „ausgeschlossen“ bzw. „zurückgestellt ohne Perspektive“ zu „später neu bewerten“ geworden. |
-| E-04 | Legacy-Regelfehler | **Entschieden (Nutzer):** korrigieren. | BUG-01 bis BUG-14 werden behoben, z. B. DC „hard“ = `floor(20 + level * 1.2)` wie im Code-Default `utils/dc-formulas.js`. Dokumentation in `docs/rules.md` (B1). |
-| E-04a | Eine Attributbonus-Formel (BUG-02) | **Entschieden (Nutzer, 2026-10-11):** `floor((value - 10) / 2)` für Proben, Kampf und Punktepools. | Bei Attribut 10 gibt es in Proben +0 statt +5 wie in Legacy; Proben werden schwerer. Konfigurierbar über `CharacterRules.attribute_modifier`. `docs/rules.md` §6. |
-| F-01 | Bestehende Spielstände | **Entschieden (Nutzer):** Es gibt keine. Das Datenmodell wird abgeleitet und verbessert. | Kein produktiver Import. Die 28 Legacy-Spielstände dienen als Testkorpus (TI-12). Mitgelieferte Startprofile und eine Demo-Kampagne (NF-13). |
-| F-02 | Module, Implantate, Zauber | **Entschieden (Nutzer):** gehören zum Spiel. | Werden als Kernfunktionen FP-180 bis FP-182 nach der Legacy-Doku gebaut, ohne Plugin-API (ADR-15). |
-| F-03 | Git und Altprojekt | **Entschieden (Nutzer):** Das Altprojekt wird als Vorlage mit eingecheckt und heißt jetzt `legacy/` (vorher `ai_rpg/`). Den ersten Commit legt der Nutzer an. | `legacy/` ist nicht ignoriert (ca. 137 MB, davon 107 MB Test-Fixtures). Achtung: `legacy/.gitignore` gilt weiter und schließt darin u. a. `mods/*` und `new-game-settings/*` aus. Diese Teile landen also nicht im Repo, bleiben aber lokal erhalten. |
-| F-04 | Sprache | **Entschieden (Nutzer):** UI auf Englisch, Deutsch per i18n. Die Erzählung ist mehrsprachig, dabei werden sprachspezifische Formate beachtet. | NF-12, TI-15, ADR-14, Architektur §7.6: Strukturierte Daten bleiben sprachneutral (Minuten, Indizes, ISO 8601, Enums), kein Parsen lokalisierter Texte. Sprachlisten (Slopwords usw.) gibt es pro Sprache. |
-| F-05 | Themes je Setting | **Entschieden (Nutzer, 2026-10-18):** Das Aussehen folgt der Welt. Erste Themes `fantasy`, `cyberpunk` und `journal` („Tagebuch“), zentral umschaltbar wie Dark/Light-Mode; neue Themes ergänzt oder entfernt die Entwicklung, ein Editor für Spieler ist nicht vorgesehen. | NF-15, Architektur §6.1: semantische Tokens, `data-theme`, ein Ordner pro Theme, Effekt-Varianten (Erzählung, Würfel, Hervorhebung), Theme-ID im Weltprofil (S18), generischer Kontrast- und axe-Test je Theme. |
-| E-01 | Neubau nach Verhalten statt Code-Portierung | Default (keine Einwände): ja | ADR-01 |
-| E-03 | Bildgenerierung | Default: P2 über API- oder selbstgehostete Provider via LiteLLM; ComfyUI zurückgestellt | FP-130 bis FP-134 |
-| E-05 | TinyBrain | Default: zurückgestellt; Neubewertung nach B4/B6 mit Messdaten kleiner Modelle | FP-122 |
-| E-06 | JSON statt XML für KI-Ausgaben | Default: ja | ADR-04 |
-| F-06 | Spielleiter-Werkzeuge (bis 2026-10-18 als F-05 geführt; F-05 ist seitdem „Themes je Setting“) | Default: Schalter „Spielleitermodus“ pro Kampagne, standardmäßig aus | FP-007, FP-010, FP-162 |
+- Secrets nur in `.env` (gitignored), nur für das Backend. Sie erscheinen nie in Antworten, Logs, Images oder im Frontend-Bundle; die Tests prüfen das mit einem Kanarien-Key, der Build mit `scripts/check-dist.mjs`.
+- Compose veröffentlicht nur `127.0.0.1:8080`; das Backend hat keinen eigenen Port. Den Debug-Port 5678 gibt es nur im Dev-Stack und nur auf `127.0.0.1`. Container laufen ohne root und mit schreibgeschütztem Dateisystem.
+- Keine Prozessausführung, kein Code-Laden, Pfade nur aus validierten IDs.
+- **Nicht ins Netz stellen:** Es gibt keinen Login. Wer das Spiel im LAN oder Internet betreiben will, braucht vorher Authentifizierung (Backlog BL-27).

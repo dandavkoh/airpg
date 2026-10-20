@@ -44,3 +44,7 @@ tmp/
 
 # NOTE: legacy/ is the original Node.js project (upstream: github.com/envy-ai/ai_rpg), committed as read-only reference
 # (decision F-03). Its own legacy/.gitignore still applies inside it (saves/, config.yaml, logs/, mods/*, new-game-settings/* …).
+
+# --- Local dev data of the VS Code launch "E2E server with fake AI" ---
+backend/.e2e-data/
+backend/.e2e-fake-ai.json

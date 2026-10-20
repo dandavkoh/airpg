@@ -1,7 +1,7 @@
 # frontend/AGENTS.md – Regeln für das Frontend
 
-> **Stand:** Gerüst aus F0 (S15), Designsystem aus F1 (S16) und App-Shell mit Kampagnenliste, Spielständen, Einstellungen und Diagnose aus F2 (S17), Neues Spiel und Weltprofile aus F3 (S18), Abenteuer-Ansicht aus F4 (S19), Charakterbogen, Inventar, Quests und Fähigkeitswahl (Basis) aus F5 (S20), Oberflächen der großen Systeme und Weltgeschehen aus F6 (S24–S42, 2026-10-19), Spielleitung, Story-Tools, Lorebooks, Beziehungsgraph, Slash-Befehle, Bilder, Tooltips, Statistik und Ton aus F7 (S47, S48, 2026-10-19); Qualitätsabnahme F8 (S50, 2026-10-19). Befehle: §10. Die Regeln gelten ab Phase F0 (siehe [Roadmap](../docs/roadmap/frontend.md)).
-> Übergeordnete Regeln: [/AGENTS.md](../AGENTS.md). Architektur: [docs/architecture.md](../docs/architecture.md) §6 und §9.
+> React/TypeScript-Frontend des Spiels. Befehle: §10.
+> Übergeordnete Regeln: [/AGENTS.md](../AGENTS.md). Architektur: [docs/architecture.md](../docs/architecture.md) §5 und §9.
 
 ## 1. React und TypeScript
 
@@ -10,7 +10,7 @@
 - Eine Komponente pro Datei, Dateiname = Komponentenname. Hooks heißen `useXyz`.
 - API-Typen werden **nur** aus `src/api/schema.d.ts` bezogen (generiert). Fachliche Typen nicht von Hand duplizieren.
 
-## 1a. Internationalisierung (Entscheidung F-04)
+## 1a. Internationalisierung
 
 - Die Bibliotheken sind **i18next** und **react-i18next**. Kataloge liegen unter `src/i18n/locales/<lang>/<namespace>.json`, Englisch (`en`) ist Quelle und Fallback, Deutsch (`de`) kommt als zweite Sprache.
 - **Keine fest eingebauten UI-Texte** in Komponenten, auch nicht in `aria-label`, `title`, `alt` oder Platzhaltern. Ein Lint-Check bzw. Test findet Zeichenketten-Literale in JSX.
@@ -18,7 +18,7 @@
 - Datum, Zahl und relative Zeit werden nur über `Intl` formatiert, mit der aktiven UI-Sprache. Die Spielzeit wird aus `{day_index, minute}` und den Kalenderdaten der Welt formatiert, nie aus Strings der KI.
 - Spieltexte aus der Kampagne (Erzählung, Namen) werden **nicht** übersetzt, sie sind bereits in der Kampagnensprache. Die UI setzt `lang="<kampagnensprache>"` auf Erzählcontainer für Screenreader und Silbentrennung.
 - Für Plural, Geschlecht und Satzbau gilt die ICU-Pluralisierung von i18next. Sätze werden nicht aus Fragmenten zusammengesetzt.
-- Ein Test prüft, dass alle `de`-Schlüssel auch in `en` existieren und umgekehrt. Fehlende Übersetzungen fallen auf Englisch zurück und werden in der Entwicklung gewarnt. Seit S50 scheitert jeder Vitest-Test, der einen Schlüssel anfragt, den kein Katalog hat (`src/test/setup.ts`); offene Mengen mit bewusstem Ersatz sind nur `slots.*` (Slots kommen aus der Welt, ihr Weltname steht ein) und `*.refused.*` (unbekannter Regelcode → übersetztes „nicht möglich“). Ein `aria-label` enthält den sichtbaren Text am Stück (axe `label-content-name-mismatch`), in jeder Sprache.
+- Ein Test prüft, dass alle `de`-Schlüssel auch in `en` existieren und umgekehrt. Fehlende Übersetzungen fallen auf Englisch zurück und werden in der Entwicklung gewarnt. Jeder Vitest-Test scheitert,, wenn er einen Schlüssel anfragt, den kein Katalog hat (`src/test/setup.ts`); offene Mengen mit bewusstem Ersatz sind nur `slots.*` (Slots kommen aus der Welt, ihr Weltname steht ein) und `*.refused.*` (unbekannter Regelcode → übersetztes „nicht möglich“). Ein `aria-label` enthält den sichtbaren Text am Stück (axe `label-content-name-mismatch`), in jeder Sprache.
 
 ## 2. Vite und Tailwind CSS
 
@@ -39,13 +39,13 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 ```
 
 - `features/*` dürfen `design`, `api` und `lib` nutzen, aber nicht untereinander importieren. Dialoge, die mehrere Ansichten öffnen, hängen im `CampaignLayout` (`src/app/`) und öffnen per Suchparameter: `?choose=` (`lib/choice.ts`), `?container=`, `?craft=`, `?trade=`, `?workbench=` (`lib/itemDialogs.ts`), der Bilddialog `?picture=` (`lib/pictureDialog.ts`, `app/PictureDialog.tsx`); ein Aktionsentwurf für die Abenteuer-Ansicht per `?action=` (`lib/actionDraft.ts`). Gemeinsames wandert nach `design` oder `lib`, sobald es **zweimal** gebraucht wird, nicht vorher.
-- Bildschirme außer Kampagnenliste und Abenteuer-Ansicht lädt der Router bei Bedarf (`lazy` in `src/app/App.tsx`, S50). Komponententests warten deshalb mit `findBy…` auf das erste Element (Zeitlimit 3 s in `src/test/setup.ts`).
+- Bildschirme außer Kampagnenliste und Abenteuer-Ansicht lädt der Router bei Bedarf (`lazy` in `src/app/App.tsx`). Komponententests warten deshalb mit `findBy…` auf das erste Element (Zeitlimit 3 s in `src/test/setup.ts`).
 - Jede Oberfläche hat eine definierte Verantwortlichkeit, eine Datenquelle (Query-Key) und die Zustände Laden, Fehler, leer und Erfolg.
 - Keine Platzhalter-Bildschirme ohne echte Funktion.
 
 ## 4. Designsystem
 
-- **Themes (Entscheidung F-05, Architektur §6.1):** Das Aussehen hängt am Setting. `data-theme="<id>"` am `<html>`-Element wählt das Theme, wie Dark/Light-Mode. Erste Themes: `fantasy`, `cyberpunk`, `journal` („Tagebuch“).
+- **Themes (Architektur §5.1):** Das Aussehen hängt am Setting. `data-theme="<id>"` am `<html>`-Element wählt das Theme, wie Dark/Light-Mode. Erste Themes: `fantasy`, `cyberpunk`, `journal` („Tagebuch“).
   - Komponenten nutzen **nur semantische Tokens** (Rollen wie `--surface-reading`, `--accent-action`, `--accent-ai`, `--font-narrative`), nie Farbwerte, nie Theme-Namen. Kein `if (theme === …)` in Features.
   - Ein Theme ist ein Ordner `src/themes/<id>/` (`tokens.css` mit allen Pflicht-Tokens, eigene Schriften und Texturen, `theme.ts` mit Manifest und gewählten Effekt-Varianten) plus eine Zeile in `src/themes/index.ts`. Entfernen: Ordner und Zeile löschen. Sonst ändert sich nichts.
   - Animationen mit Bedeutung (Erscheinen der Erzählung, Würfel, Hervorhebung) sind Varianten in `src/design/effects/`; ein Theme wählt Varianten, es bringt keinen eigenen Komponenten-Code mit.
@@ -113,9 +113,9 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 - Alles ist per Tastatur erreichbar und bedienbar. Der Fokus ist sichtbar. Dialoge haben eine Fokusfalle und geben den Fokus zurück.
 - Semantisches HTML zuerst, ARIA nur ergänzend. Laufende Erzählung in `aria-live="polite"` mit gedrosselten Updates.
 - Textkontrast ≥ 4.5:1, große Schrift ≥ 3:1. Information nie nur über Farbe.
-- Graphen und Karten (Cytoscape) brauchen eine gleichwertige Listen-Alternative. Umsetzung: `features/map/MapGraph.tsx` ist `aria-hidden`, die Liste daneben enthält jeden Knoten mit Zustand, Wegen und Aktionen.
+- Graphen und Karten (Cytoscape) brauchen eine gleichwertige Listen-Alternative. Umsetzung: der Graph (`design/game/Graph.tsx`) ist `aria-hidden`, die Liste daneben enthält jeden Knoten mit Zustand, Wegen und Aktionen.
 - Drag-and-drop ist immer optional, jede Aktion geht auch per Klick oder Tastatur.
-- Prüfung: `@axe-core/playwright` auf jeder Route. `serious`/`critical` blockieren den Abschluss einer Phase.
+- Prüfung: `@axe-core/playwright` auf jeder Route. `serious`/`critical` sind Fehler.
 
 ## 9. Responsive UI
 
@@ -129,9 +129,9 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 |---|---|
 | Vitest + Testing Library | Komponenten und Hooks, Interaktionen per `user-event`, alle Zustände (Laden, Fehler, leer, Erfolg) |
 | MSW | API-Antworten in Komponententests, mit Typen aus `schema.d.ts` |
-| Playwright | E2E gegen das **echte** Backend mit Fake-KI (`AI_FAKE_SCRIPT`); axe-Prüfung; Screenshots bei 3 Breiten. `npm run test:e2e` startet selbst `uv run python -m tests.e2e_server --write-script` (Port 8765, `APP_ENV=test`, frischer Datenordner im Temp-Verzeichnis) und Vite auf Port 5174; nötig sind `uv` mit `backend/`-Abhängigkeiten (`uv sync`) und einmalig `npx playwright install chromium`. Die Fake-KI (`CyclingFake`) antwortet je Zweck bzw. `Zweck:Schema` im Kreis (`Zweck#wörter` gewinnt, wenn die neueste Nutzernachricht die Wörter enthält – nur in ihrem `<playerAction>`- bzw. `<narration>`-Block, wenn sie einen hat; `{npc}` wird zur ID der ersten anwesenden Figur im Prompt), Tests dürfen also beliebig viele Spiele starten, Züge spielen und sich bewegen; ein Worker bleibt, weil die Antworten geteilt sind. Test-Helfer: `src/test/renderApp.tsx` (echte Routen und Provider, MSW-Server mit Standardantworten inkl. Szene, Verlauf und Kalender, Fixtures `scene()`, `historyEntry()`, `calendarView()`, `sheet()`, `thing()`, `settled()`; Standard: Spielleitermodus aus, Bilder ohne Provider), `src/test/FakeEventSource.ts` (SSE von Hand treiben), `e2e/helpers.ts` (`createCampaign`, `tabTo` mit `maxPresses`, axe, `expectFitsAt` für axe + Überlauf + Screenshot je Breite, beide auch mit `expect.soft`). Die F8-Abnahme steht in `e2e/quality.spec.ts`: jede Route in jedem Theme bei 375/768/1280 px, jede Route auf Deutsch ohne fehlenden Schlüssel, UI und Kampagne in verschiedenen Sprachen, Tastatur-Durchlauf mit sichtbarem Fokus, Messung eines Verlaufs mit 200 Einträgen. Neue Route → Zeile in `routes()` dort |
+| Playwright | E2E gegen das **echte** Backend mit Fake-KI (`AI_FAKE_SCRIPT`); axe-Prüfung; Screenshots bei 3 Breiten. `npm run test:e2e` startet selbst `uv run python -m tests.e2e_server --write-script` (Port 8765, `APP_ENV=test`, frischer Datenordner im Temp-Verzeichnis) und Vite auf Port 5174; nötig sind `uv` mit `backend/`-Abhängigkeiten (`uv sync`) und einmalig `npx playwright install chromium`. Die Fake-KI (`CyclingFake`) antwortet je Zweck bzw. `Zweck:Schema` im Kreis (`Zweck#wörter` gewinnt, wenn die neueste Nutzernachricht die Wörter enthält – nur in ihrem `<playerAction>`- bzw. `<narration>`-Block, wenn sie einen hat; `{npc}` wird zur ID der ersten anwesenden Figur im Prompt), Tests dürfen also beliebig viele Spiele starten, Züge spielen und sich bewegen; ein Worker bleibt, weil die Antworten geteilt sind. Test-Helfer: `src/test/renderApp.tsx` (echte Routen und Provider, MSW-Server mit Standardantworten inkl. Szene, Verlauf und Kalender, Fixtures `scene()`, `historyEntry()`, `calendarView()`, `sheet()`, `thing()`, `settled()`; Standard: Spielleitermodus aus, Bilder ohne Provider), `src/test/FakeEventSource.ts` (SSE von Hand treiben), `e2e/helpers.ts` (`createCampaign`, `tabTo` mit `maxPresses`, axe, `expectFitsAt` für axe + Überlauf + Screenshot je Breite, beide auch mit `expect.soft`). Die Qualitätsprüfung steht in `e2e/quality.spec.ts`: jede Route in jedem Theme bei 375/768/1280 px, jede Route auf Deutsch ohne fehlenden Schlüssel, UI und Kampagne in verschiedenen Sprachen, Tastatur-Durchlauf mit sichtbarem Fokus, Messung eines Verlaufs mit 200 Einträgen. Neue Route → Zeile in `routes()` dort |
 
-- Testtitel enthalten die Feature-ID: `"[FP-140] zeigt Wurfkarte nach Probe"`.
+- Testtitel beschreiben das Verhalten (`"shows the roll card after a check"`); eine Funktions-ID in eckigen Klammern davor ist erlaubt.
 - Befehle:
   - `npm test` – Unit und Komponenten;
   - `npm run test:e2e` – Playwright;
@@ -144,5 +144,5 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 ## 11. Umgang mit Geheimnissen
 
 - Das Frontend kennt **keine** Provider, Endpunkte mit Key oder API-Keys. Der KI-Status kommt ausschließlich von `GET /api/v1/ai/health`.
-- Ein CI-Skript durchsucht `dist/` nach Kanarienwerten und Mustern wie `OPENROUTER`, `sk-or-` oder `api_key`. Ein Treffer bricht den Build ab.
+- `scripts/check-dist.mjs` (Teil von `npm run build`) durchsucht `dist/` nach Kanarienwerten und Mustern wie `OPENROUTER`, `sk-or-` oder `api_key`. Ein Treffer bricht den Build ab.
 - Keine Secrets in `localStorage`, URLs, Query-Parametern oder Fehlermeldungen.

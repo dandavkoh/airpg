@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     allowed_origins: Annotated[list[str], NoDecode] = [
         "http://localhost:5173",
+        "http://127.0.0.1:5173",
         "http://127.0.0.1:8080",
     ]
 

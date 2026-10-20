@@ -1,0 +1,21 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/bin/python",
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.cwd": "${workspaceFolder}/backend",
+  "python.testing.pytestArgs": ["tests"],
+  "mypy-type-checker.cwd": "${workspaceFolder}/backend",
+  "mypy-type-checker.args": ["--config-file=${workspaceFolder}/backend/pyproject.toml"],
+  "ruff.configuration": "${workspaceFolder}/backend/pyproject.toml",
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": { "source.organizeImports": "explicit" }
+  },
+  "eslint.workingDirectories": ["frontend"],
+  "typescript.tsdk": "frontend/node_modules/typescript/lib",
+  "vitest.rootConfig": "frontend/vite.config.ts",
+  "playwright.env": {},
+  "files.exclude": { "**/__pycache__": true, "**/.mypy_cache": true, "**/.ruff_cache": true, "**/.pytest_cache": true },
+  "search.exclude": { "legacy/**": true, "**/node_modules": true, "frontend/dist": true }
+}
