@@ -5,6 +5,7 @@ import { isAbort } from '../../api/client'
 import { useStartCampaign } from '../../api/queries/campaigns'
 import type { WorldProfileEntry } from '../../api/queries/worldProfiles'
 import { followProgress, type ProgressEvent } from '../../api/sse'
+import { randomId } from '../../lib/ids'
 import { characterOf, STEPS, stepOf, type Draft, type Step } from './draft'
 import { fieldMessages } from '../../lib/fieldErrors'
 import { CharacterStep } from './CharacterStep'
@@ -41,7 +42,7 @@ export function NewGameWizard({ profiles }: { profiles: readonly [WorldProfileEn
   const begin = () => {
     const abort = new AbortController()
     running.current = abort
-    const progressId = crypto.randomUUID()
+    const progressId = randomId()
     setEvents([])
     setErrors({})
     void followProgress(progressId, (event) => setEvents((list) => [...list, event]), abort.signal)

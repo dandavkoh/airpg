@@ -3,6 +3,7 @@ import { ApiError, isAbort, type ErrorCode } from '../../api/client'
 import { answerTurn, cancelTurn, startTurn, useInvalidateCampaignState } from '../../api/queries/adventure'
 import { followTurn, type TurnEvent, type TurnRecord } from '../../api/sse'
 import { usePreference } from '../../design/preferences/usePreference'
+import { randomId } from '../../lib/ids'
 import { playChime } from '../../lib/sound'
 import type { components } from '../../api/schema'
 
@@ -158,7 +159,7 @@ export function useTurn(campaignId: string) {
 
   const submit = useCallback(
     async (text: string) => {
-      const pending = { id: crypto.randomUUID(), text }
+      const pending = { id: randomId(), text }
       setFailure(null)
       setKept(null)
       writePending(campaignId, pending)
