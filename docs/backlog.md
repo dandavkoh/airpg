@@ -41,15 +41,44 @@ Status: `OPEN`, `DONE`, `DROPPED`. Aufwand grob: S (Stunden), M (eine Session), 
 
 | ID | Punkt | Quelle | Aufwand | Status |
 |---|---|---|---|---|
-| BL-20 | **Gerüchtesystem:** Hörensagen über Orte, Personen und Ereignisse, die der Spieler nicht selbst sah (heute nur „gesehen“ und „bei der Rückkehr gehört“). Legacy hat keins (nur Seeds der Zufallsereignisse, FP-018; Idee in `legacy/docs/ideas/gameplay_improvement_brainstorm.md:141`, „Rumor and opportunity cards“) | Roadmap F6 „Ergebnis (S42)“, progress S21 | M–L | OPEN |
-| BL-21 | Initiative und explizite Kampfrunden | NF-01 | L | OPEN |
-| BL-22 | Undo des letzten Zuges über Snapshots | NF-02 | M | OPEN |
-| BL-23 | Spieler-Journal und Chronik | NF-03 | M | OPEN |
+| BL-20 | **Gerüchtesystem** (Details §2.1): Hörensagen über Orte, Personen und Ereignisse, die der Spieler nicht selbst sah (heute nur „gesehen“ und „bei der Rückkehr gehört“). Legacy hat keins (nur Seeds der Zufallsereignisse, FP-018; Idee in `legacy/docs/ideas/gameplay_improvement_brainstorm.md:141`, „Rumor and opportunity cards“) | Roadmap F6 „Ergebnis (S42)“, progress S21 | M–L | OPEN |
+| BL-21 | Initiative und explizite Kampfrunden (Details §2.1) | NF-01, Session S53 | L | OPEN |
+| BL-22 | Undo des letzten Zuges über Snapshots (Details §2.1) | NF-02, Session S52 | M | OPEN |
+| BL-23 | Spieler-Journal und Chronik (Details §2.1) | NF-03, Session S54 | M | OPEN |
 | BL-24 | Mechanische Fähigkeiten (Kosten, Wirkung) | NF-04 | L | OPEN |
-| BL-25 | Versteckte Gegenstände und Ausgänge mit Entdeckungsprobe | NF-05, FP-078 | M | OPEN |
+| BL-25 | Versteckte Gegenstände, Kulissen und Ausgänge mit Entdeckungsprobe (Details §2.1) | NF-05, FP-078, Session S55 | M | OPEN |
 | BL-26 | Szenenillustration als Kernfeature | NF-07 | M | OPEN |
 | BL-27 | Benutzerkonten und Authentifizierung (vorbereitet: `owner_id`, `current_user()`) | NF-08, Architektur §15 | L | OPEN |
 | BL-28 | SQL-Persistenz (`CampaignRepository` vorbereitet) | Architektur §8.5 | L | OPEN |
+
+### 2.1 Details: was es schon gibt und was gemeint ist
+
+Stand 2026-10-20. Die Sessions S52–S55 stehen in [roadmap/sessions.md](roadmap/sessions.md) („Nach der Parität“) und gibt es nur nach eigener Entscheidung des Nutzers.
+
+**BL-20 Gerüchtesystem**
+- *Vorhanden:* Seite „Neuigkeiten“ (S42, `GET …/world-news`): was der Spieler **gesehen** hat (NPCs kommen und gehen) und was er **bei der Rückkehr gehört** hat (Berichte über Offscreen-Ereignisse an diesem Ort). Zufallsereignisse mit Gerüchte-Seeds (FP-018).
+- *Fehlt:* Hörensagen über Orte, Personen und Ereignisse, die der Spieler nie selbst erlebt hat, z. B. von NPCs in Gasthäusern, gegen Bezahlung oder als Aufhänger für Quests.
+- *Offene Fragen:* Woher kommen Gerüchte (Offscreen-Ereignisse, Fraktionen, Mysterien, Plotnotizen)? Dürfen sie falsch sein? Wie wird verhindert, dass dasselbe Gerücht ständig wiederkehrt? Eigene Seite oder Teil der Neuigkeiten? Kosten (KI-Aufrufe)?
+
+**BL-21 Initiative und Kampfrunden (NF-01, S53)**
+- *Vorhanden (FP-095–FP-097):* Kampf nach Regeln (Trefferwurf, Schaden, Verteidigung, Flächenangriffe), Kampfstatus `in_combat`, nach dem Spielerzug handeln feindliche NPCs je höchstens einmal (`backend/app/application/npc_turns.py`). Das ist faktisch eine Runde „Spieler, dann Gegner“. Die KI entscheidet, ob ein Kampf beginnt und welche NPCs handeln (wie im Altprojekt).
+- *Fehlt:* Initiativewurf, der die Reihenfolge festlegt (ein schneller Gegner kann vor dem Spieler handeln); explizites Rundenmodell mit Rundenzähler und fester Zugfolge, unabhängig von der KI-Auswahl; Anzeige der Reihenfolge in der UI.
+- *Offene Fragen:* Welches Attribut bzw. welcher Skill bestimmt die Initiative? Handeln Verbündete (Gruppe) eigenständig in der Reihenfolge? Was passiert mit Aktionen, die länger als eine Runde dauern? Bleibt die KI für die Wahl der NPC-Aktion zuständig?
+
+**BL-22 Undo des letzten Zuges (NF-02, S52)**
+- *Vorhanden:* ein Autosave-Snapshot vor jedem Zug (FP-101, `backend/app/application/turn_service.py:867`, rotierend, Standard: die letzten 20), Wiederherstellen eines Snapshots (`POST …/snapshots/{sid}/restore`, Seite „Spielstände“), vorher automatisch `pre-restore`.
+- *Fehlt:* ein Knopf „letzten Zug rückgängig“ in der Abenteuer-Ansicht, der genau den letzten Zug samt Verlauf, Würfen und Hintergrundjobs zurücknimmt, ohne den Umweg über die Snapshot-Liste. Idee im Altprojekt: `legacy/docs/ideas/delta_undo_implementation_plan.md` (nicht umgesetzt).
+- *Offene Fragen:* Nur der letzte Zug oder mehrere? Was ist mit bereits gelaufenen Hintergrundjobs und KI-Kosten? Ist Undo im normalen Modus erlaubt oder nur im Spielleitermodus (Schummelschutz)?
+
+**BL-23 Spieler-Journal und Chronik (NF-03, S54)**
+- *Vorhanden:* Story-Tools (Einträge mit Filter, Szenenzusammenfassungen, geplante Ereignisse; Mysterien und Plotnotizen nur im Spielleitermodus), Export als Markdown/JSON, Quest-Seite, Neuigkeiten, Statistik. Das sind Werkzeuge und Rohdaten, keine lesbare Erzählung für den Spieler.
+- *Gemeint (bisher nur grob in Vision §10 und NF-03):* eine **spoilerfreie Spieler-Ansicht** zum Wiedereinsteigen: die bisherige Geschichte in Kapiteln (aus den Szenenzusammenfassungen), besuchte Orte, getroffene Personen, erledigte und offene Quests, Entdeckungen, gelernte Fähigkeiten und Zauber.
+- *Offene Fragen (vor S54 zu entscheiden):* Was genau gehört hinein, und worin unterscheidet es sich von Story-Tools und Export? Automatisch erzeugt oder vom Spieler ergänzbar (eigene Notizen)? Braucht es zusätzliche KI-Aufrufe (z. B. Kapitelzusammenfassungen) oder nur vorhandene Daten?
+
+**BL-25 Versteckte Gegenstände, Kulissen und Ausgänge (NF-05, FP-078, S55)**
+- *Vorhanden (FP-052, S44):* nur versteckte **Figuren**: automatische Wahrnehmungsprobe beim ersten gemeinsamen Ort, Suchen, Aufdecken durch Angriff (`backend/app/domain/hiding.py`, Szenarien HIDE-1 bis HIDE-8).
+- *Fehlt:* versteckte **Gegenstände, Kulissen und Ausgänge** (geheime Tür, verborgene Truhe). Im Altprojekt nur geplant, nicht gebaut: `legacy/docs/superpowers/plans/2026-09-12-hidden-things-exits-first-entry-discovery.md` (Schwierigkeit als Stufe statt fester DC, eine automatische Probe beim ersten Betreten, Aufdecken durch spätere Erzählung, jeder Ort behält einen sichtbaren Ausgang).
+- *Offene Fragen:* Plan aus dem Altprojekt übernehmen oder anpassen? Erneute Probe bei späterem Suchen? Wie viel erzeugt die KI bei der Ortsgenerierung versteckt?
 
 ## 3. Verschobene Originalfunktionen (DEFERRED in der Paritätstabelle)
 
