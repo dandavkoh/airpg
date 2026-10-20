@@ -27,7 +27,7 @@ describe('AppShell', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Diagnostics' })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Diagnostics' })).toHaveAttribute('aria-current', 'page')
     await userEvent.click(within(nav).getByRole('link', { name: 'Settings' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
   })
 
   test('[NF-06] an unknown address shows "not found" inside the shell', async () => {

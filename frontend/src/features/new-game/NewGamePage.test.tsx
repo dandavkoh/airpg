@@ -130,8 +130,8 @@ describe('NewGamePage', () => {
   test('[FP-149] the campaign list leads to the new game, also from the empty state', async () => {
     const { router } = renderApp('/')
     await userEvent.click(await screen.findByRole('link', { name: 'Start your first adventure' }))
-    expect(router.state.location.pathname).toBe('/new')
     expect(await screen.findByRole('heading', { level: 1, name: 'New game' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/new')
   })
 
   test('[FP-149] a failed profile list shows its error with the request id', async () => {
@@ -141,8 +141,11 @@ describe('NewGamePage', () => {
   })
 
   test('[FP-149] all steps, then the generation with its named phases and the adventure', async () => {
+    // the generation answers only once the test has seen its progress, however slow the machine
+    let finish = () => {}
+    const finished = new Promise<void>((resolve) => (finish = resolve))
     serveStart(async () => {
-      await delay(50)
+      await finished
       return HttpResponse.json({ campaign: campaign(), intro: 'Morning mist lies on the green.' }, { status: 201 })
     })
     const { router } = renderApp('/new')
@@ -158,6 +161,7 @@ describe('NewGamePage', () => {
     const phases = await screen.findByRole('list', { name: 'Progress' })
     expect(phases).toHaveTextContent('Region: Green Vale')
     expect(screen.getByText('Receiving the answer: 120 characters')).toHaveAttribute('role', 'status')
+    finish()
 
     // FP-027: the adventure opens with the intro as the first entry of its story
     await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/valley-days'))

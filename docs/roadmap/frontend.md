@@ -262,7 +262,7 @@ Abhängigkeiten zum Backend:
 
 - **Kleine Backend-Ergänzung:** `SceneView.language` (Kampagnensprache für `lang`) und `SceneView.ui_theme` (Theme des Weltprofils). Beides lag nur im Spielstand; ohne Feld in einer Kampagnen-Antwort war weder `lang` noch das Kampagnen-Theme möglich (Übertrag aus S18). Additiv, kein `schema_version`-Sprung.
 - **Komponenten** wie geplant (`StoryLog`, `ActionInput`, `TurnProgress`, `RollCard`, `ChangeSummary`, `ScenePanel`, `ExitList`), dazu `StoryEntry`, `LockDialog` (FP-020), `CampaignThemeSelect` (NF-15) und der Hook `useTurn`. Ein Zug wird über `client_turn_id` in `sessionStorage` (UI-Zustand, nur dieser Tab) gemerkt; nach einem Neuladen folgt die Seite ihm erneut (das Backend spielt die Ereignisse nach) und endet auf dem GET-Stand.
-- **Verlauf nicht virtualisiert:** Es werden die letzten 200 Einträge geladen (`HISTORY_LIMIT`) und vollständig gerendert. Eine Messung mit langen Verläufen steht aus; erst dann wird virtualisiert (Risiko oben).
+- **Verlauf nicht virtualisiert:** Es werden die letzten 200 Einträge geladen (`HISTORY_LIMIT`) und vollständig gerendert. Gemessen in S50 (F8): 200 Einträge öffnen in 0,7–1,4 s, Tippen bleibt flüssig; nicht virtualisiert.
 - **Wurfkarte und Änderungen** gibt es für Züge, die in diesem Tab gespielt wurden: Der Verlauf (`GET …/history`) enthält keine Würfe. Ältere Züge zeigen nur ihren Text. Verworfene Vorschläge werden nicht gezeigt; einen Debug-Modus gibt es noch nicht (Übertrag).
 - **Sperren-Dialog (FP-020):** Quest-Angebote werden direkt im Dialog angenommen oder abgelehnt, damit das Spiel nicht hängen bleibt. Die Fähigkeitswahl erklärt der Dialog nur; ihre Basis kommt in S20 (F5, vorgezogen), der vollständige Ausbau in S37 (F6, Liste dort).
 - **Nach dem Start eines neuen Spiels** geht es direkt in die Abenteuer-Ansicht; das Intro ist dort der erste Eintrag (Übertrag aus S18, `GameStarted` entfällt).
@@ -469,3 +469,47 @@ Die Basis aus S20 bleibt die Grundlage; S37 ergänzt bis zur Parität mit Legacy
 - axe, Kontrast und Screenshots (3 Breiten) für jedes registrierte Theme.
 
 **DoD:** Abschlussbericht. Danach folgt Phase **I** (siehe [Backend-Roadmap](backend.md#i--integration-und-auslieferung-gemeinsam-mit-dem-frontend-auftrag-phase-6)).
+
+### Ergebnis (S50, 2026-10-19)
+
+**Abnahme (Nachweise in `frontend/e2e/quality.spec.ts`, alle grün):**
+- **axe, Überlauf, Screenshots:** jede Route der App (26 Bildschirme: Kampagnenliste, neues Spiel, Abenteuer, Charakter, NPC-Bogen, Karte, Neuigkeiten, Gruppe, Fraktionen, Quests, Beziehungen, Story-Tools, Lorebooks, Statistik, Spielleitung, Kalender, Regeln, Spielstände, Weltprofile mit Auswahl/Kopie/mitgeliefert, Einstellungen, Diagnose, 404) in **jedem registrierten Theme** (`fantasy`, `cyberpunk`, `journal`) bei 375, 768 und 1280 px: keine `serious`/`critical`-Funde, kein waagerechter Überlauf, Screenshots unter `test-results/screens/<theme>/`. Kontrast und Pflicht-Tokens je Theme weiter in `design.spec.ts`; neu als Paar `--accent-action` auf `--surface-raised` (Würfel der Wurfkarte, 6,1–12,1:1).
+- **Deutsch vollständig:** Schlüsselgleichheit (`[NF-12] de and en catalogs have the same keys`); jeder Vitest-Test scheitert an einem angefragten, aber fehlenden Schlüssel (`src/test/setup.ts`); E2E jede Route auf Deutsch ohne Konsolenwarnung „i18n: missing“ und ohne axe-Fund; E2E UI `de` mit Kampagne `en` und umgekehrt (Erzählung mit `lang` der Kampagne, UI in ihrer Sprache).
+- **Tastatur:** Kampagnenliste und Abenteuer-Ansicht je 25 bzw. 45 Tab-Schritte, jeder mit sichtbarem Fokus; Spielen, Zug und Bewegung nur per Tastatur.
+- **Keine Mocks im Bundle:** `scripts/check-dist.mjs` bricht bei `[MSW]` oder `mockServiceWorker` in `dist/` ab (Test `[TI-07] finds MSW in the bundle`).
+- **Parität:** alle UI-Zeilen in `feature-parity.md` §9 und §10 sind MIGRATED mit Frontend-Test oder DEFERRED/EXCLUDED mit Begründung (FP-167 bekam dabei seinen UI-Test); NF-12 MIGRATED.
+
+**Performance:**
+- Bundle (Produktions-Build): Screens außer Kampagnenliste und Abenteuer laden bei Bedarf (`lazy` im Router). Erstladung 11 Dateien, 638 kB roh / 202 kB gzip (JS und CSS); vorher ein Hauptchunk mit 770 kB / 231 kB gzip. Größter Startchunk 191 kB (56 kB gzip). Cytoscape (435 kB / 138 kB gzip) nur auf Karte und Beziehungsgraph. Die Warnung „Chunk über 500 kB“ ist weg. Schriften je Theme nur für das aktive Theme.
+- Lighthouse (`npm run lighthouse`, Produktions-Build über `vite preview`, Backend mit Fake-KI, leerer Cache):
+
+  | Seite (Profil) | Performance | Barrierefreiheit | Best Practices | LCP | FCP | TBT | CLS |
+  |---|---|---|---|---|---|---|---|
+  | Kampagnenliste (Desktop) | 100 | 100 | 100 | 638 ms | 638 ms | 0 ms | 0,007 |
+  | Kampagnenliste (Mobil) | 89 | 100 | 100 | 2765 ms | 2765 ms | 0 ms | 0,089 |
+  | **Abenteuer (Desktop)** | 100 | 100 | 100 | **731 ms** | 527 ms | 0 ms | 0,012 |
+  | Abenteuer (Mobil) | 87 | 100 | 100 | 3340 ms | 2636 ms | 0 ms | 0,076 |
+
+  Beobachtet (ohne Drosselung) liegt das LCP der Abenteuer-Ansicht bei rund 270 ms. **Mobil (simuliertes langsames 4G, 4× CPU) wird das Budget von 2,5 s nicht erreicht.** Ursache laut Bericht: eine SPA muss rund 200 kB gzip JS laden, bevor Daten und Text kommen; Codesplitting brachte im Mobilprofil kaum etwas. Das Budget gilt im Skript deshalb für das Desktop-Profil (lokale Einzelnutzung); Mobil wird berichtet. Entscheidung des Nutzers (2026-10-20): Das LCP-Budget gilt für das Desktop-Profil; der Mobilwert wird nur berichtet.
+- Verlauf: gemessen mit 200 Einträgen (`HISTORY_LIMIT`): öffnet in 0,7–1,4 s inklusive Laden (je nach Last der Maschine), Taste bis nächstes Bild 9–17 ms; Grenze im Test 3 s bzw. 100 ms. **Nicht virtualisiert**, die Messung verlangt es nicht.
+
+**Überträge (S50):**
+- `awaiting_input` ohne englischen Satz: `subject` (Fertigkeit) und `prompt` (Grund bzw. Frage der KI); die UI formuliert (`adventure.awaiting.rollFor`), der KI-Text steht mit `lang` der Kampagne.
+- Kampagne umbenennen: Dialog an der Kampagnenkarte (`PATCH`), Feldfehler am Feld.
+- Abbruch von `…/move`: Backend bricht ab, wenn der Client die Anfrage schließt; die UI zeigt den Schritt der Generierung (`progress_id`) und „Reise abbrechen“.
+- Wurfkarten älterer Züge: `GET …/turns?limit=` (Backend); verknüpft über `entry_id` am Zug bzw. NPC-Zug.
+- Papierkorb leeren entfällt (Entscheidung des Nutzers).
+
+**Unterwegs gefunden und behoben:**
+- axe `label-content-name-mismatch` auf der Karte (Knopf „Weg hinzufügen“ bzw. „Region bearbeiten“, deren Name den sichtbaren Text nicht am Stück enthielt), auf Deutsch an jedem Ort.
+- Seiten ohne `h1`: Weltprofil-Editor ohne Quelle und mitgeliefertes (schreibgeschütztes) Profil.
+- 22 Pydantic-Feldfehlertypen (`less_than_equal` u. a.) fehlten im Katalog; die deutsche UI zeigte die englische Meldung.
+- Wurfkarten über den Text verknüpft: bei wiederholter Erzählung landete die Karte an mehreren Einträgen.
+- Cytoscape verwarf die Schriftart der Karte (einfache Anführungszeichen im Token).
+- Ein Komponententest hing an einer festen Wartezeit von 50 ms (neues Spiel), jetzt vom Test freigegeben.
+
+**Abweichungen (begründet):**
+- Additive Backend-Änderungen trotz „keine neuen Features“, wie vom Nutzer für die Überträge entschieden: `GET …/turns`, `AwaitingInput.subject`, `entry_id` an Zug und NPC-Zug, Abbruch von `…/move`.
+- LCP-Budget im Desktop-Profil statt im Mobilprofil (siehe oben). Entscheidung des Nutzers (2026-10-20): Das LCP-Budget gilt für das Desktop-Profil; der Mobilwert wird nur berichtet.
+- Neue Dev-Abhängigkeit `lighthouse` (freigegeben, Architektur §4).
+

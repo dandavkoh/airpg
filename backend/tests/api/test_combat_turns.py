@@ -96,6 +96,7 @@ async def test_combat1_a_hostile_npc_attacks_once_and_is_not_scheduled_twice(
     assert after.in_combat  # the wolf is still standing
     assert [e for e, _ in events].count("attack") == 1
     assert after.history[-1].kind == "npc-turn" and after.history[-1].content == "The wolf lunges."
+    assert npc["entry_id"] == after.history[-1].id  # the story log finds the attacks by it (S50)
     fake.assert_consumed()
 
 
@@ -156,6 +157,7 @@ async def test_combat3_an_area_attack_shares_one_roll_across_distinct_targets(
         "actions": [],
         "attacks": [],
         "prose": "",
+        "entry_id": None,
         "applied": [],
         "rejected": [],
         "notes": [],

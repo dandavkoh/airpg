@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useWorldProfile, type StartProfile } from '../../api/queries/worldProfiles'
@@ -24,12 +25,20 @@ export function WorldProfileEditorPage() {
     </Link>
   )
 
-  if (sourceId === '') return <EmptyState title={t('worldProfiles.chooseSource')} action={back} />
+  // every state keeps the page's heading (F8: one h1 per screen)
+  const titled = (title: string, body: ReactNode) => (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-3xl">{title}</h1>
+      {body}
+    </div>
+  )
+  if (sourceId === '') return titled(t('worldProfiles.newTitle'), <EmptyState title={t('worldProfiles.chooseSource')} action={back} />)
   if (source.isPending) return <Skeleton lines={6} />
   if (source.isError) return <ErrorState error={source.error} onRetry={() => void source.refetch()} />
   const entry = source.data
   if (!isNew && entry.builtin) {
-    return (
+    return titled(
+      t('worldProfiles.editTitle', { name: entry.profile.name }),
       <EmptyState
         title={t('worldProfiles.readOnly', { name: entry.profile.name })}
         action={
@@ -37,7 +46,7 @@ export function WorldProfileEditorPage() {
             {t('worldProfiles.copy')}
           </Link>
         }
-      />
+      />,
     )
   }
   const initial: StartProfile = isNew

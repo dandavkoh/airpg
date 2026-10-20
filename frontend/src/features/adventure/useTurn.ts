@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, type ErrorCode } from '../../api/client'
+import { ApiError, isAbort, type ErrorCode } from '../../api/client'
 import { answerTurn, cancelTurn, startTurn, useInvalidateCampaignState } from '../../api/queries/adventure'
 import { followTurn, type TurnEvent, type TurnRecord } from '../../api/sse'
 import { usePreference } from '../../design/preferences/usePreference'
 import { playChime } from '../../lib/sound'
+import type { components } from '../../api/schema'
+
+type AwaitingInput = components['schemas']['AwaitingInput']
 
 export type Phase = 'interpreting' | 'rolling' | 'narrating' | 'applying' | 'npc_turns' | 'events' | 'background'
 
@@ -23,7 +26,7 @@ export interface LiveTurn {
   phase: Phase | null
   narration: string
   roll: RollEvent | null
-  awaiting: { kind: 'roll' | 'question'; prompt: string } | null
+  awaiting: AwaitingInput | null
 }
 
 /** Reload survival: the running turn's id and text per campaign, in this tab only (UI state). */
@@ -69,8 +72,6 @@ const failureOfTurn = (turn: TurnRecord): ApiError =>
   })
 
 const liveOf = (pending: Pending): LiveTurn => ({ ...pending, phase: null, narration: '', roll: null, awaiting: null })
-
-const isAbort = (error: unknown) => error instanceof Error && error.name === 'AbortError'
 
 function applyEvent(live: LiveTurn, { type, data }: TurnEvent): LiveTurn {
   const value = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {}

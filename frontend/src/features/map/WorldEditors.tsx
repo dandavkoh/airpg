@@ -179,7 +179,7 @@ export function EditRegionDialog({ campaignId, id, name, language, regions }: Ed
       open={open}
       onOpenChange={setOpen}
       trigger={
-        <Button variant="secondary" aria-label={t('map.edit.editOf', { name })}>
+        <Button variant="secondary" aria-label={t('map.edit.editRegionOf', { name })}>
           {t('map.edit.editRegion')}
         </Button>
       }

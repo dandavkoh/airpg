@@ -13,7 +13,7 @@ afterEach(async () => {
 describe('SettingsPage', () => {
   test('[NF-12] switching the UI language re-renders at once and is kept', async () => {
     renderApp('/settings')
-    const select = screen.getByRole('combobox', { name: 'Language' })
+    const select = await screen.findByRole('combobox', { name: 'Language' })
     expect(screen.getByRole('option', { name: 'Deutsch' })).toBeInTheDocument()
     await userEvent.selectOptions(select, 'de')
     expect(await screen.findByRole('heading', { level: 1, name: 'Einstellungen' })).toBeInTheDocument()
@@ -23,7 +23,7 @@ describe('SettingsPage', () => {
 
   test('[NF-15] the app default theme is chosen here and kept', async () => {
     renderApp('/settings')
-    const select = screen.getByRole('combobox', { name: 'Theme' })
+    const select = await screen.findByRole('combobox', { name: 'Theme' })
     const other = [...(select as HTMLSelectElement).options].find((option) => !option.selected)?.value ?? ''
     expect(other).not.toBe('')
     await userEvent.selectOptions(select, other)
@@ -33,7 +33,7 @@ describe('SettingsPage', () => {
 
   test('[FP-158] the completion sound and the debug details are off by default and kept when switched on', async () => {
     renderApp('/settings')
-    const sound = screen.getByRole('checkbox', { name: 'Play a sound when the narration is done' })
+    const sound = await screen.findByRole('checkbox', { name: 'Play a sound when the narration is done' })
     const debug = screen.getByRole('checkbox', { name: 'Show debug details' })
     expect(sound).not.toBeChecked()
     expect(debug).not.toBeChecked()

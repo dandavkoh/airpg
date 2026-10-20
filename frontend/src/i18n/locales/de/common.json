@@ -138,7 +138,12 @@
     "newGame": "Neues Spiel",
     "startFirst": "Erstes Abenteuer beginnen",
     "play": "Spielen",
-    "playOf": "{{name}} spielen"
+    "playOf": "{{name}} spielen",
+    "rename": "Umbenennen",
+    "renameOf": "{{name}} umbenennen",
+    "renameTitle": "„{{name}}“ umbenennen",
+    "renameConfirm": "Namen speichern",
+    "name": "Name"
   },
   "snapshots": {
     "intro": "Vor jedem Zug wird ein Spielstand gesichert. Beim Wiederherstellen wird der aktuelle Stand vorher gesichert, es lässt sich also rückgängig machen.",
@@ -211,7 +216,29 @@
     "skill_out_of_range": "Außerhalb des erlaubten Bereichs.",
     "unknown_attribute": "Dieses Attribut gibt es nicht.",
     "unknown_skill": "Diese Fertigkeit gibt es nicht.",
-    "character_required": "Diese Welt braucht einen Charakter."
+    "character_required": "Diese Welt braucht einen Charakter.",
+    "greater_than_equal": "Dieser Wert ist zu klein.",
+    "greater_than": "Dieser Wert ist zu klein.",
+    "less_than_equal": "Dieser Wert ist zu groß.",
+    "less_than": "Dieser Wert ist zu groß.",
+    "int_parsing": "Bitte eine ganze Zahl eingeben.",
+    "int_type": "Bitte eine ganze Zahl eingeben.",
+    "int_from_float": "Bitte eine ganze Zahl eingeben.",
+    "float_parsing": "Bitte eine Zahl eingeben.",
+    "float_type": "Bitte eine Zahl eingeben.",
+    "string_type": "Bitte einen Text eingeben.",
+    "bool_parsing": "Bitte Ja oder Nein wählen.",
+    "bool_type": "Bitte Ja oder Nein wählen.",
+    "literal_error": "Bitte einen der angebotenen Werte wählen.",
+    "enum": "Bitte einen der angebotenen Werte wählen.",
+    "too_short": "Bitte mindestens einen Eintrag ergänzen.",
+    "too_long": "Das sind zu viele Einträge.",
+    "list_type": "Bitte eine Liste von Einträgen angeben.",
+    "dict_type": "Dieser Wert hat die falsche Form.",
+    "model_type": "Dieser Wert hat die falsche Form.",
+    "extra_forbidden": "Dieses Feld ist hier nicht erlaubt.",
+    "value_error": "Dieser Wert ist ungültig.",
+    "json_invalid": "Das ist kein gültiges JSON."
   },
   "newGame": {
     "title": "Neues Spiel",
@@ -305,7 +332,8 @@
     "answer": "Antworten",
     "awaiting": {
       "roll": "Würfle selbst einen W20 (1–20)",
-      "question": "Die Erzählung fragt"
+      "question": "Die Erzählung fragt",
+      "rollFor": "Würfle selbst einen W20 auf {{subject}} (1–20)"
     },
     "phase": {
       "starting": "Zug beginnt …",
@@ -520,6 +548,12 @@
       "title": "Vorgeschlagene Aktionen",
       "description": "Wähle eine plausible Aktion als nächsten Zug.",
       "generating": "Drei Aktionen werden überlegt …"
+    },
+    "cancelMove": "Reise abbrechen",
+    "moveProgress": {
+      "travelling": "Unterwegs …",
+      "location": "{{name}} wird erkundet …",
+      "region": "Die Region {{name}} wird erkundet …"
     }
   },
   "campaignNav": {
@@ -1270,7 +1304,7 @@
       "path": "Liegt in",
       "withinOf": "In {{name}}",
       "addWay": "Weg hinzufügen",
-      "addWayFrom": "Weg von {{name}} hinzufügen",
+      "addWayFrom": "Weg hinzufügen ab {{name}}",
       "wayTitle": "Neuer Weg von {{name}}",
       "leadsTo": "Der Weg führt zu",
       "targets": {
@@ -1302,7 +1336,8 @@
       "deleteTitle": "{{name}} löschen?",
       "deleteDescription": "Der Ort verschwindet mit seinen Wegen und den Dingen, die dort liegen. Frühere Speicherstände behalten ihn.",
       "deleteConfirm": "Ort löschen",
-      "deleted": "{{name}} gelöscht."
+      "deleted": "{{name}} gelöscht.",
+      "editRegionOf": "Region bearbeiten: {{name}}"
     },
     "graphHint": "Im Graphen: Rechtsklick auf einen Ort zeigt seine Aktionen, Umschalt und Ziehen von Ort zu Ort legt einen Weg an."
   },

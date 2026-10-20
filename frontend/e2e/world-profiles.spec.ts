@@ -8,6 +8,7 @@ const section = (page: Page, name: string) => page.getByRole('tab', { name, exac
 const save = (page: Page) => page.getByRole('button', { name: 'Save profile' })
 
 test('[FP-150] [FP-070] a copied world profile is edited, saved, reloaded and moved to the trash', async ({ page }) => {
+  test.slow() // several screens, each checked with axe
   await page.goto('/world-profiles')
   await page.getByRole('link', { name: 'Copy Frontier Valley' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'New world profile' })).toBeVisible()

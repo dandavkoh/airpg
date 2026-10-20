@@ -17,6 +17,12 @@ describe('check-dist', () => {
     expect(leaks.every((line) => line.includes('a.js'))).toBe(true)
   })
 
+  test('[TI-07] finds MSW in the bundle', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dist-'))
+    writeFileSync(join(dir, 'a.js'), 'console.warn("[MSW] Mocking enabled.");navigator.serviceWorker.register("/mockServiceWorker.js")')
+    expect(findLeaks(dir)).toHaveLength(2)
+  })
+
   test('[TI-07] a clean bundle passes', () => {
     const dir = mkdtempSync(join(tmpdir(), 'dist-'))
     writeFileSync(join(dir, 'index.js'), 'console.log("hello")')

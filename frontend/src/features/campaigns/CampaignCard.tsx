@@ -1,11 +1,13 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { useDeleteCampaign, type Campaign } from '../../api/queries/campaigns'
+import { useDeleteCampaign, useRenameCampaign, type Campaign } from '../../api/queries/campaigns'
 import { Button, buttonClass } from '../../design/primitives/Button'
 import { Dialog } from '../../design/primitives/Dialog'
 import { ErrorState } from '../../design/primitives/ErrorState'
+import { Field } from '../../design/primitives/Field'
 import { useToast } from '../../design/primitives/useToast'
+import { fieldMessages } from '../../lib/fieldErrors'
 import { formatDateTime } from '../../lib/format'
 
 export function CampaignCard({ campaign }: { campaign: Campaign }) {
@@ -42,6 +44,7 @@ export function CampaignCard({ campaign }: { campaign: Campaign }) {
           >
             {t('campaigns.snapshots')}
           </Link>
+          <RenameCampaignDialog campaign={campaign} />
           <DeleteCampaignDialog campaign={campaign} />
         </div>
       </article>
@@ -85,6 +88,50 @@ function DeleteCampaignDialog({ campaign }: { campaign: Campaign }) {
       }
     >
       {remove.isError && <ErrorState error={remove.error} />}
+    </Dialog>
+  )
+}
+
+/** NF-06: a new name for the campaign; the backend checks it, its field error stays in the dialog. */
+function RenameCampaignDialog({ campaign }: { campaign: Campaign }) {
+  const { t } = useTranslation()
+  const rename = useRenameCampaign()
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState(campaign.name)
+  const changeOpen = (next: boolean) => {
+    rename.reset()
+    setName(campaign.name)
+    setOpen(next)
+  }
+  const fields = fieldMessages(rename.error, t)
+  const save = () => rename.mutate({ id: campaign.id, name }, { onSuccess: () => setOpen(false) })
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={changeOpen}
+      trigger={
+        <Button variant="secondary" aria-label={t('campaigns.renameOf', { name: campaign.name })}>
+          {t('campaigns.rename')}
+        </Button>
+      }
+      title={t('campaigns.renameTitle', { name: campaign.name })}
+      closeLabel={t('ui.cancel')}
+      actions={
+        <Button type="submit" form={`rename-${campaign.id}`} disabled={rename.isPending}>
+          {t('campaigns.renameConfirm')}
+        </Button>
+      }
+    >
+      <form
+        id={`rename-${campaign.id}`}
+        onSubmit={(event) => {
+          event.preventDefault()
+          save()
+        }}
+      >
+        <Field label={t('campaigns.name')} value={name} onChange={setName} error={fields.name} />
+      </form>
+      {rename.isError && Object.keys(fields).length === 0 && <ErrorState error={rename.error} />}
     </Dialog>
   )
 }

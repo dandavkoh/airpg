@@ -158,6 +158,7 @@ export const server = setupServer(
   http.get(api('/campaigns/:id'), () => HttpResponse.json(campaign())),
   http.get(api('/campaigns/:id/scene'), () => HttpResponse.json(scene())),
   http.get(api('/campaigns/:id/history'), () => HttpResponse.json([historyEntry()])),
+  http.get(api('/campaigns/:id/turns'), () => HttpResponse.json([])),
   http.get(api('/campaigns/:id/calendar'), () => HttpResponse.json(calendarView())),
   http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(sheet())),
   http.get(api('/campaigns/:id/player/ability-selection'), () => HttpResponse.json(null)),

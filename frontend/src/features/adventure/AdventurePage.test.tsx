@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { components } from '../../api/schema'
 import type { TurnRecord } from '../../api/sse'
@@ -40,6 +40,7 @@ const turn = (overrides: Partial<TurnRecord> = {}): TurnRecord =>
     roll: ROLL,
     outcome: 'barely_failed',
     narration: NARRATION,
+    entry_id: 'h3',
     applied: [
       { change: { type: 'item_appear', name: 'Copper Coin', quantity: 1, actor_id: 'player' }, commands: [] },
       { change: { type: 'currency', amount: 2 }, commands: [] },
@@ -207,6 +208,37 @@ describe('AdventurePage', () => {
     expect(source.closed).toBe(true)
   })
 
+  test('[FP-140] turns played before the page opened show their roll card and changes', async () => {
+    afterTurn = true
+    server.use(http.get(api('/campaigns/:id/turns'), () => HttpResponse.json([record])))
+    renderApp(PATH)
+    const card = await screen.findByRole('region', { name: 'Roll: perception' })
+    expect(within(card).getByTestId('roll-total')).toHaveTextContent('23')
+    expect(screen.getByText(/Copper Coin/)).toBeInTheDocument()
+    expect(posted).toHaveLength(0)
+  })
+
+  test('[FP-140] a roll card goes with its own entry even when a narration repeats', async () => {
+    afterTurn = true
+    // the intro tells the same text as the turn: only the turn's own entry gets the card
+    server.use(
+      http.get(api('/campaigns/:id/history'), () =>
+        HttpResponse.json([historyEntry({ content: NARRATION }), ...played.slice(1)]),
+      ),
+      http.get(api('/campaigns/:id/turns'), () => HttpResponse.json([record])),
+    )
+    renderApp(PATH)
+    expect(await screen.findAllByRole('region', { name: 'Roll: perception' })).toHaveLength(1)
+  })
+
+  test('[FP-005] a waiting roll is worded in the UI language; the reason stays in the campaign language', async () => {
+    renderApp(PATH)
+    const source = await startTurn('<f> I look around.')
+    act(() => source.emit('awaiting_input', { kind: 'roll', prompt: 'Es ist nicht offensichtlich.', subject: 'Wahrnehmung' }))
+    expect(await screen.findByText('Roll a d20 yourself for Wahrnehmung (1–20)')).toBeInTheDocument()
+    expect(screen.getByText('Es ist nicht offensichtlich.')).toHaveAttribute('lang', scene().language)
+  })
+
   test('[FP-003] the roll card shows the values of the answer unchanged', async () => {
     renderApp(PATH)
     const source = await startTurn()
@@ -326,6 +358,29 @@ describe('AdventurePage', () => {
     expect(await screen.findByRole('heading', { name: 'Old Mill' })).toBeInTheDocument()
     expect(moves).toEqual([{ exit_id: 'to-mill' }])
     expect(screen.getByText('No way leads on from here.')).toBeInTheDocument()
+  })
+
+  test('[TI-14] a move into unexplored land shows its step and can be stopped; nothing changes', async () => {
+    let url = ''
+    server.use(
+      http.post(api('/campaigns/:id/move'), async ({ request }) => {
+        url = request.url
+        await delay('infinite')
+        return HttpResponse.json(scene())
+      }),
+    )
+    renderApp(PATH)
+    await userEvent.click(await screen.findByRole('button', { name: /To Old Mill/ }))
+    await waitFor(() => expect(url).toMatch(/progress_id=[0-9a-f-]{36}/))
+    const progress = latestStream()
+    expect(progress.url).toBe(`/api/v1/progress/${new URL(url).searchParams.get('progress_id')}/events`)
+    act(() => progress.emit('progress', { step: 'location', name: 'Old Mill' }))
+    expect(await screen.findByText('Discovering Old Mill…')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Stop travelling' }))
+    await waitFor(() => expect(screen.queryByText('Discovering Old Mill…')).not.toBeInTheDocument())
+    expect(progress.closed).toBe(true)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /To Old Mill/ })).toBeEnabled()
   })
 
   test('[FP-020] a waiting quest offer blocks the move; it is answered in the dialog', async () => {

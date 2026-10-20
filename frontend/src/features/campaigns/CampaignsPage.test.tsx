@@ -105,4 +105,37 @@ describe('CampaignsPage', () => {
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByText('No adventure yet')).toBeInTheDocument())
   })
+
+  test('[NF-06] a campaign is renamed in a dialog; an invalid name shows its field error', async () => {
+    let list = [campaign()]
+    let sent: unknown = null
+    server.use(
+      http.get(api('/campaigns'), () => HttpResponse.json(list)),
+      http.patch(api('/campaigns/valley-days'), async ({ request }) => {
+        sent = await request.json()
+        const { name } = sent as { name: string }
+        if (!name.trim())
+          return HttpResponse.json(
+            { type: 'about:blank', title: 'Invalid', status: 422, code: 'validation_error', request_id: 'r', errors: [{ loc: ['body', 'name'], msg: 'too short', type: 'string_too_short' }] },
+            { status: 422 },
+          )
+        list = [campaign({ name })]
+        return HttpResponse.json(list[0])
+      }),
+    )
+    renderApp('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Rename Valley Days' }))
+    const dialog = screen.getByRole('dialog', { name: 'Rename “Valley Days”' })
+    const input = within(dialog).getByRole('textbox', { name: 'Name' })
+    expect(input).toHaveValue('Valley Days')
+    await userEvent.clear(input)
+    await userEvent.type(input, ' ')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save name' }))
+    expect(await within(dialog).findByText('Please fill this in.')).toBeInTheDocument()
+    await userEvent.clear(input)
+    await userEvent.type(input, 'River Nights{Enter}')
+    expect(await screen.findByRole('heading', { name: 'River Nights' })).toBeInTheDocument()
+    expect(sent).toEqual({ name: 'River Nights' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 })

@@ -43,6 +43,8 @@ interface Menu {
 
 // colours come from the theme's tokens at runtime (no colour values in design or features)
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+/** Cytoscape's font-family parser takes double quotes only; the theme tokens use single ones. */
+const fontToken = (name: string) => token(name).replaceAll("'", '"')
 
 /**
  * Cytoscape drawing (FP-146 maps, FP-145 relationships). Hidden from assistive technology: the list next
@@ -81,7 +83,7 @@ export function Graph({ nodes, edges, onSelect, directed = false, actions, onCon
                 'background-color': token('--surface-raised'),
                 'border-width': 2,
                 'border-color': token('--border-strong'),
-                'font-family': token('--font-ui'),
+                'font-family': fontToken('--font-ui'),
                 'font-size': 12,
                 'text-valign': 'bottom',
                 'text-margin-y': 4,
@@ -98,7 +100,7 @@ export function Graph({ nodes, edges, onSelect, directed = false, actions, onCon
                 'curve-style': 'bezier',
                 label: 'data(label)',
                 color: token('--text-muted'),
-                'font-family': token('--font-ui'),
+                'font-family': fontToken('--font-ui'),
                 'font-size': 10,
                 'text-background-color': token('--surface-sunken'),
                 'text-background-opacity': 1,

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router'
+import { isAbort } from '../../api/client'
 import { useStartCampaign } from '../../api/queries/campaigns'
 import type { WorldProfileEntry } from '../../api/queries/worldProfiles'
 import { followProgress, type ProgressEvent } from '../../api/sse'
@@ -12,9 +13,6 @@ import { PointsStep } from './PointsStep'
 import { StepList } from './StepList'
 import { SummaryStep } from './SummaryStep'
 import { WorldStep } from './WorldStep'
-
-// by name: fetch's DOMException may come from another realm than the page's (tests, workers)
-const isAbort = (error: unknown) => error instanceof Error && error.name === 'AbortError'
 
 /** Holds the draft across the steps and runs the generation (SSE progress, abort) once it is sent. */
 export function NewGameWizard({ profiles }: { profiles: readonly [WorldProfileEntry, ...WorldProfileEntry[]] }) {

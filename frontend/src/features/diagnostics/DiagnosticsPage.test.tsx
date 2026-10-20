@@ -49,7 +49,7 @@ describe('DiagnosticsPage', () => {
       http.get(api('/ai/health'), () => problem(500, 'internal_error', 'req-ai')),
     )
     renderApp('/diagnostics')
-    expect(await within(screen.getByRole('region', { name: 'Backend' })).findByText('Request ID: req-h')).toBeInTheDocument()
+    expect(await within(await screen.findByRole('region', { name: 'Backend' })).findByText('Request ID: req-h')).toBeInTheDocument()
     expect(await within(screen.getByRole('region', { name: 'AI' })).findByText('Request ID: req-ai')).toBeInTheDocument()
   })
 })

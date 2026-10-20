@@ -33,6 +33,7 @@ test('[NF-15] the app default theme from the settings applies to the campaign li
 })
 
 test('[NF-06] every route passes axe and fits 375, 768 and 1280 px', async ({ page, request }) => {
+  test.slow() // 16 axe runs; the campaign list grows with the suite
   const id = await createCampaign(request, 'Axe Hollow')
   const routes = { campaigns: '/', snapshots: `/campaigns/${id}/snapshots`, settings: '/settings', diagnostics: '/diagnostics', 'not-found': '/nowhere' }
   for (const [name, path] of Object.entries(routes)) {

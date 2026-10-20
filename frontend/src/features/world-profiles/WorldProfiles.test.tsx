@@ -91,7 +91,7 @@ describe('World profiles', () => {
   test('[FP-150] the list shows loading, then an error with its request id', async () => {
     server.use(http.get(api('/world-profiles'), () => problem(500, 'internal_error', 'req-list')))
     renderApp('/world-profiles')
-    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    expect(await screen.findByText('Loading…')).toBeInTheDocument()
     expect(await screen.findByRole('alert')).toHaveTextContent('Request ID: req-list')
   })
 
@@ -177,7 +177,7 @@ describe('World profiles', () => {
     await userEvent.click(calendarTab)
     const days = screen.getByLabelText('Days in month 2')
     expect(days).toHaveAttribute('aria-invalid', 'true')
-    expect(days).toHaveAccessibleDescription(/greater than or equal to 1/)
+    expect(days).toHaveAccessibleDescription('This value is too small.') // the UI's words, not Pydantic's
   })
 
   test('[FP-070] the calendar is edited: months, seasons by index, weekdays, holidays and day segments', LONG, async () => {

@@ -19,8 +19,8 @@ interface StoryLogProps {
   /** Campaign language (BCP-47) for every narration container. */
   language: string
   live: LiveTurn | null
-  /** Turns played in this tab; their roll card and changes follow their narration. */
-  finished: TurnRecord[]
+  /** Known finished turns (recent ones and those played in this tab); their roll card and changes go with their narration. */
+  turns: TurnRecord[]
   nameOf: NameOf
   /** False while the phone layout shows the scene instead; scrolling a hidden log does nothing. */
   shown: boolean
@@ -31,12 +31,13 @@ interface StoryLogProps {
  * new paragraphs appear with the theme's text effect, and a streamed turn only once.
  * ponytail: renders every loaded entry (HISTORY_LIMIT); virtualise when a measured log gets slow.
  */
-export function StoryLog({ campaignId, entries, language, live, finished, nameOf, shown }: StoryLogProps) {
+export function StoryLog({ campaignId, entries, language, live, turns, nameOf, shown }: StoryLogProps) {
   const { t } = useTranslation()
   const scroller = useRef<HTMLDivElement>(null)
   const [initial] = useState(() => new Set(entries.map((entry) => entry.id)))
-  const byNarration = new Map(finished.map((turn) => [turn.narration, turn]))
-  const byNpcProse = new Map(finished.flatMap((turn) => (turn.npc_turns?.prose ? [[turn.npc_turns.prose, turn] as const] : [])))
+  // by entry id, not by text: narrations may repeat (turn logs before S50 have no id and show no card)
+  const byEntry = new Map(turns.flatMap((turn) => (turn.entry_id ? [[turn.entry_id, turn] as const] : [])))
+  const byNpcEntry = new Map(turns.flatMap((turn) => (turn.npc_turns?.entry_id ? [[turn.npc_turns.entry_id, turn] as const] : [])))
 
   // the newest text is where the reader is: keep the log scrolled to its end
   const end = `${shown}:${entries.length}:${live?.narration.length ?? 0}:${live?.roll ? 1 : 0}`
@@ -56,10 +57,8 @@ export function StoryLog({ campaignId, entries, language, live, finished, nameOf
     >
       <ol className="flex flex-col gap-4">
         {entries.map((entry) => {
-          // only entries that arrived after the page opened can belong to a turn played here
-          const fresh = entry.role === 'assistant' && !initial.has(entry.id)
-          const npcTurn = fresh && entry.kind === 'npc-turn' ? byNpcProse.get(entry.content) : undefined
-          const turn = fresh && !npcTurn ? byNarration.get(entry.content) : undefined
+          const npcTurn = byNpcEntry.get(entry.id)
+          const turn = npcTurn ? undefined : byEntry.get(entry.id)
           const roll = turn && rollOfTurn(turn)
           const attacks = (npcTurn ? npcTurn.npc_turns?.attacks : turn?.attacks) ?? []
           return (

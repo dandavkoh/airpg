@@ -63,6 +63,15 @@ describe('Rules & display', () => {
     expect(await screen.findByText('The rules are saved.')).toBeInTheDocument()
   }, 20_000)
 
+  test('[FP-167] pure role-play (legacy /rp) is a switch on this page', async () => {
+    renderApp(PATH)
+    const form = await screen.findByRole('form', { name: 'Rules of this campaign' })
+    await userEvent.click(within(form).getByRole('checkbox', { name: 'Pure role-play (no checks, events or NPC turns)' }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Save rules' }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).toMatchObject({ rp_mode: true })
+  }, 20_000)
+
   test('[FP-151] a refused value shows at its field', async () => {
     server.use(
       http.put(api('/campaigns/:id/rules'), () =>

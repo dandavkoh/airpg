@@ -28,6 +28,18 @@ export const useSnapshots = (id: string) =>
     queryFn: ({ signal }) => apiRequest<SnapshotInfo[]>(`${path(id)}/snapshots`, { signal }),
   })
 
+export function useRenameCampaign() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      apiRequest<Campaign>(path(id), { method: 'PATCH', body: { name } }),
+    onSuccess: (campaign) => {
+      client.setQueryData(campaignKeys.detail(campaign.id), campaign)
+      return client.invalidateQueries({ queryKey: campaignKeys.all, exact: true })
+    },
+  })
+}
+
 /** Moves the campaign to the trash (the backend never hard-deletes). */
 export function useDeleteCampaign() {
   const client = useQueryClient()

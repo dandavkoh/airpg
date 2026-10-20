@@ -862,18 +862,21 @@ def get_history(
     description="Only exits of the current location (FP-064). An unexplored destination is "
     "generated first (FP-062, 1-2 AI calls); party members come along; time advances by the "
     "travel time. An invalid exit changes nothing (422). With `progress_id` the generation can "
-    "be followed (TI-14).",
+    "be followed (TI-14). Closing the request cancels the generation; nothing changes then.",
     responses=responses(404, 409, 422, 429, 502, 503),
 )
 async def move(
     service: Service,
     progress: Hub,
+    http: Request,
     campaign_id: CampaignId,
     request: MoveRequest,
     progress_id: ProgressId = None,
 ) -> SceneView:
     with progress.track(progress_id):
-        return await service.move(campaign_id, request.exit_id, request.companion_ids)
+        return await unless_disconnected(
+            http, service.move(campaign_id, request.exit_id, request.companion_ids)
+        )
 
 
 @router.post(

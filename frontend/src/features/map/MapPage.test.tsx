@@ -230,7 +230,7 @@ describe('Map editing', () => {
     renderApp(PATH)
     await regionList()
     expect(screen.queryByRole('button', { name: 'Edit Old Mill' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Edit Millbrook Hamlet' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit region Millbrook Hamlet' })).not.toBeInTheDocument()
   })
 
   test('[FP-074] the game master deletes a place after confirming; where you are cannot be deleted', async () => {

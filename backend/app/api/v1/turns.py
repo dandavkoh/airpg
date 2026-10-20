@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request, status
+from fastapi import APIRouter, Depends, Path, Query, Request, status
 from fastapi.responses import StreamingResponse
 
 from app.application.turn_service import TurnInput, TurnRecord, TurnRequest, TurnService
@@ -32,6 +32,19 @@ TurnId = Annotated[str, Path(pattern=ID_PATTERN)]
 )
 async def start_turn(service: Service, campaign_id: CampaignId, request: TurnRequest) -> TurnRecord:
     return await service.start(campaign_id, request)
+
+
+@router.get(
+    "",
+    summary="Recent turns",
+    description="The last `limit` completed turns, oldest first, so a story log can show the "
+    "roll cards and changes of turns played before it opened (FP-140).",
+    responses=responses(404, 422),
+)
+def recent_turns(
+    service: Service, campaign_id: CampaignId, limit: Annotated[int, Query(ge=1, le=200)] = 50
+) -> list[TurnRecord]:
+    return service.recent(campaign_id, limit)
 
 
 @router.get(

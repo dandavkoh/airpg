@@ -573,6 +573,7 @@ Abweichungen sind begründet in der [Backend-Roadmap B5](roadmap/backend.md). Ei
 - S42 (Weltgeschehen): `GET /campaigns/{id}/world-news?limit=` → `WorldNews` (`items` mit `entry` und `heard`, neueste zuerst; `whereabouts` als letzte Sichtungen; `names` für die genannten IDs), `app/application/world_news.py`.
 - S47 (Beziehungsgraph, FP-145): `GET /campaigns/{id}/relationships` → `RelationshipGraph` (`nodes` mit `id`, `name`, `image_id`, `is_player`; `edges` mit `source`, `target`, `label`); nur Figuren, die der Spieler sehen darf, und nur solche mit einer Kante (wie Legacy `buildElements`), `app/application/relationships.py`; additiv.
 - S48 (Bilder an Ausgängen, FP-130): `ExitView.image_id` in der Szene, damit die UI das Bild eines Weges ohne weiteren Aufruf zeigt; additiv.
+- S50 (F8-Überträge): `GET /campaigns/{id}/turns?limit=` (1–200, Standard 50) → die letzten abgeschlossenen Züge, älteste zuerst, damit der Verlauf Wurfkarten und Änderungen auch für Züge vor dem Öffnen zeigt (FP-140); `TurnRecord.entry_id` und `NpcTurnRecord.entry_id` nennen den Verlaufseintrag mit Erzählung bzw. NPC-Prosa, die UI verknüpft darüber statt über den (wiederholbaren) Text; `AwaitingInput` hat zusätzlich `subject` (Fertigkeit oder Attribut der Probe), `prompt` ist nur noch Grund bzw. Frage der KI statt eines englischen Satzes (F-04); `POST …/move` wird wie ein neues Spiel abgebrochen, wenn der Client die Anfrage schließt (`unless_disconnected`, TI-14). Alles additiv bzw. abwärtskompatibel für die eigene UI.
 
 ### 9.3 SSE-Protokoll (Zug)
 
@@ -584,7 +585,7 @@ Abweichungen sind begründet in der [Backend-Roadmap B5](roadmap/backend.md). Ei
 | `roll` | `{check, die, total, dc, outcome}` |
 | `attack` | `{attacker_id, target_id, die, total, dc, hit, damage, defeated}` (seit S25) |
 | `narration_delta` | `{text}` |
-| `awaiting_input` | `{kind: "roll" \| "question", prompt}` (seit S43; Antwort per `POST …/turns/{tid}/input`) |
+| `awaiting_input` | `{kind: "roll" \| "question", prompt, subject}` (seit S43; `subject` seit S50; Antwort per `POST …/turns/{tid}/input`). Kein Satz des Backends: die UI formuliert, `prompt` ist der Text der KI |
 | `turn_completed` | `{turn}`, entspricht der Antwort von `GET …/turns/{tid}` |
 | `turn_failed` | `{code, title}` |
 

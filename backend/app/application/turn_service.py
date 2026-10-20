@@ -174,10 +174,14 @@ class TurnError(BaseModel):
 
 
 class AwaitingInput(BaseModel):
-    """The turn waits for `POST …/turns/{id}/input` (architecture §9.3)."""
+    """The turn waits for `POST …/turns/{id}/input` (architecture §9.3). No sentence of its
+    own: the UI words the request in its language, `prompt` is the AI's text."""
 
     kind: Literal["roll", "question"]
-    prompt: str
+    prompt: str = Field(description="`question`: the AI's question; `roll`: why the check.")
+    subject: str | None = Field(
+        default=None, description="`roll`: the skill or attribute rolled for; none when searching."
+    )
 
 
 class TurnInput(BaseModel):
@@ -198,6 +202,7 @@ class TurnRecord(BaseModel):
     roll: Roll | None = None
     outcome: Degree | None = None
     narration: str = ""
+    entry_id: Id | None = Field(None, description="History entry with the narration (since S50).")
     travel: TravelSuggestion | None = None
     applied: list[AppliedChange] = []
     rejected: list[RejectedChange] = []
@@ -340,6 +345,17 @@ class TurnService:
         if found is None:
             raise AppError(ErrorCode.NOT_FOUND, 404, "Not found", f"turn {turn_id!r}")
         return found
+
+    def recent(self, campaign_id: str, limit: int) -> list[TurnRecord]:
+        """The last `limit` completed turns, oldest first (FP-140: roll cards of older turns).
+        ponytail: reads every turn file; keep an index when campaigns reach thousands of turns."""
+        records = (
+            TurnRecord.model_validate_json(d) for d in self.campaigns.repo.list_turns(campaign_id)
+        )
+        done = sorted(
+            (r for r in records if r.status is TurnStatus.COMPLETED), key=lambda r: r.number
+        )
+        return done[-limit:]
 
     async def events(self, campaign_id: str, turn_id: str) -> AsyncIterator[str]:
         """Replays the turn's events, then follows it live; a finished turn yields its final
@@ -552,8 +568,7 @@ class TurnService:
             if action.ask_roll:  # FP-005 `<f>`: the player's own d20
                 what = (intent.check.skill or intent.check.attribute) if intent.check else None
                 why = intent.check.reason if intent.check else intent.reason
-                prompt = f"Roll a d20 for {what or 'perception'}: {why}"
-                die = int(await self._wait(live, "roll", prompt))
+                die = int(await self._wait(live, "roll", why, what))
             if searching:  # FP-052 (HIDE-2/3): against each hidden character here
                 state, roll = self._search(state, intent.reason, die)
             else:
@@ -701,6 +716,7 @@ class TurnService:
                 "roll": roll,
                 "outcome": outcome,
                 "narration": narration,
+                "entry_id": story.entry.id,
                 "travel": travel,
                 "applied": applied.applied,
                 "rejected": applied.rejected,
@@ -743,10 +759,16 @@ class TurnService:
             check=lambda answer: appear_problems(state, answer.changes),
         )
 
-    async def _wait(self, live: _Live, kind: Literal["roll", "question"], prompt: str) -> str:
+    async def _wait(
+        self,
+        live: _Live,
+        kind: Literal["roll", "question"],
+        prompt: str,
+        subject: str | None = None,
+    ) -> str:
         """Pauses the turn for the player's input (`awaiting_input`, architecture §9.3)."""
         live.waiting = asyncio.get_running_loop().create_future()
-        awaiting = AwaitingInput(kind=kind, prompt=prompt)
+        awaiting = AwaitingInput(kind=kind, prompt=prompt, subject=subject)
         live.record = live.record.model_copy(update={"awaiting": awaiting})
         await live.emit("awaiting_input", awaiting.model_dump())
         try:

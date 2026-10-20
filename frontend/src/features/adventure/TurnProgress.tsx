@@ -7,10 +7,12 @@ interface TurnProgressProps {
   live: LiveTurn
   onCancel: () => void
   onAnswer: (value: string) => void
+  /** Campaign language (BCP-47) of the AI's question or reason. */
+  language: string
 }
 
 /** The running turn's phase, its cancel button, and the answer a waiting turn asks for (FP-005, FP-019). */
-export function TurnProgress({ live, onCancel, onAnswer }: TurnProgressProps) {
+export function TurnProgress({ live, onCancel, onAnswer, language }: TurnProgressProps) {
   const { t } = useTranslation()
   const [answer, setAnswer] = useState('')
   return (
@@ -36,8 +38,15 @@ export function TurnProgress({ live, onCancel, onAnswer }: TurnProgressProps) {
           }}
         >
           <label className="flex grow flex-col gap-1">
-            <span>{t(`adventure.awaiting.${live.awaiting.kind}`)}</span>
-            <span className="text-sm text-text-muted">{live.awaiting.prompt}</span>
+            <span>
+              {live.awaiting.kind === 'roll' && live.awaiting.subject
+                ? t('adventure.awaiting.rollFor', { subject: live.awaiting.subject })
+                : t(`adventure.awaiting.${live.awaiting.kind}`)}
+            </span>
+            {/* the AI's question or reason, in the campaign language */}
+            <span className="text-sm text-text-muted" lang={language}>
+              {live.awaiting.prompt}
+            </span>
             <input
               value={answer}
               onChange={(event) => setAnswer(event.target.value)}

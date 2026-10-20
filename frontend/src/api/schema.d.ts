@@ -1289,7 +1289,7 @@ export interface paths {
         put?: never;
         /**
          * Move through an exit
-         * @description Only exits of the current location (FP-064). An unexplored destination is generated first (FP-062, 1-2 AI calls); party members come along; time advances by the travel time. An invalid exit changes nothing (422). With `progress_id` the generation can be followed (TI-14).
+         * @description Only exits of the current location (FP-064). An unexplored destination is generated first (FP-062, 1-2 AI calls); party members come along; time advances by the travel time. An invalid exit changes nothing (422). With `progress_id` the generation can be followed (TI-14). Closing the request cancels the generation; nothing changes then.
          */
         post: operations["move_api_v1_campaigns__campaign_id__move_post"];
         delete?: never;
@@ -1385,7 +1385,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Recent turns
+         * @description The last `limit` completed turns, oldest first, so a story log can show the roll cards and changes of turns played before it opened (FP-140).
+         */
+        get: operations["recent_turns_api_v1_campaigns__campaign_id__turns_get"];
         put?: never;
         /**
          * Play a turn
@@ -2564,7 +2568,8 @@ export interface components {
         };
         /**
          * AwaitingInput
-         * @description The turn waits for `POST …/turns/{id}/input` (architecture §9.3).
+         * @description The turn waits for `POST …/turns/{id}/input` (architecture §9.3). No sentence of its
+         *     own: the UI words the request in its language, `prompt` is the AI's text.
          */
         AwaitingInput: {
             /**
@@ -2572,8 +2577,16 @@ export interface components {
              * @enum {string}
              */
             kind: "roll" | "question";
-            /** Prompt */
+            /**
+             * Prompt
+             * @description `question`: the AI's question; `roll`: why the check.
+             */
             prompt: string;
+            /**
+             * Subject
+             * @description `roll`: the skill or attribute rolled for; none when searching.
+             */
+            subject?: string | null;
         };
         /** AwardXp */
         AwardXp: {
@@ -5714,6 +5727,11 @@ export interface components {
              */
             prose: string;
             /**
+             * Entry Id
+             * @description History entry with the prose (since S50).
+             */
+            entry_id?: string | null;
+            /**
              * Applied
              * @default []
              */
@@ -8331,6 +8349,11 @@ export interface components {
              * @default
              */
             narration: string;
+            /**
+             * Entry Id
+             * @description History entry with the narration (since S50).
+             */
+            entry_id?: string | null;
             travel?: components["schemas"]["TravelSuggestion"] | null;
             /**
              * Applied
@@ -13204,6 +13227,48 @@ export interface operations {
             };
             /** @description Conflict (`conflict`): exists, busy, or read-only. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    recent_turns_api_v1_campaigns__campaign_id__turns_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnRecord"][];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -82,6 +82,10 @@ async function toApiError(response: Response): Promise<ApiError> {
 
 export const API_BASE = '/api/v1'
 
+/** A request the caller aborted (leaving the page, a cancel button). By name: fetch's DOMException may
+ * come from another realm than the page's (tests, workers). */
+export const isAbort = (error: unknown) => error instanceof Error && error.name === 'AbortError'
+
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** JSON, or a `Blob` sent as it is (an upload) with its own `type` as `Content-Type`. */

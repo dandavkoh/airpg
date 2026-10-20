@@ -10,7 +10,8 @@ import pytest
 from app.ai.fake import FakeGateway
 from app.ai.gateway import AIUnavailable
 from tests import scripts
-from tests.api.test_campaigns import API, MakeApp, client, exit_to
+from tests.api.test_campaigns import API, MakeApp, client, exit_to, state
+from tests.api.test_new_game_form import Waiting, post_and_leave
 from tests.api.test_turns import parse_sse
 
 pytestmark = pytest.mark.anyio
@@ -60,3 +61,27 @@ async def test_a_failed_generation_ends_its_progress_with_failed(make_app: MakeA
     assert created.status_code == 503
     steps = _steps((await http.get(f"{API}/progress/start-2/events")).text)
     assert [s["step"] for s in steps] == ["region", "failed"]
+
+
+@pytest.mark.feature("TI-14")
+async def test_a_move_whose_client_left_is_cancelled_and_changes_nothing(
+    make_app: MakeApp,
+) -> None:
+    """Aborting a move into unexplored land stops its generation; the player stays put."""
+    script = scripts.new_game_answers()
+    script["generation"].append(scripts.dumps(scripts.details("Mill Keeper")))
+    fake = Waiting(script | scripts.memories())
+    fake.armed = False
+    app = make_app(gateway=fake)
+    http = client(app)
+    created = await http.post(f"{API}/campaigns", json=scripts.NEW_GAME_REQUEST)
+    cid = created.json()["campaign"]["id"]
+    before = state(app, cid)
+    fake.armed = True
+    path = f"{API}/campaigns/{cid}/move"
+    await post_and_leave(app, path, {"exit_id": exit_to(app, cid, "old-mill")}, fake.waiting)
+    fake.go.set()  # a generation that kept running would now finish and move the player
+    await asyncio.sleep(0.1)
+    after = state(app, cid)
+    assert after.actors[after.player_id].location_id == before.actors[before.player_id].location_id
+    assert after.locations["old-mill"] == before.locations["old-mill"]

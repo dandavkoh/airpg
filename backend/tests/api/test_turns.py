@@ -464,3 +464,26 @@ async def test_a_character_the_story_introduces_never_keeps_a_banned_name(
     ]
     assert "Elara" not in {a.name for a in state(app, cid).actors.values()}
     fake.assert_consumed()
+
+
+@pytest.mark.feature("FP-140")
+async def test_recent_turns_list_finished_turns_oldest_first(make_app: MakeApp) -> None:
+    """S50: the story log shows the roll card of turns played before the page opened."""
+    _, http, cid, _ = await started(
+        make_app,
+        scripts.turn("You find tracks.", scripts.intent("plausible", check=scripts.check())),
+        scripts.turn("You rest.", scripts.intent("trivial")),
+    )
+    await play(http, cid, "I look for tracks.", "t1")
+    await play(http, cid, "I rest a while.", "t2")
+    turns = (await http.get(f"{API}/campaigns/{cid}/turns")).json()
+    assert [(t["id"], t["status"]) for t in turns] == [("t1", "completed"), ("t2", "completed")]
+    assert turns[0]["roll"] is not None and turns[0]["narration"] == "You find tracks."
+    # the story log links a turn to its narration by entry id, not by (possibly repeated) text
+    history = (await http.get(f"{API}/campaigns/{cid}/history")).json()
+    told = {h["id"]: h["content"] for h in history if h["kind"] == "player-action"}
+    assert [told[t["entry_id"]] for t in turns] == ["You find tracks.", "You rest."]
+    latest = (await http.get(f"{API}/campaigns/{cid}/turns?limit=1")).json()
+    assert [t["id"] for t in latest] == ["t2"]
+    assert (await http.get(f"{API}/campaigns/{cid}/turns?limit=0")).status_code == 422
+    assert (await http.get(f"{API}/campaigns/nowhere/turns")).status_code == 404

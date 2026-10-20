@@ -7,12 +7,41 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S48** (2026-10-19): Bilder-UI, Tooltips, Export, Statistik, Ton; mit **S47** (Story-Tools, Beziehungsgraph, Lorebooks, Spielleitermodus, Slash-Befehle) ist **Phase F7 abgeschlossen**. Vorher: S42 und Nachtrag F6 (2026-10-19) |
-| Nächste Session | **S21 / I1** (Docker Compose, nginx mit SSE, Volume, Healthchecks, Backup und Restore; Meilenstein „spielbar im Browser“; war vor F7 vorgesehen, F7 lief zuerst wie vom Nutzer gestartet), danach **S50** (F8). Startprompt: `roadmap/prompts.md` |
-| Tests | Frontend (S48): Vitest 271 bestanden (44 Dateien), Playwright 50 bestanden (gegen das Backend mit Fake-KI). Backend (S48, macOS): 1067 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`). Hinweis: Der Sitzungswächter `_no_writes_outside_tmp_path` meldet einen Fehler, wenn während des Laufs Dateien im Repository geändert werden (auch durch einen parallelen E2E-Lauf) |
-| Offene Überträge | **Alle Überträge sind Sessions zugeordnet (2026-10-18)** und stehen in `roadmap/sessions.md` in der Spalte „Inhalt“ als „Übertrag“: S21 (Bundle ohne Secrets, Compose-Bind, Proxy-Limit), S50 (`awaiting_input` übersetzbar, Kampagne umbenennen, Abbruch von `…/move`, Wurfkarten älterer Züge, Verlauf virtualisieren nach Messung; gehören zu F8, Lighthouse als Dev-Abhängigkeit erlaubt), S51 (Provider-Smoke B6/B7 und Bilder). **Entschieden (2026-10-19):** Papierkorb leeren entfällt (der Nutzer leert `DATA_DIR/trash` selbst); S50-Überträge gehören zu F8; Lighthouse als Dev-Abhängigkeit. **Offene Entscheidungen:** Tempo des Testmodells `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min; vor S51). **Nutzeraktion:** NVIDIA-Key rotieren. Erledigt bzw. entfallen: Fortschritt der Generierung per SSE (TI-14, S18); Bedürfnis-Overlays sind ausgeschlossen (EX-03). Die F6-Überträge (S24–S42) und die F7-Überträge (S47, S48) sind erledigt (2026-10-19). **Offene Entscheidung (neu):** ein eigenes Gerüchtesystem (S42 zeigt nur Gesehenes und bei der Rückkehr Gehörtes). Historie der Überträge: Einträge unten. |
+| Letzte abgeschlossene Session | **S50** (2026-10-19): Qualität und Paritätsabnahme Frontend – **Phase F8 abgeschlossen** (alle Frontend-Phasen F0–F8 fertig). Vorher: S47, S48 (F7) |
+| Nächste Session | **S21 / I1** (Docker Compose, nginx mit SSE, Volume, Healthchecks, Backup und Restore; Meilenstein „spielbar im Browser“), danach S51. Startprompt: `roadmap/prompts.md` |
+| Tests | Frontend (S50): Vitest 278 bestanden (44 Dateien), Playwright 57 bestanden (gegen das Backend mit Fake-KI), `npm run lighthouse` grün (Desktop-Budget). Backend (S50, macOS): 1069 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`). Hinweis: Der Sitzungswächter `_no_writes_outside_tmp_path` meldet einen Fehler, wenn während des Laufs Dateien im Repository geändert werden (auch durch einen parallelen E2E-Lauf) |
+| Offene Überträge | **Alle Überträge sind Sessions zugeordnet (2026-10-18)** und stehen in `roadmap/sessions.md` in der Spalte „Inhalt“ als „Übertrag“: S21 (Bundle ohne Secrets, Compose-Bind, Proxy-Limit), S51 (Provider-Smoke B6/B7 und Bilder). **Entschieden (2026-10-19):** Papierkorb leeren entfällt (der Nutzer leert `DATA_DIR/trash` selbst); S50-Überträge gehören zu F8; Lighthouse als Dev-Abhängigkeit. **Offene Entscheidungen:** Tempo des Testmodells `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min; vor S51). **Nutzeraktion:** NVIDIA-Key rotieren. Erledigt bzw. entfallen: Fortschritt der Generierung per SSE (TI-14, S18); Bedürfnis-Overlays sind ausgeschlossen (EX-03). Die F6-Überträge (S24–S42) und die F7-Überträge (S47, S48) sind erledigt (2026-10-19). **Entschieden (2026-10-20):** LCP-Budget nur im Desktop-Profil, Mobil wird berichtet. **Offene Entscheidung:** ein eigenes Gerüchtesystem (S42 zeigt nur Gesehenes und bei der Rückkehr Gehörtes). Historie der Überträge: Einträge unten. |
 
 ## Einträge
+
+### 2026-10-19 – S50: Qualität und Paritätsabnahme Frontend (F8) und Abschluss F8
+
+**Erledigt**
+- Abnahme-Suite `frontend/e2e/quality.spec.ts`: jede Route (26 Bildschirme) in jedem Theme bei 375/768/1280 px mit axe, Überlauf und Screenshot; jede Route auf Deutsch ohne fehlenden Schlüssel; UI `de` + Kampagne `en` und umgekehrt; Tastatur-Durchlauf mit sichtbarem Fokus an jedem Halt, Zug und Bewegung ohne Maus; Messung eines Verlaufs mit 200 Einträgen. `e2e/helpers.ts`: axe wartet auf das Ende endlicher Animationen, `expect.soft` für Sweeps.
+- i18n: Vitest scheitert an fehlenden Schlüsseln (`src/test/setup.ts`); 22 Pydantic-Feldfehlertypen in `en`/`de`; `de` gegen `en` auf Kopien geprüft.
+- `scripts/check-dist.mjs`: MSW im Bundle bricht den Build ab.
+- Performance: Bildschirme außer Kampagnenliste und Abenteuer per `lazy` (`src/app/App.tsx`, `hydrateFallbackElement`); `scripts/lighthouse.mjs` (`npm run lighthouse`, Dev-Abhängigkeit `lighthouse`). Zahlen in Roadmap F8 „Ergebnis“.
+- Überträge: `awaiting_input` mit `subject` statt englischem Satz (Backend) und übersetzt; Kampagne umbenennen (Dialog, `PATCH`); Abbruch von `…/move` (Backend `unless_disconnected`, UI `useTravel`/`MoveProgress` mit `progress_id`); Wurfkarten älterer Züge (`GET …/turns?limit=`, `entry_id` an Zug und NPC-Zug; `useRecentTurns`); Verlauf gemessen, nicht virtualisiert. `isAbort` nach `api/client.ts` (dreifach gebraucht).
+- Gefundene Fehler behoben: axe `label-content-name-mismatch` auf der Karte; fehlende `h1` im Weltprofil-Editor (ohne Quelle, mitgeliefert); Wurfkarten per Text verknüpft (bei wiederholter Erzählung mehrfach); Cytoscape-Schriftart; Kontrastpaar `--accent-action`/`--surface-raised` neu in `TEXT_PAIRS`; zeitabhängiger Test „neues Spiel“ (feste 50 ms).
+- Doku: `feature-parity.md` (Stand, FP-005, FP-140, FP-167, TI-14, NF-06, NF-12), Roadmap F8 „Ergebnis“ und F4, Architektur §9.2/§9.3, README, `AGENTS.md`, `frontend/AGENTS.md`.
+
+**Tests**
+- Backend neu bzw. erweitert: `test_a_move_whose_client_left_is_cancelled_and_changes_nothing` (zuerst rot), `test_recent_turns_list_finished_turns_oldest_first` (zuerst rot, mit `entry_id`), `test_alt7_the_player_rolls_their_own_die` (Datenform), NPC-`entry_id` in `test_combat_turns.py`; Hilfsfunktion `post_and_leave`. `openapi.json` und `schema.d.ts` neu erzeugt.
+- Frontend neu: Umbenennen (NF-06), ältere Wurfkarten und wiederholte Erzählung (FP-140, 2), Würfelanfrage in UI-Sprache (FP-005), Reise abbrechen (TI-14), `[FP-167]`, MSW in `dist/`; 13 Tests warten jetzt auf bei Bedarf geladene Bildschirme (`findBy…`). E2E neu: 7 in `quality.spec.ts`; `shell.spec.ts` und `world-profiles.spec.ts` als `test.slow()` markiert (viele axe-Läufe, liefen unter Last in 30 s aus).
+- Abschluss Backend: `ruff check .` grün, `ruff format --check .` (198 Dateien) grün, `mypy app` (126 Dateien) grün, `uv run pytest -q` → 1069 bestanden, 12 übersprungen.
+- Abschluss Frontend: `npm run typecheck` grün, `npm run lint` grün (0 Warnungen), `npm test -- --run` → 278 bestanden (44 Dateien), `npm run build` grün inkl. `check-dist` (keine Secrets, kein MSW), `npm run test:e2e` → 57 bestanden, `npm run lighthouse` grün (Abenteuer Desktop LCP 731 ms; Mobil 3340 ms, nur berichtet). `npm run check:api` meldet erwartungsgemäß den Diff gegen den letzten Commit (API erweitert).
+
+**Paritätsstatus geändert:** NF-12 PLANNED → MIGRATED. FP-005, FP-140, FP-167, TI-14, NF-06 um Tests ergänzt (bleiben MIGRATED). Alle UI-Zeilen §9/§10: MIGRATED mit Frontend-Test, DEFERRED oder EXCLUDED.
+
+**Abweichungen von der Planung:** LCP-Budget im Lighthouse-Desktop-Profil statt Mobil (Mobil 3,3 s; Entscheidung des Nutzers (2026-10-20): Das LCP-Budget gilt für das Desktop-Profil; der Mobilwert wird nur berichtet.); additive Backend-Änderungen für die Überträge (`GET …/turns`, `AwaitingInput.subject`, `entry_id`, Abbruch von `…/move`), vom Nutzer für S50 freigegeben; neue Dev-Abhängigkeit `lighthouse` (freigegeben). Dokumentiert in Roadmap F8 „Ergebnis“ und Architektur §9.2.
+
+**Offen / Übertrag:** keine. Züge aus Logs vor S50 haben kein `entry_id` und zeigen keine Wurfkarte (kein Datenverlust, nur Anzeige).
+
+**Commit-Vorschlag:** `feat: F8 quality and parity acceptance – axe, overflow and screenshots for every route in every theme at 375/768/1280 px, complete German UI with missing-key check, keyboard pass, Lighthouse script and route-level code splitting, no MSW in dist; carry-overs: awaiting_input as data, rename campaign, cancel a move, roll cards of older turns linked by entry id`
+
+**Nächste Session:** S21 (I1)
+
+---
 
 ### 2026-10-19 – S47, S48: Spielleitung, Story-Tools, Bilder (F7) und Abschluss F7
 

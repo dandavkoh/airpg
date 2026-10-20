@@ -226,7 +226,12 @@ async def test_alt7_the_player_rolls_their_own_die(make_app: MakeApp) -> None:
     )
     await begin(http, cid, "<f> I inspect the marker for a mason's mark.")
     turn = await waiting(http, cid, "t1")
-    assert turn["awaiting"]["kind"] == "roll" and "perception" in turn["awaiting"]["prompt"].lower()
+    # S50: data, not an English sentence; the UI words it (`adventure.awaiting.rollFor`)
+    assert turn["awaiting"] == {
+        "kind": "roll",
+        "prompt": "It is not obvious.",
+        "subject": "Perception",
+    }
     bad = await http.post(f"{API}/campaigns/{cid}/turns/t1/input", json={"value": "21"})
     assert bad.status_code == 422
     ok = await http.post(f"{API}/campaigns/{cid}/turns/t1/input", json={"value": "20"})
@@ -278,7 +283,7 @@ async def test_the_ai_may_ask_the_player_once_before_resolving(make_app: MakeApp
     )
     await begin(http, cid, "I wave.")
     turn = await waiting(http, cid, "t1")
-    assert turn["awaiting"] == {"kind": "question", "prompt": "Which hand?"}
+    assert turn["awaiting"] == {"kind": "question", "prompt": "Which hand?", "subject": None}
     await http.post(f"{API}/campaigns/{cid}/turns/t1/input", json={"value": "The left one."})
     await http.get(f"{API}/campaigns/{cid}/turns/t1/events")
     done = (await http.get(f"{API}/campaigns/{cid}/turns/t1")).json()

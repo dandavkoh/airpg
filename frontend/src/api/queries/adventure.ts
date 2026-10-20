@@ -13,12 +13,15 @@ export type Quest = components['schemas']['Quest']
 
 /** Entries the story log loads; the backend allows up to 500. */
 export const HISTORY_LIMIT = 200
+/** Turns whose roll cards the story log can show; the backend allows up to 200. */
+export const TURN_LIMIT = 50
 
 export const adventureKeys = {
   /** Everything a turn or a move may change; invalidated as a whole afterwards. */
   state: (id: string) => ['campaigns', id, 'state'] as const,
   scene: (id: string) => ['campaigns', id, 'state', 'scene'] as const,
   history: (id: string) => ['campaigns', id, 'state', 'history'] as const,
+  turns: (id: string) => ['campaigns', id, 'state', 'turns'] as const,
   calendar: (id: string) => ['campaigns', id, 'state', 'calendar'] as const,
   questOffers: (id: string) => ['campaigns', id, 'state', 'quest-offers'] as const,
   quests: (id: string) => ['campaigns', id, 'state', 'quests'] as const,
@@ -37,6 +40,13 @@ export const useHistory = (id: string) =>
   useQuery({
     queryKey: adventureKeys.history(id),
     queryFn: ({ signal }) => apiRequest<HistoryEntry[]>(`${path(id)}/history?limit=${HISTORY_LIMIT}`, { signal }),
+  })
+
+/** Finished turns for the roll cards and changes of entries from before the page opened (FP-140). */
+export const useRecentTurns = (id: string) =>
+  useQuery({
+    queryKey: adventureKeys.turns(id),
+    queryFn: ({ signal }) => apiRequest<TurnRecord[]>(`${path(id)}/turns?limit=${TURN_LIMIT}`, { signal }),
   })
 
 /** Month and weekday names are world data in the campaign language (architecture §7.6). */
@@ -83,13 +93,25 @@ export function useInvalidateCampaignState(id: string) {
   )
 }
 
+export interface Move {
+  exitId: string
+  /** Follow the generation of unexplored land with `followProgress` (TI-14). */
+  progressId: string
+  /** Aborting closes the request; the backend then cancels the generation and nothing changes. */
+  signal: AbortSignal
+}
+
 /** FP-064: only through an exit of the current location; the backend answers with the new scene. */
 export function useMove(id: string) {
   const client = useQueryClient()
   const invalidate = useInvalidateCampaignState(id)
   return useMutation({
-    mutationFn: (exitId: string) =>
-      apiRequest<SceneView>(`${path(id)}/move`, { method: 'POST', body: { exit_id: exitId } }),
+    mutationFn: ({ exitId, progressId, signal }: Move) =>
+      apiRequest<SceneView>(`${path(id)}/move?progress_id=${encodeURIComponent(progressId)}`, {
+        method: 'POST',
+        body: { exit_id: exitId },
+        signal,
+      }),
     onSuccess: (scene) => {
       client.setQueryData(adventureKeys.scene(id), scene)
       return invalidate()

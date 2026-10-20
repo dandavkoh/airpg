@@ -73,6 +73,7 @@ export const TEXT_PAIRS: readonly (readonly [foreground: Token, background: Toke
   ['--text-on-reading', '--surface-reading'],
   ['--text-on-accent', '--accent-action'],
   ['--text-on-accent', '--accent-action-hover'],
+  ['--accent-action', '--surface-raised'], // the die of a roll card
   ['--accent-highlight', '--surface-raised'],
   ['--accent-ai', '--surface-base'],
   ['--accent-ai', '--surface-raised'],

@@ -157,35 +157,33 @@ async def test_schema_errors_carry_their_type_for_translation(make_app: MakeApp)
     ]
 
 
-class _Waiting(FakeGateway):
-    """Answers like the fake, but each text call first waits until `go` is set."""
+class Waiting(FakeGateway):
+    """Answers like the fake, but while `armed` each text call first waits until `go` is set."""
 
     def __init__(self, script: dict[str, list[str]]) -> None:
         super().__init__(script)
         self.go = asyncio.Event()
         self.waiting = asyncio.Event()
+        self.armed = True
 
     async def complete_text(self, req: TextRequest) -> TextResult:
-        self.waiting.set()
-        await self.go.wait()
+        if self.armed:
+            self.waiting.set()
+            await self.go.wait()
         return await super().complete_text(req)
 
 
-@pytest.mark.feature("TI-14")
-async def test_a_new_game_whose_client_left_is_cancelled_and_stores_nothing(
-    make_app: MakeApp,
-) -> None:
-    """Aborting the form closes the request; the generation must stop, not finish unseen."""
-    fake = _Waiting(scripts.new_game_answers())
-    app = make_app(gateway=fake)
-    body = json.dumps(scripts.NEW_GAME_REQUEST).encode()
+async def post_and_leave(app: FastAPI, path: str, body: Any, started: asyncio.Event) -> None:
+    """POSTs `body` over raw ASGI and leaves (`http.disconnect`) once `started` is set, like a
+    browser whose fetch was aborted."""
+    raw = json.dumps(body).encode()
     left = asyncio.Event()
     sent: list[dict[str, Any]] = []
 
     async def receive() -> dict[str, Any]:
         if not sent:
             sent.append({})
-            return {"type": "http.request", "body": body, "more_body": False}
+            return {"type": "http.request", "body": raw, "more_body": False}
         await left.wait()
         return {"type": "http.disconnect"}
 
@@ -200,16 +198,26 @@ async def test_a_new_game_whose_client_left_is_cancelled_and_stores_nothing(
         "scheme": "http",
         "server": ("test", 80),
         "client": ("127.0.0.1", 5000),
-        "path": f"{API}/campaigns",
-        "raw_path": f"{API}/campaigns".encode(),
+        "path": path,
+        "raw_path": path.encode(),
         "query_string": b"",
         "headers": [(b"content-type", b"application/json"), (b"host", b"test")],
     }
     request = asyncio.create_task(app(scope, receive, send))
-    await asyncio.wait_for(fake.waiting.wait(), 5)
+    await asyncio.wait_for(started.wait(), 5)
     left.set()
     with contextlib.suppress(asyncio.CancelledError):
         await asyncio.wait_for(request, 5)
+
+
+@pytest.mark.feature("TI-14")
+async def test_a_new_game_whose_client_left_is_cancelled_and_stores_nothing(
+    make_app: MakeApp,
+) -> None:
+    """Aborting the form closes the request; the generation must stop, not finish unseen."""
+    fake = Waiting(scripts.new_game_answers())
+    app = make_app(gateway=fake)
+    await post_and_leave(app, f"{API}/campaigns", scripts.NEW_GAME_REQUEST, fake.waiting)
     fake.go.set()  # a generation that kept running would now finish and store the campaign
     await asyncio.sleep(0.1)
     assert len(fake.requests) <= 1

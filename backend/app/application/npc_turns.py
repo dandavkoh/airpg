@@ -11,7 +11,7 @@ import logging
 from collections.abc import Callable, Collection
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.ai.context import system_prompt, user_prompt
 from app.ai.gateway import AIError, AIGateway, Message, StructuredRequest, TextResult
@@ -42,6 +42,7 @@ class NpcTurnRecord(BaseModel):
     actions: list[NpcAction] = []
     attacks: list[AttackOutcome] = []
     prose: str = ""
+    entry_id: str | None = Field(None, description="History entry with the prose (since S50).")
     applied: list[AppliedChange] = []
     rejected: list[RejectedChange] = []
     notes: list[str] = []
@@ -178,4 +179,5 @@ class NpcTurns:
             content=record.prose,
             created_at=self.now(),
         )
+        record.entry_id = entry.entry.id
         return apply_all(result.state, [entry], self.rules), record

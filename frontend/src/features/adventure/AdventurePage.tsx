@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router'
-import { useCalendar, useHistory, useMove, usePickUp, useScene, type SceneView } from '../../api/queries/adventure'
-import { ApiError } from '../../api/client'
+import { useCalendar, useHistory, usePickUp, useRecentTurns, useScene, type SceneView } from '../../api/queries/adventure'
+import { ApiError, isAbort } from '../../api/client'
 import { useCampaign } from '../../api/queries/campaigns'
 import { useGameMaster } from '../../api/queries/rules'
 import { Button } from '../../design/primitives/Button'
@@ -19,6 +19,8 @@ import { SuggestionsButton } from './SuggestionsButton'
 import { TurnProgress } from './TurnProgress'
 import { useFitViewport } from './useFitViewport'
 import { useTurn } from './useTurn'
+import { useTravel } from './useTravel'
+import { MoveProgress } from './MoveProgress'
 import { CommandResult } from './CommandResult'
 import { useSlashCommand, type CommandOutput } from './useSlashCommand'
 
@@ -88,7 +90,8 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
       .then(setOutput)
       .finally(() => setCommandBusy(false))
   }
-  const move = useMove(campaignId)
+  const { move, steps, travel, cancel: cancelMove } = useTravel(campaignId)
+  const recent = useRecentTurns(campaignId)
   const pickUp = usePickUp(campaignId)
   const [view, setView] = useState<View>('story')
   const [params, setParams] = useSearchParams()
@@ -119,7 +122,7 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
   }, [turnFailure, setParams])
 
   const onMove = (exitId: string) =>
-    move.mutate(exitId, {
+    travel(exitId, {
       onSuccess: () => setView('story'),
       onError: (error) => {
         if (isLock(error)) setParams({ [CHOICE_PARAM]: choiceOf(error.detail) })
@@ -168,7 +171,7 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
             entries={entries}
             language={language}
             live={turn.live}
-            finished={turn.finished}
+            turns={[...(recent.data ?? []), ...turn.finished]}
             nameOf={nameOf}
             shown={!sceneVisible}
           />
@@ -186,6 +189,7 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
               live={turn.live}
               onCancel={() => void turn.cancel()}
               onAnswer={(value) => void turn.answer(value)}
+              language={language}
             />
           )}
           {output && <CommandResult output={output} onClose={() => setOutput(null)} />}
@@ -206,7 +210,8 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
             sceneVisible ? 'block' : 'hidden md:block'
           }`}
         >
-          {move.isError && !isLock(move.error) && <ErrorState error={move.error} />}
+          {move.isPending && <MoveProgress steps={steps} onCancel={cancelMove} />}
+          {move.isError && !isLock(move.error) && !isAbort(move.error) && <ErrorState error={move.error} />}
           {pickUp.isError && <ErrorState error={pickUp.error} />}
           <ScenePanel
             campaignId={campaignId}
@@ -215,7 +220,7 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
             onMove={onMove}
             onPickUp={onPickUp}
             busy={busy || pickUp.isPending}
-            moving={move.isPending ? (move.variables ?? null) : null}
+            moving={move.isPending ? (move.variables?.exitId ?? null) : null}
           />
         </aside>
       </div>

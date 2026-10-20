@@ -138,7 +138,12 @@
     "newGame": "New game",
     "startFirst": "Start your first adventure",
     "play": "Play",
-    "playOf": "Play {{name}}"
+    "playOf": "Play {{name}}",
+    "rename": "Rename",
+    "renameOf": "Rename {{name}}",
+    "renameTitle": "Rename “{{name}}”",
+    "renameConfirm": "Save name",
+    "name": "Name"
   },
   "snapshots": {
     "intro": "A snapshot is saved before every turn. Restoring one saves the current state first, so it can be undone.",
@@ -211,7 +216,29 @@
     "skill_out_of_range": "Outside the allowed range.",
     "unknown_attribute": "This attribute does not exist.",
     "unknown_skill": "This skill does not exist.",
-    "character_required": "This world needs a character."
+    "character_required": "This world needs a character.",
+    "greater_than_equal": "This value is too small.",
+    "greater_than": "This value is too small.",
+    "less_than_equal": "This value is too large.",
+    "less_than": "This value is too large.",
+    "int_parsing": "Please enter a whole number.",
+    "int_type": "Please enter a whole number.",
+    "int_from_float": "Please enter a whole number.",
+    "float_parsing": "Please enter a number.",
+    "float_type": "Please enter a number.",
+    "string_type": "Please enter text.",
+    "bool_parsing": "Please choose yes or no.",
+    "bool_type": "Please choose yes or no.",
+    "literal_error": "Please choose one of the offered values.",
+    "enum": "Please choose one of the offered values.",
+    "too_short": "Please add at least one entry.",
+    "too_long": "There are too many entries.",
+    "list_type": "Please add a list of entries.",
+    "dict_type": "This value has the wrong form.",
+    "model_type": "This value has the wrong form.",
+    "extra_forbidden": "This field is not allowed here.",
+    "value_error": "This value is not valid.",
+    "json_invalid": "This is not valid JSON."
   },
   "newGame": {
     "title": "New game",
@@ -305,7 +332,8 @@
     "answer": "Answer",
     "awaiting": {
       "roll": "Roll a d20 yourself (1–20)",
-      "question": "The narrator asks"
+      "question": "The narrator asks",
+      "rollFor": "Roll a d20 yourself for {{subject}} (1–20)"
     },
     "phase": {
       "starting": "Starting the turn…",
@@ -520,6 +548,12 @@
       "title": "Suggested actions",
       "description": "Choose one plausible action to play as your next turn.",
       "generating": "Thinking of three actions…"
+    },
+    "cancelMove": "Stop travelling",
+    "moveProgress": {
+      "travelling": "On the way…",
+      "location": "Discovering {{name}}…",
+      "region": "Discovering the region {{name}}…"
     }
   },
   "campaignNav": {
@@ -1302,7 +1336,8 @@
       "deleteTitle": "Delete {{name}}?",
       "deleteDescription": "The place goes with its ways and the things lying there. Earlier snapshots keep it.",
       "deleteConfirm": "Delete place",
-      "deleted": "{{name}} deleted."
+      "deleted": "{{name}} deleted.",
+      "editRegionOf": "Edit region {{name}}"
     },
     "graphHint": "On the graph: right-click a place for its actions, shift and drag from one place to another to add a way."
   },

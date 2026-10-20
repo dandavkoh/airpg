@@ -2,33 +2,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router'
 import { ApiError } from '../api/client'
+import { Skeleton } from '../design/primitives/Skeleton'
 import { ToastProvider } from '../design/primitives/ToastProvider'
 import { ThemeProvider } from '../design/theme/ThemeProvider'
 import { AdventurePage } from '../features/adventure/AdventurePage'
 import { CampaignsPage } from '../features/campaigns/CampaignsPage'
-import { CharacterPage } from '../features/character/CharacterPage'
-import { SnapshotsPage } from '../features/campaigns/SnapshotsPage'
-import { DiagnosticsPage } from '../features/diagnostics/DiagnosticsPage'
-import { FactionsPage } from '../features/factions/FactionsPage'
-import { GameMasterPage } from '../features/game-master/GameMasterPage'
-import { LorebooksPage } from '../features/lorebooks/LorebooksPage'
-import { MapPage } from '../features/map/MapPage'
-import { NewGamePage } from '../features/new-game/NewGamePage'
-import { PartyPage } from '../features/party/PartyPage'
-import { QuestsPage } from '../features/quests/QuestsPage'
-import { RelationshipsPage } from '../features/relationships/RelationshipsPage'
-import { RulesPage } from '../features/rules/RulesPage'
-import { SettingsPage } from '../features/settings/SettingsPage'
-import { StatsPage } from '../features/stats/StatsPage'
-import { StoryToolsPage } from '../features/story/StoryToolsPage'
-import { CampaignCalendarPage } from '../features/world-profiles/CampaignCalendarPage'
-import { WorldNewsPage } from '../features/world-news/WorldNewsPage'
-import { WorldProfileEditorPage } from '../features/world-profiles/WorldProfileEditorPage'
-import { WorldProfilesPage } from '../features/world-profiles/WorldProfilesPage'
 import { AppShell } from './AppShell'
 import { CampaignLayout } from './CampaignLayout'
 import { ErrorPage } from './ErrorPage'
 import { NotFoundPage } from './NotFoundPage'
+
+// F8: screens beyond the campaign list and the adventure view load on demand (first paint, roadmap F8).
 
 // Dev only: the design showcase never reaches the production bundle (dead branch).
 const devRoutes: RouteObject[] = import.meta.env.DEV
@@ -39,6 +23,8 @@ export const routes: RouteObject[] = [
   {
     path: '/',
     element: <AppShell />,
+    // while a screen loaded on demand arrives on the first visit
+    hydrateFallbackElement: <Skeleton />,
     errorElement: <ErrorPage />,
     // the inner boundary keeps header, navigation and AI banner when a screen fails
     children: [
@@ -46,34 +32,34 @@ export const routes: RouteObject[] = [
         errorElement: <ErrorPage />,
         children: [
           { index: true, element: <CampaignsPage /> },
-          { path: 'new', element: <NewGamePage /> },
+          { path: 'new', lazy: () => import('../features/new-game/NewGamePage').then((m) => ({ Component: m.NewGamePage })) },
           {
             path: 'campaigns/:campaignId',
             element: <CampaignLayout />,
             children: [
               { index: true, element: <AdventurePage /> },
-              { path: 'character', element: <CharacterPage /> },
-              { path: 'characters/:actorId', element: <CharacterPage /> },
-              { path: 'map', element: <MapPage /> },
-              { path: 'news', element: <WorldNewsPage /> },
-              { path: 'party', element: <PartyPage /> },
-              { path: 'factions', element: <FactionsPage /> },
-              { path: 'quests', element: <QuestsPage /> },
-              { path: 'relationships', element: <RelationshipsPage /> },
-              { path: 'story', element: <StoryToolsPage /> },
-              { path: 'lorebooks', element: <LorebooksPage /> },
-              { path: 'stats', element: <StatsPage /> },
-              { path: 'game-master', element: <GameMasterPage /> },
-              { path: 'calendar', element: <CampaignCalendarPage /> },
-              { path: 'rules', element: <RulesPage /> },
+              { path: 'character', lazy: () => import('../features/character/CharacterPage').then((m) => ({ Component: m.CharacterPage })) },
+              { path: 'characters/:actorId', lazy: () => import('../features/character/CharacterPage').then((m) => ({ Component: m.CharacterPage })) },
+              { path: 'map', lazy: () => import('../features/map/MapPage').then((m) => ({ Component: m.MapPage })) },
+              { path: 'news', lazy: () => import('../features/world-news/WorldNewsPage').then((m) => ({ Component: m.WorldNewsPage })) },
+              { path: 'party', lazy: () => import('../features/party/PartyPage').then((m) => ({ Component: m.PartyPage })) },
+              { path: 'factions', lazy: () => import('../features/factions/FactionsPage').then((m) => ({ Component: m.FactionsPage })) },
+              { path: 'quests', lazy: () => import('../features/quests/QuestsPage').then((m) => ({ Component: m.QuestsPage })) },
+              { path: 'relationships', lazy: () => import('../features/relationships/RelationshipsPage').then((m) => ({ Component: m.RelationshipsPage })) },
+              { path: 'story', lazy: () => import('../features/story/StoryToolsPage').then((m) => ({ Component: m.StoryToolsPage })) },
+              { path: 'lorebooks', lazy: () => import('../features/lorebooks/LorebooksPage').then((m) => ({ Component: m.LorebooksPage })) },
+              { path: 'stats', lazy: () => import('../features/stats/StatsPage').then((m) => ({ Component: m.StatsPage })) },
+              { path: 'game-master', lazy: () => import('../features/game-master/GameMasterPage').then((m) => ({ Component: m.GameMasterPage })) },
+              { path: 'calendar', lazy: () => import('../features/world-profiles/CampaignCalendarPage').then((m) => ({ Component: m.CampaignCalendarPage })) },
+              { path: 'rules', lazy: () => import('../features/rules/RulesPage').then((m) => ({ Component: m.RulesPage })) },
             ],
           },
-          { path: 'campaigns/:campaignId/snapshots', element: <SnapshotsPage /> },
-          { path: 'world-profiles', element: <WorldProfilesPage /> },
-          { path: 'world-profiles/new', element: <WorldProfileEditorPage /> },
-          { path: 'world-profiles/:profileId', element: <WorldProfileEditorPage /> },
-          { path: 'settings', element: <SettingsPage /> },
-          { path: 'diagnostics', element: <DiagnosticsPage /> },
+          { path: 'campaigns/:campaignId/snapshots', lazy: () => import('../features/campaigns/SnapshotsPage').then((m) => ({ Component: m.SnapshotsPage })) },
+          { path: 'world-profiles', lazy: () => import('../features/world-profiles/WorldProfilesPage').then((m) => ({ Component: m.WorldProfilesPage })) },
+          { path: 'world-profiles/new', lazy: () => import('../features/world-profiles/WorldProfileEditorPage').then((m) => ({ Component: m.WorldProfileEditorPage })) },
+          { path: 'world-profiles/:profileId', lazy: () => import('../features/world-profiles/WorldProfileEditorPage').then((m) => ({ Component: m.WorldProfileEditorPage })) },
+          { path: 'settings', lazy: () => import('../features/settings/SettingsPage').then((m) => ({ Component: m.SettingsPage })) },
+          { path: 'diagnostics', lazy: () => import('../features/diagnostics/DiagnosticsPage').then((m) => ({ Component: m.DiagnosticsPage })) },
           { path: '*', element: <NotFoundPage /> },
         ],
       },
