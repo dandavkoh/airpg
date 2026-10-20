@@ -1,4 +1,5 @@
 import type { WorldProfile } from '../../api/queries/worldProfiles'
+import { ID_MAX, LABEL_MAX, LONG_TEXT_MAX, TEXT_MAX } from '../../lib/limits'
 
 export const SECTIONS = ['general', 'story', 'player', 'factions', 'calendar', 'rules', 'images'] as const
 export type Section = (typeof SECTIONS)[number]
@@ -37,6 +38,26 @@ export const FIELDS: Record<Section, readonly FieldSpec[]> = {
     ...spec('text', 'module_label', 'implant_label'),
   ],
   images: spec('long', 'image_prefix_character', 'image_prefix_item', 'image_prefix_location', 'image_prefix_scenery'),
+}
+
+const LABELS: readonly ProfileKey[] = [
+  'name',
+  'difficulty',
+  'starting_location_type',
+  'currency_name',
+  'currency_name_plural',
+  'default_player_name',
+  'module_label',
+  'implant_label',
+]
+
+/** Characters a text field takes; lists and numbers have none. */
+export function maxLengthOf({ key, kind }: FieldSpec): number | undefined {
+  if (kind === 'optionalId') return ID_MAX
+  if (kind !== 'text' && kind !== 'long') return undefined
+  if (key === 'language') return undefined // a BCP-47 code, checked by pattern
+  if (key === 'character_instructions') return LONG_TEXT_MAX
+  return LABELS.includes(key) ? LABEL_MAX : TEXT_MAX
 }
 
 const SPECIAL: Partial<Record<ProfileKey, Section>> = {

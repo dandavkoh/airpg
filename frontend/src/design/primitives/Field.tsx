@@ -17,16 +17,22 @@ interface FieldProps {
   lang?: string
   /** Native input type; the value stays a string, the caller converts it. */
   type?: 'text' | 'number' | 'time'
+  /** An example value, shown while the field is empty. */
+  placeholder?: string
+  /** The backend's length limit; the browser stops typing beyond it. */
+  maxLength?: number
 }
 
 /** Labelled text input with hint and inline backend error, linked for screen readers. */
-export function Field({ label, value, onChange, error, hint, suggestions, multiline = false, lang, type = 'text' }: FieldProps) {
+export function Field({ label, value, onChange, error, hint, suggestions, multiline = false, lang, type = 'text', placeholder, maxLength }: FieldProps) {
   const id = useId()
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
   const shared = {
     id,
     value,
     lang,
+    placeholder,
+    maxLength,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': describedBy,
     className: INPUT,

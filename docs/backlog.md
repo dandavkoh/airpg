@@ -112,6 +112,7 @@ Status: `OPEN`, `DONE`, `DROPPED`. Aufwand grob: S (Stunden), M (ein Tag), L (me
 | BL-44 | LCP mobil (simuliertes 4G) 3,3 s über dem Budget von 2,5 s; das Budget gilt für Desktop (0,7 s), mobil wird nur berichtet | README, `frontend/scripts/lighthouse.mjs` | M | OPEN |
 | BL-45 | Papierkorb wird nie geleert (Absicht: die App löscht nie endgültig); ggf. UI zum Leeren | README | S | OPEN |
 | BL-46 | Fahrzeug-Generierung ohne eigene UI (nur über die Regionsgenerierung) | Architektur §10 | S | OPEN |
+| BL-64 | Weltprofilfelder werden gespeichert, aber nicht ausgewertet: `tonal_scale` (`system.j2` erwartet sie, `context.py:system_prompt` reicht sie nicht durch), `difficulty`, `currency_notes`, `character_instructions`, `default_skills`, `module_label`, `implant_label`, `image_prefix_*`, Kalender `day_length_minutes`. Der Editor sagt das im Hinweis („wird derzeit noch nicht ausgewertet“) | `backend/app/domain/world/profile.py`, `frontend/src/i18n/locales/*/common.json` (`worldProfiles.help`) | M | OPEN |
 
 ## 5. Betrieb und offene Prüfungen
 

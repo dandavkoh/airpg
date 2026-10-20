@@ -8,10 +8,13 @@ interface LinesFieldProps {
   onChange: (value: string[]) => void
   error?: string
   lang?: string
+  /** What the entries are; "one per line" is added. */
+  hint?: string
+  placeholder?: string
 }
 
 /** A list of short texts, one per line; empty lines are dropped, the typed text stays while focused. */
-export function LinesField({ label, value, onChange, error, lang }: LinesFieldProps) {
+export function LinesField({ label, value, onChange, error, lang, hint, placeholder }: LinesFieldProps) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState<string | null>(null)
   const change = (text: string) => {
@@ -31,7 +34,8 @@ export function LinesField({ label, value, onChange, error, lang }: LinesFieldPr
         value={draft ?? value.join('\n')}
         onChange={change}
         error={error}
-        hint={t('worldProfiles.onePerLine')}
+        hint={[hint, t('worldProfiles.onePerLine')].filter(Boolean).join(' ')}
+        placeholder={placeholder}
         lang={lang}
       />
     </div>

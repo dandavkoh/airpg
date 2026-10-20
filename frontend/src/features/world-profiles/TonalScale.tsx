@@ -24,6 +24,8 @@ export function TonalScale({ profile, onChange, errors }: TonalScaleProps) {
             key={axis}
             nullable
             label={t(`worldProfiles.tonal.${axis}`)}
+            hint={t(`worldProfiles.tonal.${axis}Hint`)}
+            placeholder={t('worldProfiles.tonal.example')}
             value={scale[axis]}
             onChange={(level) => onChange({ tonal_scale: { ...scale, [axis]: level } })}
             error={errors[`tonal_scale.${axis}`]}

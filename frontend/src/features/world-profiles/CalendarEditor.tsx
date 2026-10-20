@@ -65,7 +65,7 @@ export function CalendarEditor({ calendar, onChange, errors, language }: Calenda
         error={errors.year_name}
         lang={language}
       />
-      <Section title={t('worldProfiles.calendar.months')} error={errors.months}>
+      <Section title={t('worldProfiles.calendar.months')} hint={t('worldProfiles.calendar.help.months')} error={errors.months}>
         <ListEditor
           items={calendar.months}
           onChange={(months) => set({ months })}
@@ -99,7 +99,7 @@ export function CalendarEditor({ calendar, onChange, errors, language }: Calenda
           )}
         />
       </Section>
-      <Section title={t('worldProfiles.calendar.weekdays')} error={errors.weekdays}>
+      <Section title={t('worldProfiles.calendar.weekdays')} hint={t('worldProfiles.calendar.help.weekdays')} error={errors.weekdays}>
         <ListEditor
           items={calendar.weekdays}
           onChange={(weekdays) => set({ weekdays })}
@@ -117,7 +117,7 @@ export function CalendarEditor({ calendar, onChange, errors, language }: Calenda
           )}
         />
       </Section>
-      <Section title={t('worldProfiles.calendar.seasons')} error={errors.seasons}>
+      <Section title={t('worldProfiles.calendar.seasons')} hint={t('worldProfiles.calendar.help.seasons')} error={errors.seasons}>
         <ListEditor
           items={calendar.seasons}
           onChange={(seasons) => set({ seasons })}
@@ -129,7 +129,7 @@ export function CalendarEditor({ calendar, onChange, errors, language }: Calenda
           )}
         />
       </Section>
-      <Section title={t('worldProfiles.calendar.holidays')}>
+      <Section title={t('worldProfiles.calendar.holidays')} hint={t('worldProfiles.calendar.help.holidays')}>
         <ListEditor
           items={calendar.holidays ?? []}
           onChange={(holidays) => set({ holidays })}
@@ -172,7 +172,7 @@ export function CalendarEditor({ calendar, onChange, errors, language }: Calenda
           )}
         />
       </Section>
-      <Section title={t('worldProfiles.calendar.segments')} error={errors.segments}>
+      <Section title={t('worldProfiles.calendar.segments')} hint={t('worldProfiles.calendar.help.segments')} error={errors.segments}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           {SEGMENTS.map((segment) => {
             const segments = calendar.segments ?? DEFAULT_SEGMENTS
@@ -209,7 +209,14 @@ function SeasonFields({ season, update, index: i, months, errors, language }: Se
   const { t } = useTranslation()
   const n = i + 1
   const text = (key: 'description' | 'vegetation' | 'interior', label: string) => (
-    <Field label={label} value={season[key] ?? ''} onChange={(value) => update({ ...season, [key]: value })} multiline lang={language} />
+    <Field
+      label={label}
+      value={season[key] ?? ''}
+      onChange={(value) => update({ ...season, [key]: value })}
+      hint={t(`worldProfiles.calendar.help.${key}`)}
+      multiline
+      lang={language}
+    />
   )
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -239,12 +246,13 @@ function SeasonFields({ season, update, index: i, months, errors, language }: Se
         value={season.day_length_minutes ?? 0}
         onChange={(minutes) => update({ ...season, day_length_minutes: minutes ?? 0 })}
         error={errors[`seasons.${i}.day_length_minutes`]}
+        hint={t('worldProfiles.calendar.help.dayLength')}
       />
       {text('description', t('worldProfiles.calendar.seasonDescription', { n }))}
       {text('vegetation', t('worldProfiles.calendar.seasonVegetation', { n }))}
       {text('interior', t('worldProfiles.calendar.seasonInterior', { n }))}
       <div className="sm:col-span-2">
-        <Section title={t('worldProfiles.calendar.lighting', { n })}>
+        <Section title={t('worldProfiles.calendar.lighting', { n })} hint={t('worldProfiles.calendar.help.lighting')}>
           <ListEditor
             items={season.time_descriptions ?? []}
             onChange={(time_descriptions) => update({ ...season, time_descriptions })}
@@ -280,10 +288,11 @@ function SeasonFields({ season, update, index: i, months, errors, language }: Se
   )
 }
 
-function Section({ title, error, children }: { title: string; error?: string; children: ReactNode }) {
+function Section({ title, hint, error, children }: { title: string; hint?: string; error?: string; children: ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-2 font-ui text-lg font-semibold">{title}</legend>
+      {hint && <p className="max-w-prose text-sm text-text-muted">{hint}</p>}
       {error && <p className="text-sm text-status-danger">{error}</p>}
       {children}
     </fieldset>

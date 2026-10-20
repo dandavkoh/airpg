@@ -4,6 +4,7 @@ import type { Faction } from '../../api/queries/worldProfiles'
 import type { components } from '../../api/schema'
 import { Field } from '../primitives/Field'
 import { profileIdOf } from '../../lib/ids'
+import { ID_MAX, LABEL_MAX, TEXT_MAX } from '../../lib/limits'
 import { LinesField } from './LinesField'
 import { ListEditor } from './ListEditor'
 import { NumberField } from './NumberField'
@@ -66,6 +67,8 @@ export function FactionFields({ faction, update, index: i, others, errors, langu
       value={faction[key] ?? ''}
       onChange={(value) => update({ ...faction, [key]: value })}
       error={err(key)}
+      hint={t(`worldProfiles.factions.help.${key}`)}
+      maxLength={key === 'home_region' ? LABEL_MAX : TEXT_MAX}
       multiline={multiline}
       lang={language}
     />
@@ -76,12 +79,14 @@ export function FactionFields({ faction, update, index: i, others, errors, langu
         {faction.name || t('worldProfiles.item.faction', { n })}
       </legend>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label={t('worldProfiles.factions.name', { n })} value={faction.name} onChange={rename} error={err('name')} lang={language} />
+        <Field label={t('worldProfiles.factions.name', { n })} value={faction.name} onChange={rename} error={err('name')} maxLength={LABEL_MAX} lang={language} />
         <Field
           label={t('worldProfiles.factions.id', { n })}
           value={faction.id}
           onChange={(id) => update({ ...faction, id })}
           error={err('id')}
+          hint={t('worldProfiles.factions.help.id')}
+          maxLength={ID_MAX}
         />
         {text('short_description', t('worldProfiles.factions.shortDescription'))}
         {text('home_region', t('worldProfiles.factions.homeRegion'))}
@@ -90,14 +95,28 @@ export function FactionFields({ faction, update, index: i, others, errors, langu
           value={faction.violence_level ?? 1}
           onChange={(level) => update({ ...faction, violence_level: level ?? 0 })}
           error={err('violence_level')}
+          hint={t('worldProfiles.factions.help.violence')}
         />
       </div>
       {text('description', t('worldProfiles.factions.description'), true)}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <LinesField label={t('worldProfiles.factions.tags')} value={faction.tags ?? []} onChange={(tags) => update({ ...faction, tags })} lang={language} />
-        <LinesField label={t('worldProfiles.factions.goals')} value={faction.goals ?? []} onChange={(goals) => update({ ...faction, goals })} lang={language} />
+        <LinesField
+          label={t('worldProfiles.factions.tags')}
+          value={faction.tags ?? []}
+          onChange={(tags) => update({ ...faction, tags })}
+          hint={t('worldProfiles.factions.help.tags')}
+          lang={language}
+        />
+        <LinesField
+          label={t('worldProfiles.factions.goals')}
+          value={faction.goals ?? []}
+          onChange={(goals) => update({ ...faction, goals })}
+          hint={t('worldProfiles.factions.help.goals')}
+          lang={language}
+        />
       </div>
       <h4 className="font-ui font-semibold">{t('worldProfiles.factions.assets')}</h4>
+      <p className="max-w-prose text-sm text-text-muted">{t('worldProfiles.factions.help.assets')}</p>
       <ListEditor<Asset>
         items={faction.assets ?? []}
         onChange={(assets) => update({ ...faction, assets })}
@@ -124,6 +143,7 @@ export function FactionFields({ faction, update, index: i, others, errors, langu
         )}
       />
       <h4 className="font-ui font-semibold">{t('worldProfiles.factions.relations')}</h4>
+      <p className="max-w-prose text-sm text-text-muted">{t('worldProfiles.factions.help.relations')}</p>
       <ListEditor<Relation>
         items={relationsOf(faction)}
         onChange={(rows) => update({ ...faction, relations: relationMap(rows) })}
@@ -148,6 +168,8 @@ export function FactionFields({ faction, update, index: i, others, errors, langu
               value={relation.status}
               onChange={(status) => change({ ...relation, status })}
               error={err(`relations.${relation.target}.status`)}
+              placeholder={t('worldProfiles.factions.example.relationStatus')}
+              maxLength={LABEL_MAX}
               lang={language}
             />
             <Field label={t('worldProfiles.factions.relationNotes', { n: j + 1 })} value={relation.notes} onChange={(notes) => change({ ...relation, notes })} lang={language} />
@@ -155,6 +177,7 @@ export function FactionFields({ faction, update, index: i, others, errors, langu
         )}
       />
       <h4 className="font-ui font-semibold">{t('worldProfiles.factions.tiers')}</h4>
+      <p className="max-w-prose text-sm text-text-muted">{t('worldProfiles.factions.help.tiers')}</p>
       <ListEditor<Tier>
         items={faction.reputation_tiers ?? []}
         onChange={(reputation_tiers) => update({ ...faction, reputation_tiers })}
@@ -168,6 +191,8 @@ export function FactionFields({ faction, update, index: i, others, errors, langu
               value={tier.label}
               onChange={(label) => change({ ...tier, label })}
               error={err(`reputation_tiers.${j}.label`)}
+              placeholder={t('worldProfiles.factions.example.tierLabel')}
+              maxLength={LABEL_MAX}
               lang={language}
             />
             <NumberField
@@ -175,6 +200,7 @@ export function FactionFields({ faction, update, index: i, others, errors, langu
               value={tier.threshold}
               onChange={(threshold) => change({ ...tier, threshold: threshold ?? 0 })}
               error={err(`reputation_tiers.${j}.threshold`)}
+              hint={t('worldProfiles.factions.help.threshold')}
             />
             <LinesField label={t('worldProfiles.factions.tierPerks', { n: j + 1 })} value={tier.perks ?? []} onChange={(perks) => change({ ...tier, perks })} lang={language} />
             <LinesField

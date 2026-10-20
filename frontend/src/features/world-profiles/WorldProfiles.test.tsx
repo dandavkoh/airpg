@@ -297,6 +297,27 @@ describe('World profiles', () => {
     })
   })
 
+  test('[FP-150] fields explain what they do, their range and their length limit', async () => {
+    renderApp('/world-profiles/green-vales')
+    const name = await screen.findByLabelText('Name')
+    expect(name).toHaveAccessibleDescription(/Up to 200 characters\./)
+    expect(name).toHaveAttribute('maxlength', '200')
+    expect(screen.getByLabelText('World theme')).toHaveAttribute('maxlength', '10000')
+    expect(screen.getByLabelText('World theme')).toHaveAccessibleDescription(/every scene.*Up to 10,000 characters\./)
+    expect(screen.getByLabelText('Currency name')).toHaveAttribute('placeholder', 'silver piece')
+    await userEvent.click(await tab('Story guidance'))
+    expect(screen.getByLabelText('Idealism')).toHaveAccessibleDescription(/^1 grimdark .* 5 idealistic/)
+    expect(screen.getByText(/one level from 1 to 5 per axis/)).toBeInTheDocument()
+    await userEvent.click(await tab('Rules & modules'))
+    expect(screen.getByText(/Items can have sockets that take modules/)).toBeInTheDocument()
+    await userEvent.click(await tab('Factions'))
+    await userEvent.click(screen.getByRole('button', { name: 'Add faction' }))
+    expect(screen.getByLabelText('Violence level')).toHaveAccessibleDescription(/0 peaceful.*5 ruthless/)
+    await userEvent.click(screen.getByRole('button', { name: 'Add reputation tier' }))
+    expect(screen.getByLabelText('Threshold of tier 1')).toHaveAccessibleDescription(/−50 enemy, 0 neutral/)
+    expect(screen.getByText(/between −80 and 20/)).toBeInTheDocument()
+  })
+
   test('[FP-150] an unknown profile is a not-found error', async () => {
     renderApp('/world-profiles/nowhere')
     expect(await screen.findByRole('alert')).toHaveTextContent('Not found.')
