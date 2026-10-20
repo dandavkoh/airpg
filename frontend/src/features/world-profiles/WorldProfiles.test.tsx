@@ -153,6 +153,20 @@ describe('World profiles', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/world-profiles/grune-taler'))
   })
 
+  test('[FP-150] "New profile" starts empty with the first profile\'s calendar and is created with POST', async () => {
+    const { router } = renderApp('/world-profiles')
+    await userEvent.click(await screen.findByRole('link', { name: 'New profile' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'New world profile' })).toBeInTheDocument()
+    const name = screen.getByLabelText('Name')
+    expect(name).toHaveValue('')
+    await userEvent.type(name, 'Ashlands')
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() => expect(saved[0]?.method).toBe('POST'))
+    expect(saved[0]?.body.profile).toMatchObject({ id: 'ashlands', name: 'Ashlands', description: '', available_classes: [] })
+    expect(saved[0]?.body.calendar).toEqual(calendar())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/world-profiles/ashlands'))
+  })
+
   test('[FP-150] field errors of the backend show at their field and mark their section', async () => {
     server.use(
       http.put(api('/world-profiles/:id'), () =>

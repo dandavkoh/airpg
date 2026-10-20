@@ -172,6 +172,26 @@ describe('NewGamePage', () => {
     expect(source.closed).toBe(true)
   })
 
+  test('[FP-047] name and description come from the profile, class and origin are its dropdowns, no points are spent', async () => {
+    const base = entry('valley', { default_player_name: 'Wren', default_player_description: 'A wanderer.' })
+    const template = { name: 'Old template', description: 'Old', class_name: 'Ranger', race: 'Human', gender: '', attributes: { dexterity: 12 }, skills: { survival: 2 } }
+    const valley = { ...base, character: template }
+    server.use(http.get(api('/world-profiles'), () => HttpResponse.json({ profiles: [valley] })))
+    renderApp('/new')
+    await userEvent.type(await screen.findByLabelText('Campaign name'), 'X')
+    await next()
+    expect(await screen.findByLabelText('Character name')).toHaveValue('Wren')
+    expect(screen.getByLabelText('Description')).toHaveValue('A wanderer.')
+    const classes = screen.getByRole('combobox', { name: 'Class' })
+    expect(classes).toHaveValue('Ranger')
+    expect(within(classes).getAllByRole('option').map((option) => option.textContent)).toEqual(['— not set —', 'Ranger', 'Smith'])
+    await userEvent.selectOptions(classes, 'Smith')
+    expect(screen.getByRole('combobox', { name: 'Origin' })).toHaveValue('Human')
+    await next()
+    expect(await screen.findByRole('meter', { name: 'Attribute points' })).toHaveAttribute('aria-valuetext', '4 of 4 left')
+    expect(checked.at(-1)).toMatchObject({ name: 'Wren', class_name: 'Smith', attributes: {}, skills: {} })
+  })
+
   test('[FP-047] points come from the backend; a refused change shows its error at the row', async () => {
     renderApp('/new')
     await userEvent.type(await screen.findByLabelText('Campaign name'), 'X')

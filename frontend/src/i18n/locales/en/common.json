@@ -272,7 +272,8 @@
       "gender": "Gender",
       "class": "Class",
       "race": "Origin",
-      "description": "Description"
+      "description": "Description",
+      "none": "— not set —"
     },
     "points": {
       "attributes": "Attribute points",
@@ -806,6 +807,7 @@
     "back": "All world profiles",
     "chooseSource": "Choose a profile to copy first.",
     "readOnly": "“{{name}}” is shipped and read-only. Copy it to change it.",
+    "new": "New profile",
     "newTitle": "New world profile",
     "editTitle": "Edit “{{name}}”",
     "sections": "Sections",

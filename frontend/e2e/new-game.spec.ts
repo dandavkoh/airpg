@@ -98,7 +98,7 @@ test('[FP-149] the form works with the keyboard alone', async ({ page }) => {
   await tabTo(page, page.getByRole('button', { name: 'Next' }), 80) // past 28 rows of − and +
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Summary' })).toBeFocused()
-  await expect(page.getByText(/Dexterity 13/)).toBeVisible() // the template starts at 12
+  await expect(page.getByText(/Dexterity 11/)).toBeVisible() // no points are pre-spent, it starts at 10
 })
 
 test('[FP-149] every step passes axe and fits 375, 768 and 1280 px', async ({ page }) => {

@@ -13,19 +13,20 @@ export interface Draft {
   character: CharacterSpec
 }
 
-/** The profile's character template, else its default name and description. */
+/**
+ * The starting character: name and description from the profile's player defaults, class, race and gender
+ * from its template; no points are spent, the player spends them in step 3.
+ */
 export function characterOf({ profile, character }: WorldProfileEntry): CharacterSpec {
-  return (
-    character ?? {
-      name: profile.default_player_name,
-      description: profile.default_player_description,
-      class_name: '',
-      race: '',
-      gender: '',
-      attributes: {},
-      skills: {},
-    }
-  )
+  return {
+    name: profile.default_player_name ?? '',
+    description: profile.default_player_description ?? '',
+    class_name: character?.class_name ?? '',
+    race: character?.race ?? '',
+    gender: character?.gender ?? '',
+    attributes: {},
+    skills: {},
+  }
 }
 
 /** Which step shows a 422 field error of `POST /campaigns`. */

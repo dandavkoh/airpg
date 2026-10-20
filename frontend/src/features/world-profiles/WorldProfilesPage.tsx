@@ -16,7 +16,12 @@ export function WorldProfilesPage() {
   return (
     <>
       <h1 className="mb-2 text-3xl">{t('worldProfiles.title')}</h1>
-      <p className="mb-6 max-w-prose text-text-muted">{t('worldProfiles.intro')}</p>
+      <p className="mb-4 max-w-prose text-text-muted">{t('worldProfiles.intro')}</p>
+      <p className="mb-6">
+        <Link to="/world-profiles/new" className={buttonClass()}>
+          {t('worldProfiles.new')}
+        </Link>
+      </p>
       {profiles.isPending && <Skeleton lines={4} />}
       {profiles.isError && <ErrorState error={profiles.error} onRetry={() => void profiles.refetch()} />}
       {profiles.isSuccess && (

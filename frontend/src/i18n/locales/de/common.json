@@ -272,7 +272,8 @@
       "gender": "Geschlecht",
       "class": "Klasse",
       "race": "Herkunft",
-      "description": "Beschreibung"
+      "description": "Beschreibung",
+      "none": "— keine Angabe —"
     },
     "points": {
       "attributes": "Attributpunkte",
@@ -806,6 +807,7 @@
     "back": "Alle Weltprofile",
     "chooseSource": "Wähle zuerst ein Profil zum Kopieren.",
     "readOnly": "„{{name}}“ ist mitgeliefert und schreibgeschützt. Kopiere es, um es zu ändern.",
+    "new": "Neues Profil",
     "newTitle": "Neues Weltprofil",
     "editTitle": "„{{name}}“ bearbeiten",
     "sections": "Abschnitte",
