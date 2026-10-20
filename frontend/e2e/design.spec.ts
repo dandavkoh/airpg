@@ -4,6 +4,9 @@ import { MIN_TEXT_CONTRAST, REQUIRED_TOKENS, TEXT_PAIRS } from '../src/design/to
 
 const WIDTHS = [375, 768, 1280] as const
 
+// /_design exists only in the dev build (src/app/App.tsx); the Docker stack serves the production bundle
+test.skip(Boolean(process.env.E2E_BASE_URL), '/_design is dev-only, not in the production bundle')
+
 /** Every theme the switcher offers, i.e. every registered theme. */
 async function registeredThemes(page: Page): Promise<string[]> {
   await page.goto('/_design')

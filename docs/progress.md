@@ -7,12 +7,55 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S50** (2026-10-19): Qualität und Paritätsabnahme Frontend – **Phase F8 abgeschlossen** (alle Frontend-Phasen F0–F8 fertig). Vorher: S47, S48 (F7) |
-| Nächste Session | **S21 / I1** (Docker Compose, nginx mit SSE, Volume, Healthchecks, Backup und Restore; Meilenstein „spielbar im Browser“), danach S51. Startprompt: `roadmap/prompts.md` |
-| Tests | Frontend (S50): Vitest 278 bestanden (44 Dateien), Playwright 57 bestanden (gegen das Backend mit Fake-KI), `npm run lighthouse` grün (Desktop-Budget). Backend (S50, macOS): 1069 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`). Hinweis: Der Sitzungswächter `_no_writes_outside_tmp_path` meldet einen Fehler, wenn während des Laufs Dateien im Repository geändert werden (auch durch einen parallelen E2E-Lauf) |
-| Offene Überträge | **Alle Überträge sind Sessions zugeordnet (2026-10-18)** und stehen in `roadmap/sessions.md` in der Spalte „Inhalt“ als „Übertrag“: S21 (Bundle ohne Secrets, Compose-Bind, Proxy-Limit), S51 (Provider-Smoke B6/B7 und Bilder). **Entschieden (2026-10-19):** Papierkorb leeren entfällt (der Nutzer leert `DATA_DIR/trash` selbst); S50-Überträge gehören zu F8; Lighthouse als Dev-Abhängigkeit. **Offene Entscheidungen:** Tempo des Testmodells `nvidia_nim/z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min; vor S51). **Nutzeraktion:** NVIDIA-Key rotieren. Erledigt bzw. entfallen: Fortschritt der Generierung per SSE (TI-14, S18); Bedürfnis-Overlays sind ausgeschlossen (EX-03). Die F6-Überträge (S24–S42) und die F7-Überträge (S47, S48) sind erledigt (2026-10-19). **Entschieden (2026-10-20):** LCP-Budget nur im Desktop-Profil, Mobil wird berichtet. **Offene Entscheidung:** ein eigenes Gerüchtesystem (S42 zeigt nur Gesehenes und bei der Rückkehr Gehörtes). Historie der Überträge: Einträge unten. |
+| Letzte abgeschlossene Session | **S21** (2026-10-20): Docker-Basis – **Phase I1 abgeschlossen**, spielbar per `docker compose up -d --build` unter `http://127.0.0.1:8080`. Vorher: S50 (F8) |
+| Nächste Session | **S51 / I2** (finale Integration und Abnahme, mit Freigabe für echte KI). Startprompt: `roadmap/prompts.md` |
+| Tests | S21: Backend 1070 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`); Frontend Vitest 278 bestanden (44 Dateien), Playwright 57 bestanden (Vite + E2E-Backend) und gegen Docker 54 bestanden, 3 übersprungen (`/_design` nur im Dev-Build); Docker-Validierung (§1.4) grün. Hinweis: Der Sitzungswächter `_no_writes_outside_tmp_path` meldet einen Fehler, wenn während des Laufs Dateien im Repository geändert werden; axe-Tests laufen unter Last (paralleler Docker-Build) in Zeitüberschreitungen |
+| Offene Überträge | **Alle Überträge sind Sessions zugeordnet (2026-10-18)** und stehen in `roadmap/sessions.md` in der Spalte „Inhalt“ als „Übertrag“: S51 (Provider-Smoke B6/B7 und Bilder); die S21-Überträge (Bundle ohne Secrets, Compose-Bind, Proxy-Limit) sind erledigt (2026-10-20). Neu aus S21: Testdaten in `ai_rpg_data` (Nutzer entscheidet); Logfeld `litellm_redacted` behoben. **Entschieden (2026-10-19):** Papierkorb leeren entfällt (der Nutzer leert `DATA_DIR/trash` selbst); S50-Überträge gehören zu F8; Lighthouse als Dev-Abhängigkeit. **Entschieden (2026-10-20):** Tempo des Testmodells `nvidia_nim/z-ai/glm-5.3-flash` bleibt vorerst (neues Spiel 26 min, Zug 5 min); Bild-Smoke später (kein Bild-Provider, nicht in S51). **Nutzeraktion (später, selbst):** NVIDIA-Key rotieren. Erledigt bzw. entfallen: Fortschritt der Generierung per SSE (TI-14, S18); Bedürfnis-Overlays sind ausgeschlossen (EX-03). Die F6-Überträge (S24–S42) und die F7-Überträge (S47, S48) sind erledigt (2026-10-19). **Entschieden (2026-10-20):** LCP-Budget nur im Desktop-Profil, Mobil wird berichtet. **Geklärt (2026-10-20):** Gerüchtesystem ist kein Paritätsthema (`legacy/` hat keins, nur Ereignis-Seeds, migriert mit FP-018). Historie der Überträge: Einträge unten. |
 
 ## Einträge
+
+### 2026-10-20 – S21: Docker-Basis (I1) und Abschluss I1
+
+**Erledigt**
+- `compose.yaml`: `backend` (Ziel `runtime`, `env_file: .env` optional und nur hier, Volume `ai_rpg_data` mit festem Namen, Healthcheck per Python-`urllib`, `extra_hosts: host.docker.internal:host-gateway`, kein veröffentlichter Port) und `frontend` (nginx, `depends_on: service_healthy`, `127.0.0.1:8080:8080`); beide non-root, `read_only` mit `tmpfs: /tmp`, `cap_drop: ALL`, `no-new-privileges`, `restart: unless-stopped`.
+- `backend/Dockerfile` finalisiert: Ziele `build`, `e2e` (Dev-Gruppe, `tests/`, startet `tests/e2e_server.py`), `runtime` (Standard; nur `.venv` und `app/`, Bytecode beim Build). `frontend/Dockerfile` (Vite-Build plus `check-dist`, dann `nginx:1.29-alpine` als `nginx`), `frontend/nginx.conf` (SSE ohne Pufferung, `proxy_read_timeout 1h`, `client_max_body_size 16m`, SPA-Fallback, `/assets/` cachebar, pid und Temp-Dateien in `/tmp`). `.dockerignore` beider Kontexte schließen `.env` aus.
+- `compose.dev.yaml` (Backend `--reload` auf `backend/app`, Vite-Dev-Server im Container auf 8080), `compose.e2e.yaml` (Fake-KI, eigenes Projekt `ai_rpg_e2e` und Volume `ai_rpg_e2e_data`, ohne `.env`).
+- `playwright.config.ts`: `E2E_BASE_URL` lässt die Suite gegen einen laufenden Stack laufen; `design.spec.ts` dann übersprungen (`/_design` nur im Dev-Build). `e2e_server.py`: `E2E_BACKEND_HOST`.
+- Doku: README (Abschnitt „Docker“ statt „Docker (geplant)“, Status, Verzeichnisstruktur, Tests), Architektur §12 (SEC-05), §13, §14, Roadmap I „Ergebnis I1“, `feature-parity.md` (TI-06), `AGENTS.md`.
+
+**Phasenspezifische Prüfungen**
+- `docker compose up -d --build --wait` → beide Container `healthy`; Health `{"status":"ok",…,"ai":"unconfigured"}` ohne `.env`.
+- E2E gegen Docker (Fake-KI über nginx): 54 bestanden, 3 übersprungen (`design.spec.ts`: `/_design` nur im Dev-Build), 8,3 min.
+- `docker compose restart` (E2E-Stack): 47 Kampagnen vorher und nachher; danach im Browser einen Zug in „Axe Hollow“ gespielt (Live-Erzählung, „Was sich geändert hat“).
+- Ohne `.env`: Banner „Die KI ist nicht konfiguriert …“, Kampagnenliste und Kampagnen ansehbar, kein Absturz (Browser).
+- Secrets: `docker history --no-trunc` und `image inspect` beider Images ohne Secret-Variablen (Treffer nur `GPG_KEY` des Python-Basisimages, ein öffentlicher Signaturschlüssel); beide Dateisysteme per `docker export` nach den zwei echten Keys aus der `.env` des Haupt-Checkouts (Werte nicht ausgegeben) sowie `sk-or-v1-…`, `nvapi-…` und dem Kanarien-Key durchsucht: sauber; kein `.env`, kein `tests/` im Ziel `runtime`; `check-dist` im Frontend-Build grün.
+- Backup und Restore (README wortgetreu, gegen `ai_rpg_data`): Archiv des E2E-Volumes per Restore-Befehl eingespielt (47 Kampagnen im Produktions-Stack), Backup-Befehl → `ai_rpg_data-2026-10-20.tgz`; Kampagne `axe-hollow` gelöscht (204, danach 404), `docker compose stop backend`, Restore, `start` → 200.
+- `compose.dev.yaml`: beide `healthy`, Vite-Client ausgeliefert, `/_design` 200, Backend `StatReload` aktiv; `node_modules` des Hosts unberührt (Frontend-Build danach grün).
+- Weitere Stichproben: Backend nur intern (`docker compose port backend 8000` leer), `touch /app/x` → read-only, `/data` beschreibbar, `host.docker.internal` auflösbar, 20-MB-Körper → 413 von nginx, Deep-Link `/settings` → `index.html`.
+
+**Tests**
+- Eingangsprüfung: Backend grün (1069 bestanden, 12 übersprungen), Frontend grün (278), E2E 56 bestanden, 1 rot (`guidance.spec.ts:84`, axe-Zeitüberschreitung unter Last eines parallelen Docker-Builds; einzeln 4/4 grün).
+- Abschluss Backend: `ruff check .` grün, `ruff format --check .` (198 Dateien) grün, `mypy app` (126 Dateien) grün, `uv run pytest -q` → 1069 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`).
+- Abschluss Frontend: `typecheck`, `lint` grün, `npm test -- --run` → 278 bestanden (44 Dateien), `npm run build` grün inkl. `check-dist`; `npm run test:e2e` (Vite + E2E-Backend) → 57 bestanden.
+- Docker (§1.4): `docker compose build && docker compose up -d && curl -fsS http://127.0.0.1:8080/api/v1/health && docker compose down` grün.
+
+**Paritätsstatus geändert:** TI-06 „Backend MIGRATED, Compose → S21“ → MIGRATED (Compose per Befehl nachgewiesen).
+
+**Abweichungen von der Planung** (Roadmap I „Ergebnis I1“, Architektur §13/§14): nginx im Container auf 8080 statt 80 (non-root); zusätzlich `compose.e2e.yaml` und Image-Ziel `e2e`; `tests` nicht mehr in `backend/.dockerignore` (nur das Ziel `e2e` kopiert es); das Frontend-Image prüft keine Typen (ein Test importiert `backend/openapi.json`); README-Befehl „Tests im Container“ entfällt; `compose.dev.yaml` führt `npm ci` als root aus (nur Dev).
+
+**Offen / Übertrag**
+- Logfeld `litellm_redacted` (LiteLLMs interne Markierung, `litellm/_logging.py`, gesetzt an Records u. a. von `uvicorn.error` und `httpx`): **behoben** (2026-10-20, nach Rückfrage des Nutzers): `JsonFormatter` übernimmt das Attribut nicht mehr (`app/core/logging.py`); Test `test_json_lines_carry_no_litellm_redaction_marker` (zuerst rot), Suite danach 1070 bestanden, 12 übersprungen; im neu gebauten Container 0 Zeilen mit dem Feld.
+- Gerüchtesystem: **kein Paritätsthema** (geprüft 2026-10-20). `legacy/` hat keins: Gerüchte gibt es dort nur als Seed-Zeilen der Zufallsereignisse (`legacy/random_events/common.txt:39`, `:48`, BELEGT; migriert mit FP-018 in `app/domain/defs/random_events.yaml`) und als nie umgesetzte Idee (`legacy/docs/ideas/gameplay_improvement_brainstorm.md:141`, „Proposal“). Ein eigenes Gerüchtesystem wäre eine neue Funktion (NF), nicht geplant.
+- Neu: `docs/backlog.md` sammelt alle Punkte für spätere Iterationen (Vereinfachungen aus `ponytail:`-Kommentaren, Gerüchtesystem BL-20, NF-Ideen, DEFERRED-Funktionen, Komfortlücken, Nutzeraktionen); verlinkt aus README, `AGENTS.md` §11 und `prompts.md` §1.3.
+- Entscheidungen des Nutzers vor S51 (2026-10-20): Tempo des Testmodells bleibt vorerst, wie es ist; kein Bild-Provider vorhanden, der Bild-Smoke folgt später (nicht in S51); NVIDIA-Key rotiert der Nutzer später selbst.
+- Das Volume `ai_rpg_data` stammt aus dieser Session und enthält nur die 47 E2E-Testkampagnen aus der Backup-Probe. Nicht gelöscht (Regel §8); der Nutzer kann es mit `docker volume rm ai_rpg_data` entfernen, bevor echte Spielstände entstehen. Das Test-Volume `ai_rpg_e2e_data` wurde mit `down -v` aufgeräumt (wie in der README).
+- S51: echte KI im Container (`.env` mit Provider), komplette Abnahme.
+
+**Commit-Vorschlag:** `feat: I1 Docker basis – compose with non-root read-only backend and nginx frontend (SSE without buffering, 16 MiB limit, 127.0.0.1:8080 only), healthchecks, volume ai_rpg_data, dev overlay with hot reload, e2e overlay with fake AI, Playwright against Docker, backup and restore documented and exercised`
+
+**Nächste Session:** S51 (I2)
+
+---
 
 ### 2026-10-19 – S50: Qualität und Paritätsabnahme Frontend (F8) und Abschluss F8
 

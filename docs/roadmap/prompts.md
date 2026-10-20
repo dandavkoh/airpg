@@ -53,7 +53,7 @@ Am Ende jeder Session:
 
 ### 1.3 Arbeitsregeln
 
-- Arbeite nur im Umfang der genannten Sessions. Fällt unterwegs Arbeit für spätere Sessions an, vermerke sie in `progress.md` als Übertrag und setze sie **nicht** um.
+- Arbeite nur im Umfang der genannten Sessions. Fällt unterwegs Arbeit für spätere Sessions an, vermerke sie in `progress.md` als Übertrag und setze sie **nicht** um. Gehört sie zu keiner geplanten Session (Verbesserung, neue Funktion, bewusste Vereinfachung), trage sie in `docs/backlog.md` ein.
 - `legacy/` ist schreibgeschützt. Es wird nur gelesen. Kein `npm install` darin.
 - Keine neuen Abhängigkeiten außerhalb der Architektur. Eine fehlende Abhängigkeit ist ein Stopp (§1.5); die Begründung gehört in Architektur §4.
 - Keine Secrets in Code, Tests, Logs, Doku oder Commits. Der Key steht nur in `.env`.

@@ -653,7 +653,7 @@ Weitere Maßnahmen:
 | Uploads | seit S46: Größe, MIME-Abweichung, Polyglots, kaputte Strukturen, SVG (`tests/api/test_images.py`). |
 | SEC-01/SEC-06 | Kein `subprocess`, `os.system`, `eval`, `exec`, `pickle`, unsicheres `yaml.load` oder dynamisches Laden in `app/` (`importlib.resources` liest nur mitgelieferte Daten). |
 | SEC-02/SEC-03 | Keine Route liest oder schreibt Provider-Konfiguration; `CampaignRules` ohne URL-/Key-Felder (`extra=forbid`); es gibt keinen Import von Legacy-Spielständen über die API. |
-| SEC-05 | uvicorn bindet standardmäßig `127.0.0.1`; Origin-Prüfung für Mutationen und SSE (Tests seit S01/B5). Im Container `0.0.0.0`, der Host-Port wird in Compose an `127.0.0.1` gebunden (Phase I). |
+| SEC-05 | uvicorn bindet standardmäßig `127.0.0.1`; Origin-Prüfung für Mutationen und SSE (Tests seit S01/B5). Im Container `0.0.0.0`; Compose veröffentlicht nur das Frontend auf `127.0.0.1:8080`, das Backend gar nicht (S21, `docker compose port`). |
 | Low (behoben) | Anfragekörper hatten außer beim Upload kein Größenlimit. Jetzt 413 `payload_too_large` ab 16 MiB angegebener Länge (`test_oversized_request_bodies_are_refused_before_parsing`); der Reverse-Proxy begrenzt in Phase I zusätzlich. |
 
 ---
@@ -668,16 +668,19 @@ flowchart LR
   be -. HTTPS .-> or[(OpenRouter / andere Provider)]
 ```
 
-- **`compose.yaml` (Produktion):**
-  - `backend` mit `env_file: .env`, Volume `ai_rpg_data:/data` und Healthcheck `GET /api/v1/health`.
-  - `frontend` mit `depends_on: backend (service_healthy)` und Port `127.0.0.1:8080:80`.
-  - Für SSE setzt nginx `proxy_buffering off`.
+- **`compose.yaml` (Produktion, umgesetzt in I1/S21):**
+  - `backend`: Image-Ziel `runtime` (nur `.venv` und `app/`, Bytecode beim Build), `env_file: .env` optional (`required: false`) und nur hier, `ALLOWED_ORIGINS` für `127.0.0.1:8080` und `localhost:8080`, Volume `ai_rpg_data:/data` (fester Name, damit die Backup-Befehle ohne Projektpräfix gelten), Healthcheck `GET /api/v1/health` per Python-`urllib` (das Image hat kein curl), `extra_hosts: host.docker.internal:host-gateway`. Kein veröffentlichter Port.
+  - `frontend`: `nginx:1.29-alpine` mit eigener `nginx.conf`, `depends_on: backend (service_healthy)`, Port `127.0.0.1:8080:8080`.
+  - Beide: Nicht-root (`app` uid 10001, `nginx` uid 101), `read_only: true` mit `tmpfs: /tmp`, `cap_drop: ALL`, `no-new-privileges`, `restart: unless-stopped`.
+  - nginx: `/api/` mit `proxy_buffering off` und `proxy_cache off` (SSE), `proxy_read_timeout 1h` (Weltgenerierung bis 600 s pro Aufruf), `client_max_body_size 16m` (wie das Backend); SPA-Fallback auf `index.html`, `/assets/` lange cachebar.
+  - **Abweichung:** nginx lauscht im Container auf 8080 statt 80, weil ein Nicht-root-Prozess keine Ports unter 1024 öffnen darf (ohne zusätzliche Capability).
 - **`compose.dev.yaml`:**
-  - Backend mit `uvicorn --reload` und eingebundenem Quellcode.
-  - Frontend als Vite-Dev-Server mit Proxy auf `/api`.
+  - Backend mit `uvicorn --reload` und eingebundenem `backend/app` (nur lesend).
+  - Frontend als Vite-Dev-Server (`node:24-alpine`) mit Proxy auf `/api` (`BACKEND_URL=http://backend:8000`), ebenfalls auf `127.0.0.1:8080`; `node_modules` in einem anonymen Volume, getrennt von denen des Hosts. Nur hier läuft `npm ci` als root (Dev).
+- **`compose.e2e.yaml`** (neu in S21, Architektur §14): Image-Ziel `e2e` (Abhängigkeiten mit Dev-Gruppe, `tests/`, startet `tests/e2e_server.py` mit Fake-KI), ohne `.env`, eigenes Volume `ai_rpg_e2e_data`, eigener Projektname `ai_rpg_e2e`. Das Ziel `runtime` ist die letzte Stufe und damit der Standard; `tests/` gelangt nur in das Ziel `e2e`.
 - **Ohne API-Key:** Alles startet. Die UI zeigt einen Hinweis „KI nicht konfiguriert“. Laden und Ansehen bestehender Kampagnen funktioniert.
-- **Secrets:** nur in `.env` zur Laufzeit. Nie im Image, nie als Build-Argument.
-- **Befehle:** stehen in der [README](../README.md#docker-geplant).
+- **Secrets:** nur in `.env` zur Laufzeit. Nie im Image, nie als Build-Argument; `.env` steht in beiden `.dockerignore`. Das Frontend-Image baut mit `scripts/check-dist.mjs` (bricht bei Secret-Mustern ab).
+- **Befehle:** stehen in der [README](../README.md#docker).
 
 ---
 
@@ -692,10 +695,10 @@ flowchart LR
 | API | pytest + httpx | ja | Verträge, Statuscodes, Fehlerformat, SSE-Sequenz, Redaktion (Kanarien-Key). |
 | Szenarien | pytest + FakeGateway | ja | Nachbau der 112 Legacy-Szenarien (`followup_api_playtest/scenarios`) als Paritäts-Akzeptanztests, soweit sie auf übernommene Features zielen. |
 | Frontend | Vitest + Testing Library + MSW | ja | Komponenten, Zustände (Laden, Fehler, leer), Formulare. |
-| E2E | Playwright gegen `docker compose` mit `AI_FAKE_SCRIPT` (bis I1: gegen Vite und `backend/tests/e2e_server.py`, Roadmap F2 „Ergebnis (S17)“) | ja | Neues Spiel → Zug → Speichern → Neustart → Laden. |
+| E2E | Playwright gegen Vite und `backend/tests/e2e_server.py` (Standard, Roadmap F2 „Ergebnis (S17)“) oder seit I1 gegen `docker compose` mit `compose.e2e.yaml` (`E2E_BASE_URL=http://127.0.0.1:8080`) | ja | Neues Spiel → Zug → Speichern → Neustart → Laden. |
 | Smoke (extern) | pytest `-m external_ai` | **nein**, konfigurierter Provider | Nur bei `RUN_EXTERNAL_AI_TESTS=1`: 1 Text-, 1 Strukturaufruf, 1 vollständiger Zug. Kosten- und Rate-Limit-Hinweis im Testkopf. |
 
-Der Fake-Provider ist nur aktiv, wenn `APP_ENV=test` gesetzt ist **und** `AI_FAKE_SCRIPT` auf eine Datei zeigt. In Produktion ist er nicht aktivierbar. Umgesetzt in S17 als Startskript `backend/tests/e2e_server.py` (prüft beides, liest keine `.env`, leert `AI_PROVIDERS`); `app/` kennt keinen Schalter dafür, und das Image enthält `tests/` nicht.
+Der Fake-Provider ist nur aktiv, wenn `APP_ENV=test` gesetzt ist **und** `AI_FAKE_SCRIPT` auf eine Datei zeigt. In Produktion ist er nicht aktivierbar. Umgesetzt in S17 als Startskript `backend/tests/e2e_server.py` (prüft beides, liest keine `.env`, leert `AI_PROVIDERS`); `app/` kennt keinen Schalter dafür, und das Produktions-Image (Ziel `runtime`) enthält `tests/` nicht; nur das Testziel `e2e` (S21).
 
 ---
 

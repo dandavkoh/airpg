@@ -1,0 +1,17 @@
+# E2E stack: the backend with the fake AI (image target `e2e`, never used in production) on its own
+# project and volume, so it never touches ai_rpg_data or a running production stack.
+#   docker compose -p ai_rpg_e2e -f compose.yaml -f compose.e2e.yaml up -d --build --wait
+#   cd frontend && E2E_BASE_URL=http://127.0.0.1:8080 npm run test:e2e
+services:
+  backend:
+    build:
+      target: e2e
+    env_file: !reset []
+    environment:
+      APP_ENV: test # compose.yaml says production; e2e_server refuses anything else
+    volumes: !override
+      - ai_rpg_e2e_data:/data
+
+volumes:
+  ai_rpg_e2e_data:
+    name: ai_rpg_e2e_data

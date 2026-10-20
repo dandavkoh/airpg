@@ -1,0 +1,24 @@
+# Development: backend with --reload on the mounted source, frontend as Vite dev server (proxy /api).
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+services:
+  backend:
+    environment:
+      APP_ENV: development
+    volumes:
+      - ./backend/app:/app/app:ro
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  frontend:
+    build: !reset null
+    image: node:24-alpine
+    working_dir: /app
+    read_only: false
+    cap_drop: !reset [] # npm ci runs as root here: dev only, never in the production image
+    environment:
+      BACKEND_URL: http://backend:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules # Linux packages, kept apart from the host's node_modules
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 8080"]
+    healthcheck:
+      start_period: 120s

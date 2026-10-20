@@ -16,7 +16,13 @@ _SECRET_PATTERNS = [
     re.compile(r"(?i)(\w*(?:_key|_token|_secret)[\"']?\s*[:=]\s*[\"']?)[^\s\"',}]+"),
     re.compile(r"()\bsk-[A-Za-z0-9_-]{16,}"),  # OpenAI/OpenRouter/Anthropic style keys
 ]
-_RESERVED = set(vars(logging.makeLogRecord({}))) | {"message", "asctime", "color_message"}
+# litellm_redacted: LiteLLM stamps records its secret filter has seen (an object, no data)
+_RESERVED = set(vars(logging.makeLogRecord({}))) | {
+    "message",
+    "asctime",
+    "color_message",
+    "litellm_redacted",
+}
 _registered: set[str] = set()
 
 

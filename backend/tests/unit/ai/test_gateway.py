@@ -448,6 +448,15 @@ async def test_each_call_logs_metadata_but_no_prompt_text(
     assert "hi" not in json.dumps(call) and "hello" not in json.dumps(call)
 
 
+@pytest.mark.feature("TI-09")
+def test_json_lines_carry_no_litellm_redaction_marker(capsys: pytest.CaptureFixture[str]) -> None:
+    # importing LiteLLM (gateway) filters e.g. uvicorn.error and stamps each record it saw
+    configure_logging()
+    logging.getLogger("uvicorn.error").info("server started")
+    [line] = [json.loads(x) for x in capsys.readouterr().out.splitlines() if "server started" in x]
+    assert "litellm_redacted" not in line
+
+
 def replace_turn(req: TextRequest, turn_id: str) -> TextRequest:
     return dataclasses.replace(req, turn_id=turn_id)
 

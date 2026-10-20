@@ -1,7 +1,8 @@
 """Backend for the frontend E2E suite (F2): the real app with the fake AI (architecture §14).
 
-Starts only with `APP_ENV=test` and `AI_FAKE_SCRIPT`; the file lives in `tests/`, which the
-Docker image never copies, so the fake cannot be switched on in production.
+Starts only with `APP_ENV=test` and `AI_FAKE_SCRIPT`; the file lives in `tests/`, which only the
+`e2e` image target copies (compose.e2e.yaml), never `runtime`, so the fake cannot be switched on in
+production.
 
     APP_ENV=test AI_FAKE_SCRIPT=/tmp/e2e/fake-ai.json DATA_DIR=/tmp/e2e/data \
         uv run python -m tests.e2e_server [--write-script]
@@ -219,7 +220,8 @@ def main(argv: list[str]) -> None:
     if "--write-script" in argv and fake:
         Path(fake).write_text(json.dumps(script()), encoding="utf-8")
     port = int(os.environ.get("E2E_BACKEND_PORT", DEFAULT_PORT))
-    uvicorn.run(build(), host="127.0.0.1", port=port, log_level="warning")
+    host = os.environ.get("E2E_BACKEND_HOST", "127.0.0.1")  # 0.0.0.0 only in the e2e image
+    uvicorn.run(build(), host=host, port=port, log_level="warning")
 
 
 if __name__ == "__main__":

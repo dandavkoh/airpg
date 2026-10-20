@@ -706,3 +706,17 @@ Gesammelt aus allen Überträgen von B4 bis B7 (`docs/progress.md`, Berichte B6 
 - Plattformunterschiede (macOS/Linux, ARM/x86). Gegenmaßnahme: Multi-Arch-Basisimages, Test auf dem Host.
 
 **DoD:** README-Status „lauffähig (Docker)“ mit Datum und Testergebnissen.
+
+### Ergebnis I1 (S21, 2026-10-20)
+
+| Schritt / Prüfung | Ergebnis | Nachweis |
+|---|---|---|
+| 1. Compose-Dateien (§13) | `compose.yaml`, `compose.dev.yaml`, neu `compose.e2e.yaml`; `backend/Dockerfile` mit Zielen `build`, `e2e`, `runtime` (Standard); `frontend/Dockerfile` (Vite-Build plus `check-dist`, dann `nginx:1.29-alpine`) | `docker compose build && docker compose up -d && curl -fsS http://127.0.0.1:8080/api/v1/health && docker compose down` grün |
+| 2. nginx für SSE | `proxy_buffering off`, `proxy_cache off`, `proxy_read_timeout 1h`, `client_max_body_size 16m` (Übertrag Proxy-Limit) | Live-Erzählung und Fortschritt im Browser über nginx (E2E gegen Docker); 20-MB-Körper → 413 von nginx |
+| 3. Nicht-root, read-only | Backend uid 10001, nginx uid 101; `read_only` mit `tmpfs: /tmp`, `cap_drop: ALL`, `no-new-privileges`; nur `127.0.0.1:8080` veröffentlicht (Übertrag Compose-Bind), Backend ohne Port | `docker compose exec … id`; `touch /app/x` → Read-only file system, `/data` beschreibbar; `docker compose port` |
+| 4. E2E mit Fake-KI gegen Docker, Neustart | 54 bestanden, 3 übersprungen (`design.spec.ts`: `/_design` nur im Dev-Build), 8,3 min; nach `docker compose restart` 47 von 47 Kampagnen da, danach ein Zug im Browser gespielt | `E2E_BASE_URL=http://127.0.0.1:8080 npm run test:e2e`; Kampagnenliste vor und nach dem Neustart |
+| 5. Ohne `.env` | startet, Health `ai: "unconfigured"`, Banner „Die KI ist nicht konfiguriert“, Kampagnen ansehbar | Browser gegen den Produktions-Stack ohne `.env` |
+| 6. Keine Secrets im Bundle/Image | `check-dist` im Image-Build; `docker history`/`inspect`: keine Secret-Variablen (nur der öffentliche GPG-Schlüssel des Python-Basisimages); Dateisysteme beider Images exportiert und nach den echten Keys aus `.env` sowie `sk-or-v1-…`, `nvapi-…`, Kanarien-Key durchsucht: nichts; kein `.env`, kein `tests/` im Ziel `runtime` (Übertrag Bundle ohne Secrets) | Befehle in `progress.md` S21 |
+| 7. Backup und Restore real | README-Befehle wortgetreu gegen `ai_rpg_data`: Wiederherstellung (47 Kampagnen), Backup, Kampagne gelöscht (404), aus dem Backup wiederhergestellt (200) | `progress.md` S21 |
+
+**Abweichungen:** nginx lauscht im Container auf 8080 statt 80 (Nicht-root ohne Capability); zusätzliches `compose.e2e.yaml` und Image-Ziel `e2e`, damit die E2E-Suite gegen Docker läuft, ohne dass das Produktions-Image `tests/` enthält (Architektur §13, §14); `tests` aus `backend/.dockerignore` entfernt (nur das Ziel `e2e` kopiert es); `e2e_server.py` liest `E2E_BACKEND_HOST` (Standard `127.0.0.1`); Playwright läuft mit `E2E_BASE_URL` gegen einen laufenden Stack ohne eigene Server; `design.spec.ts` (3 Tests für die Dev-Seite `/_design`) wird dann übersprungen. Das Frontend-Image prüft nicht `tsc` (ein Test importiert `backend/openapi.json` außerhalb des Build-Kontexts); Typen prüft die Validierung. Der README-Befehl „Tests im Container“ entfällt: Das Produktions-Image hat weder `tests/` noch Dev-Abhängigkeiten, die Suite braucht außerdem `legacy/`.
