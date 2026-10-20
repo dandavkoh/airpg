@@ -1359,9 +1359,20 @@ def location_problems(
             problems.append(f"npc {npc.name!r}: {exc}")
         if unknown := set(npc.attributes) - set(default_attributes()):
             problems.append(f"npc {npc.name!r}: unknown attributes {sorted(unknown)}")
-    for t in details.things:
+    return problems + thing_problems([*details.things, *(t for n in details.npcs for t in n.items)])
+
+
+def thing_problems(things: Sequence[ThingPlan]) -> list[str]:
+    """What `_thing` would refuse, for the repair prompt instead of a failed apply (S51 smoke)."""
+    problems = []
+    for t in things:
         if t.gear_slot and slugify(t.gear_slot) not in _slot_types():
             problems.append(f"thing {t.name!r}: gear_slot must be one of {sorted(_slot_types())}")
+        if unknown := set(t.attribute_bonuses) - set(default_attributes()):
+            problems.append(
+                f"thing {t.name!r}: unknown attributes {sorted(unknown)}; "
+                f"use {sorted(default_attributes())}"
+            )
     return problems
 
 

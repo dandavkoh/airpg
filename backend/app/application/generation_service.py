@@ -24,6 +24,7 @@ from app.ai.proposals import (
     region_commands,
     region_problems,
     thing_commands,
+    thing_problems,
 )
 from app.ai.schemas.generation import (
     LocationDetails,
@@ -156,7 +157,9 @@ class GenerationService:
                 for a in kit.player_abilities
                 if a.level > player.level
             ]
-            problems += [p for p in items if "already used" not in p]
+            problems += [p for p in items if "already used" not in p] + thing_problems(
+                kit.player_items
+            )
             return problems + faction_problems(state, [], kit.faction_standings, 0, self.rules)
 
         kit = await self._plan(

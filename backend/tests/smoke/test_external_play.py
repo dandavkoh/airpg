@@ -70,7 +70,7 @@ async def test_new_game_turn_and_move_against_the_real_provider(tmp_path: Path) 
             narration=turn["narration"],
         )
         assert turn["status"] == "completed"
-        assert sum(c["attempts"] for c in turn["ai_calls"]) <= 3 + 2  # plus at most two repairs
+        assert sum(c["attempts"] for c in turn["ai_calls"]) <= 3 * 4  # 3 calls, 3 repairs per call
 
         t = time.perf_counter()
         scene = (await http.get(f"{API}/campaigns/{cid}/scene")).json()

@@ -90,14 +90,37 @@ async def test_raw_bonuses_of_gear_are_scaled_by_the_rolled_rarity_and_level() -
 
 
 @pytest.mark.feature("FP-080")
-async def test_a_bonus_for_an_unknown_attribute_is_refused() -> None:
+async def test_a_kit_bonus_for_an_unknown_attribute_goes_back_to_the_model() -> None:
+    """S51 smoke: an unknown attribute was only refused while applying, so the new game failed
+    without a repair."""
     kit = scripts.START_KIT | {
         "player_items": [scripts.START_KIT["player_items"][0] | {"attribute_bonuses": {"charm": 1}}]
     }
     answers = scripts.new_game_script()
-    answers[1] = scripts.dumps(kit)
-    with pytest.raises((AIInvalidOutput, RuleViolation)):
-        await GenerationService(FakeGateway({"generation": answers})).new_world(_skeleton())
+    answers[1:1] = [scripts.dumps(kit)]
+    fake = FakeGateway({"generation": answers})
+    state = await GenerationService(fake).new_world(_skeleton())
+    fake.assert_consumed()
+    assert "unknown attributes ['charm']" in fake.requests[2].messages[-1].content
+    assert "walking-staff" in state.actors["player"].inventory
+
+
+@pytest.mark.feature("FP-080")
+async def test_a_bonus_for_an_unknown_attribute_in_a_place_goes_back_to_the_model() -> None:
+    state = await _world()
+    bad = scripts.details("Mill Keeper")
+    bad["things"][0] |= {"kind": "item", "gear_slot": "hands", "attribute_bonuses": {"agility": 1}}
+    charm = {"name": "Charm", "description": "A charm.", "gear_slot": "neck"}
+    bad["npcs"][0]["items"] = [charm | {"attribute_bonuses": {"perception": 2}}]
+    fake = FakeGateway(
+        {"generation": [scripts.dumps(bad), scripts.dumps(scripts.details("Mill Keeper"))]}
+    )
+    expanded = await GenerationService(fake).expand(state, "old-mill")
+    repair = fake.requests[1].messages[-1].content
+    assert (
+        "unknown attributes ['agility']" in repair and "unknown attributes ['perception']" in repair
+    )
+    assert "mill-keeper" in expanded.actors
 
 
 @pytest.mark.feature("FP-062")
@@ -204,7 +227,7 @@ async def test_names_that_stay_invalid_fail_the_generation() -> None:
     state = await _world()
     bad = scripts.dumps(scripts.details("Elara"))
     with pytest.raises(AIInvalidOutput):
-        await GenerationService(FakeGateway({"generation": [bad, bad]})).expand(state, "old-mill")
+        await GenerationService(FakeGateway({"generation": [bad] * 4})).expand(state, "old-mill")
 
 
 @pytest.mark.feature("FP-047")

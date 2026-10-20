@@ -10,6 +10,8 @@ services:
         required: false
     environment:
       APP_ENV: production
+      # Wins over DATA_DIR=./data from a .env copied from .env.example (would be the read-only /app/data)
+      DATA_DIR: /data
       ALLOWED_ORIGINS: http://127.0.0.1:8080,http://localhost:8080
     volumes:
       - ai_rpg_data:/data

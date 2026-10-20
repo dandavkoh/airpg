@@ -70,7 +70,8 @@ class TextRequest:
 @dataclass(frozen=True, kw_only=True)
 class StructuredRequest[T: BaseModel](TextRequest):
     schema: type[T]
-    repair_attempts: int = 1  # format retries with error feedback (architecture §7.3)
+    # format retries with error feedback (architecture §7.3; legacy retryAttempts: 3, S51)
+    repair_attempts: int = 3
     # Content rules the schema cannot express (e.g. banned or duplicate names, FP-089):
     # problems found here are repaired like schema errors.
     check: Callable[[T], list[str]] | None = None

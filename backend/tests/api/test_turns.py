@@ -218,7 +218,7 @@ async def test_unusable_extraction_fails_the_turn_without_partial_changes(
         {
             "intent": [scripts.intent()],
             "narration": ["You get paid."],
-            "extraction": [broken, broken],
+            "extraction": [broken] * 4,  # try plus three repairs
         },
     )
     before = state(app, cid)
@@ -442,8 +442,8 @@ async def test_the_world_follows_the_prose_the_player_read_not_its_rewrite(
 async def test_a_character_the_story_introduces_never_keeps_a_banned_name(
     make_app: MakeApp,
 ) -> None:
-    """Legacy `ensureNpcByName` renamed banned names: one repair here; if the model insists, the
-    character is dropped as a rejected change and the turn still completes."""
+    """Legacy `ensureNpcByName` renamed banned names: up to three repairs here; if the model
+    insists, the character is dropped as a rejected change and the turn still completes."""
     elara = scripts.changes({"type": "npc_appear", "name": "Elara"})
     mira = scripts.changes({"type": "npc_appear", "name": "Mirelle Thatch"})
     app, http, cid, fake = await started(
@@ -451,7 +451,7 @@ async def test_a_character_the_story_introduces_never_keeps_a_banned_name(
         scripts.turn("A stranger steps in.", scripts.intent(), elara),
         {"extraction": [mira]},
         scripts.turn("Another stranger.", scripts.intent(), elara),
-        {"extraction": [elara]},
+        {"extraction": [elara] * 3},
     )
     turn, _ = await play(http, cid, "I look up.")
     assert "banned word 'Elara'" in fake.requests[-1].messages[-1].content  # repaired

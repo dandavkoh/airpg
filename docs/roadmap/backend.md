@@ -720,3 +720,20 @@ Gesammelt aus allen Überträgen von B4 bis B7 (`docs/progress.md`, Berichte B6 
 | 7. Backup und Restore real | README-Befehle wortgetreu gegen `ai_rpg_data`: Wiederherstellung (47 Kampagnen), Backup, Kampagne gelöscht (404), aus dem Backup wiederhergestellt (200) | `progress.md` S21 |
 
 **Abweichungen:** nginx lauscht im Container auf 8080 statt 80 (Nicht-root ohne Capability); zusätzliches `compose.e2e.yaml` und Image-Ziel `e2e`, damit die E2E-Suite gegen Docker läuft, ohne dass das Produktions-Image `tests/` enthält (Architektur §13, §14); `tests` aus `backend/.dockerignore` entfernt (nur das Ziel `e2e` kopiert es); `e2e_server.py` liest `E2E_BACKEND_HOST` (Standard `127.0.0.1`); Playwright läuft mit `E2E_BASE_URL` gegen einen laufenden Stack ohne eigene Server; `design.spec.ts` (3 Tests für die Dev-Seite `/_design`) wird dann übersprungen. Das Frontend-Image prüft nicht `tsc` (ein Test importiert `backend/openapi.json` außerhalb des Build-Kontexts); Typen prüft die Validierung. Der README-Befehl „Tests im Container“ entfällt: Das Produktions-Image hat weder `tests/` noch Dev-Abhängigkeiten, die Suite braucht außerdem `legacy/`.
+
+### Ergebnis I2 (S51, 2026-10-20)
+
+| Akzeptanzkriterium | Ergebnis | Nachweis |
+|---|---|---|
+| Alle Befehle der README funktionieren wortgetreu | grün, nach zwei README-Korrekturen | Lokale Entwicklung (`uv run uvicorn …`, `npm ci && npm run dev`, Health, `/api/v1/docs`, Vite-Proxy), Demo-Kampagne, Docker-Tabelle (bauen, starten, Health, Neustart, Stoppen, E2E gegen Docker, aufräumen), Backup und Restore, API-Befehle gegen Docker mit `API=…:8080` (neu in der README), externe Smoke-Tests, Legacy-Suite in einer Kopie (`node --test`, 2284 Tests, 2227 bestanden; Abweichung zu 2026-10-11, weil `legacy/` kein Lockfile hat und `npm install` neuere Pakete zieht). README ergänzt: API über Docker, Quest-Angebot beantworten (409 `pending_choice`) |
+| Die E2E-Suite ist grün | grün | Lokal 57 bestanden (2×); gegen Docker 54 bestanden, 3 übersprungen (`/_design` nur im Dev-Build), vor und nach den Backend-Änderungen; Neustart des E2E-Stacks: 47 von 47 Kampagnen |
+| Der Smoke mit echter KI ist grün (mit Freigabe) | grün mit `nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b` (Entscheidung des Nutzers); rot mit `z-ai/glm-5.3-flash` | Container mit `.env`-Key: neues Spiel (270 s) → 5 Züge (4 per API, Zug 5 nach Quest-Angebot in der UI) → Bewegung in einen unerkundeten Ort (UI, 89 s) → Speichern (UI) → `docker compose restart` (Zustand identisch) → Zug 6 in der UI. `pytest -m external_ai` 12/12 (B6/B7-Prompts, Übertrag erledigt). Details: [Provider-Notizen](../ai-provider-notes.md) |
+| Abnahmekriterien §15 abgehakt und in der README | erledigt | Checkliste in `progress.md` (S51), README-Status „lauffähig (Docker)“ |
+
+**Gefundene Fehler und Änderungen (S51):**
+
+- `compose.yaml` setzt `DATA_DIR: /data` fest. Eine `.env` aus `.env.example` (`DATA_DIR=./data`) überschrieb sonst das `/data` des Images: Das Backend schrieb nach `/app/data` (read-only), Health `degraded`. S21 hatte Docker nur ohne `.env` geprüft.
+- Inhaltsprüfung `thing_problems` (`app/ai/proposals.py`): Attributboni und Slots generierter Dinge (Startinventar, Dinge eines Orts, NPC-Ausrüstung) gehen jetzt in die Reparatur; vorher scheiterte das neue Spiel erst beim Anwenden (422 ohne Reparatur).
+- `repair_attempts` Standard 3 statt 1 (Architektur §7.3, Legacy `retryAttempts: 3`, Entscheidung des Nutzers).
+
+**DoD:** README-Status „lauffähig (Docker)“ mit Datum und Testergebnissen (2026-10-20).

@@ -3,6 +3,20 @@
 > Gemessene Fähigkeiten der konfigurierten Modelle (Architektur §7.7, Roadmap B4). Keine Secrets: nur Provider-Name und Modellstring.
 > Smoke-Tests: `backend/tests/smoke/test_external_ai.py`, Lauf mit `RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai -s` (nur nach Freigabe). Getestet wird nur der **erste** Eintrag in `AI_PROVIDERS`. Jeder Test gibt `SMOKE …`-Zeilen mit Latenz und Tokens aus.
 
+## Ergebnis S51 (2026-10-20): Abnahme mit echter KI
+
+**Empfehlung: `nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b`** (gleicher Endpunkt und Key wie `nvidia-glm`) als ersten Eintrag in `AI_PROVIDERS`. Der Wechsel ist eine Entscheidung des Nutzers in S51; die `.env` wurde nicht geändert, die Läufe nutzten eine Überlagerung nur für die Sitzung.
+
+| Modell | Lauf | Ergebnis |
+|---|---|---|
+| `nvidia_nim/z-ai/glm-5.3-flash` | Spielfluss im Container, 2 Läufe (je 1 Reparaturversuch) | **rot**: neues Spiel 502 `ai_invalid_output` nach 34 bzw. 38 min (zwei leere Antworten zu je ~12 min, dann 5 statt höchstens 4 Regionsausgänge; im zweiten Lauf fehlende Felder, fehlendes `weather`, gesperrter Name) |
+| `nvidia_nim/z-ai/glm-5.3-flash` | `pytest -m external_ai`, parallel zum Spielfluss | 9 bestanden, 3 rot in 1:56 h: `test_text_reply` (Zeitüberschreitung), `test_structured_without_response_format` (3 von 10 nach Provider-Fehlern), `test_new_game_turn_and_move…` (502 wie oben) |
+| `nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b` | Spielfluss, 1 Reparaturversuch | rot: Startinventar mit Bonus auf `perception` (kein Attribut) wurde erst beim Anwenden abgelehnt (422) → Codefehler, behoben (`thing_problems`); danach Startregion: Fahrzeughalt an unbekanntem Ort, Reparatur mit 5 Regionsausgängen → 502 |
+| `nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b` | Spielfluss, **3 Reparaturversuche** (wie Legacy) | **grün**: neues Spiel 270 s, Züge 27–148 s (meist 1 Versuch je Aufruf), Bewegung mit Ortsgenerierung 89 s |
+| `nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b` | `pytest -m external_ai` | **12 bestanden** in 16:52 min: strukturiert 10/10 und 5/5 im ersten Versuch, Kontext 8k/16k/32k, Kalender, NPC-Level-up, NPC-Details, Nachbarregion mit Fahrzeugschema (266 s), neues Spiel (300 s), Zug (77 s), Bewegung (57 s) |
+
+Befund: Mit glm-5.3-flash ist das Spiel heute nicht zuverlässig startbar (leere Antworten nach ~16 000 Reasoning-Tokens, Schemaverletzungen). Mit nemotron ist es flüssig spielbar.
+
 ## Ergebnis S10 (2026-10-12)
 
 Testmodell ist seit S10 (Entscheidung des Nutzers) **`nvidia_nim/z-ai/glm-5.3-flash`** über `https://integrate.api.nvidia.com/v1`. Das ursprüngliche Gratis-Modell auf OpenRouter war nicht erreichbar (unten).

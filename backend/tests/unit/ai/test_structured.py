@@ -89,19 +89,19 @@ async def test_invalid_answer_is_repaired_once_with_error_feedback() -> None:
 @pytest.mark.parametrize(
     ("answers", "error"),
     [
-        (["no json here", "still none"], AIInvalidOutput),
-        ([json.dumps({"type": "plausible"}), json.dumps({"reason": "x"})], AIInvalidOutput),
-        ([" ", "", " "], AIEmptyResponse),  # one empty reply is free, then try plus repair
+        (["no json here", "still none", "nope", "none"], AIInvalidOutput),
+        ([json.dumps({"type": "plausible"}), *[json.dumps({"reason": "x"})] * 3], AIInvalidOutput),
+        ([" ", "", " ", "", " "], AIEmptyResponse),  # one empty reply is free, then 1 + 3
     ],
     ids=["no-json", "schema-error", "empty"],
 )
-async def test_after_the_repair_attempt_a_controlled_error_is_raised(
+async def test_after_three_repairs_a_controlled_error_is_raised(  # legacy retryAttempts: 3
     answers: list[str], error: type[Exception]
 ) -> None:
     fake = FakeGateway({"intent": answers})
     with pytest.raises(error) as info:
         await fake.complete_structured(intent_request())
-    assert len(fake.requests) == len(answers)  # one try plus exactly one repair, no loop
+    assert len(fake.requests) == len(answers)  # one try plus exactly three repairs, no loop
     if isinstance(info.value, AIInvalidOutput):
         assert info.value.errors
     fake.assert_consumed()
@@ -180,7 +180,7 @@ class _Timed(BaseModel):
     ],
 )
 async def test_date_text_is_rejected_through_the_repair_path(answer: dict[str, object]) -> None:
-    fake = FakeGateway({"timed": [json.dumps(answer)] * 2})
+    fake = FakeGateway({"timed": [json.dumps(answer)] * 4})
     req = StructuredRequest(purpose="timed", messages=[Message("user", "x")], schema=_Timed)
     with pytest.raises(AIInvalidOutput):
         await fake.complete_structured(req)

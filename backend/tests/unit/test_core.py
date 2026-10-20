@@ -50,6 +50,17 @@ def test_domain_does_not_import_io_or_frameworks() -> None:
             assert not roots & FORBIDDEN_IN_DOMAIN, f"{file.name}:{node.lineno} imports {roots}"
 
 
+@pytest.mark.feature("TI-13")
+def test_tests_never_cut_out_and_run_source_text() -> None:
+    """Legacy antipattern: tests sliced functions out of `api.js` and ran them in `vm`."""
+    for file in (Path(__file__).parents[1]).rglob("*.py"):
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"), str(file))):
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+            assert name not in {"exec", "eval", "getsource"}, f"{file.name}:{node.lineno} {name}"
+
+
 @pytest.mark.parametrize(
     ("raw", "keys"),
     [

@@ -7,12 +7,115 @@
 
 | | |
 |---|---|
-| Letzte abgeschlossene Session | **S21** (2026-10-20): Docker-Basis – **Phase I1 abgeschlossen**, spielbar per `docker compose up -d --build` unter `http://127.0.0.1:8080`. Vorher: S50 (F8) |
-| Nächste Session | **S51 / I2** (finale Integration und Abnahme, mit Freigabe für echte KI). Startprompt: `roadmap/prompts.md` |
-| Tests | S21: Backend 1070 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`); Frontend Vitest 278 bestanden (44 Dateien), Playwright 57 bestanden (Vite + E2E-Backend) und gegen Docker 54 bestanden, 3 übersprungen (`/_design` nur im Dev-Build); Docker-Validierung (§1.4) grün. Hinweis: Der Sitzungswächter `_no_writes_outside_tmp_path` meldet einen Fehler, wenn während des Laufs Dateien im Repository geändert werden; axe-Tests laufen unter Last (paralleler Docker-Build) in Zeitüberschreitungen |
-| Offene Überträge | **Alle Überträge sind Sessions zugeordnet (2026-10-18)** und stehen in `roadmap/sessions.md` in der Spalte „Inhalt“ als „Übertrag“: S51 (Provider-Smoke B6/B7 und Bilder); die S21-Überträge (Bundle ohne Secrets, Compose-Bind, Proxy-Limit) sind erledigt (2026-10-20). Neu aus S21: Testdaten in `ai_rpg_data` (Nutzer entscheidet); Logfeld `litellm_redacted` behoben. **Entschieden (2026-10-19):** Papierkorb leeren entfällt (der Nutzer leert `DATA_DIR/trash` selbst); S50-Überträge gehören zu F8; Lighthouse als Dev-Abhängigkeit. **Entschieden (2026-10-20):** Tempo des Testmodells `nvidia_nim/z-ai/glm-5.3-flash` bleibt vorerst (neues Spiel 26 min, Zug 5 min); Bild-Smoke später (kein Bild-Provider, nicht in S51). **Nutzeraktion (später, selbst):** NVIDIA-Key rotieren. Erledigt bzw. entfallen: Fortschritt der Generierung per SSE (TI-14, S18); Bedürfnis-Overlays sind ausgeschlossen (EX-03). Die F6-Überträge (S24–S42) und die F7-Überträge (S47, S48) sind erledigt (2026-10-19). **Entschieden (2026-10-20):** LCP-Budget nur im Desktop-Profil, Mobil wird berichtet. **Geklärt (2026-10-20):** Gerüchtesystem ist kein Paritätsthema (`legacy/` hat keins, nur Ereignis-Seeds, migriert mit FP-018). Historie der Überträge: Einträge unten. |
+| Letzte abgeschlossene Session | **S51** (2026-10-20): finale Integration und Abnahme – **Phase I abgeschlossen, Session-Plan S01–S51 vollständig**. Lauffähig (Docker), mit echter KI abgenommen (`nvidia/nemotron-3-ultra-550b-a55b`). Vorher: S21 (I1) |
+| Nächste Session | keine im Plan. Nach der Parität: S52–S55 (`roadmap/sessions.md`), nur nach Entscheidung des Nutzers |
+| Tests | S51: Backend 1072 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`); extern 12/12 mit nemotron (glm: 9/12); Frontend Vitest 278 bestanden (44 Dateien); Playwright lokal 57 bestanden, gegen Docker 54 bestanden, 3 übersprungen (`/_design` nur im Dev-Build); Docker-Validierung (§1.4) grün. Hinweis: Der Sitzungswächter `_no_writes_outside_tmp_path` meldet einen Fehler, wenn während des Laufs Dateien im Repository geändert werden (auch `backend/data` vom lokalen Dev-Server); Vitest hatte unter Last einmal 277/278 |
+| Offene Überträge | **Keine Session-Überträge mehr (S51).** Nutzeraktionen: nemotron-Eintrag in `.env` an die erste Stelle von `AI_PROVIDERS` (glm schaffte am 2026-10-20 kein neues Spiel); NVIDIA-Key rotieren. Bild-Smoke später (kein Bild-Provider). Das Volume `ai_rpg_data` enthält die Smoke-Kampagne „Valley Days“. Spätere Iterationen: `docs/backlog.md`. Historie der Überträge: Einträge unten. |
 
 ## Einträge
+
+### 2026-10-20 – S51: Finale Integration und Abnahme (I2) und Abschluss Phase I
+
+**Erledigt**
+- Eingangsprüfung vollständig grün (Backend 1070/12, Frontend 278, E2E lokal 57, Docker-Validierung).
+- E2E-Suite gegen Docker (README wortgetreu), Neustart des E2E-Stacks, Aufräumen mit `down -v`.
+- Smoke mit echter KI im Container (Freigabe im Startprompt): fünf Läufe, die ersten vier rot (siehe unten), der fünfte grün; dazu `pytest -m external_ai` zweimal (Übertrag B6/B7-Prompts, Freigabe des Nutzers in der Sitzung).
+- Backup und Restore real mit der Kampagne aus dem Smoke.
+- Alle README-Befehle ausgeführt; README ergänzt (API über Docker, Quest-Angebot beantworten).
+- Drei Fehler behoben (Abschnitt „Gefundene Fehler“), TI-01, TI-05, TI-13 abgenommen.
+- Doku: README (Status „lauffähig (Docker)“), `feature-parity.md`, Architektur §7.3, Roadmap I „Ergebnis I2“, `ai-provider-notes.md`, `AGENTS.md`, diese Datei.
+
+**Gefundene Fehler**
+1. **`DATA_DIR` im Container** (`compose.yaml`): Eine `.env` aus `.env.example` setzt `DATA_DIR=./data`; `env_file` überschrieb damit das `/data` des Images, das Backend zeigte auf das schreibgeschützte `/app/data` (Health `degraded`, `data_dir_writable: false`). S21 prüfte Docker nur ohne `.env`. Behoben: `environment: DATA_DIR: /data` (gewinnt gegen `env_file`); danach Health `ok`.
+2. **Unbekannte Attribute an generierten Dingen** (`app/ai/proposals.py`, `app/application/generation_service.py`): nemotron gab dem Startinventar einen Bonus auf `perception`; das wurde erst beim Anwenden abgelehnt (422 `invalid_action`), ohne Reparatur, das neue Spiel scheiterte. Behoben: `thing_problems` prüft Slot und Attribute in der Inhaltsprüfung (Startinventar, Dinge eines Orts, NPC-Ausrüstung). Tests zuerst rot: `test_a_kit_bonus_for_an_unknown_attribute_goes_back_to_the_model`, `test_a_bonus_for_an_unknown_attribute_in_a_place_goes_back_to_the_model` (ersetzen `test_a_bonus_for_an_unknown_attribute_is_refused`, der den Abbruch festschrieb).
+3. **Nur ein Reparaturversuch** (`app/ai/gateway.py`): Legacy erlaubt 3 (`legacy/config.default.yaml:188` `retryAttempts: 3`, `legacy/PromptRetryPolicy.js:6-16`, BELEGT). Mit 1 scheiterte das neue Spiel in 4 von 4 Läufen am letzten Versuch (u. a. 5 statt höchstens 4 Regionsausgänge). Entscheidung des Nutzers: Standard 3. Test zuerst rot: `test_after_three_repairs_a_controlled_error_is_raised`; sechs Tests, die genau zwei schlechte Antworten skripteten, auf vier umgestellt.
+
+**Smoke mit echter KI (Docker, `.env`-Key, API über nginx und UI im Browser)**
+
+| Lauf | Modell | Ergebnis |
+|---|---|---|
+| 1 | `nvidia_nim/z-ai/glm-5.3-flash` (`.env`) | neues Spiel 502 nach 34 min: zwei leere Antworten (~12 min je), dann 5 Regionsausgänge |
+| 2 | glm | neues Spiel 502 nach 38 min: fehlende Felder, fehlendes `weather`, gesperrter Name |
+| 3 | `nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b` (Entscheidung des Nutzers; Überlagerung nur für die Sitzung, Key aus `.env` per Shell, `.env` unverändert) | 422 nach 167 s: Fehler 2 |
+| 4 | nemotron, Fehler 2 behoben | 502 nach 170 s: Fahrzeughalt unbekannt, Reparatur mit 5 Regionsausgängen → Fehler 3 |
+| 5 | nemotron, 3 Reparaturen | **grün** |
+
+Lauf 5 im Einzelnen: neues Spiel „Valley Days“ (`frontier-fantasy`, `de`) 270 s, deutsches Intro; Szene mit 8 Wegen. Züge 1–4 per README-API-Befehlen (27–148 s; Wurf `success`, Mystery, zwei Gegenstände aufgehoben, Zeit). Zug 5 per API → 409 `pending_choice` (Quest-Angebot aus Zug 4, korrektes Verhalten); in der UI erscheint der Dialog „Eine Entscheidung wartet“, Quest „Moos für die Kräuterfrau“ angenommen, Zug 5 in der UI gespielt (Live-Erzählung über nginx, „Die Welt dreht sich weiter …“). Bewegung in der UI nach „Old Watermill Exterior“ (unerkundet, Generierung 89 s, NPC Henrik Möller, neuer Weg ins Innere). Speichern in der UI („Von Hand gesichert · Zug 5“). `docker compose restart`: Ort, Anwesende, Verlauf (Hash), 7 Snapshots und Quest vorher und nachher gleich. Zug 6 in der UI nach dem Neustart: `completed`, eine Änderung mit Grund abgelehnt (`npc_arrival: invalid_action`).
+
+`pytest -m external_ai`: glm 9 bestanden, 3 rot in 1:56 h (Zeitüberschreitung, Provider-Fehler, neues Spiel 502); nemotron **12 bestanden** in 16:52 min (inkl. aller B8-Prompts: Kalender, NPC-Level-up, NPC-Details, Nachbarregion mit Fahrzeugschema). Übertrag „Provider-Smoke B6/B7“ damit erledigt.
+
+**Abnahme-Checkliste (Auftrag §15)**
+
+Der Text des Auftrags liegt nicht im Repository; die Gliederung folgt den Kategorien des S51-Startprompts, die Kriterien den Roadmaps (B8, F8, I) und `AGENTS.md`.
+
+*Funktionalität*
+- [x] Neues Spiel aus Weltprofil mit KI-Welt und Intro: Smoke Lauf 5; E2E `[FP-149] a complete new game through the form, listed after a reload`; `test_new_world_builds_a_consistent_region_from_one_plan`.
+- [x] Züge mit Deutung, Probe, Erzählung, Änderungen: Smoke Züge 1–6; E2E Abenteuer-Specs; Backend `tests/api/test_turns.py`.
+- [x] Bewegung und Ortsgenerierung: Smoke (UI); E2E `map.spec.ts`; external `test_new_game_turn_and_move_against_the_real_provider`.
+- [x] Speichern, Laden, Snapshots: Smoke (UI-Speichern, Neustart); E2E Spielstände sichern und wiederherstellen.
+- [x] Quests mit Angeboten: Smoke (Dialog, Annahme); `[FP-…]`-Tests aus S20/S37.
+- [x] Funktionsparität: 132 FP `MIGRATED`, 12 `DEFERRED`, 4 `EXCLUDED` (jeweils mit Begründung), FP-078 → NF-05; TI 14 `MIGRATED`, 1 `DEFERRED`; keine FP- oder TI-Zeile `PLANNED` (`docs/feature-parity.md`). Plugins und Mods ausgeschlossen (EX-01).
+
+*Backend*
+- [x] Python 3.12, FastAPI, Pydantic v2, Schichten `api → application → domain` plus `ai`, `persistence`: `test_domain_does_not_import_io_or_frameworks` (TI-01).
+- [x] Lint, Format, Typen: `ruff check .`, `ruff format --check .` (198 Dateien), `mypy app` (126 Dateien) grün.
+- [x] Tests offline: `uv run pytest -q` → 1072 bestanden, 12 übersprungen (externe Smoke-Tests); Netz gesperrt (`_block_network`).
+- [x] Performance (B8): Zug ohne KI-Zeit < 200 ms, 4-MB-Spielstand < 100 ms (in der Suite).
+- [x] Backend autoritativ: Würfe, DCs, Zeit, XP im Backend; die KI schlägt vor (Smoke: abgelehnte Änderungen mit Grund).
+
+*Frontend*
+- [x] React, TS strict, Vite, Tailwind, TanStack Query: `typecheck`, `lint` (0 Warnungen) grün; Vitest 278 bestanden (44 Dateien; ein Lauf unter Last mit 1 Fehlschlag, zwei folgende Läufe 278/278, siehe Tests).
+- [x] Build ohne Secrets und ohne MSW: `check-dist` im Build und im Image-Build.
+- [x] i18n en/de, a11y, Responsivität: F8-Abnahme (`quality.spec.ts`: axe, Überlauf 375/768/1280 px, deutsche UI ohne fehlende Schlüssel, Tastatur) in beiden E2E-Läufen grün.
+- [x] Mit echter KI im Browser: Smoke Lauf 5 (Quest-Dialog, Live-Erzählung, Bewegung, Speichern, Weiterspielen).
+
+*KI*
+- [x] Alle Aufrufe über `app/ai/gateway.py`; Fake-Provider für Tests.
+- [x] KI-Ausgaben als nicht vertrauenswürdig: parsen → Schema → Fachregeln → Commands → atomar anwenden; Reparatur mit Fehlerliste (seit S51 3 Versuche wie Legacy), danach kontrollierter Fehler (`test_after_three_repairs_a_controlled_error_is_raised`); Inhaltsprüfung vor dem Anwenden (`thing_problems`).
+- [x] Budget pro Zug (`AI_MAX_CALLS_PER_TURN`), Hintergrundprompts abschaltbar (TI-10).
+- [x] Echter Provider: Smoke Lauf 5 und `external_ai` 12/12 (nemotron). Keine Modellfähigkeit vorausgesetzt (`litellm_supports=False`, Schema im Prompt, 15/15 im ersten Versuch).
+
+*Persistenz & Sicherheit*
+- [x] Atomare `state.json`, Snapshots, `schema_version` mit Migration (B2, Legacy-Korpus 28/28 in der Suite).
+- [x] Löschen = Papierkorb: Smoke-Kampagne gelöscht (204), liegt in `trash/campaigns/valley-days-…`.
+- [x] Neustart behält Daten: Produktions-Stack (Smoke) und E2E-Stack (47/47).
+- [x] Backup und Restore real (README wortgetreu): Archiv 151 KB, Kampagne gelöscht (404), `stop backend`, Restore, `start` → 200, Verlauf-Hash gleich.
+- [x] Secrets: nur in `.env`; Arbeitskopie (2633 Dateien) und Git-History (`git log -p --all`) ohne die zwei echten Keys (Werte nicht ausgegeben); Images ohne Keys (S21); Kanarien-Wächter suiteweit (TI-05); `/ai/health` ohne Keys.
+- [x] Keine Prozessausführung, kein Code-Laden (SEC-01/06, B8); Pfad-Fuzzing (B8, in der Suite).
+- [x] Netzwerk: nur `127.0.0.1:8080` veröffentlicht, Backend ohne Port; non-root, read-only, `cap_drop: ALL` (S21; Compose unverändert bis auf `DATA_DIR`).
+
+*Ausführung & Qualität*
+- [x] `docker compose up -d --build --wait` → beide `healthy`, Health `ok`, `data_dir_writable: true`, `ai: configured`.
+- [x] Docker-Validierung (§1.4) grün.
+- [x] E2E lokal 57 bestanden; gegen Docker 54 bestanden, 3 übersprungen.
+- [x] Alle README-Befehle ausgeführt (Liste in Roadmap I „Ergebnis I2“).
+- [x] Tests ohne Quelltext-Slices (TI-13): `test_tests_never_cut_out_and_run_source_text`.
+- [x] Doku aktuell: README, `feature-parity.md`, Architektur, Roadmap, Provider-Notizen, diese Datei.
+
+**Tests**
+- Eingangsprüfung: Backend 1070 bestanden, 12 übersprungen; Frontend 278; E2E lokal 57; Docker-Validierung grün (zuerst mit `.env` Health `degraded` → Fehler 1).
+- Neu bzw. geändert (Backend): die zwei `thing_problems`-Tests, `test_after_three_repairs_a_controlled_error_is_raised`, `test_tests_never_cut_out_and_run_source_text` (TI-13; ohne Rot-Phase, da es ein Wächter ist, Erkennung separat geprüft); angepasst auf 3 Reparaturen: `test_unusable_extraction_fails_the_turn_without_partial_changes`, `test_a_character_the_story_introduces_never_keeps_a_banned_name`, `test_names_that_stay_invalid_fail_the_generation`, `test_date_text_is_rejected_through_the_repair_path` (4), Grenze in `test_external_play.py`.
+- Abschluss Backend: `ruff check .` grün, `ruff format --check .` (198 Dateien) grün, `mypy app` (126 Dateien) grün, `uv run pytest -q` → 1072 bestanden, 12 übersprungen (externe Smoke-Tests ohne `RUN_EXTERNAL_AI_TESTS`).
+- Abschluss Frontend: `typecheck`, `lint` grün; `npm test -- --run` → 278 bestanden (im kombinierten Lauf einmal 277/278, Name wegen gekürzter Ausgabe nicht erfasst; zwei Wiederholungen 278/278; bekannter Zeitwackler unter Last, siehe S47/S48); `npm run build` grün inkl. `check-dist`; `npm run test:e2e` → 57 bestanden.
+- E2E gegen Docker: vor den Backend-Änderungen 54 bestanden, 3 übersprungen (8,1 min); danach mit neu gebauten Images 54 bestanden, 3 übersprungen (9,0 min); `/_design` nur im Dev-Build.
+- Docker (§1.4): `docker compose build && docker compose up -d && curl -fsS http://127.0.0.1:8080/api/v1/health && docker compose down` grün, Health `{"status":"ok",…,"data_dir_writable":true,"ai":"configured"}`.
+- Extern: siehe Smoke.
+
+**Paritätsstatus geändert:** TI-01 PLANNED → MIGRATED; TI-13 PLANNED → MIGRATED; TI-05 „Backend MIGRATED, UI → S51“ → MIGRATED; FP-080 und FP-115 um S51-Tests ergänzt (bleiben MIGRATED).
+
+**Abweichungen von der Planung:** Architektur §7.3: `repair_attempts` 3 statt 1 (Entscheidung des Nutzers, Legacy-Parität). Smoke-Modell `nvidia/nemotron-3-ultra-550b-a55b` statt Testmodell glm (Entscheidung des Nutzers; `.env` unverändert). Fehlerbehebungen trotz „keine neuen Features“ (Fehler, keine Funktionen). Externe Suite zusätzlich zur Freigabe des Startprompts (Freigabe des Nutzers in der Sitzung).
+
+**Offen / Übertrag**
+- **Nutzeraktion:** in `.env` den nemotron-Eintrag (`"model":"nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"`, gleicher `api_base` und Key) an die erste Stelle von `AI_PROVIDERS` setzen; sonst startet der Stack mit glm, das heute kein neues Spiel schaffte. Weiterhin: NVIDIA-Key rotieren.
+- Das Volume `ai_rpg_data` enthält jetzt die Smoke-Kampagne „Valley Days“ (und ihre Kopie im Papierkorb). Nicht gelöscht (Regel §8).
+- Bild-Smoke weiterhin offen (kein Bild-Provider; Entscheidung 2026-10-20).
+- Vitest-Zeitwackler unter Last (einmal 277/278): beobachten.
+
+**Commit-Vorschlag:** `fix: I2 final acceptance – pin DATA_DIR=/data in compose (a .env from .env.example pointed the container at read-only /app/data), unknown attributes on generated things go to the repair prompt instead of failing the new game, three repair attempts like legacy; real-AI smoke in Docker green with nemotron, external smoke 12/12, backup and restore with a real campaign, acceptance checklist`
+
+**Nächste Session:** keine im Session-Plan (S01–S51 abgeschlossen). Nach der Parität: S52–S55 (`roadmap/sessions.md`, `docs/backlog.md`), nur nach eigener Entscheidung des Nutzers.
+
+---
 
 ### 2026-10-20 – S21: Docker-Basis (I1) und Abschluss I1
 
