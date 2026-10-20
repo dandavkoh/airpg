@@ -1,6 +1,6 @@
 # Backlog – offene Punkte nach der Parität
 
-> Sammelstelle für alles, was bewusst vereinfacht, verschoben oder nur angesprochen wurde und in **späteren Iterationen** (nach S51) umgesetzt werden kann. Angelegt 2026-10-20 (nach S21).
+> Sammelstelle für alles, was bewusst vereinfacht, verschoben oder nur angesprochen wurde und in **späteren Iterationen** (nach S51) umgesetzt werden kann. Angelegt 2026-10-20 (nach S21), ergänzt nach S51 (alle `ponytail:`-Kommentare, große Dateien, CI, Monitoring, FP-163, FP-165).
 > Paritätsstatus steht weiterhin nur in [feature-parity.md](feature-parity.md); hier stehen Verweise, keine Kopien.
 
 **Regeln**
@@ -36,6 +36,13 @@ Status: `OPEN`, `DONE`, `DROPPED`. Aufwand grob: S (Stunden), M (eine Session), 
 | BL-17 | JSON-Logs mit Healthcheck-Anfragen alle 30 s (eine Zeile je Prüfung) | `compose.yaml`, `app/main.py` Request-Log | Logvolumen stört | S | OPEN |
 | BL-18 | Compose nur unter macOS getestet (Linux: `extra_hosts` mit `host-gateway`, ARM/x86) | Roadmap I „Risiken“, S21 | Betrieb unter Linux | S | OPEN |
 | BL-19 | Neustart-Persistenz ist per Befehl geprüft, nicht als automatischer E2E-Test gegen Docker | progress S21 | CI gegen Docker | S | OPEN |
+| BL-54 | Kontingent wichtiger NPCs zählt nach aktuellem Aufenthaltsort; wer weggewandert ist, gibt einen Platz frei (keine Heimatregion) | `backend/app/ai/proposals.py:1388` | Regionen füllen sich sichtbar mit wichtigen NPCs | S | OPEN |
+| BL-55 | Listen mit Index als React-Key (Zeilen ohne eigenen Zustand) | `frontend/src/design/forms/ListEditor.tsx:28`, `frontend/src/features/character/ValueTable.tsx:73`, `frontend/src/features/items/WorkbenchDialog.tsx:82` | Zeilen bekommen eigenen Zustand oder werden umsortiert | S | OPEN |
+| BL-56 | Unbekannte künftige Fehlercodes fallen auf den englischen `title` zurück statt auf einen übersetzten Text | `frontend/src/api/client.ts:67`, `frontend/src/features/adventure/useTurn.ts:70` | das Backend führt neue Fehlercodes ein | S | OPEN |
+| BL-57 | Test-Fixtures bilden nur die gelesenen Felder ab (Akteur, Ort, Slots, Weltprofil, Kampagnenregeln) | `frontend/src/test/renderApp.tsx:46`, `:107`, `frontend/src/features/world-profiles/WorldProfiles.test.tsx:23`, `frontend/src/features/rules/RulesPage.test.tsx:9`, `frontend/src/features/new-game/NewGamePage.test.tsx:31` | eine Komponente liest weitere Felder; ggf. Fixtures aus `openapi.json` erzeugen | S | OPEN |
+| BL-58 | Fünf Quelldateien über der 800-Zeilen-Grenze: `commands.py` (1706), `proposals.py` (1627), `campaign_service.py` (1139), `turn_service.py` (1136), `api/v1/campaigns.py` (925); nach Fachbereich aufteilen, ohne Verhalten zu ändern | `backend/app/domain/commands.py`, `backend/app/ai/proposals.py`, `backend/app/application/campaign_service.py`, `backend/app/application/turn_service.py`, `backend/app/api/v1/campaigns.py` (Stand S51) | Wartbarkeit, Reviews, parallele Arbeit | M | OPEN |
+| BL-59 | Keine CI: Backend-, Frontend- und E2E-Suite laufen nur lokal (Push auf `main` ohne automatische Prüfung); ein Vitest-Zeitwackler unter Last (S51, einmal 277/278) | Abschluss S51 | vor weiterer Arbeit auf `main`, mehrere Beitragende | M | OPEN |
+| BL-60 | Kein Monitoring: nur JSON-Logs; keine Metriken (Zuglatenz, KI-Fehlerquote, Reparaturen pro Aufruf, Kosten), kein Alerting | Abschluss S51, Architektur §11 | Betrieb über längere Zeit oder für mehrere Nutzer | M | OPEN |
 
 ## 2. Neue Funktionen (nicht im Altprojekt)
 
@@ -96,6 +103,8 @@ Begründungen stehen in [feature-parity.md](feature-parity.md); hier nur zum Wie
 | BL-37 | FP-124 OAuth-Refresh-Token am Provider | S | OPEN |
 | BL-38 | FP-132 Bildvarianten nach Jahreszeit, Wetter, Licht | M | OPEN |
 | BL-39 | FP-134 ComfyUI-Workflows und Presets | M | OPEN |
+| BL-61 | FP-163 Wartung mit KI (Plot-Zusammenfassung und -Erweiterung, Ton-Bewertung, Mystery-Auflösung, fehlende Reisezeiten und Skills nachtragen) | M | OPEN |
+| BL-62 | FP-165 Datenreparatur und Debug (Wege reparieren, verwaiste Orte, Regex-Ersetzen); heute ersetzt durch Invarianten und Validierung beim Laden | M | OPEN |
 
 ## 4. Komfort und Oberfläche (aus „Bekannte Einschränkungen“)
 
@@ -114,6 +123,6 @@ Begründungen stehen in [feature-parity.md](feature-parity.md); hier nur zum Wie
 | ID | Punkt | Quelle | Status |
 |---|---|---|---|
 | BL-50 | Bild-Smoke mit echtem Bild-Provider (eigene Freigabe; Provider fehlt noch) | Entscheidung 2026-10-20 | OPEN |
-| BL-51 | Tempo des Testmodells (neues Spiel 26 min, Zug 5 min): Reasoning drosseln, anderes Modell oder kleinere Aufrufe | Entscheidung 2026-10-20: vorerst so | OPEN |
+| BL-51 | Tempo und Zuverlässigkeit des Testmodells `z-ai/glm-5.3-flash` (neues Spiel 26 min, Zug 5 min; S51: kein neues Spiel gestartet). Nutzeraktion: `nvidia/nemotron-3-ultra-550b-a55b` an erste Stelle in `AI_PROVIDERS` (in S51 grün: neues Spiel 270 s) | Entscheidung 2026-10-20, `ai-provider-notes.md` (S51) | OPEN |
 | BL-52 | NVIDIA-Key rotieren (Nutzer) | progress | OPEN |
-| BL-53 | Volume `ai_rpg_data` enthält 47 Testkampagnen aus der Backup-Probe (S21); vor echtem Spielen löschen | progress S21 | OPEN |
+| BL-53 | Volume `ai_rpg_data` enthält die Smoke-Kampagne „Valley Days“ aus S51 (dazu ihre Kopie im Papierkorb); die 47 Testkampagnen aus S21 sind nicht mehr darin. Vor echtem Spielen ggf. löschen | progress S21, S51 | OPEN |
