@@ -70,7 +70,11 @@ test('[FP-156] at 375 px: three turns, a move, and input plus newest paragraph w
   const fitsWithoutScrolling = async () => {
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
     await expect(input(page)).toBeInViewport()
+    // the story does not follow new text by itself: one tap on "to the end" shows the newest paragraph
+    const toEnd = page.getByRole('button', { name: '↓ Jump to the end' })
+    if (await toEnd.isVisible()) await toEnd.click()
     await expect(page.getByRole('region', { name: 'Story so far' }).locator('p').last()).toBeInViewport()
+    await expect(toEnd).toBeHidden()
   }
   await fitsWithoutScrolling()
   await expectFitsAt(page, 'adventure-story', 375)

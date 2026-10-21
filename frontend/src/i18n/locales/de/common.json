@@ -158,6 +158,12 @@
     "restoreTitle": "Diesen Spielstand wiederherstellen?",
     "restoreDescription": "Die Kampagne kehrt zu Zug {{turn}} ({{date}}) zurück. Der aktuelle Stand wird vorher als Spielstand gesichert.",
     "restored": "Spielstand von Zug {{turn}} wiederhergestellt.",
+    "delete": "Löschen",
+    "deleteOf": "Zug {{turn}}, {{date}} löschen",
+    "deleteTitle": "Diesen Spielstand löschen?",
+    "deleteDescription": "Der Spielstand von Zug {{turn}} ({{date}}) wandert in den Papierkorb im Datenordner. Das laufende Spiel bleibt unverändert.",
+    "deleteConfirm": "In den Papierkorb",
+    "deleted": "Spielstand von Zug {{turn}} liegt jetzt im Papierkorb.",
     "reason": {
       "manual": "Von Hand gesichert",
       "autosave": "Automatisch gesichert",
@@ -320,6 +326,7 @@
     "loading": "Abenteuer wird geladen …",
     "story": "Geschichte",
     "storySoFar": "Bisherige Geschichte",
+    "toEnd": "↓ Zum Ende",
     "views": "Ansichten des Abenteuers",
     "view": {
       "story": "Geschichte",

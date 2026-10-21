@@ -208,6 +208,25 @@ describe('AdventurePage', () => {
     expect(source.closed).toBe(true)
   })
 
+  test('[FP-140] new narration does not scroll away from what the reader is reading; a button jumps to the end', async () => {
+    renderApp(PATH)
+    const story = await screen.findByRole('region', { name: 'Story so far' })
+    // jsdom has no layout: a log 1000 px high in a 200 px window, scrolled up to the top
+    let top = 0
+    Object.defineProperty(story, 'scrollHeight', { configurable: true, get: () => 1000 })
+    Object.defineProperty(story, 'clientHeight', { configurable: true, get: () => 200 })
+    Object.defineProperty(story, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => (top = v) })
+    const source = await startTurn()
+    top = 0 // the reader scrolls back up
+    act(() => story.dispatchEvent(new Event('scroll')))
+    act(() => source.emit('narration_delta', { text: 'A crow lands on the fence.\n\nIt' }))
+    expect(await within(story).findByText('A crow lands on the fence.')).toBeInTheDocument()
+    expect(top).toBe(0)
+    await userEvent.click(screen.getByRole('button', { name: '↓ Jump to the end' }))
+    expect(top).toBe(1000)
+    expect(screen.queryByRole('button', { name: '↓ Jump to the end' })).not.toBeInTheDocument()
+  })
+
   test('[FP-140] turns played before the page opened show their roll card and changes', async () => {
     afterTurn = true
     server.use(http.get(api('/campaigns/:id/turns'), () => HttpResponse.json([record])))

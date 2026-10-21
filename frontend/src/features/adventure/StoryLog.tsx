@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { HistoryEntry } from '../../api/queries/adventure'
 import type { TurnRecord } from '../../api/sse'
 import { TextReveal } from '../../design/effects/TextReveal'
+import { Button } from '../../design/primitives/Button'
 import { AttackCard } from './AttackCard'
 import { ChangeSummary } from './ChangeSummary'
 import type { NameOf } from './describeChange'
@@ -12,6 +13,9 @@ import { rollOfEvent, rollOfTurn } from './rolls'
 import { SpellLine } from './SpellLine'
 import { StoryEntry } from './StoryEntry'
 import type { LiveTurn } from './useTurn'
+
+/** Pixels from the end that still count as "at the end" (rounding, a last line partly shown). */
+const END_SLACK_PX = 24
 
 interface StoryLogProps {
   campaignId: string
@@ -39,57 +43,84 @@ export function StoryLog({ campaignId, entries, language, live, turns, nameOf, s
   const byEntry = new Map(turns.flatMap((turn) => (turn.entry_id ? [[turn.entry_id, turn] as const] : [])))
   const byNpcEntry = new Map(turns.flatMap((turn) => (turn.npc_turns?.entry_id ? [[turn.npc_turns.entry_id, turn] as const] : [])))
 
-  // the newest text is where the reader is: keep the log scrolled to its end
-  const end = `${shown}:${entries.length}:${live?.narration.length ?? 0}:${live?.roll ? 1 : 0}`
-  useEffect(() => {
+  const liveEntry = useRef<HTMLLIElement>(null)
+  const [atEnd, setAtEnd] = useState(true)
+  const measure = () => {
+    const node = scroller.current
+    if (node) setAtEnd(node.scrollHeight - node.scrollTop - node.clientHeight <= END_SLACK_PX)
+  }
+  const toEnd = () => {
     const node = scroller.current
     if (node) node.scrollTop = node.scrollHeight
-  }, [end])
+    measure()
+  }
+
+  // opening the story (or showing it again on the phone) starts at its end
+  useEffect(toEnd, [shown])
+  // a new action of the player moves once to its top; the narration then grows below without moving the
+  // text the player is reading; "to the end" is a button
+  const started = live?.text ?? null
+  useEffect(() => {
+    const node = scroller.current
+    if (node && liveEntry.current) node.scrollTop = liveEntry.current.offsetTop
+    measure()
+  }, [started])
+  // new text below changes how far the end is, without any scrolling
+  const content = `${entries.length}:${live?.narration.length ?? 0}:${live?.roll ? 1 : 0}`
+  useEffect(measure, [content])
 
   return (
-    // focusable, so keyboard users can scroll back through the story
-    <div
-      ref={scroller}
-      role="region"
-      aria-label={t('adventure.storySoFar')}
-      tabIndex={0}
-      className="flex min-h-0 grow flex-col gap-4 overflow-y-auto pe-1"
-    >
-      <ol className="flex flex-col gap-4">
-        {entries.map((entry) => {
-          const npcTurn = byNpcEntry.get(entry.id)
-          const turn = npcTurn ? undefined : byEntry.get(entry.id)
-          const roll = turn && rollOfTurn(turn)
-          const attacks = (npcTurn ? npcTurn.npc_turns?.attacks : turn?.attacks) ?? []
-          return (
-            <li key={entry.id} className="flex flex-col gap-3">
-              {roll && <RollCard roll={roll} />}
-              <StoryEntry
-                campaignId={campaignId}
-                entry={entry}
-                language={language}
-                animate={!initial.has(entry.id) && !turn && !npcTurn}
-              >
-                {attacks.map((attack, index) => (
-                  <AttackCard key={index} attack={attack} nameOf={nameOf} />
-                ))}
-              </StoryEntry>
-              {turn?.spell && <SpellLine spell={turn.spell} />}
-              {turn && <ChangeSummary turn={turn} nameOf={nameOf} />}
-            </li>
-          )
-        })}
-        {live && <LiveEntry live={live} language={language} />}
-      </ol>
+    <div className="relative flex min-h-0 grow flex-col">
+      {/* focusable, so keyboard users can scroll back through the story */}
+      <div
+        ref={scroller}
+        role="region"
+        aria-label={t('adventure.storySoFar')}
+        tabIndex={0}
+        onScroll={measure}
+        className="relative flex min-h-0 grow flex-col gap-4 overflow-y-auto pe-1"
+      >
+        <ol className="flex flex-col gap-4">
+          {entries.map((entry) => {
+            const npcTurn = byNpcEntry.get(entry.id)
+            const turn = npcTurn ? undefined : byEntry.get(entry.id)
+            const roll = turn && rollOfTurn(turn)
+            const attacks = (npcTurn ? npcTurn.npc_turns?.attacks : turn?.attacks) ?? []
+            return (
+              <li key={entry.id} className="flex flex-col gap-3">
+                {roll && <RollCard roll={roll} />}
+                <StoryEntry
+                  campaignId={campaignId}
+                  entry={entry}
+                  language={language}
+                  animate={!initial.has(entry.id) && !turn && !npcTurn}
+                >
+                  {attacks.map((attack, index) => (
+                    <AttackCard key={index} attack={attack} nameOf={nameOf} />
+                  ))}
+                </StoryEntry>
+                {turn?.spell && <SpellLine spell={turn.spell} />}
+                {turn && <ChangeSummary turn={turn} nameOf={nameOf} />}
+              </li>
+            )
+          })}
+          {live && <LiveEntry live={live} language={language} entry={liveEntry} />}
+        </ol>
+      </div>
+      {!atEnd && (
+        <Button variant="secondary" onClick={toEnd} className="absolute end-4 bottom-2 shadow-raised">
+          {t('adventure.toEnd')}
+        </Button>
+      )}
     </div>
   )
 }
 
-function LiveEntry({ live, language }: { live: LiveTurn; language: string }) {
+function LiveEntry({ live, language, entry }: { live: LiveTurn; language: string; entry: RefObject<HTMLLIElement> }) {
   const { t } = useTranslation()
   const shown = paragraphs(live.narration)
   return (
-    <li className="flex flex-col gap-3" aria-busy="true">
+    <li ref={entry} className="flex flex-col gap-3" aria-busy="true">
       <div className="ms-auto max-w-prose rounded-lg border-s-4 border-accent-action bg-surface-raised px-4 py-2 font-ui">
         <span className="block text-xs text-text-muted">{t('adventure.you')}</span>
         <p className="whitespace-pre-line">{live.text}</p>

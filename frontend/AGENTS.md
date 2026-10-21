@@ -120,7 +120,7 @@ src/lib/        reine Hilfsfunktionen (ohne React)
 ## 9. Responsive UI
 
 - Mobile-first. Geprüfte Breiten sind 375, 768 und 1280 px.
-- Mobil: Die Abenteuer-Ansicht zeigt Eingabe und letzten Absatz ohne Scrollen; Seitenpanels werden zu Tabs oder Sheets.
+- Mobil: Die Abenteuer-Ansicht zeigt die Eingabe ohne Scrollen und den letzten Absatz nach einem Tipp auf „Zum Ende“ (die Geschichte scrollt nicht von selbst mit, damit niemand beim Lesen verdrängt wird); Seitenpanels werden zu Tabs oder Sheets.
 - Mindestgröße für Touch-Ziele: 44 × 44 px.
 
 ## 10. Frontend-Tests

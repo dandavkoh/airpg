@@ -153,6 +153,24 @@ async def test_snapshot_and_restore_are_reversible(make_app: MakeApp) -> None:
     assert reasons == ["manual", "pre-restore"]
 
 
+@pytest.mark.feature("FP-101")
+async def test_deleting_a_snapshot_moves_it_to_the_trash(make_app: MakeApp, tmp_path: Any) -> None:
+    app, http, cid = await new_game(make_app)
+    first = (await http.post(f"{API}/campaigns/{cid}/snapshots")).json()
+    second = (await http.post(f"{API}/campaigns/{cid}/snapshots")).json()
+    before = state(app, cid)
+    url = f"{API}/campaigns/{cid}/snapshots/{first['id']}"
+    assert (await http.delete(url)).status_code == 204
+    left = [s["id"] for s in (await http.get(f"{API}/campaigns/{cid}/snapshots")).json()]
+    assert left == [second["id"]]
+    assert state(app, cid) == before  # the game itself is untouched
+    trashed = tmp_path / "data" / "trash" / "snapshots" / cid / f"{first['id']}.json"
+    assert trashed.is_file()
+    assert (await http.delete(url)).status_code == 404
+    bad = await http.delete(f"{API}/campaigns/{cid}/snapshots/..%2Fstate")
+    assert bad.status_code in (404, 422)
+
+
 async def test_unknown_ids_and_bad_ids_answer_problem_details(make_app: MakeApp) -> None:
     app, http, cid = await new_game(make_app)
     assert (await http.get(f"{API}/campaigns/{cid}/locations/nowhere")).status_code == 404

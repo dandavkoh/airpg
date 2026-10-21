@@ -71,6 +71,16 @@ export function useRestoreSnapshot(id: string) {
   })
 }
 
+/** The snapshot moves to the trash; the game itself is unchanged. */
+export function useDeleteSnapshot(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (snapshotId: string) =>
+      apiRequest<undefined>(`${path(id)}/snapshots/${encodeURIComponent(snapshotId)}`, { method: 'DELETE' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: campaignKeys.snapshots(id) }),
+  })
+}
+
 export interface StartCampaign {
   request: NewCampaign
   /** Follow it with `followProgress` (TI-14). */

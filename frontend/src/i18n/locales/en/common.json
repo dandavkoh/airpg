@@ -158,6 +158,12 @@
     "restoreTitle": "Restore this snapshot?",
     "restoreDescription": "The campaign returns to turn {{turn}} ({{date}}). The current state is saved as a snapshot first.",
     "restored": "Snapshot of turn {{turn}} restored.",
+    "delete": "Delete",
+    "deleteOf": "Delete turn {{turn}}, {{date}}",
+    "deleteTitle": "Delete this snapshot?",
+    "deleteDescription": "The snapshot of turn {{turn}} ({{date}}) moves to the trash in the data folder. The running game stays as it is.",
+    "deleteConfirm": "Move to trash",
+    "deleted": "Snapshot of turn {{turn}} moved to the trash.",
     "reason": {
       "manual": "Saved by hand",
       "autosave": "Autosave",
@@ -320,6 +326,7 @@
     "loading": "Loading the adventure…",
     "story": "Story",
     "storySoFar": "Story so far",
+    "toEnd": "↓ Jump to the end",
     "views": "Adventure views",
     "view": {
       "story": "Story",

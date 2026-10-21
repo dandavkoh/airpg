@@ -74,6 +74,7 @@ class CampaignRepository(Protocol):
     def snapshot(self, campaign_id: str, reason: str) -> SnapshotInfo: ...
     def list_snapshots(self, campaign_id: str) -> list[SnapshotInfo]: ...
     def restore(self, campaign_id: str, snapshot_id: str) -> Campaign: ...
+    def delete_snapshot(self, campaign_id: str, snapshot_id: str) -> None: ...
     def delete(self, campaign_id: str) -> None: ...
 
 
@@ -279,6 +280,13 @@ class JsonCampaignRepository:
             source = safe_path(self._snapshot_dir(campaign_id), old.id, suffix=".json")
             move(source, safe_path(self.trash / "snapshots", campaign_id, old.id, suffix=".json"))
         return next(s for s in everything if s.id == snapshot_id)
+
+    def delete_snapshot(self, campaign_id: str, snapshot_id: str) -> None:
+        """Moves one snapshot to the trash, like the rotation does with old ones."""
+        source = safe_path(self._snapshot_dir(campaign_id), snapshot_id, suffix=".json")
+        if not source.is_file():
+            raise _not_found(f"snapshot {snapshot_id!r}")
+        move(source, safe_path(self.trash / "snapshots", campaign_id, snapshot_id, suffix=".json"))
 
     def restore(self, campaign_id: str, snapshot_id: str) -> Campaign:
         """Replaces the state with a snapshot; the current state is snapshotted first."""

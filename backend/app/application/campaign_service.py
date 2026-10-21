@@ -476,6 +476,10 @@ class CampaignService:
         async with self.exclusive(campaign_id):
             return self.repo.restore(campaign_id, snapshot_id)
 
+    async def delete_snapshot(self, campaign_id: str, snapshot_id: str) -> None:
+        async with self.exclusive(campaign_id):
+            self.repo.delete_snapshot(campaign_id, snapshot_id)
+
     # --- world (FP-063, FP-064, FP-062) ----------------------------------------------
 
     def scene(self, campaign_id: str) -> SceneView:

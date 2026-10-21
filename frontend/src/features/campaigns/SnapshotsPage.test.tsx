@@ -83,6 +83,30 @@ describe('SnapshotsPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  test('[FP-101] deleting a snapshot asks first, moves it to the trash and drops it from the list', async () => {
+    withCampaign()
+    let snapshots = [snapshot(), snapshot({ id: 'snap-2', seq: 2, turn: 3 })]
+    let deleted = ''
+    server.use(
+      http.get(api('/campaigns/valley-days/snapshots'), () => HttpResponse.json(snapshots)),
+      http.delete(api('/campaigns/valley-days/snapshots/:sid'), ({ params }) => {
+        deleted = String(params.sid)
+        snapshots = snapshots.filter((s) => s.id !== deleted)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderApp(PAGE)
+    await userEvent.click(await screen.findByRole('button', { name: /^Delete turn 2/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete this snapshot?' })
+    expect(dialog).toHaveTextContent('trash')
+    expect(deleted).toBe('')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Move to trash' }))
+    expect(await screen.findByText('Snapshot of turn 2 moved to the trash.')).toBeInTheDocument()
+    expect(deleted).toBe('snap-1')
+    const list = screen.getByRole('list', { name: 'Snapshots, newest first' })
+    expect(await within(list).findAllByRole('listitem')).toHaveLength(1)
+  })
+
   test('[FP-101] a failed restore stays in the dialog with the request id', async () => {
     withCampaign()
     server.use(

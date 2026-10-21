@@ -136,6 +136,17 @@ async def restore_snapshot(
     return await service.restore(campaign_id, snapshot_id)
 
 
+@router.delete(
+    "/{campaign_id}/snapshots/{snapshot_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a snapshot",
+    description="Moves the snapshot to the trash; the game itself is unchanged.",
+    responses=responses(404, 409),
+)
+async def delete_snapshot(service: Service, campaign_id: CampaignId, snapshot_id: EntityId) -> None:
+    await service.delete_snapshot(campaign_id, snapshot_id)
+
+
 @router.get(
     "/{campaign_id}/scene",
     summary="Current scene",
