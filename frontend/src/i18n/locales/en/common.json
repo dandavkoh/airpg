@@ -427,7 +427,7 @@
       "quest_received": "Quest offered: {{name}}",
       "objective_completed": "A quest objective is done",
       "tracker": "Tracker: {{name}}",
-      "disposition": "{{actor}}: attitude {{direction}}",
+      "disposition": "{{actor}}: {{kind}} {{direction}}",
       "relationship": "{{actor}} → {{target}}: {{label}}",
       "faction_reputation": "Standing with {{faction}} {{direction}}",
       "player_moved": "You are taken to another place",

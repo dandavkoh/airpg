@@ -427,7 +427,7 @@
       "quest_received": "Quest angeboten: {{name}}",
       "objective_completed": "Ein Questziel ist erfüllt",
       "tracker": "Zähler: {{name}}",
-      "disposition": "{{actor}}: Haltung {{direction}}",
+      "disposition": "{{actor}}: {{kind}} {{direction}}",
       "relationship": "{{actor}} → {{target}}: {{label}}",
       "faction_reputation": "Ansehen bei {{faction}} {{direction}}",
       "player_moved": "Du wirst an einen anderen Ort gebracht",

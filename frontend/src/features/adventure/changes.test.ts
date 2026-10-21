@@ -36,6 +36,11 @@ describe('describeChange', () => {
     const nameOf = (id: string | null | undefined) => (id === 'player' ? 'Ash' : (id ?? ''))
     expect(describeChange(need, t, nameOf, 'de')).toBe('Ash, Hunger: deutlich gesunken')
     expect(describeChange({ type: 'currency', amount: -3 } as Change, t, nameOf, 'de')).toBe('Geld: -3')
+    const respect = { type: 'disposition', actor_id: 'hale', kind: 'respect', direction: 'decrease' } as Change
+    const trust = { ...respect, kind: 'trust' } as Change
+    const hale = (id: string | null | undefined) => (id === 'hale' ? 'Wachtmeister Hale' : (id ?? ''))
+    expect(describeChange(respect, t, hale, 'de')).toBe('Wachtmeister Hale: Respekt sinkt')
+    expect(describeChange(trust, t, hale, 'de')).toBe('Wachtmeister Hale: Vertrauen sinkt')
     const moved = { type: 'player_moved', location_id: 'old-mill', companion_ids: [] } as Change
     expect(describeChange(moved, t, nameOf, 'de')).toBe('Du wirst an einen anderen Ort gebracht')
   })

@@ -48,7 +48,11 @@ export function describeChange(change: Change, t: TFunction, nameOf: NameOf, lan
     case 'tracker':
       return t(key, { name: change.name ?? change.tracker_id ?? '' })
     case 'disposition':
-      return t(key, { actor: nameOf(change.actor_id), direction: t(`adventure.direction.${change.direction}`) })
+      return t(key, {
+        actor: nameOf(change.actor_id),
+        kind: t(`character.about.kind.${change.kind}`),
+        direction: t(`adventure.direction.${change.direction}`),
+      })
     case 'faction_reputation':
       return t(key, { faction: change.faction_id, direction: t(`adventure.direction.${change.direction}`) })
     case 'relationship':
