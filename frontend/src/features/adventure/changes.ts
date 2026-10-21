@@ -45,6 +45,7 @@ const CATEGORY: Record<ChangeType, Category | null> = {
   disposition: 'relations',
   relationship: 'relations',
   faction_reputation: 'relations',
+  player_moved: 'world',
   new_exit: 'world',
   description: 'world',
   vehicle_departs: 'world',

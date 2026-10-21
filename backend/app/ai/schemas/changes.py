@@ -170,6 +170,19 @@ class NpcDeparture(_Change):
     location_id: Id | None = Field(None, description="Known destination; null = elsewhere.")
 
 
+class PlayerMoved(_Change):
+    """The story takes the player to another known place without choosing an exit: carried
+    off, dragged along, captured, swept away, teleported. Not for travel the player sets out on."""
+
+    type: Literal["player_moved"]
+    location_id: Id = Field(description="Id of the known place the player ends up in.")
+    companion_ids: list[Id] = Field(
+        default=[],
+        max_length=10,
+        description="Characters here who end up there too, e.g. captors or party members.",
+    )
+
+
 class NewExit(_Change):
     """A route from the current location: to a known location, or to a new place."""
 
@@ -407,6 +420,7 @@ ProposedChange = Annotated[
     | NpcAppear
     | NpcArrival
     | NpcDeparture
+    | PlayerMoved
     | NewExit
     | QuestReceived
     | ObjectiveCompleted

@@ -48,6 +48,7 @@ from app.ai.schemas.changes import (
     ObjectiveCompleted,
     Party,
     PickUp,
+    PlayerMoved,
     QuestReceived,
     Relationship,
     ScheduleEvent,
@@ -72,7 +73,7 @@ from app.ai.schemas.generation import (
 from app.domain.characters.actor import Actor, Routine, max_health, new_actor
 from app.domain.characters.attributes import Rating, default_attributes, rating_value
 from app.domain.characters.dispositions import dispositions
-from app.domain.characters.gear import default_gear_slots
+from app.domain.characters.gear import default_gear_slots, equipped_items
 from app.domain.characters.needs import default_need_bars, init_need_bars
 from app.domain.characters.skills import SkillDefinition, SkillRegistry
 from app.domain.characters.spells import ManaUsage, Spell
@@ -123,9 +124,11 @@ from app.domain.commands import (
     SetRelationship,
     SetTracker,
     TryToHide,
+    Unequip,
     UpdateActor,
     UpdateLocation,
     UpdateThing,
+    VisitLocation,
     actor,
     apply,
     held,
@@ -385,6 +388,33 @@ def _move(state: GameState, thing_id: str, count: int, source: Holder, target: H
     return MoveThing(thing_id=thing_id, count=count, source=source, target=target, new_id=split)
 
 
+def _let_go(state: GameState, holder: Holder, thing_id: str) -> list[Command]:
+    """An equipped item that leaves its owner in the story (robbed, disarmed, dropped) is
+    unequipped first; the player moving it by hand still has to unequip it."""
+    if holder.kind != "actor" or thing_id not in equipped_items(actor(state, holder.id)):
+        return []
+    return [Unequip(actor_id=holder.id, item_id=thing_id)]
+
+
+def _player_moved(state: GameState, change: PlayerMoved, at: str | None) -> list[Command]:
+    """Like a move (`CampaignService._arrive`) without its AI calls; a stub destination is
+    expanded by the caller after the changes."""
+    here = _here(state, at)
+    player = _present(state, state.player_id, at)
+    if change.location_id == here:
+        raise _reject("invalid_action", "the player is already there")
+    if change.location_id not in state.locations:
+        raise _reject("unknown_reference", f"unknown location {change.location_id!r}")
+    unique = dict.fromkeys(change.companion_ids)
+    companions = [_npc(state, _present(state, c, at).id).id for c in unique]
+    return [
+        VisitLocation(location_id=here, mode="leave"),
+        MoveActor(actor_id=player.id, location_id=change.location_id),
+        *[MoveActor(actor_id=c, location_id=change.location_id) for c in companions],
+        VisitLocation(location_id=change.location_id),
+    ]
+
+
 def _round(x: float) -> int:
     """JavaScript `Math.round` (halves up), as legacy computed these amounts."""
     return math.floor(x + 0.5)
@@ -431,13 +461,15 @@ def to_commands(
             _present(state, change.actor_id, at)
             source = Holder(kind="actor", id=change.actor_id)
             target = Holder(kind="location", id=_here(state, at))
-            return [_move(state, change.thing_id, change.quantity, source, target)]
+            move = _move(state, change.thing_id, change.quantity, source, target)
+            return [*_let_go(state, source, change.thing_id), move]
         case Transfer():
             _present(state, change.from_actor_id, at)
             _present(state, change.to_actor_id, at)
             source = Holder(kind="actor", id=change.from_actor_id)
             target = Holder(kind="actor", id=change.to_actor_id)
-            return [_move(state, change.thing_id, change.quantity, source, target)]
+            move = _move(state, change.thing_id, change.quantity, source, target)
+            return [*_let_go(state, source, change.thing_id), move]
         case Consume():
             holder = holder_of(state, change.thing_id)
             return [RemoveThing(thing_id=change.thing_id, count=change.quantity, holder=holder)]
@@ -651,6 +683,8 @@ def to_commands(
             if change.location_id is not None and change.location_id not in state.locations:
                 raise _reject("unknown_reference", f"unknown location {change.location_id!r}")
             return [MoveActor(actor_id=npc.id, location_id=change.location_id)]
+        case PlayerMoved():
+            return _player_moved(state, change, at)
         case NewExit():
             return _new_exit(state, change, rules, at)
         case TimePassed():

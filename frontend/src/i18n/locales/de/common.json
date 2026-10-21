@@ -430,6 +430,7 @@
       "disposition": "{{actor}}: Haltung {{direction}}",
       "relationship": "{{actor}} → {{target}}: {{label}}",
       "faction_reputation": "Ansehen bei {{faction}} {{direction}}",
+      "player_moved": "Du wirst an einen anderen Ort gebracht",
       "new_exit": "Neuer Weg: {{name}}",
       "description": "Eine Beschreibung ändert sich",
       "vehicle_departs": "Ein Fahrzeug fährt ab",

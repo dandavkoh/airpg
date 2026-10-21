@@ -430,6 +430,7 @@
       "disposition": "{{actor}}: attitude {{direction}}",
       "relationship": "{{actor}} → {{target}}: {{label}}",
       "faction_reputation": "Standing with {{faction}} {{direction}}",
+      "player_moved": "You are taken to another place",
       "new_exit": "New way: {{name}}",
       "description": "A description changes",
       "vehicle_departs": "A vehicle departs",

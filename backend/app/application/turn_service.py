@@ -709,6 +709,7 @@ class TurnService:
         if state.in_combat and (scene is None or not hostile_here(state, scene)):
             commands.append(SetCombat(in_combat=False))  # nobody left to fight
         state = self.campaigns.apply(state, commands)
+        state = await self._expand_scene(state)
         self._commit(campaign_id, state, campaign.version, record.number)
         return record.model_copy(
             update={
@@ -805,6 +806,7 @@ class TurnService:
             created_at=self.campaigns.now(),
         )
         state = self.campaigns.apply(applied.state, [entry])
+        state = await self._expand_scene(state)
         self._commit(campaign_id, state, version, record.number)
         return record.model_copy(
             update={
@@ -850,6 +852,7 @@ class TurnService:
                     state, role=role, kind=kind, content=content, created_at=self.campaigns.now()
                 )
                 state = self.campaigns.apply(state, [entry])
+        state = await self._expand_scene(state)
         self._commit(campaign_id, state, version, record.number)
         return record.model_copy(
             update={
@@ -860,6 +863,14 @@ class TurnService:
                 "ai_calls": calls,
             }
         )
+
+    async def _expand_scene(self, state: GameState) -> GameState:
+        """The story moved the player (`player_moved`) to a place not generated yet: it becomes
+        a full place before the commit, like on a move (FP-062)."""
+        here = state.actors[state.player_id].location_id
+        if here is None or not state.locations[here].is_stub:
+            return state
+        return await self.campaigns.generation(state).expand(state, here)
 
     def _commit(self, campaign_id: str, state: GameState, version: int, number: int) -> None:
         """Autosave (FP-101: the state before this turn is kept as a rotating snapshot), then

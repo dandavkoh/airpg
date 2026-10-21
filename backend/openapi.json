@@ -9603,6 +9603,9 @@
                 "$ref": "#/components/schemas/NpcDeparture"
               },
               {
+                "$ref": "#/components/schemas/PlayerMoved"
+              },
+              {
                 "$ref": "#/components/schemas/NewExit"
               },
               {
@@ -9703,6 +9706,7 @@
                 "objective_completed": "#/components/schemas/ObjectiveCompleted",
                 "party": "#/components/schemas/Party",
                 "pick_up": "#/components/schemas/PickUp",
+                "player_moved": "#/components/schemas/PlayerMoved",
                 "quest_received": "#/components/schemas/QuestReceived",
                 "relationship": "#/components/schemas/Relationship",
                 "schedule_event": "#/components/schemas/ScheduleEvent",
@@ -17233,6 +17237,40 @@
         ],
         "title": "PickUp"
       },
+      "PlayerMoved": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "player_moved",
+            "title": "Type"
+          },
+          "location_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Location Id",
+            "description": "Id of the known place the player ends up in."
+          },
+          "companion_ids": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Companion Ids",
+            "description": "Characters here who end up there too, e.g. captors or party members.",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "location_id"
+        ],
+        "title": "PlayerMoved",
+        "description": "The story takes the player to another known place without choosing an exit: carried\noff, dragged along, captured, swept away, teleported. Not for travel the player sets out on."
+      },
       "PlotNotes": {
         "properties": {
           "summary": {
@@ -18377,6 +18415,9 @@
                 "$ref": "#/components/schemas/NpcDeparture"
               },
               {
+                "$ref": "#/components/schemas/PlayerMoved"
+              },
+              {
                 "$ref": "#/components/schemas/NewExit"
               },
               {
@@ -18477,6 +18518,7 @@
                 "objective_completed": "#/components/schemas/ObjectiveCompleted",
                 "party": "#/components/schemas/Party",
                 "pick_up": "#/components/schemas/PickUp",
+                "player_moved": "#/components/schemas/PlayerMoved",
                 "quest_received": "#/components/schemas/QuestReceived",
                 "relationship": "#/components/schemas/Relationship",
                 "schedule_event": "#/components/schemas/ScheduleEvent",

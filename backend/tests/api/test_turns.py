@@ -400,6 +400,45 @@ async def test_reg3_travel_prose_suggests_the_move_and_the_companion_comes_along
     assert [a["id"] for a in moved.json()["present"]] == ["old-tam", "mill-keeper"]
 
 
+@pytest.mark.feature("FP-012")
+async def test_the_story_carries_the_player_off_and_takes_the_equipped_staff(
+    make_app: MakeApp,
+) -> None:
+    """Dragged to the neighbouring mill (not generated yet) by Tam, who keeps the staff: the
+    player really is there afterwards, the mill is a full place, the staff is gone."""
+    robbed = {
+        "type": "transfer",
+        "from_actor_id": "player",
+        "to_actor_id": "old-tam",
+        "thing_id": "walking-staff",
+    }
+    carried = {"type": "player_moved", "location_id": "old-mill", "companion_ids": ["old-tam"]}
+    app, http, cid, fake = await started(
+        make_app,
+        scripts.turn(
+            "Tam wrenches the staff from your hands and drags you off to the mill.",
+            scripts.intent("trivial", minutes=10),
+            scripts.changes(robbed, carried),
+        ),
+        {"generation": [scripts.dumps(scripts.details("Mill Keeper"))]},
+    )
+    equipped = await http.post(
+        f"{API}/campaigns/{cid}/player/equip", json={"item_id": "walking-staff"}
+    )
+    assert equipped.status_code == 200, equipped.text
+    turn, _ = await play(http, cid, "I wait by the well.")
+    assert turn["status"] == "completed", turn
+    assert turn["rejected"] == []
+    after = state(app, cid)
+    player = after.actors["player"]
+    assert player.location_id == "old-mill" and player.previous_location_id == "village-green"
+    assert not after.locations["old-mill"].is_stub and after.locations["old-mill"].visited
+    assert after.actors["old-tam"].location_id == "old-mill"
+    assert "walking-staff" not in player.inventory and "walking-staff" not in player.gear.values()
+    assert after.actors["old-tam"].inventory.get("walking-staff") == 1
+    fake.assert_consumed()
+
+
 async def test_a_companion_must_be_here(make_app: MakeApp) -> None:
     app, http, cid, _ = await started(make_app)
     s = state(app, cid)

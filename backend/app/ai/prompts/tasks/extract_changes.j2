@@ -6,8 +6,9 @@ Read the narration below and list every change to the game state it describes. T
 1. Go through each kind of change and make a private list of any events in the text that qualify. If unsure whether something is an event, include it. Some events must be inferred from the text rather than explicitly stated.
 2. For any events that you listed more than once, keep the best fit. Err on the side of keeping events rather than omitting them entirely; just remove duplicates.
 3. Refer to characters, items and places by the IDs given in square brackets in the game state. A new item, character or route has no ID yet: describe it with its name instead.
-4. Do not report time passing or the player moving to another location; both are handled elsewhere. Do not report damage from the resolved attacks listed below; it is already applied.
-5. Output only the JSON object with the changes in chronological order. Do not include commentary, markdown fences, or any text outside the JSON.
+4. Do not report time passing, nor the player setting out on a journey by choice; both are handled elsewhere. Do report the player being taken to another place by the story (carried off, captured, dragged along, swept away, teleported) as "player_moved". Do not report damage from the resolved attacks listed below; it is already applied.
+5. Things taken from a character (stolen, confiscated, disarmed) are a "transfer" to the taker or a "drop", also when they were equipped.
+6. Output only the JSON object with the changes in chronological order. Do not include commentary, markdown fences, or any text outside the JSON.
 </task>
 
 {% include "attacks.j2" %}

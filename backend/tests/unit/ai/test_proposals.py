@@ -275,6 +275,15 @@ VALID: dict[str, tuple[dict[str, Any], Check]] = {
             and a.mystery_boxes["the-ledger"].text == "The mayor forged it."
         ),
     ),
+    "player_moved": (
+        {"type": "player_moved", "location_id": "kitchen", "companion_ids": ["mira"]},
+        lambda b, a: (
+            a.actors["hero"].location_id == "kitchen"
+            and a.actors["hero"].previous_location_id == "square"
+            and a.actors["mira"].location_id == "kitchen"
+            and a.locations["kitchen"].visited
+        ),
+    ),
 }
 
 INVALID_REFERENCE: dict[str, dict[str, Any]] = {
@@ -373,6 +382,7 @@ INVALID_REFERENCE: dict[str, dict[str, Any]] = {
     },
     "hide": {"type": "hide", "actor_id": "ghost"},
     "mystery": {"type": "mystery", "box_id": "ghost", "name": "Ghost", "text": "x"},
+    "player_moved": {"type": "player_moved", "location_id": "ghost-place"},
 }
 
 BOUND_VIOLATION: dict[str, dict[str, Any]] = {
@@ -382,7 +392,7 @@ BOUND_VIOLATION: dict[str, dict[str, Any]] = {
     "new_skill": {"type": "new_skill", "name": "Stealth"},  # exists
     "item_appear": {"type": "item_appear", "name": "Coin", "quantity": 101},
     "pick_up": {"type": "pick_up", "actor_id": "hero", "thing_id": "chest", "quantity": 2},
-    "drop": {"type": "drop", "actor_id": "hero", "thing_id": "sword"},  # equipped
+    "drop": {"type": "drop", "actor_id": "hero", "thing_id": "tea", "quantity": 9},  # only 3
     "transfer": {
         "type": "transfer",
         "from_actor_id": "hero",
@@ -467,6 +477,7 @@ BOUND_VIOLATION: dict[str, dict[str, Any]] = {
     },
     "hide": {"type": "hide", "actor_id": "hero"},  # the player does not hide from themselves
     "mystery": {"type": "mystery", "name": "One Too Many", "text": "x"},  # no thread left
+    "player_moved": {"type": "player_moved", "location_id": "square"},
 }
 
 TYPE_ERRORS: dict[str, dict[str, Any]] = {
@@ -553,6 +564,7 @@ TYPE_ERRORS: dict[str, dict[str, Any]] = {
     "danger_level": {"type": "danger_level", "level": "4"},
     "hide": {"type": "hide", "actor_id": "Mira Moss"},
     "mystery": {"type": "mystery", "name": "", "text": "x"},
+    "player_moved": {"type": "player_moved", "location_id": "Die Küche"},
 }
 
 
@@ -798,3 +810,34 @@ def test_an_applied_effect_does_not_share_state_with_the_item() -> None:
     apply(state, AdvanceTime(minutes=10), RULES)
     assert state.actors["hero"].status_effects[0].remaining_minutes == 20
     assert state.things["tea"].effects_on_target[0].remaining_minutes == 30
+
+
+@pytest.mark.feature("FP-012")
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"type": "transfer", "from_actor_id": "hero", "to_actor_id": "mira", "thing_id": "sword"},
+        {"type": "drop", "actor_id": "hero", "thing_id": "sword"},
+    ],
+)
+def test_taking_an_equipped_item_unequips_it(change: dict[str, Any]) -> None:
+    # robbed or disarmed in the story: the item really leaves the hand
+    before, result = run(change)
+    assert result.rejected == [] and len(result.applied) == 1
+    hero = result.state.actors["hero"]
+    assert "sword" not in hero.inventory and "sword" not in hero.gear.values()
+    assert "sword" in before.actors["hero"].gear.values()
+
+
+@pytest.mark.feature("FP-012")
+def test_the_player_is_not_moved_from_a_scene_elsewhere() -> None:
+    state = small_state()
+    change = CHANGE.validate_python({"type": "player_moved", "location_id": "square"})
+    result = apply_changes(state, [change], RULES, at="kitchen")  # an offscreen scene
+    assert result.applied == [] and result.rejected[0].code == "not_present"
+
+
+@pytest.mark.feature("FP-012")
+def test_a_companion_must_be_in_the_scene() -> None:
+    _, result = run({"type": "player_moved", "location_id": "kitchen", "companion_ids": ["ghost"]})
+    assert result.applied == [] and result.rejected[0].code in {"unknown_reference", "not_present"}
