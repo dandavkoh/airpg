@@ -13,16 +13,21 @@ export interface Draft {
   character: CharacterSpec
 }
 
+/** A template value only if the profile still offers it; a profile without a list takes any. */
+const offered = (value: string | undefined, choices: readonly string[] | undefined): string =>
+  value && (!choices?.length || choices.includes(value)) ? value : ''
+
 /**
  * The starting character: name and description from the profile's player defaults, class, race and gender
- * from its template; no points are spent, the player spends them in step 3.
+ * from its template (class and race only while the profile lists them); no points are spent, the player
+ * spends them in step 3.
  */
 export function characterOf({ profile, character }: WorldProfileEntry): CharacterSpec {
   return {
     name: profile.default_player_name ?? '',
     description: profile.default_player_description ?? '',
-    class_name: character?.class_name ?? '',
-    race: character?.race ?? '',
+    class_name: offered(character?.class_name, profile.available_classes),
+    race: offered(character?.race, profile.available_races),
     gender: character?.gender ?? '',
     attributes: {},
     skills: {},

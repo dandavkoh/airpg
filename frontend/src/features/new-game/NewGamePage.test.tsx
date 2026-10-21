@@ -192,6 +192,21 @@ describe('NewGamePage', () => {
     expect(checked.at(-1)).toMatchObject({ name: 'Wren', class_name: 'Smith', attributes: {}, skills: {} })
   })
 
+  test('[FP-047] a template class or origin the profile no longer lists is not preselected', async () => {
+    const own = entry('valley', { available_classes: ['Smith'], available_races: ['Elf', 'Dwarf'] })
+    server.use(http.get(api('/world-profiles'), () => HttpResponse.json({ profiles: [own] })))
+    renderApp('/new')
+    await userEvent.type(await screen.findByLabelText('Campaign name'), 'X')
+    await next()
+    expect(await screen.findByRole('combobox', { name: 'Origin' })).toHaveValue('')
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveValue('')
+    expect(within(screen.getByRole('combobox', { name: 'Origin' })).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      '— not set —',
+      'Elf',
+      'Dwarf',
+    ])
+  })
+
   test('[FP-047] points come from the backend; a refused change shows its error at the row', async () => {
     renderApp('/new')
     await userEvent.type(await screen.findByLabelText('Campaign name'), 'X')
