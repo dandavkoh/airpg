@@ -421,12 +421,41 @@ describe('AdventurePage', () => {
       }),
     )
     renderApp(PATH)
+    // a waiting offer opens the dialog by itself once; closed, a blocked move opens it again
+    await screen.findByRole('dialog', { name: 'A choice is waiting' })
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await userEvent.click(await screen.findByRole('button', { name: /To Old Mill/ }))
     const dialog = await screen.findByRole('dialog', { name: 'A choice is waiting' })
     expect(dialog).toHaveTextContent('Answer the quest offers before you go on.')
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Accept' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(answers).toEqual([{ quest: 'q1', accept: true }])
+  })
+
+  test('[FP-020] a quest the story offers opens the dialog to accept or decline it', async () => {
+    const answers: unknown[] = []
+    const rewards = { xp: 0, currency: 0, items: [], faction_reputation: {}, dispositions: [] }
+    let offers: object[] = []
+    server.use(
+      http.get(api('/campaigns/:id/quest-offers'), () => HttpResponse.json(offers)),
+      http.post(api('/campaigns/:id/quest-offers/:qid'), async ({ request, params }) => {
+        answers.push({ quest: params.qid, ...((await request.json()) as object) })
+        offers = []
+        return HttpResponse.json(offers)
+      }),
+    )
+    renderApp(PATH)
+    const source = await startTurn()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    offers = [{ id: 'q1', name: 'Lost Lamb', description: 'Find the lamb.', objectives: [], rewards }]
+    act(() => source.emit('turn_completed', { turn: record }))
+    const dialog = await screen.findByRole('dialog', { name: 'A choice is waiting' })
+    expect(await within(dialog).findByText('Lost Lamb')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Accept' })).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Decline' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(answers).toEqual([{ quest: 'q1', accept: false }])
   })
 
   test('[FP-020] [FP-034] a turn blocked by a level-up opens the ability choice; afterwards the turn goes through', async () => {

@@ -115,6 +115,34 @@ async def test_a_turn_streams_rolls_narration_and_commits_its_changes(make_app: 
     fake.assert_consumed()
 
 
+@pytest.mark.feature("FP-039")
+async def test_the_extraction_knows_what_moves_each_need_bar(make_app: MakeApp) -> None:
+    """Stamina, rest, food and mana change by what the narration describes, not only by time:
+    the extraction sees each bar's triggers (legacy need-bar definitions)."""
+    tired = {
+        "type": "need",
+        "actor_id": "player",
+        "bar_id": "stamina",
+        "direction": "decrease",
+        "magnitude": "large",
+    }
+    app, http, cid, fake = await started(
+        make_app,
+        scripts.turn(
+            "You swing the heavy axe until your arms burn.",
+            scripts.intent("trivial", minutes=0),
+            scripts.changes(tired),
+        ),
+    )
+    before = state(app, cid).actors["player"].need_bars["stamina"]
+    turn, _ = await play(http, cid, "I chop wood with the heavy axe.")
+    assert turn["rejected"] == []
+    extraction = [r for r in fake.requests if r.purpose == "extraction"][-1].messages[-1].content
+    assert "[stamina] Stamina" in extraction and "swinging a heavy weapon" in extraction
+    assert "[rest] Rest" in extraction and "6+ hours of sleep" in extraction
+    assert state(app, cid).actors["player"].need_bars["stamina"] < before
+
+
 @pytest.mark.feature("FP-013")
 async def test_a_normal_turn_needs_at_most_three_ai_calls(make_app: MakeApp) -> None:
     app, http, cid, _ = await started(

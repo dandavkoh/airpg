@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from jinja2 import UndefinedError
 
-from app.ai.context import disposition_types, game_state
+from app.ai.context import disposition_types, game_state, need_triggers
 from app.ai.prompts import render
 from app.ai.schemas.combat import NpcAction
 from app.domain.combat import AttackOutcome
@@ -46,6 +46,7 @@ TASKS = {
     "extract_changes": {
         "narration": "Mara slips the hairpin into her sleeve and steps inside.",
         "disposition_types": disposition_types()[:1],
+        "need_triggers": need_triggers(small_state().actors["hero"])[:1],
     },
     "intro": {},
     "generate_region": {
@@ -176,6 +177,7 @@ TASKS |= {
         "npcs": [_STATE.actors["mira"]],
         "entries": _STATE.history,
         "disposition_types": disposition_types()[:1],
+        "need_triggers": need_triggers(small_state().actors["hero"])[:1],
     },
     "npc_turns": {
         "actors": [_STATE.actors["mira"]],

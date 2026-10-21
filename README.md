@@ -233,7 +233,7 @@ Nach einer Codeänderung startet uvicorn den Worker neu; der Debugger bleibt ver
 | Docker-Basis | `docker compose build && docker compose up -d --wait && curl -fsS http://127.0.0.1:8080/api/v1/health && docker compose down` | Registry |
 | Smoke gegen echte Provider (kostet) | `cd backend && RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai -s` | **ja** |
 
-Stand 2026-10-21: Backend 1085 bestanden, 12 übersprungen (die Smoke-Tests); Vitest 286; Playwright 57 lokal, 54 gegen Docker (3 Tests der Dev-Seite `/_design` nur lokal); Smoke 12/12 mit nemotron.
+Stand 2026-10-21: Backend 1086 bestanden, 12 übersprungen (die Smoke-Tests); Vitest 287; Playwright 57 lokal, 54 gegen Docker (3 Tests der Dev-Seite `/_design` nur lokal); Smoke 12/12 mit nemotron.
 
 - Die Backend-Suite ist **offline**: Jeder Netzwerkversuch lässt den Test scheitern, jede Antwort wird auf einen Kanarien-Key geprüft, und Tests dürfen nur unter `tmp_path` schreiben (während eines Laufs keine Dateien im Repository ändern, sonst meldet der Wächter einen Fehler).
 - Die E2E-Suite braucht `uv sync` im Backend und einmalig `npx playwright install chromium`; sie nutzt die Ports 8765 und 5174.

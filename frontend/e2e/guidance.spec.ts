@@ -65,8 +65,10 @@ test('[FP-143] a quest is paused, an objective is done by hand, and the quest is
   await input(page).fill('I ask Hedda for work.')
   await input(page).press('Enter')
   await expect(page.getByRole('region', { name: /^Roll:/ })).toHaveCount(1)
+  const offer = page.getByRole('dialog', { name: 'A choice is waiting' }) // opens by itself with the offer
+  await offer.getByRole('button', { name: 'Accept' }).click()
+  await expect(offer).toBeHidden()
   await campaignView(page, 'Quests').click()
-  await page.getByRole('button', { name: 'Accept' }).click()
   const quest = page.getByRole('article', { name: /^Lost Lamb/ })
   await quest.getByRole('button', { name: /^Pause Lost Lamb/ }).click()
   await expect(quest.getByText('Paused')).toBeVisible()

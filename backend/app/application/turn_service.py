@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.ai.context import disposition_types, system_prompt, user_prompt
+from app.ai.context import disposition_types, need_triggers, system_prompt, user_prompt
 from app.ai.gateway import (
     AIGateway,
     Message,
@@ -751,6 +751,7 @@ class TurnService:
             attacks=attacks,
             actors=state.actors,
             disposition_types=disposition_types(),
+            need_triggers=need_triggers(state.actors[state.player_id]),
         )
         return await self._structured(
             gateway,

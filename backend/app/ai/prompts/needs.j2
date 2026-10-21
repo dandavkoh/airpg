@@ -1,0 +1,12 @@
+{# Need-bar triggers for change prompts (legacy need-bar-definitions, need-bars-guidance). #}
+{% if need_triggers | default([]) %}
+<needBarTriggers>
+Need bars change with what the text describes, also when an action started earlier goes on (eating, sleeping); report a "need" change for the player when it matches one of these. Passing time already moves the bars by itself: do not report a change for time alone.
+{% for bar in need_triggers %}
+  - [{{ bar.id }}] {{ bar.name }}: {{ bar.description }}
+{% for r in bar.rules %}
+    {{ r.direction }} {{ r.magnitude }}: {{ r.triggers | join('; ') }}
+{% endfor %}
+{% endfor %}
+</needBarTriggers>
+{% endif %}

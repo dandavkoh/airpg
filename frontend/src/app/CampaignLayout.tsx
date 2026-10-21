@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet, useParams, useSearchParams } from 'react-router'
-import { useScene, type SceneView } from '../api/queries/adventure'
+import { NavLink, Outlet, useMatch, useParams, useSearchParams } from 'react-router'
+import { useQuestOffers, useScene, type SceneView } from '../api/queries/adventure'
 import { useAbilitySelection } from '../api/queries/character'
 import { useGameMaster } from '../api/queries/rules'
 import { useTheme } from '../design/theme/useTheme'
@@ -40,6 +40,7 @@ export function CampaignLayout() {
   const scene = useScene(campaignId)
   useCampaignTheme(campaignId, scene.data)
   useOpenPendingAbilities(campaignId)
+  useOpenNewQuestOffers(campaignId)
   const gameMaster = useGameMaster(campaignId)
   const views = gameMaster ? [...VIEWS, GM_VIEW] : VIEWS
   return (
@@ -73,6 +74,32 @@ export function CampaignLayout() {
       <PictureDialog campaignId={campaignId} />
     </div>
   )
+}
+
+/**
+ * FP-020: a quest the story offers (in a turn, an event, on load) opens the choice dialog by itself,
+ * once per offer; closed, it is reopened from the quest log or by a blocked turn (409). The quest log
+ * shows open offers itself, so it opens no dialog over them.
+ */
+function useOpenNewQuestOffers(campaignId: string) {
+  const offers = useQuestOffers(campaignId, true).data
+  const onQuestLog = useMatch('/campaigns/:campaignId/quests') !== null
+  const [, setParams] = useSearchParams()
+  const shown = useRef(new Set<string>())
+  useEffect(() => {
+    const fresh = (offers ?? []).filter((offer) => !shown.current.has(offer.id))
+    if (fresh.length === 0) return
+    fresh.forEach((offer) => shown.current.add(offer.id))
+    if (onQuestLog) return
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set(CHOICE_PARAM, 'quest_offer')
+        return next
+      },
+      { replace: true },
+    )
+  }, [offers, onQuestLog, setParams])
 }
 
 /** Every view of a campaign runs in its theme: world profile, or the player's override (NF-15). */

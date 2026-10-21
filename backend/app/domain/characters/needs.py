@@ -40,6 +40,7 @@ class Threshold(BaseModel):
 class NeedBarDefinition(BaseModel):
     id: Id
     name: str
+    description: str = ""
     min: float = 0
     max: float = 100
     initial: float | None = None
@@ -50,6 +51,15 @@ class NeedBarDefinition(BaseModel):
     hide_increase_to_max: bool = False
     need_values: dict[Direction, dict[Magnitude, float]] = {}
     thresholds: list[Threshold] = []
+    # what moves the bar, for the change extraction (legacy need-bar definitions)
+    small_increase: list[str] = []
+    medium_increase: list[str] = []
+    large_increase: list[str] = []
+    fill_completely: list[str] = []
+    small_decrease: list[str] = []
+    medium_decrease: list[str] = []
+    large_decrease: list[str] = []
+    empty_completely: list[str] = []
 
 
 class NeedBarSet(BaseModel):

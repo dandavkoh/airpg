@@ -182,6 +182,39 @@ def _feelings(actor: Actor, target_id: str) -> list[str]:
     ]
 
 
+# (direction, magnitude) of a `need` change, and the bar's trigger list for it
+_NEED_TRIGGERS = (
+    ("increase", "small", "small_increase"),
+    ("increase", "medium", "medium_increase"),
+    ("increase", "large", "large_increase"),
+    ("increase", "all", "fill_completely"),
+    ("decrease", "small", "small_decrease"),
+    ("decrease", "medium", "medium_decrease"),
+    ("decrease", "large", "large_decrease"),
+    ("decrease", "all", "empty_completely"),
+)
+
+
+def need_triggers(player: Actor) -> list[dict[str, object]]:
+    """For the extraction prompt: what moves each of the player's bars and by how much
+    (legacy `need-bar-definitions`); time alone moves them by itself."""
+    bars = default_need_bars().bars
+    views: list[dict[str, object]] = []
+    for bar_id in player.need_bars:
+        bar = bars.get(bar_id)
+        if bar is None or not is_active(bar, player, in_party=False, was_in_party=False):
+            continue
+        rules = [
+            {"direction": d, "magnitude": m, "triggers": getattr(bar, key)}
+            for d, m, key in _NEED_TRIGGERS
+            if getattr(bar, key)
+        ]
+        views.append(
+            {"id": bar_id, "name": bar.name, "description": bar.description, "rules": rules}
+        )
+    return views
+
+
 def disposition_types() -> list[dict[str, object]]:
     """For the extraction prompt: what moves each axis (legacy `npc-memories`, events)."""
     raw = defs.load("dispositions")

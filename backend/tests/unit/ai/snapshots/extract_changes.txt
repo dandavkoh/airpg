@@ -20,6 +20,16 @@ Read the narration below and list every change to the game state it describes. T
 How NPCs feel about the player; report a "disposition" change when the text clearly moves one:
   - platonic: Represents a character's level of friendship or camaraderie with the player character. Up: friendly conversation; helped by character; shared a personal story; complimented; gave a gift; acted in a way they approve of. Down: insulted; ignored; betrayed (could include things like loss of respect or not being who they thought you were); lied to; acted selfishly; acted in a way they don't approve of; physically harmed; caused significant emotional distress; stole from; endangered; committed serious crime they don't approve of.
 </dispositionTypes>
+<needBarTriggers>
+Need bars change with what the text describes, also when an action started earlier goes on (eating, sleeping); report a "need" change for the player when it matches one of these. Passing time already moves the bars by itself: do not report a change for time alone.
+  - [food] Food: Represents how well-fed the character is. If this reaches 0, the character may suffer penalties to health and attributes. Normal travel does not reduce this need.
+    increase small: light snack
+    increase medium: hearty snack, light meal, small meal
+    increase large: a normal meal; eating an uncommon or better snack or light meal
+    increase all: feast, large meal, hearty meal; eating a rare or better food item of any size; eating until fully satisfied
+    decrease small: strenuous activity
+    decrease large: vomiting
+</needBarTriggers>
 <narration>
 Mara slips the hairpin into her sleeve and steps inside.
 </narration>

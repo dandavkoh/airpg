@@ -59,7 +59,7 @@ test('[FP-042] [FP-043] [FP-141] a found item is picked up and worn; the sheet f
   await expect(page.getByRole('button', { name: 'Wear Iron Helm' })).toBeVisible()
 })
 
-test('[FP-090] [FP-020] [FP-143] a quest offer blocks the next turn until it is accepted', async ({
+test('[FP-090] [FP-020] [FP-143] a quest the story offers opens the dialog by itself and is accepted there', async ({
   page,
   request,
 }) => {
@@ -67,9 +67,7 @@ test('[FP-090] [FP-020] [FP-143] a quest offer blocks the next turn until it is 
   await open(page, id)
   await play(page, 'I ask Hedda for work.', 1)
 
-  await input(page).fill('I look around.')
-  await input(page).press('Enter')
-  const dialog = choice(page)
+  const dialog = choice(page) // no second turn needed: the offer opens the dialog
   await expect(dialog).toContainText('Answer the quest offers before you go on.')
   await expect(dialog).toContainText('Find the lamb')
   await expectNoSeriousAxeViolations(page)
