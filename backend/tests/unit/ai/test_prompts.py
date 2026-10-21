@@ -242,6 +242,14 @@ def test_missing_variables_fail_instead_of_rendering_empty() -> None:
         render("tasks/intent.j2", character_name="Mara")
 
 
+@pytest.mark.feature("NF-14")
+def test_present_characters_show_their_goals_so_they_act_on_them() -> None:
+    state = small_state()
+    assert "    Goals: Feed the village" in game_state(state)
+    state.actors["mira"].is_dead = True  # the dead pursue nothing
+    assert "Goals:" not in game_state(state)
+
+
 def test_optional_blocks_disappear_without_their_values() -> None:
     minimal = render("system.j2", genre="g", tone="t", language="en", banned_tropes=[])
     assert "Banned tropes" not in minimal and "None" not in minimal

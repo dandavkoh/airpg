@@ -50,6 +50,7 @@
 <characters>
   - [mira] Mira:  (party) [faction: Hearth]
     Toward the player: trust: mildly trusting of you (+1 to relevant circumstance modifier)
+    Goals: Feed the village
     About Hero [hero]: friendly cook
 </characters>
 <quests>

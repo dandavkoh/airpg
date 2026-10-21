@@ -104,6 +104,9 @@
 {% if feelings[a.id] %}
     Toward the player: {{ feelings[a.id] | join('; ') }}
 {% endif %}
+{% if a.personality.goals and not a.is_dead %}
+    Goals: {{ a.personality.goals | join('; ') }}
+{% endif %}
 {% for other, text in a.relationships.items() if other in state.actors %}
     About {{ state.actors[other].name }} [{{ other }}]: {{ text }}
 {% endfor %}
