@@ -125,6 +125,7 @@ async def test_fast3_fast4_travel_prose_names_a_far_place_and_a_companion_by_ali
     cut(s, "village-green", "river-dock")
     s.actors["old-tam"].aliases = ["Tammy"]
     service.repo.save(cid, s, campaign.version)
+    before = state(app, cid)
     turn, _ = await play(http, cid, '"Tammy, walk with me to the dock."')
     assert turn["travel"] == {
         "exit_id": None,
@@ -133,7 +134,10 @@ async def test_fast3_fast4_travel_prose_names_a_far_place_and_a_companion_by_ali
         "fast_travel": True,
         "travel_minutes": 11,
     }
-    assert state(app, cid).actors["player"].location_id == "village-green"  # nobody moved yet
+    after = state(app, cid)  # REG-3: the turn really goes there, the route's time passes
+    assert after.actors["player"].location_id == "river-dock"
+    assert after.actors["old-tam"].location_id == "river-dock"
+    assert after.time.total_minutes - before.time.total_minutes == 11
 
 
 @pytest.mark.feature("FP-065")

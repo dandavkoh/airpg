@@ -158,8 +158,8 @@ class SpellCast(BaseModel):
 
 class TravelSuggestion(BaseModel):
     """The action sets out through this exit, or (`fast_travel`) to a visited place further
-    away. The turn does not move anyone; the client confirms with `POST …/move` or
-    `POST …/fast-travel` (`companion_ids`), like legacy travel metadata (REG-3, FAST-3/4)."""
+    away (REG-3, FAST-3/4). A successful action goes there within the turn, before the
+    narration, with the party and these companions; a failed one stays put."""
 
     exit_id: Id | None
     destination_id: Id
@@ -605,6 +605,9 @@ class TurnService:
                 },
             )
 
+        if travel is not None and outcome.success:
+            state = await self._set_out(state, travel, notes)
+            player = state.actors[state.player_id]
         await live.emit("status", {"phase": "narrating"})
         narration_req = TextRequest(
             purpose="narration",
@@ -863,6 +866,18 @@ class TurnService:
                 "ai_calls": calls,
             }
         )
+
+    async def _set_out(
+        self, state: GameState, travel: TravelSuggestion, notes: list[str]
+    ) -> GameState:
+        """The narration then describes the place the player really reached."""
+        try:
+            return await self.campaigns.travel_within_turn(
+                state, travel.destination_id, travel.travel_minutes, travel.companion_ids
+            )
+        except AppError as exc:  # dead, a pending choice, the place could not be generated
+            notes.append(f"travel to {travel.destination_id!r} not possible: {exc.detail}")
+            return state
 
     async def _expand_scene(self, state: GameState) -> GameState:
         """The story moved the player (`player_moved`) to a place not generated yet: it becomes

@@ -22543,7 +22543,7 @@
           "destination_id"
         ],
         "title": "TravelSuggestion",
-        "description": "The action sets out through this exit, or (`fast_travel`) to a visited place further\naway. The turn does not move anyone; the client confirms with `POST …/move` or\n`POST …/fast-travel` (`companion_ids`), like legacy travel metadata (REG-3, FAST-3/4)."
+        "description": "The action sets out through this exit, or (`fast_travel`) to a visited place further\naway (REG-3, FAST-3/4). A successful action goes there within the turn, before the\nnarration, with the party and these companions; a failed one stays put."
       },
       "TryToHide": {
         "properties": {

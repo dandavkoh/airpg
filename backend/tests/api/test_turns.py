@@ -13,6 +13,7 @@ from app.ai.budget import Budget
 from app.ai.fake import FakeGateway
 from app.ai.gateway import AIUnavailable, TextDelta, TextRequest, TextResult
 from app.application.campaign_service import CampaignService
+from app.domain.rules.checks import Degree
 from app.domain.state import GameState
 from tests import scripts
 
@@ -353,20 +354,20 @@ async def test_turn_input_is_validated(make_app: MakeApp) -> None:
 
 
 @pytest.mark.feature("FP-064")
-async def test_reg3_travel_prose_suggests_the_move_and_the_companion_comes_along(
+async def test_reg3_travel_prose_moves_the_player_and_the_companion_comes_along(
     make_app: MakeApp,
 ) -> None:
-    """REG-3: the turn names the destination and the companion (by alias) but moves nobody
-    and adds no time; the confirmed move takes both, the companion does not join the party."""
+    """REG-3: "I go to the mill" really goes there within the turn, before the narration, so
+    the narration describes the generated mill; the companion named by alias comes along
+    without joining the party, the exit's travel time passes."""
     travel = {"destination_id": "old-mill", "companions": ["Tam", "Nobody"]}
     intent = scripts.dumps(
         {"reason": "Walking over.", "type": "trivial", "minutes": 0, "travel": travel}
     )
-    app, http, cid, _ = await started(
+    app, http, cid, fake = await started(
         make_app,
-        scripts.turn("You set off together.", intent),
+        scripts.turn("You reach the mill together.", intent),
         {"generation": [scripts.dumps(scripts.details("Mill Keeper"))]},
-        scripts.memories(),
     )
     service: CampaignService = app.state.campaigns
     campaign, s = service.repo.load(cid)
@@ -374,6 +375,7 @@ async def test_reg3_travel_prose_suggests_the_move_and_the_companion_comes_along
     service.repo.save(cid, s, campaign.version)
     before = state(app, cid)
     turn, _ = await play(http, cid, '"Tam, come with me to the mill," I say, and we go.')
+    assert turn["status"] == "completed", turn
     assert turn["travel"] == {
         "exit_id": "village-green-to-old-mill",
         "destination_id": "old-mill",
@@ -382,22 +384,37 @@ async def test_reg3_travel_prose_suggests_the_move_and_the_companion_comes_along
         "travel_minutes": 5,
     }
     assert "companion 'Nobody' is not here" in turn["notes"]
-    mid = state(app, cid)
-    assert mid.actors["player"].location_id == "village-green" and mid.time == before.time
-    moved = await http.post(
-        f"{API}/campaigns/{cid}/move",
-        json={
-            "exit_id": turn["travel"]["exit_id"],
-            "companion_ids": turn["travel"]["companion_ids"],
-        },
-    )
-    assert moved.status_code == 200
     after = state(app, cid)
+    assert after.actors["player"].location_id == "old-mill"
+    assert not after.locations["old-mill"].is_stub
     assert after.actors["old-tam"].location_id == "old-mill"
     assert after.actors["hedda-brook"].location_id == "village-green"
     assert after.actors["player"].party_member_ids == []
-    assert after.time.total_minutes - mid.time.total_minutes == 5
-    assert [a["id"] for a in moved.json()["present"]] == ["old-tam", "mill-keeper"]
+    assert after.time.total_minutes - before.time.total_minutes == 5
+    narration = [r for r in fake.requests if r.purpose == "narration"][-1]  # [0] is the intro
+    assert (
+        "Old Mill" in narration.messages[-1].content
+        and "Mill Keeper" in narration.messages[-1].content
+    )
+    fake.assert_consumed()
+
+
+@pytest.mark.feature("REG-3")
+async def test_a_failed_travel_action_stays_put(make_app: MakeApp) -> None:
+    travel = {"destination_id": "old-mill", "companions": []}
+    intent = scripts.dumps(
+        {
+            "reason": "Over the fence.",
+            "type": "plausible",
+            "minutes": 0,
+            "travel": travel,
+            "check": scripts.check(difficulty="legendary"),
+        }
+    )
+    app, http, cid, _ = await started(make_app, scripts.turn("You slip and fall back.", intent))
+    turn, _ = await play(http, cid, "I climb the fence towards the mill.")
+    assert not Degree(turn["outcome"]).success
+    assert state(app, cid).actors["player"].location_id == "village-green"
 
 
 @pytest.mark.feature("FP-012")

@@ -1016,6 +1016,15 @@ class CampaignService:
             self.repo.save(campaign_id, state, campaign.version)
             return scene(state, self.rules_of(state).character)
 
+    async def travel_within_turn(
+        self, state: GameState, destination_id: str, minutes: int, companion_ids: Sequence[str]
+    ) -> GameState:
+        """REG-3: a turn's action that sets out goes there like `move`/`fast_travel`, inside
+        the turn's lock and before its narration; a stub destination is generated first."""
+        self._may_travel(state, companion_ids)
+        state = await self.generation(state).expand(state, destination_id)
+        return await self._arrive(state, destination_id, minutes, companion_ids, None)
+
     def _may_travel(self, state: GameState, companion_ids: Sequence[str]) -> None:
         player = state.actors[state.player_id]
         if player.is_dead:
@@ -1032,10 +1041,11 @@ class CampaignService:
         target: str,
         minutes: int,
         companion_ids: Sequence[str],
-        kind: str,
+        kind: str | None,
     ) -> GameState:
         """Leave (memories of those staying), move with the party and companions, let the
-        time pass, visit, record, resolve events that came due on the way."""
+        time pass, visit, record (not with `kind=None`: a turn's narration tells it), resolve
+        events that came due on the way."""
         player = state.actors[state.player_id]
         origin = player.location_id or ""
         last_visited = (
@@ -1055,10 +1065,11 @@ class CampaignService:
         commands += [MoveActor(actor_id=m, location_id=target) for m in followers]
         commands += [AdvanceTime(minutes=minutes), VisitLocation(location_id=target)]
         state = self.apply(state, commands)
-        entry = history_command(
-            state, role=Role.SYSTEM, kind=kind, created_at=self.now(), location_id=target
-        )
-        state = self.apply(state, [entry])
+        if kind is not None:
+            entry = history_command(
+                state, role=Role.SYSTEM, kind=kind, created_at=self.now(), location_id=target
+            )
+            state = self.apply(state, [entry])
         state = await self._hostile_arrival(state, target, last_visited)
         state = self.apply(state, [CheckHidden()])  # HIDE-7: a new place, a first look
         # ponytail: events due during travel resolve on arrival, without a turn budget;

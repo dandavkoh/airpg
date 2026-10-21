@@ -8302,8 +8302,8 @@ export interface components {
         /**
          * TravelSuggestion
          * @description The action sets out through this exit, or (`fast_travel`) to a visited place further
-         *     away. The turn does not move anyone; the client confirms with `POST …/move` or
-         *     `POST …/fast-travel` (`companion_ids`), like legacy travel metadata (REG-3, FAST-3/4).
+         *     away (REG-3, FAST-3/4). A successful action goes there within the turn, before the
+         *     narration, with the party and these companions; a failed one stays put.
          */
         TravelSuggestion: {
             /** Exit Id */

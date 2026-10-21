@@ -233,7 +233,7 @@ Nach einer Codeänderung startet uvicorn den Worker neu; der Debugger bleibt ver
 | Docker-Basis | `docker compose build && docker compose up -d --wait && curl -fsS http://127.0.0.1:8080/api/v1/health && docker compose down` | Registry |
 | Smoke gegen echte Provider (kostet) | `cd backend && RUN_EXTERNAL_AI_TESTS=1 uv run pytest -m external_ai -s` | **ja** |
 
-Stand 2026-10-21: Backend 1084 bestanden, 12 übersprungen (die Smoke-Tests); Vitest 286; Playwright 57 lokal, 54 gegen Docker (3 Tests der Dev-Seite `/_design` nur lokal); Smoke 12/12 mit nemotron.
+Stand 2026-10-21: Backend 1085 bestanden, 12 übersprungen (die Smoke-Tests); Vitest 286; Playwright 57 lokal, 54 gegen Docker (3 Tests der Dev-Seite `/_design` nur lokal); Smoke 12/12 mit nemotron.
 
 - Die Backend-Suite ist **offline**: Jeder Netzwerkversuch lässt den Test scheitern, jede Antwort wird auf einen Kanarien-Key geprüft, und Tests dürfen nur unter `tmp_path` schreiben (während eines Laufs keine Dateien im Repository ändern, sonst meldet der Wächter einen Fehler).
 - Die E2E-Suite braucht `uv sync` im Backend und einmalig `npx playwright install chromium`; sie nutzt die Ports 8765 und 5174.
@@ -397,7 +397,7 @@ Für einen exakten Stand des Archivs vorher ein Backup ziehen und das Volume lee
 
 - **Eine Person, ein Rechner:** kein Login, ein Backend-Prozess pro Datenverzeichnis (ein zweiter gleichzeitiger Schreiber bekommt 409).
 - **Modellabhängig:** Tempo und Zuverlässigkeit hängen stark vom Modell ab. Mit `nvidia/nemotron-3-ultra-550b-a55b` dauert ein neues Spiel rund 4–5 min und ein Zug 30–150 s; langsame Reasoning-Modelle brauchen ein Vielfaches und scheitern öfter an Schemas ([Provider-Notizen](docs/ai-provider-notes.md)). Ein Zug braucht meist 3 KI-Aufrufe (höchstens `AI_MAX_CALLS_PER_TURN`), jeder mit bis zu 3 Reparaturversuchen.
-- **Ein Zug bewegt nicht:** Er erkennt ein Reiseziel als Vorschlag; bewegt wird über die Wege in der Szene (`POST …/move`) oder Schnellreise.
+- **Reisen im Zug:** Sagt der Spieler, dass er zu einem angrenzenden oder schon besuchten Ort geht, reist ein erfolgreicher Zug vor der Erzählung dorthin (mit Gruppe und genannten Begleitern); ein gescheiterter bleibt stehen. Ziele, die weder angrenzen noch besucht sind, erkennt der Zug nicht als Reise.
 - **Neue NPCs aus einem Zug** sind zunächst schlicht; ein Hintergrundjob ergänzt ihre Werte (nur mit Hintergrundaufrufen).
 - **Bilder** gibt es nur mit einem unter `AI_ROUTES.image` gerouteten Provider; getestet sind sie bisher nur mit der Fake-KI. Uploads bis 10 MiB, Anfragen bis 16 MiB.
 - **Sprachlisten** (Slopwords, Namen, Tropen) gibt es auf Englisch und Deutsch; in anderen Kampagnensprachen sind diese Detektoren aus.
