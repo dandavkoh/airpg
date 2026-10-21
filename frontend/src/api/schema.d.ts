@@ -5554,11 +5554,6 @@ export interface components {
             name?: string | null;
             /** Travel Minutes */
             travel_minutes: number;
-            /**
-             * Bidirectional
-             * @default true
-             */
-            bidirectional: boolean;
         };
         /**
          * NewPlace

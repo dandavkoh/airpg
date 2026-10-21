@@ -10,6 +10,7 @@ import { shortMinutes } from '../../lib/numbers'
 import { Graph, type GraphNode } from '../../design/game/Graph'
 import { PlaceItem } from './PlaceItem'
 import { WayDialog } from './WayDialog'
+import { onePerPair } from '../../lib/graph'
 import { DeletePlaceDialog, EditPlaceDialog, EditRegionDialog } from './WorldEditors'
 
 type RegionNode = WorldMap['regions'][number]
@@ -54,7 +55,7 @@ export function RegionView({ campaignId, regionId, regionName, regions, gameMast
         nodes: data.nodes.map(
           (n): GraphNode => ({ id: n.id, label: n.name, kind: n.here ? 'here' : n.favorite ? 'favorite' : n.stub ? 'unexplored' : 'visited' }),
         ),
-        edges: data.edges.map((e) => ({ id: e.exit_id, source: e.from_id, target: e.to_id })),
+        edges: onePerPair(data.edges.map((e) => ({ id: e.exit_id, source: e.from_id, target: e.to_id }))),
       },
     [data],
   )

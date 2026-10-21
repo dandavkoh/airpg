@@ -41,7 +41,6 @@ export function WayDialog({ campaignId, from, places, language, control }: WayDi
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [minutes, setMinutes] = useState(DEFAULT_MINUTES)
-  const [twoWay, setTwoWay] = useState(true)
   const errors = fieldMessages(add.error, t)
   const changeOpen = (next: boolean) => {
     if (!next) add.reset()
@@ -51,7 +50,7 @@ export function WayDialog({ campaignId, from, places, language, control }: WayDi
     const where: Partial<NewExit> =
       target === 'known' ? { to_location_id: to } : { new_place: { name, description, kind: target } }
     add.mutate(
-      { from_location_id: from.id, travel_minutes: minutes, bidirectional: twoWay, ...where },
+      { from_location_id: from.id, travel_minutes: minutes, ...where },
       {
         onSuccess: () => {
           setOpen(false)
@@ -122,10 +121,6 @@ export function WayDialog({ campaignId, from, places, language, control }: WayDi
           </>
         )}
         <NumberField label={t('map.edit.minutes')} value={minutes} onChange={(value) => setMinutes(value ?? 0)} error={errors.travel_minutes} />
-        <label className="flex min-h-11 items-center gap-2">
-          <input type="checkbox" className="size-5" checked={twoWay} onChange={(event) => setTwoWay(event.target.checked)} />
-          {t('map.edit.twoWay')}
-        </label>
         {add.isError && Object.keys(errors).length === 0 && <RefusalError error={add.error} prefix="map.refused" />}
       </div>
     </Dialog>

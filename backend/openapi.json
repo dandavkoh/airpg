@@ -16343,11 +16343,6 @@
             "maximum": 10080.0,
             "minimum": 0.0,
             "title": "Travel Minutes"
-          },
-          "bidirectional": {
-            "type": "boolean",
-            "title": "Bidirectional",
-            "default": true
           }
         },
         "type": "object",

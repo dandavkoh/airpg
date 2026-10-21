@@ -216,7 +216,6 @@ class NewExitRequest(BaseModel):
     new_place: NewPlace | None = Field(None, description="… a new one (exactly one of both).")
     name: Name | None = Field(None, description="Default: the destination's name.")
     travel_minutes: int = Field(ge=0, le=7 * 1440)
-    bidirectional: bool = True
 
     @model_validator(mode="after")
     def _one_destination(self) -> Self:
@@ -911,8 +910,8 @@ class CampaignService:
             return state.actors[state.player_id]
 
     async def add_exit(self, campaign_id: str, request: NewExitRequest) -> list[Exit]:
-        """Manual exit (FP-063); a two-way exit gets its reverse edge unless it leads to an
-        unexplored stub (that edge is added when the stub is expanded)."""
+        """Manual exit (FP-063); every way goes both ways: it gets its reverse edge unless it
+        leads to an unexplored stub (that edge is added when the stub is expanded)."""
         async with self.exclusive(campaign_id):
             campaign, state = self.repo.load(campaign_id)
             origin = state.locations.get(request.from_location_id)
@@ -934,9 +933,9 @@ class CampaignService:
                 raise invalid(RuleViolation("unknown_reference", "two different locations needed"))
             forward = exit_between(
                 state, origin.id, target.id, request.name or target.name, request.travel_minutes
-            ).model_copy(update={"bidirectional": request.bidirectional})
+            )
             commands = [AddExit(exit=forward)]
-            if request.bidirectional and not target.is_stub:
+            if not target.is_stub:
                 taken = {*state.exits, forward.id}
                 back = forward.model_copy(
                     update={

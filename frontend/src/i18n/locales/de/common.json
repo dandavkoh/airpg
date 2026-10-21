@@ -1430,7 +1430,6 @@
       "description": "Beschreibung",
       "newHint": "Die Geschichte füllt ihn aus, wenn du das erste Mal hingehst.",
       "minutes": "Reisezeit in Minuten",
-      "twoWay": "In beide Richtungen",
       "wayAdded": "Neuer Weg von {{name}} hinzugefügt.",
       "removeWay": "Weg von {{from}} nach {{to}} entfernen",
       "remove": "Entfernen",

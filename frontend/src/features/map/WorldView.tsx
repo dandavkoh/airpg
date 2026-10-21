@@ -6,6 +6,7 @@ import { Button } from '../../design/primitives/Button'
 import { ErrorState } from '../../design/primitives/ErrorState'
 import { Skeleton } from '../../design/primitives/Skeleton'
 import { Graph, type GraphNode } from '../../design/game/Graph'
+import { onePerPair } from '../../lib/graph'
 
 interface WorldViewProps {
   campaignId: string
@@ -24,7 +25,7 @@ export function WorldView({ campaignId, language, onOpenRegion }: WorldViewProps
     () =>
       data && {
         nodes: data.regions.map((r): GraphNode => ({ id: r.id, label: r.name, kind: r.here ? 'here' : r.pending ? 'unexplored' : 'visited' })),
-        edges: data.links.map((l) => ({ id: `${l.from_id}>${l.to_id}`, source: l.from_id, target: l.to_id })),
+        edges: onePerPair(data.links.map((l) => ({ id: `${l.from_id}>${l.to_id}`, source: l.from_id, target: l.to_id }))),
       },
     [data],
   )

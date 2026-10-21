@@ -54,7 +54,7 @@ Kampagnen-Metadaten (Name, Besitzer, Zeitstempel, Version, letzter Zug) stehen n
 | Implantate | Item im Inventar, `implant_slot` passt, kein Item doppelt. |
 | Module | Slot- und Modultypen stammen aus `world.module_slot_types`. Installierte Module passen in freie Slots, liegen beim selben Halter wie das Basis-Item und stecken in höchstens einem Item. Ein Modul hat keine eigenen Slots; nur ausrüstbare Items haben Slots. |
 | Region | Jeder Ort hat genau eine Region. Ein noch nicht erzeugter Ort darf zu einem `RegionStub` gehören (Eingang in eine noch nicht erzeugte Region). Die Regionshierarchie ist zyklenfrei. |
-| Ausgänge | Start und Ziel existieren. `bidirectional` verlangt die Rückrichtung, außer ein Ende ist ein noch nicht erzeugter Ort (die Rückrichtung entsteht bei der Erzeugung). |
+| Ausgänge | Start und Ziel existieren. `bidirectional` verlangt die Rückrichtung, außer ein Ende ist ein noch nicht erzeugter Ort (die Rückrichtung entsteht bei der Erzeugung). Neue Wege sind immer beidseitig; `bidirectional: false` gibt es nur noch in älteren Spielständen. Die Karte zeichnet ein Wegepaar als eine Linie. |
 | Kalender | Monats-, Jahreszeiten- und Feiertagsverweise zeigen auf existierende Indizes und Tage. |
 | Tracker | Der Wert passt zur Art (Countdown → `until`, Fortschritt → `value` + `total`, …). |
 

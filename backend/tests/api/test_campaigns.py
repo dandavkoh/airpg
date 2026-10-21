@@ -421,6 +421,28 @@ async def test_manual_exits_are_stored_once_per_direction_and_deleted_in_pairs(
 
 
 @pytest.mark.feature("FP-063")
+async def test_every_manual_way_goes_both_ways(make_app: MakeApp) -> None:
+    app, http, cid = await new_game(make_app, scripts.dumps(scripts.details()))
+    await move(http, cid, exit_to(app, cid, "old-mill"))
+    url = f"{API}/campaigns/{cid}/exits"
+    pair = next(
+        e
+        for e in state(app, cid).exits.values()
+        if (e.from_location_id, e.to_location_id) == ("old-mill", "village-green")
+    )
+    assert (await http.delete(f"{url}/{pair.id}")).status_code == 204
+    # an old client still asking for a one-way exit gets the way back as well
+    body = {"from_location_id": "old-mill", "to_location_id": "village-green", "travel_minutes": 2}
+    created = await http.post(url, json=body | {"bidirectional": False})
+    assert created.status_code == 201
+    assert sorted((e["from_location_id"], e["to_location_id"]) for e in created.json()) == [
+        ("old-mill", "village-green"),
+        ("village-green", "old-mill"),
+    ]
+    assert all(e["bidirectional"] for e in created.json())
+
+
+@pytest.mark.feature("FP-063")
 async def test_an_exit_to_a_new_place_makes_a_room_or_a_region_within_this_one(
     make_app: MakeApp,
 ) -> None:

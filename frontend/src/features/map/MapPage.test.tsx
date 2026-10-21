@@ -190,7 +190,7 @@ describe('Map editing', () => {
         {
           method: 'POST',
           url: '/api/v1/campaigns/valley-days/exits',
-          body: { from_location_id: 'village-green', travel_minutes: 5, bidirectional: true, new_place: { name: 'Bakery', description: '', kind: 'location' } },
+          body: { from_location_id: 'village-green', travel_minutes: 5, new_place: { name: 'Bakery', description: '', kind: 'location' } },
         },
       ]),
     )
