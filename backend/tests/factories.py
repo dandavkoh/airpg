@@ -130,7 +130,7 @@ def small_state() -> GameState:
                 dispositions={"hero": {"trust": 16}},
                 relationships={"hero": "friendly cook"},
                 abilities=[Ability(name="Stove Mastery", type="Passive")],
-                pending_abilities={4: [Ability(name="Cold Tolerance", level=4)]},
+                pending_abilities={4: [Ability(name="Cold Tolerance")]},
                 personality=Personality(goals=["Feed the village"]),
                 skills={"charm": 13},
             ),

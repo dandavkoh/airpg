@@ -73,7 +73,7 @@ export function useSlashCommand(campaignId: string, scene: SceneView, calendar: 
         case 'respec_skills':
           return { type: 'respec_skills', actor_id: actorId(v.actor) }
         default:
-          return { type: 'respec_abilities', from_level: num('from_level'), to_level: v.to_level === undefined ? null : num('to_level'), actor_id: actorId(v.actor) }
+          return { type: 'respec_abilities', actor_id: actorId(v.actor) }
       }
     },
     [actorId, base, scene, t],

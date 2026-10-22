@@ -9,12 +9,12 @@ Location: The Rusty Anchor (tavern).
 
 <character>
   <description></description>
-  <abilities>Stove Mastery (level 1)</abilities>
+  <abilities>Stove Mastery</abilities>
   <attributes>strength=10, dexterity=12, constitution=11, intelligence=10, wisdom=10, charisma=9</attributes>
   <skills>ranged-combat (Ranged Combat)=1, melee-combat (Melee Combat)=1, perception (Perception)=1, stealth (Stealth)=1, first-aid (First Aid)=1, scavenging (Scavenging)=1, negotiation (Negotiation)=1, intimidation (Intimidation)=1, charm (Charm)=13, bluff (Bluff)=1, insight (Insight)=1, lockpicking (Lockpicking)=1, sleight-of-hand (Sleight of Hand)=1, survival (Survival)=1, crafting (Crafting)=1, repair (Repair)=1, acrobatics (Acrobatics)=1, deception (Deception)=1, dodge (Dodge)=1, farming-botany (Farming/Botany)=1, animal-handling (Animal Handling)=1</skills>
 </character>
 
-- "abilities": exactly 3 new abilities for each of the levels 2, with that "level". Abilities are narrative: no numbers, no mechanics. "type" is "Active", "Passive" or "Triggered". Names are new, never one of the abilities above.
+- "abilities": exactly 3 new abilities. Abilities are narrative: no numbers, no mechanics, no level of their own (they grow with the character). "type" is "Active", "Passive" or "Triggered". Names are new, never one of the abilities above.
 - "attributes": attribute id -> points added; exactly 3 attribute points in total.
 - "skills": skill id -> points added; exactly 2 skill points in total. Only the skill ids listed above.
 - Spend the points where they fit the character's class, background and what they have been doing.

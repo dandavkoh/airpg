@@ -46,13 +46,13 @@ class CharacterRules(BaseModel):
 
 
 class Ability(BaseModel):
-    """Narrative ability (FP-034); mechanics are spells (FP-182) or NF-04."""
+    """Narrative ability (FP-034); mechanics are spells (FP-182) or NF-04. It has no level of its
+    own: it works at the strength of its owner's current level, so it grows with them."""
 
     name: Name
     description: Text = ""
     short_description: Text = ""
     type: Label = ""  # Passive, Active, ... (AI vocabulary)
-    level: Level = 1
 
 
 class Personality(BaseModel):
@@ -124,7 +124,7 @@ class Actor(BaseModel):
     skills: dict[Id, int] = {}
     abilities: list[Ability] = []
     declined_abilities: list[Name] = []
-    pending_abilities: dict[int, list[Ability]] = {}  # level -> choices offered on level-up
+    pending_abilities: dict[int, list[Ability]] = {}  # level-up -> choices offered for it
     spells: list[Spell] = []  # FP-182
     party_member_ids: list[Id] = []
     was_ever_in_party: bool = False

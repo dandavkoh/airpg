@@ -484,14 +484,12 @@ describe('AdventurePage', () => {
       description: `${name}.`,
       short_description: '',
       type: 'Passive',
-      level: 2,
     }))
     let pending: Schemas['Selection'] | null = {
       level: 2,
       required: 3,
       options_per_level: 3,
       options,
-      preselected: [],
       options_ready: true,
       options_to_generate: 3,
     }
@@ -609,8 +607,8 @@ describe('abilities panel (legacy player_abilities_modal_ui)', () => {
     box.setSelectionRange(6, 6)
     await userEvent.click(screen.getByRole('button', { name: 'Abilities' }))
     const panel = await screen.findByRole('dialog', { name: 'Your abilities' })
-    expect(within(panel).getByText('Active')).toBeInTheDocument()
-    expect(within(panel).getByText('Passive')).toBeInTheDocument()
+    expect(within(panel).getByRole('heading', { name: 'Active' })).toBeInTheDocument()
+    expect(within(panel).getByRole('heading', { name: 'Passive' })).toBeInTheDocument()
     await userEvent.click(within(panel).getByRole('button', { name: /^Quick Draw/ }))
     expect(box).toHaveValue('I use [Quick Draw] now.')
   })

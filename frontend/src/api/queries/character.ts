@@ -55,6 +55,16 @@ export function useChooseAbilities(id: string) {
   })
 }
 
+/** FP-034: rewrites one known ability (name, texts, type); the scene and the sheet show it after. */
+export function useEditAbility(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (edit: components['schemas']['AbilityEdit']) =>
+      apiRequest<Actor>(`${path(id)}/abilities`, { method: 'PUT', body: edit }),
+    onSuccess: () => invalidate(),
+  })
+}
+
 type Equip = components['schemas']['EquipRequest'] & { wear: boolean }
 
 /** FP-043: the backend picks the first free slot of the item's type when `slot` is left out. */

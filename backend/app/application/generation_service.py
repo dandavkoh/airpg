@@ -146,17 +146,9 @@ class GenerationService:
             items = name_problems("item", [t.name for t in kit.player_items], [], state.language)
             names = [normalize(a.name) for a in kit.player_abilities]
             problems = [] if len(set(names)) == len(names) else ["ability names must be unique"]
-            per_level = self.rules.abilities_per_level
-            problems += [
-                f"give at most {per_level} abilities for level {lvl}"
-                for lvl in {a.level for a in kit.player_abilities}
-                if sum(a.level == lvl for a in kit.player_abilities) > per_level
-            ]
-            problems += [
-                f"ability {a.name!r}: level {a.level} is above the player's level"
-                for a in kit.player_abilities
-                if a.level > player.level
-            ]
+            most = self.rules.abilities_per_level * player.level
+            if len(kit.player_abilities) > most:
+                problems.append(f"give at most {most} abilities in all")
             problems += [p for p in items if "already used" not in p] + thing_problems(
                 kit.player_items
             )

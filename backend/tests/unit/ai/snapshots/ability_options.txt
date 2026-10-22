@@ -5,9 +5,9 @@ The below context is an account of the current game state, including the setting
 Location: The Rusty Anchor (tavern).
 </gameState>
 
-<task>Offer 6 new ability options for Hero at level 2; the player picks 3 of all options for this level.</task>
+<task>Hero reached level 2. Offer 6 new ability options; the player picks 3 of them.</task>
 
-- Abilities are narrative: no numbers, no mechanics. "type" is "Active", "Passive" or "Triggered"; "level" is 2.
+- Abilities are narrative: no numbers, no mechanics, no level of their own (they grow with the character). "type" is "Active", "Passive" or "Triggered".
 - Fit the character's class, race, background and what they have been doing in the story; some may synergize with what they have.
 - Every name is new: never one of these (known or declined before):
   - Stove Mastery

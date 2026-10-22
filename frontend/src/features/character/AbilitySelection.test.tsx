@@ -8,12 +8,11 @@ import { api, problem, renderApp, server } from '../../test/renderApp'
 type Selection = components['schemas']['Selection']
 type Choice = components['schemas']['AbilityChoice']
 
-const option = (name: string, level: number, type = 'Passive') => ({
+const option = (name: string, type = 'Passive') => ({
   name,
   description: `${name}, learned on the road.`,
   short_description: '',
   type,
-  level,
 })
 
 const NAMES = ['Iron Lungs', 'Night Eyes', 'Steady Hands', 'Wolf Tongue', 'Long Stride', 'Calm Mind']
@@ -22,8 +21,7 @@ const selection = (level: number, ready: boolean, overrides: Partial<Selection> 
   level,
   required: 3,
   options_per_level: 6,
-  options: ready ? NAMES.map((name) => option(`${name} ${level}`, level)) : [],
-  preselected: [],
+  options: ready ? NAMES.map((name) => option(`${name} ${level}`)) : [],
   options_ready: ready,
   options_to_generate: 6,
   ...overrides,
@@ -107,11 +105,11 @@ describe('ability selection', () => {
     expect(chosen).toEqual([])
   })
 
-  test('[FP-034] preselected abilities of the level start chosen', async () => {
-    pending = [selection(2, true, { preselected: ['Iron Lungs 2'] })]
+  test('[FP-034] a level-up that owes fewer abilities asks only for those, and nothing starts chosen', async () => {
+    pending = [selection(2, true, { required: 2 })]
     const dialog = await openFromSheet()
-    expect(within(dialog).getByRole('button', { name: /^Iron Lungs 2/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(dialog).getByRole('status')).toHaveTextContent('1 of 3 chosen')
+    expect(within(dialog).getByRole('button', { name: /^Iron Lungs 2/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(dialog).getByRole('status')).toHaveTextContent('0 of 2 chosen')
   })
 
   test('[FP-034] a 422 of the backend is shown in the dialog and the choice is kept', async () => {
@@ -164,7 +162,7 @@ describe('ability selection, complete (S37)', () => {
   test('[FP-034] the dialog opens by itself on load, and again from the sheet after closing it', async () => {
     const dialog = await openFromSheet()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
-    expect(await screen.findByText('Level 2 waits for its abilities. Turns are paused until you choose.')).toBeInTheDocument()
+    expect(await screen.findByText('Your level-up to level 2 waits for new abilities. Turns are paused until you choose.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Choose abilities' }))
     expect(await screen.findByRole('dialog', { name: 'A choice is waiting' })).toBeInTheDocument()
   })
@@ -188,9 +186,9 @@ describe('ability selection, complete (S37)', () => {
     pending = [
       selection(2, true, {
         options: [
-          { name: 'Quick Draw', description: 'Draw before anyone else in a duel.', short_description: 'Fast hands.', type: 'Active', level: 2 },
-          { name: 'Thick Skin', description: 'Shrug off small cuts.', short_description: '', type: 'Passive', level: 2 },
-          { name: 'Last Stand', description: 'Rise once more when felled.', short_description: '', type: 'Triggered', level: 2 },
+          { name: 'Quick Draw', description: 'Draw before anyone else in a duel.', short_description: 'Fast hands.', type: 'Active' },
+          { name: 'Thick Skin', description: 'Shrug off small cuts.', short_description: '', type: 'Passive' },
+          { name: 'Last Stand', description: 'Rise once more when felled.', short_description: '', type: 'Triggered' },
         ],
       }),
     ]
@@ -213,6 +211,6 @@ describe('ability selection, complete (S37)', () => {
     expect(status).toHaveTextContent('1 of 3 chosen')
     await pick(dialog, 'Night Eyes 2', 'Calm Mind 2')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Learn these abilities' }))
-    await waitFor(() => expect(within(dialog).getByRole('status')).toHaveTextContent('Learned for level 2.'))
+    await waitFor(() => expect(within(dialog).getByRole('status')).toHaveTextContent('Learned. Your abilities grow with you.'))
   })
 })

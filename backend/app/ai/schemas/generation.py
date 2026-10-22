@@ -223,13 +223,13 @@ class StandingPlan(_Plan):
 
 
 class AbilityPlan(_Plan):
-    """A narrative ability (legacy ability cards): no mechanics of its own (FP-034)."""
+    """A narrative ability (legacy ability cards): no mechanics and no level of its own; it grows
+    with its owner (FP-034)."""
 
     name: Name
     description: Text
     short_description: Text = ""
     type: Literal["Active", "Passive", "Triggered"]
-    level: int = Field(1, ge=1, le=20)
 
 
 class AbilityOptions(_Plan):
@@ -260,7 +260,7 @@ class StartRegionPlan(RegionPlan):
 class StartKit(_Plan):
     player_items: list[ThingPlan] = Field(default=[], max_length=6)
     player_abilities: list[AbilityPlan] = Field(
-        default=[], max_length=60, description="Starting abilities: 3 for each level."
+        default=[], max_length=60, description="Starting abilities: 3 for each level, in all."
     )
     faction_standings: list[StandingPlan] = Field(
         default=[], max_length=20, description="One per faction (FP-046)."

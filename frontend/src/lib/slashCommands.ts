@@ -18,7 +18,7 @@ export interface SlashCommand {
 }
 
 const actor = (optional = true): ArgSpec => ({ name: 'actor', kind: 'actor', optional })
-const number = (name: string, optional = false): ArgSpec => ({ name, kind: 'number', optional })
+const number = (name: string): ArgSpec => ({ name, kind: 'number' })
 
 export const SLASH_COMMANDS: readonly SlashCommand[] = [
   { name: 'help', gm: false, args: [] },
@@ -43,7 +43,7 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   { name: 'time', gm: true, args: [number('minutes')] },
   { name: 'set_last_seen', gm: true, args: [number('minutes')] },
   { name: 'respec_skills', gm: true, args: [actor()] },
-  { name: 'respec_abilities', gm: true, args: [number('from_level'), number('to_level', true), actor()] },
+  { name: 'respec_abilities', gm: true, args: [actor()] },
 ]
 
 export type ArgValue = string | number
@@ -79,7 +79,6 @@ export function parseSlash(text: string, gameMaster: boolean): Parsed {
     if (arg.kind === 'number') {
       const value = Number(token)
       if (!Number.isInteger(value)) {
-        if (arg.optional) continue // an optional number may be left out before the next argument
         return { ok: false, error: 'not_a_number', command: command.name, arg: arg.name }
       }
       values[arg.name] = value

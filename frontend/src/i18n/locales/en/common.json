@@ -659,13 +659,12 @@
     "generate": "Create the options",
     "level": "Level {{level}}",
     "choose": "Choose exactly {{required}} of these {{options}} abilities.",
-    "meta": "{{type}} · level {{level}}",
     "untyped": "Ability",
     "exactly": "Choose exactly {{required}} abilities first.",
     "count_one": "{{count}} of {{required}} chosen",
     "count_other": "{{count}} of {{required}} chosen",
     "submit": "Learn these abilities",
-    "waiting": "Level {{level}} waits for its abilities. Turns are paused until you choose.",
+    "waiting": "Your level-up to level {{level}} waits for new abilities. Turns are paused until you choose.",
     "open": "Choose abilities",
     "refused": {
       "wrong_count": "That is not the required number of abilities.",
@@ -676,7 +675,7 @@
       "nothing_pending": "No ability choice is waiting any more."
     },
     "saving": "Saving the choice…",
-    "learned": "Learned for level {{level}}.",
+    "learned": "Learned. Your abilities grow with you.",
     "declined": "Declined",
     "decline": "Decline",
     "declineOf": "Decline {{name}}",
@@ -686,6 +685,21 @@
       "Active": "Active",
       "Passive": "Passive",
       "Triggered": "Triggered"
+    },
+    "edit": "Edit",
+    "editOf": "Edit {{name}}",
+    "editTitle": "Edit {{name}}",
+    "editHint": "Abilities have no level of their own: they grow with you.",
+    "save": "Save",
+    "field": {
+      "name": "Name",
+      "type": "Type",
+      "short": "In short",
+      "description": "Description"
+    },
+    "editRefused": {
+      "unknown_ability": "This ability does not exist any more.",
+      "duplicate": "You already know an ability with this name."
     }
   },
   "character": {
@@ -1611,8 +1625,6 @@
         "location": "Place",
         "minutes": "Minutes",
         "minutesAgo": "Minutes ago",
-        "from": "From level",
-        "to": "To level (optional)",
         "thing": "Thing id",
         "holder": "To",
         "item": "Item (JSON)"
@@ -1678,7 +1690,7 @@
       "time": "let minutes pass",
       "set_last_seen": "when this place was last seen",
       "respec_skills": "redistribute skill points",
-      "respec_abilities": "choose abilities again from a level"
+      "respec_abilities": "forget all abilities and choose them again"
     },
     "vehicle": {
       "none": "This place is not a vehicle.",

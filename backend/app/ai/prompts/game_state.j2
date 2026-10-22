@@ -93,6 +93,13 @@
 {% endfor %}
   </spells>
 {% endif %}
+{% if player.abilities %}
+  <abilities note="Narrative, no level of their own: each works with the strength of a level {{ player.level }} character, so they grow as the player levels up.">
+{% for a in player.abilities %}
+    - {{ a.name }}{% if a.type %} ({{ a.type }}){% endif %}: {{ (a.short_description or a.description) | truncate(240) }}
+{% endfor %}
+  </abilities>
+{% endif %}
 </player>
 {% if state.in_combat %}
 <combat>Combat is under way.</combat>

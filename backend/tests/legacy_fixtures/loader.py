@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from app.domain.ids import slugify
-from app.domain.state import GameState
+from app.domain.state import SCHEMA_VERSION, GameState
 
 LEGACY_TESTS = Path(__file__).resolve().parents[3] / "legacy" / "tests"
 FIXTURE_DIRS = [
@@ -376,7 +376,6 @@ class _Loader:
             "description": text(a.get("description")),
             "short_description": text(a.get("shortDescription")),
             "type": text(a.get("type")),
-            "level": a.get("level") or 1,
         }
 
     def quest(self, q: Raw) -> Raw:
@@ -954,7 +953,7 @@ class _Loader:
                     self.repairs["actor skill missing from skills.json registered"] += 1
         scenes = self.read("sceneSummaries.json", {}).get("scenes") or []
         state = {
-            "schema_version": 1,
+            "schema_version": SCHEMA_VERSION,
             "language": "en",
             "world": setting,
             "calendar": self.calendar(self.read("calendarDefinition.json", {})),

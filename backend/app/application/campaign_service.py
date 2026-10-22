@@ -73,6 +73,7 @@ from app.domain.commands import (
     CheckHidden,
     ChooseAbilities,
     Command,
+    EditAbility,
     Equip,
     Holder,
     IncreaseSkill,
@@ -323,8 +324,8 @@ def scene(state: GameState, rules: CharacterRules) -> SceneView:
     )
 
 
-def as_abilities(answer: AbilityOptions, pending: abilities.Selection) -> list[Ability]:
-    return [Ability(**a.model_dump() | {"level": pending.level}) for a in answer.abilities]
+def as_abilities(answer: AbilityOptions) -> list[Ability]:
+    return [Ability(**a.model_dump()) for a in answer.abilities]
 
 
 def pending_choice(state: GameState, rules: CampaignRules) -> None:
@@ -728,7 +729,7 @@ class CampaignService:
             if not pending.options_ready:
 
                 def check(answer: AbilityOptions) -> list[str]:
-                    return abilities.option_problems(player, pending, as_abilities(answer, pending))
+                    return abilities.option_problems(player, pending, as_abilities(answer))
 
                 req = StructuredRequest(
                     purpose="abilities",
@@ -752,7 +753,7 @@ class CampaignService:
                 )
                 answer = (await self.gateway().complete_structured(req)).value
                 command = SetAbilityOptions(
-                    actor_id=player.id, level=pending.level, options=as_abilities(answer, pending)
+                    actor_id=player.id, level=pending.level, options=as_abilities(answer)
                 )
                 state = apply_all(state, [command], rules)
             ready = abilities.selection(
@@ -780,6 +781,13 @@ class CampaignService:
                     options_per_level=self.rules_of(s).ability_options_per_level,
                 )
             ],
+        )
+        return state.actors[state.player_id]
+
+    async def edit_ability(self, campaign_id: str, name: str, ability: Ability) -> Actor:
+        """FP-034: the player rewrites one of their abilities; validated like any change."""
+        state = await self._change(
+            campaign_id, lambda s: [EditAbility(actor_id=s.player_id, name=name, ability=ability)]
         )
         return state.actors[state.player_id]
 

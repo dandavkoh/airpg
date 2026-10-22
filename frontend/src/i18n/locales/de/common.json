@@ -659,13 +659,12 @@
     "generate": "Optionen erzeugen",
     "level": "Stufe {{level}}",
     "choose": "Wähle genau {{required}} dieser {{options}} Fähigkeiten.",
-    "meta": "{{type}} · Stufe {{level}}",
     "untyped": "Fähigkeit",
     "exactly": "Wähle zuerst genau {{required}} Fähigkeiten.",
     "count_one": "{{count}} von {{required}} gewählt",
     "count_other": "{{count}} von {{required}} gewählt",
     "submit": "Diese Fähigkeiten lernen",
-    "waiting": "Stufe {{level}} wartet auf ihre Fähigkeiten. Bis zur Wahl ruhen die Züge.",
+    "waiting": "Dein Aufstieg auf Stufe {{level}} wartet auf neue Fähigkeiten. Bis zur Wahl ruhen die Züge.",
     "open": "Fähigkeiten wählen",
     "refused": {
       "wrong_count": "Das ist nicht die geforderte Zahl an Fähigkeiten.",
@@ -676,7 +675,7 @@
       "nothing_pending": "Es ist keine Fähigkeitswahl mehr offen."
     },
     "saving": "Die Wahl wird gespeichert …",
-    "learned": "Für Stufe {{level}} gelernt.",
+    "learned": "Gelernt. Deine Fähigkeiten wachsen mit dir.",
     "declined": "Abgelehnt",
     "decline": "Ablehnen",
     "declineOf": "{{name}} ablehnen",
@@ -686,6 +685,21 @@
       "Active": "Aktiv",
       "Passive": "Passiv",
       "Triggered": "Ausgelöst"
+    },
+    "edit": "Bearbeiten",
+    "editOf": "Bearbeiten: {{name}}",
+    "editTitle": "{{name}} bearbeiten",
+    "editHint": "Fähigkeiten haben keine eigene Stufe: Sie wachsen mit dir.",
+    "save": "Speichern",
+    "field": {
+      "name": "Name",
+      "type": "Art",
+      "short": "Kurz gesagt",
+      "description": "Beschreibung"
+    },
+    "editRefused": {
+      "unknown_ability": "Diese Fähigkeit gibt es nicht mehr.",
+      "duplicate": "Du kennst schon eine Fähigkeit mit diesem Namen."
     }
   },
   "character": {
@@ -1611,8 +1625,6 @@
         "location": "Ort",
         "minutes": "Minuten",
         "minutesAgo": "Vor Minuten",
-        "from": "Ab Stufe",
-        "to": "Bis Stufe (optional)",
         "thing": "ID des Dings",
         "holder": "Wohin",
         "item": "Gegenstand (JSON)"
@@ -1678,7 +1690,7 @@
       "time": "Minuten vergehen lassen",
       "set_last_seen": "wann dieser Ort zuletzt gesehen wurde",
       "respec_skills": "Skillpunkte neu verteilen",
-      "respec_abilities": "Fähigkeiten ab einer Stufe neu wählen"
+      "respec_abilities": "alle Fähigkeiten vergessen und neu wählen"
     },
     "vehicle": {
       "none": "Dieser Ort ist kein Fahrzeug.",

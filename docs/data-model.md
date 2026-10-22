@@ -11,7 +11,7 @@
 - **Strenges Lesen.** Gespeicherter Zustand wird immer mit `strict=True` validiert; im laxen Modus würde Pydantic `"1.000"` als 1 lesen (Test `test_stored_state_is_read_strictly_so_localized_numbers_never_slip_in`).
 - **Längengrenzen** (`app/domain/fields.py`): `Name` 1–200 Zeichen, `Text` ≤ 10 000, `LongText` ≤ 50 000, Verlaufseinträge ≤ 250 000.
 - **Invarianten** werden beim Erzeugen und Laden geprüft (`GameState`-Validator) und nach Änderungen erneut (`invariant_violations(state)`). Ein Zustand, der eine Invariante verletzt, wird nie gespeichert oder geladen.
-- **Formatänderungen** nur mit neuer `schema_version`, Migration und Test (`persistence/migrations.py`).
+- **Formatänderungen** nur mit neuer `schema_version`, Migration und Test (`persistence/migrations.py`). Verlauf: 2 – Fähigkeiten ohne `level` (sie wachsen mit ihrer Figur; `pending_abilities` bleibt nach Aufstieg geschlüsselt).
 
 ## 2. `GameState`
 

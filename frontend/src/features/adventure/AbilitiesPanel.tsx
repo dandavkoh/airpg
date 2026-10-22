@@ -55,7 +55,7 @@ export function AbilitiesPanel({ abilities, language, onPick }: AbilitiesPanelPr
               <h3 className="font-ui text-sm font-semibold">{t(`abilities.types.${group.type}`, { defaultValue: group.type || t('abilities.untyped') })}</h3>
               {group.abilities.map((ability) => (
                 <button
-                  key={`${ability.level}-${ability.name}`}
+                  key={ability.name}
                   type="button"
                   onClick={() => {
                     onPick(ability.name)
@@ -66,7 +66,7 @@ export function AbilitiesPanel({ abilities, language, onPick }: AbilitiesPanelPr
                   <span lang={language} className="font-semibold">
                     {ability.name}
                   </span>
-                  <AbilityType type={ability.type} level={ability.level} />
+                  <AbilityType type={ability.type} />
                   {(ability.short_description || ability.description) && (
                     <span lang={language} className="text-sm">
                       {ability.short_description || ability.description}

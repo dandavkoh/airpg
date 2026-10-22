@@ -12,7 +12,7 @@ The player character:
 
 The starting region: {{ region.name }}: {{ region.short_description or region.description }}
 
-Starting abilities ("player_abilities"): {{ abilities_per_level }} narrative abilities for each level from 1 to {{ player.level }} ("Active", "Passive" or "Triggered"), fitting the character's class and background; they have no numbers.
+Starting abilities ("player_abilities"): {{ abilities_per_level * player.level }} narrative abilities ("Active", "Passive" or "Triggered"), fitting the character's class and background; they have no numbers and no level of their own (they grow with the character).
 
 Starting items ("player_items"): 2-6 items that fit the character and the setting, nothing overpowered. Valid gear_slot values: {{ gear_slots | join(', ') }}, or null.
 {% if factions %}

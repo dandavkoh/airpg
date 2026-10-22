@@ -479,7 +479,6 @@ async def test_prog9_an_npc_level_up_brings_abilities_and_spends_its_points(
                 "name": f"Harvest Sense {i}",
                 "description": "Knows the weather.",
                 "type": "Passive",
-                "level": level,
             }
             for i in range(3)
         ],
@@ -494,7 +493,7 @@ async def test_prog9_an_npc_level_up_brings_abilities_and_spends_its_points(
     npc = after.actors["hedda-brook"]
     assert npc.level == level and npc.experience == hedda.experience
     assert len(npc.abilities) == len(hedda.abilities) + 3
-    assert [a.level for a in npc.abilities[-3:]] == [level] * 3
+    assert [a.name for a in npc.abilities[-3:]] == [f"Harvest Sense {i}" for i in range(3)]
     assert npc.attributes["wisdom"] == hedda.attributes["wisdom"] + growth
     assert _free_points(app, cid, "hedda-brook").skill_remaining == 0
     assert after.actors["player"] == before.actors["player"]  # no pending choice for anyone

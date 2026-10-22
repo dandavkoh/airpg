@@ -322,8 +322,8 @@ test('[FP-034] known abilities are grouped by type on the sheet', async () => {
           player: {
             ...sheet().player,
             abilities: [
-              { name: 'Trail Sense', description: 'Finds paths.', short_description: '', type: 'Passive', level: 1 },
-              { name: 'Quick Draw', description: 'Draws fast.', short_description: '', type: 'Active', level: 2 },
+              { name: 'Trail Sense', description: 'Finds paths.', short_description: '', type: 'Passive' },
+              { name: 'Quick Draw', description: 'Draws fast.', short_description: '', type: 'Active' },
             ],
           },
         } as unknown as Parameters<typeof sheet>[0]),
@@ -335,4 +335,49 @@ test('[FP-034] known abilities are grouped by type on the sheet', async () => {
   const groups = within(panel).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
   expect(groups).toEqual(['Active', 'Passive'])
   expect(within(panel).getByRole('list', { name: 'Active' })).toHaveTextContent('Quick Draw')
+})
+
+test('[FP-034] an ability is edited in a dialog: name, type and texts go to the backend', async () => {
+  const sent: unknown[] = []
+  server.use(
+    http.put(api('/campaigns/:id/player/abilities'), async ({ request }) => {
+      sent.push(await request.json())
+      return HttpResponse.json(sheet().player)
+    }),
+  )
+  renderApp(PATH)
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Trail Sense' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Edit Trail Sense' })
+  expect(dialog).toHaveTextContent('Abilities have no level of their own: they grow with you.')
+  const name = within(dialog).getByRole('textbox', { name: 'Name' })
+  await userEvent.clear(name)
+  await userEvent.type(name, 'Pathfinder')
+  await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Type' }), 'Active')
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'In short' }), 'Never lost.')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(sent).toEqual([
+    {
+      name: 'Trail Sense',
+      ability: { name: 'Pathfinder', description: 'Finds paths.', short_description: 'Never lost.', type: 'Active' },
+    },
+  ])
+})
+
+test('[FP-034] a name another ability has is refused in the dialog, which stays open', async () => {
+  server.use(http.put(api('/campaigns/:id/player/abilities'), () => refused('duplicate')))
+  renderApp(PATH)
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Trail Sense' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Edit Trail Sense' })
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('You already know an ability with this name.')
+})
+
+test('[FP-034] another character\'s sheet shows abilities without an edit button', async () => {
+  const hedda = { ...sheet().player, id: 'hedda-brook', name: 'Hedda Brook', is_npc: true }
+  server.use(http.get(api('/campaigns/:id/actors/:actorId/sheet'), () => HttpResponse.json(sheet({ player: hedda }))))
+  renderApp('/campaigns/valley-days/characters/hedda-brook')
+  const panel = await screen.findByRole('region', { name: 'Abilities' })
+  expect(within(panel).getByText('Trail Sense')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
 })

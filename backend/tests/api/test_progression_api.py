@@ -25,8 +25,8 @@ def level_up(app: FastAPI, cid: str, level: int = 2, extra: list[Ability] | None
     service.repo.save(cid, s, campaign.version)
 
 
-def options(*names: str, level: int = 2) -> dict[str, list[str]]:
-    cards = [{"name": n, "description": f"{n}.", "type": "Passive", "level": level} for n in names]
+def options(*names: str) -> dict[str, list[str]]:
+    cards = [{"name": n, "description": f"{n}.", "type": "Passive"} for n in names]
     return {"abilities": [scripts.dumps({"abilities": cards})]}
 
 
@@ -157,7 +157,8 @@ async def test_prog3_prog4_options_exclude_known_names_and_a_submit_clears_the_g
     )
     assert chosen.status_code == 200, chosen.text
     player = chosen.json()
-    assert [a["name"] for a in player["abilities"] if a["level"] == 2] == sorted(SIX[:3])
+    names = [a["name"] for a in player["abilities"]]
+    assert len(names) == 6 and set(SIX[:3]) <= set(names)  # 3 per level, no level of their own
     assert set(player["declined_abilities"]) == set(SIX[3:])  # only unselected ones (PROG-4)
     assert (await http.get(base)).json() is None
     fake.assert_consumed()
@@ -188,24 +189,25 @@ async def test_prog5_invalid_submissions_change_nothing(
 
 
 @pytest.mark.feature("FP-034")
-async def test_prog6_a_preselected_ability_can_be_replaced_and_is_declined(
+async def test_an_ability_gained_in_between_counts_and_only_the_rest_is_chosen(
     make_app: MakeApp,
 ) -> None:
-    kept = Ability(name="Old Habit", description="Hard to break.", level=2)
-    app, http, cid, fake = await _pending(make_app, options(*SIX[:5]), extra=[kept])
+    kept = Ability(name="Old Habit", description="Hard to break.")
+    app, http, cid, _ = await _pending(make_app, options(*SIX), extra=[kept])
     base = f"{API}/campaigns/{cid}/player/ability-selection"
     generated = (await http.post(f"{base}/options")).json()
-    assert generated["preselected"] == ["Old Habit"] and len(generated["options"]) == 6
-    assert "Give exactly 5" not in fake.requests[-1].messages[0].content
-    player = (await http.post(base, json={"level": 2, "selected": list(SIX[:3])})).json()
-    assert "Old Habit" not in [a["name"] for a in player["abilities"]]
-    assert "Old Habit" in player["declined_abilities"]
+    assert (generated["required"], len(generated["options"])) == (2, 6)
+    too_many = await http.post(base, json={"level": 2, "selected": list(SIX[:3])})
+    assert too_many.status_code == 422 and "wrong_count" in too_many.json()["detail"]
+    player = (await http.post(base, json={"level": 2, "selected": list(SIX[:2])})).json()
+    assert "Old Habit" in [a["name"] for a in player["abilities"]]
+    assert (await http.get(base)).json() is None
 
 
 @pytest.mark.feature("FP-034")
 async def test_prog7_several_missing_levels_are_chosen_lowest_first(make_app: MakeApp) -> None:
     app, http, cid, _ = await _pending(
-        make_app, options(*SIX), options(*(n + " II" for n in SIX), level=3), level=3
+        make_app, options(*SIX), options(*(n + " II" for n in SIX)), level=3
     )
     base = f"{API}/campaigns/{cid}/player/ability-selection"
     await http.post(f"{base}/options")
@@ -215,6 +217,35 @@ async def test_prog7_several_missing_levels_are_chosen_lowest_first(make_app: Ma
     await http.post(f"{base}/options")
     await http.post(base, json={"level": 3, "selected": [n + " II" for n in SIX[:3]]})
     assert (await http.get(base)).json() is None
+
+
+@pytest.mark.feature("FP-034")
+async def test_a_known_ability_can_be_edited(make_app: MakeApp) -> None:
+    app, http, cid, _ = await started(make_app)
+    base = f"{API}/campaigns/{cid}/player/abilities"
+    known = state(app, cid).actors["player"].abilities[0]
+    changed = {
+        "name": "Lantern Eyes",
+        "description": "Sees in the dark like a cat.",
+        "short_description": "Sees in the dark.",
+        "type": "Passive",
+    }
+    edited = await http.put(base, json={"name": known.name, "ability": changed})
+    assert edited.status_code == 200, edited.text
+    names = [a["name"] for a in edited.json()["abilities"]]
+    assert "Lantern Eyes" in names and known.name not in names
+    assert state(app, cid).actors["player"].abilities[0].model_dump() == changed
+
+    before = state(app, cid)
+    unknown = await http.put(base, json={"name": "Flight", "ability": changed | {"name": "Wings"}})
+    other = before.actors["player"].abilities[1].name
+    clash = await http.put(
+        base, json={"name": "Lantern Eyes", "ability": changed | {"name": other}}
+    )
+    empty = await http.put(base, json={"name": "Lantern Eyes", "ability": changed | {"name": ""}})
+    assert (unknown.status_code, clash.status_code, empty.status_code) == (422, 422, 422)
+    assert "unknown_ability" in unknown.json()["detail"] and "duplicate" in clash.json()["detail"]
+    assert state(app, cid) == before
 
 
 @pytest.mark.feature("FP-033")

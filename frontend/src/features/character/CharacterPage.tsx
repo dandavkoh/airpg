@@ -188,7 +188,13 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
         ) : (
           <div className="flex flex-col gap-4">
             {groupByType(player.abilities).map((group) => (
-              <AbilityGroup key={group.type} type={group.type} abilities={group.abilities} language={language} />
+              <AbilityGroup
+                key={group.type}
+                type={group.type}
+                abilities={group.abilities}
+                language={language}
+                campaignId={readOnly ? undefined : campaignId}
+              />
             ))}
           </div>
         )}

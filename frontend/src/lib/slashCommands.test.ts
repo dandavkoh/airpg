@@ -9,10 +9,9 @@ describe('slash commands', () => {
     expect(completions('hello', true)).toEqual([])
   })
 
-  test('[FP-162] arguments are read by their kind; an optional number may be left out', () => {
+  test('[FP-162] arguments are read by their kind', () => {
     expect(parseSlash('/awardxp 50 "Hedda Brook"', true)).toMatchObject({ ok: true, values: { amount: 50, actor: 'Hedda Brook' } })
-    expect(parseSlash('/respec_abilities 2 hedda', true)).toMatchObject({ ok: true, values: { from_level: 2, actor: 'hedda' } })
-    expect(parseSlash('/respec_abilities 2 3', true)).toMatchObject({ ok: true, values: { from_level: 2, to_level: 3 } })
+    expect(parseSlash('/respec_abilities hedda', true)).toMatchObject({ ok: true, values: { actor: 'hedda' } })
     expect(parseSlash('/locate Old Tom', true)).toMatchObject({ ok: true, values: { name: 'Old Tom' } })
   })
 

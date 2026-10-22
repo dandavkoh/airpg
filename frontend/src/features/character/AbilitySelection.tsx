@@ -40,9 +40,9 @@ export function AbilitySelection({ campaignId, language, onDone }: AbilitySelect
   const [hint, setHint] = useState(false)
   const [learned, setLearned] = useState<number | null>(null)
   const pending = selection.data ?? null
-  // a new level starts with its own preselection (adjusting state while rendering)
+  // a new level-up starts with an empty choice (adjusting state while rendering)
   if (pending?.options_ready && draft?.level !== pending.level) {
-    setDraft({ level: pending.level, selected: pending.preselected, declined: [] })
+    setDraft({ level: pending.level, selected: [], declined: [] })
     setHint(false)
     setLearned(null)
   }
@@ -165,7 +165,7 @@ function Options({ language, pending, selected, declined, onToggle, onDecline, o
                   </span>
                   <span aria-hidden="true">{on ? '☑' : off ? '⊘' : '☐'}</span>
                 </span>
-                <AbilityType type={option.type} level={option.level} />
+                <AbilityType type={option.type} />
                 {off && <span className="text-sm font-semibold text-status-warning">{t('abilities.declined')}</span>}
                 {option.short_description && (
                   <span lang={language} className="text-sm font-semibold">

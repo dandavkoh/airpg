@@ -8,7 +8,6 @@ entry in the history, like the visible legacy replies.
 
 import json
 import logging
-from collections import Counter
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -25,7 +24,7 @@ from app.application.campaign_service import (
 )
 from app.application.world_events import WorldEvents
 from app.core.errors import AppError, ErrorCode
-from app.domain.characters.abilities import missing_levels
+from app.domain.characters.abilities import owed
 from app.domain.characters.actor import (
     Ability,
     Actor,
@@ -152,9 +151,9 @@ class RespecSkillsTool(_ActorTool):
 
 
 class RespecAbilitiesTool(_ActorTool):
+    """Forgets all abilities; the player then chooses them again (they have no levels)."""
+
     type: Literal["respec_abilities"]
-    from_level: Level = 1
-    to_level: Level | None = Field(None, description="Default: the character's level.")
 
 
 AdminTool = Annotated[
@@ -238,17 +237,11 @@ def _target(state: GameState, actor_id: str | None, *, npc: bool = False) -> Act
 def _progression_problems(
     state: GameState, npc: Actor, ask: "_Progression", plan: NpcProgression
 ) -> list[str]:
-    per_level = Counter(a.level for a in plan.abilities)
-    problems = [
-        f"level {lvl}: {per_level[lvl]} abilities, need {ask.required}"
-        for lvl in ask.levels
-        if per_level[lvl] != ask.required
-    ]
-    problems += [
-        f"ability {a.name!r}: level {a.level} is not one of {ask.levels}"
-        for a in plan.abilities
-        if a.level not in ask.levels
-    ]
+    problems = (
+        [f"give exactly {ask.ability_count} new abilities"]
+        if len(plan.abilities) != ask.ability_count
+        else []
+    )
     names = [normalize(a.name) for a in npc.abilities] + [normalize(a.name) for a in plan.abilities]
     if len(set(names)) != len(names):
         problems.append("ability names must be new and unique")
@@ -262,7 +255,7 @@ def _progression_problems(
 
 
 class _Progression(BaseModel):
-    levels: list[int]  # levels that get abilities
+    ability_count: int  # abilities still owed for the new level (required per level in all)
     required: int
     attribute_points: int
     skill_points: int
@@ -333,9 +326,8 @@ def _commands(state: GameState, tool: AdminTool) -> list[Command]:
             ]
         case RespecSkillsTool():
             return [ResetSkills(actor_id=_target(state, tool.actor_id).id)]
-        case RespecAbilitiesTool(from_level=low, to_level=high):
-            who = _target(state, tool.actor_id)
-            return [ForgetAbilities(actor_id=who.id, from_level=low, to_level=high or who.level)]
+        case RespecAbilitiesTool():
+            return [ForgetAbilities(actor_id=_target(state, tool.actor_id).id)]
     raise AssertionError(tool)
 
 
@@ -405,7 +397,8 @@ class GameMaster:
             return state
         required = rules.abilities_per_level
         ask = _Progression(
-            levels=[] if respec else [n for n in missing_levels(npc, required) if n > old],
+            # only the new levels bring abilities; an NPC is never filled up for earlier ones
+            ability_count=0 if respec else min(owed(npc, required), required * (npc.level - old)),
             required=required,
             attribute_points=0 if respec else attribute_growth(npc, rules.character, registry, old),
             skill_points=max(0, pools.skill_remaining),

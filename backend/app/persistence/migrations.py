@@ -14,7 +14,24 @@ from app.domain.state import SCHEMA_VERSION
 Raw = dict[str, Any]
 Migration = Callable[[Raw], Raw]
 
-MIGRATIONS: dict[int, Migration] = {}  # no format change since version 1
+
+def _abilities_without_level(raw: Raw) -> Raw:
+    """1 -> 2: abilities have no level of their own; they grow with their owner (FP-034)."""
+    for actor in (raw.get("actors") or {}).values():
+        if "abilities" in actor:
+            actor["abilities"] = [_unlevelled(a) for a in actor["abilities"]]
+        if "pending_abilities" in actor:
+            actor["pending_abilities"] = {
+                k: [_unlevelled(a) for a in v] for k, v in actor["pending_abilities"].items()
+            }
+    return raw
+
+
+def _unlevelled(ability: Raw) -> Raw:
+    return {k: v for k, v in ability.items() if k != "level"}
+
+
+MIGRATIONS: dict[int, Migration] = {1: _abilities_without_level}
 
 
 class MigrationError(ValueError):

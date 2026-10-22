@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from app.core.errors import AppError
-from app.domain.state import GameState
+from app.domain.state import SCHEMA_VERSION, GameState
 from app.persistence import repository as repository_module
 from app.persistence.migrations import MigrationError, migrate
 from app.persistence.repository import JsonCampaignRepository
@@ -37,7 +37,8 @@ def test_state_roundtrips_through_the_store_unchanged(repo: JsonCampaignReposito
     created = repo.create("ember", "Ember Hollow", state)
     campaign, loaded = repo.load("ember")
     assert loaded == state
-    assert campaign == created and campaign.version == 1 and campaign.schema_version == 1
+    assert campaign == created and campaign.version == 1
+    assert campaign.schema_version == SCHEMA_VERSION
 
 
 @pytest.mark.feature("NF-06")
@@ -204,7 +205,7 @@ def test_loading_an_old_format_snapshots_first_and_writes_the_new_format(
     def step(raw: dict[str, Any]) -> dict[str, Any]:
         raw = dict(raw)
         raw["player_id"] = raw.pop("player")
-        raw["schema_version"] = 1
+        raw["schema_version"] = SCHEMA_VERSION
         return raw
 
     monkeypatch.setattr(repository_module, "migrate", step)
@@ -214,4 +215,26 @@ def test_loading_an_old_format_snapshots_first_and_writes_the_new_format(
     assert snapshot.reason == "pre-migration"
     snapshot_file = path.parent / "snapshots" / f"{snapshot.id}.json"
     assert json.loads(snapshot_file.read_bytes())["schema_version"] == 0
-    assert json.loads(path.read_bytes())["schema_version"] == 1
+    assert json.loads(path.read_bytes())["schema_version"] == SCHEMA_VERSION
+
+
+@pytest.mark.feature("FP-034")
+def test_version_1_abilities_lose_their_level() -> None:
+    """Version 2: abilities have no level of their own (they grow with their owner)."""
+    ability = {"name": "Night Eyes", "description": "", "short_description": "", "type": "Passive"}
+    old: dict[str, Any] = {
+        "schema_version": 1,
+        "actors": {
+            "player": {
+                "abilities": [ability | {"level": 2}],
+                "pending_abilities": {"3": [ability | {"name": "Calm Mind", "level": 3}]},
+            },
+            "hedda": {"name": "Hedda"},
+        },
+    }
+    new = migrate(old, target=2)
+    player = new["actors"]["player"]
+    assert player["abilities"] == [ability]
+    assert player["pending_abilities"] == {"3": [ability | {"name": "Calm Mind"}]}
+    assert new["actors"]["hedda"] == {"name": "Hedda"}
+    assert old["actors"]["player"]["abilities"][0]["level"] == 2  # the input stays as it was

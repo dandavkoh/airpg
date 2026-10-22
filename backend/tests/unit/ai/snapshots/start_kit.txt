@@ -14,7 +14,7 @@ The player character:
 
 The starting region: Village: 
 
-Starting abilities ("player_abilities"): 3 narrative abilities for each level from 1 to 1 ("Active", "Passive" or "Triggered"), fitting the character's class and background; they have no numbers.
+Starting abilities ("player_abilities"): 3 narrative abilities ("Active", "Passive" or "Triggered"), fitting the character's class and background; they have no numbers and no level of their own (they grow with the character).
 
 Starting items ("player_items"): 2-6 items that fit the character and the setting, nothing overpowered. Valid gear_slot values: hands, head, or null.
 

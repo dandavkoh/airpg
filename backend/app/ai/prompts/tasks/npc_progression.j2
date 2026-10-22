@@ -5,13 +5,13 @@
 
 <character>
   <description>{{ npc.description }}</description>
-  <abilities>{% for a in npc.abilities %}{{ a.name }} (level {{ a.level }}){% if not loop.last %}, {% endif %}{% endfor %}</abilities>
+  <abilities>{% for a in npc.abilities %}{{ a.name }}{% if not loop.last %}, {% endif %}{% endfor %}</abilities>
   <attributes>{% for k, v in npc.attributes.items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}</attributes>
   <skills>{% for s in skills %}{{ s.id }} ({{ s.label }})={{ npc.skills.get(s.id, 1) }}{% if not loop.last %}, {% endif %}{% endfor %}</skills>
 </character>
 
-{% if levels %}
-- "abilities": exactly {{ required }} new abilities for each of the levels {{ levels | join(", ") }}, with that "level". Abilities are narrative: no numbers, no mechanics. "type" is "Active", "Passive" or "Triggered". Names are new, never one of the abilities above.
+{% if ability_count %}
+- "abilities": exactly {{ ability_count }} new abilities. Abilities are narrative: no numbers, no mechanics, no level of their own (they grow with the character). "type" is "Active", "Passive" or "Triggered". Names are new, never one of the abilities above.
 {% else %}
 - "abilities": empty.
 {% endif %}

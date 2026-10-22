@@ -69,7 +69,7 @@ START_REGION = {  # new game, part 2 (StartRegionPlan); part 1 only with new fac
 
 START_KIT = {  # new game, part 3 (StartKit)
     "player_abilities": [
-        {"name": n, "description": f"{n}, learned on the road.", "type": t, "level": 1}
+        {"name": n, "description": f"{n}, learned on the road.", "type": t}
         for n, t in (
             ("Trail Sense", "Passive"),
             ("Quick Draw", "Active"),

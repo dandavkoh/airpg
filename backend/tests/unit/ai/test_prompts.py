@@ -12,6 +12,7 @@ from jinja2 import UndefinedError
 from app.ai.context import disposition_types, game_state, need_triggers
 from app.ai.prompts import render
 from app.ai.schemas.combat import NpcAction
+from app.domain.characters.actor import Ability
 from app.domain.combat import AttackOutcome
 from app.domain.rules.combat import AttackResult
 from app.domain.world.region import SeasonWeather, Weather, WeatherState, WeatherType
@@ -141,7 +142,7 @@ TASKS |= {
     "npc_progression": {
         "npc": _STATE.actors["mira"],
         "skills": list(_STATE.skills.values()),
-        "levels": [2],
+        "ability_count": 3,
         "required": 3,
         "attribute_points": 3,
         "skill_points": 2,
@@ -250,6 +251,21 @@ def test_present_characters_show_their_goals_so_they_act_on_them() -> None:
     assert "    Goals: Feed the village" in game_state(state)
     state.actors["mira"].is_dead = True  # the dead pursue nothing
     assert "Goals:" not in game_state(state)
+
+
+@pytest.mark.feature("FP-034")
+def test_the_ai_sees_the_players_abilities_working_at_the_players_level() -> None:
+    """Abilities have no level of their own: every turn says they work at the player's level."""
+    state = small_state()
+    hero = state.actors[state.player_id]
+    assert "<abilities" not in game_state(state)
+    hero.level = 4
+    hero.abilities = [
+        Ability(name="Lantern Eyes", short_description="Sees in the dark.", type="Passive")
+    ]
+    shown = game_state(state)
+    assert "    - Lantern Eyes (Passive): Sees in the dark." in shown
+    assert "strength of a level 4 character" in shown
 
 
 def test_optional_blocks_disappear_without_their_values() -> None:

@@ -4306,6 +4306,80 @@
         }
       }
     },
+    "/api/v1/campaigns/{campaign_id}/player/abilities": {
+      "put": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Edit an ability",
+        "description": "Renames or rewrites one known ability (FP-034); abilities have no level, they grow with the character. 422 `unknown_ability` or `duplicate` (another known name).",
+        "operationId": "edit_ability_api_v1_campaigns__campaign_id__player_abilities_put",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AbilityEdit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{campaign_id}/player/skills/{skill_id}/increase": {
       "post": {
         "tags": [
@@ -8424,12 +8498,6 @@
             "maxLength": 200,
             "title": "Type",
             "default": ""
-          },
-          "level": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Level",
-            "default": 1
           }
         },
         "type": "object",
@@ -8437,7 +8505,7 @@
           "name"
         ],
         "title": "Ability",
-        "description": "Narrative ability (FP-034); mechanics are spells (FP-182) or NF-04."
+        "description": "Narrative ability (FP-034); mechanics are spells (FP-182) or NF-04. It has no level of its\nown: it works at the strength of its owner's current level, so it grows with them."
       },
       "AbilityChoice": {
         "properties": {
@@ -8471,6 +8539,27 @@
           "selected"
         ],
         "title": "AbilityChoice"
+      },
+      "AbilityEdit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "The ability's current name (case-insensitive)."
+          },
+          "ability": {
+            "$ref": "#/components/schemas/Ability",
+            "description": "The ability as it should be: name, texts, type."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "ability"
+        ],
+        "title": "AbilityEdit"
       },
       "Actor": {
         "properties": {
@@ -10032,6 +10121,9 @@
                   "$ref": "#/components/schemas/ForgetAbilities"
                 },
                 {
+                  "$ref": "#/components/schemas/EditAbility"
+                },
+                {
                   "$ref": "#/components/schemas/SetRules"
                 },
                 {
@@ -10106,6 +10198,7 @@
                   "complete_objective": "#/components/schemas/CompleteObjective",
                   "count_down_corpses": "#/components/schemas/CountDownCorpses",
                   "depart_vehicle": "#/components/schemas/DepartVehicle",
+                  "edit_ability": "#/components/schemas/EditAbility",
                   "end_barter_session": "#/components/schemas/EndBarterSession",
                   "equip": "#/components/schemas/Equip",
                   "forget_abilities": "#/components/schemas/ForgetAbilities",
@@ -12781,6 +12874,39 @@
         ],
         "title": "Drop"
       },
+      "EditAbility": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "edit_ability",
+            "title": "Type",
+            "default": "edit_ability"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "ability": {
+            "$ref": "#/components/schemas/Ability"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "name",
+          "ability"
+        ],
+        "title": "EditAbility",
+        "description": "A known ability gets a new name, descriptions or type (FP-034)."
+      },
       "EffectModifier": {
         "properties": {
           "target": {
@@ -13497,27 +13623,15 @@
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
             "title": "Actor Id"
-          },
-          "from_level": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "From Level"
-          },
-          "to_level": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "To Level"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "actor_id",
-          "from_level",
-          "to_level"
+          "actor_id"
         ],
         "title": "ForgetAbilities",
-        "description": "Abilities of these levels are dropped: the selection (FP-034) opens again."
+        "description": "All abilities are dropped: for the player the selection (FP-034) opens again."
       },
       "GameTime": {
         "properties": {
@@ -13638,7 +13752,7 @@
           "abilities"
         ],
         "title": "GrantAbilities",
-        "description": "Starting abilities of a new character; at most `required` per level."
+        "description": "Abilities for a new character or an NPC's level-up; at most `required` per level of the\nowner in all (abilities have no level of their own)."
       },
       "Guidance": {
         "properties": {
@@ -19099,25 +19213,6 @@
             "type": "string",
             "const": "respec_abilities",
             "title": "Type"
-          },
-          "from_level": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "From Level",
-            "default": 1
-          },
-          "to_level": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "To Level",
-            "description": "Default: the character's level."
           }
         },
         "additionalProperties": false,
@@ -19125,7 +19220,8 @@
         "required": [
           "type"
         ],
-        "title": "RespecAbilitiesTool"
+        "title": "RespecAbilitiesTool",
+        "description": "Forgets all abilities; the player then chooses them again (they have no levels)."
       },
       "RespecSkillsTool": {
         "properties": {
@@ -19741,13 +19837,6 @@
             "type": "array",
             "title": "Options"
           },
-          "preselected": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Preselected"
-          },
           "options_ready": {
             "type": "boolean",
             "title": "Options Ready"
@@ -19763,7 +19852,6 @@
           "required",
           "options_per_level",
           "options",
-          "preselected",
           "options_ready",
           "options_to_generate"
         ],

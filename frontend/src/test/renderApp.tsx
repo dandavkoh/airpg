@@ -120,7 +120,7 @@ export const sheet = (overrides: Partial<Schemas['CharacterSheet']> = {}): Schem
       status_effects: [
         { id: 'blessed', name: 'Blessed', description: 'A warm glow.', remaining_minutes: 90, attributes: [], skills: [], need_bars: [] },
       ],
-      abilities: [{ name: 'Trail Sense', description: 'Finds paths.', short_description: '', type: 'Passive', level: 1 }],
+      abilities: [{ name: 'Trail Sense', description: 'Finds paths.', short_description: '', type: 'Passive' }],
     },
     max_health: 30,
     xp_threshold: 100,

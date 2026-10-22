@@ -1,11 +1,12 @@
-"""Ability selection per level (FP-034). Source: `server.js` `resolvePlayerMissingAbilityLevels`,
+"""Ability selection and editing (FP-034). Source: `server.js` `resolvePlayerMissingAbilityLevels`,
 `resolvePlayerAbilitySelectionState`, `applyPlayerAbilitySelection`, config
 `player_ability_options_per_level` (6) and `player_abilities_per_level` (3).
 
-Every level up to the player's needs `required` abilities. The lowest level that has fewer
-is the pending selection: its existing abilities are preselected options, the AI fills the
-rest of the options (never a known or declined name). Submitting chooses exactly `required`;
-options not chosen are remembered as declined.
+Abilities have no level of their own; they grow with their owner. A character of level n owes
+`required × n` abilities in all. While some are owed, the next level-up waits for its
+selection: the AI offers `options_per_level` new options (never a known or declined name) and
+the player picks what is still owed for it, at most `required`; the options not picked are
+remembered as declined. A known ability can be edited (name, descriptions, type).
 """
 
 from pydantic import BaseModel
@@ -16,40 +17,36 @@ from app.domain.naming import normalize
 
 
 class Selection(BaseModel):
+    #: the level-up this selection is for (the abilities themselves have no level)
     level: int
+    #: how many to pick
     required: int
     options_per_level: int
-    options: list[Ability]  # existing (preselected) first, then generated ones
-    preselected: list[str]
+    options: list[Ability]
     options_ready: bool
     options_to_generate: int
 
 
-def missing_levels(actor: Actor, required: int) -> list[int]:
-    counts: dict[int, int] = {}
-    for ability in actor.abilities:
-        counts[ability.level] = counts.get(ability.level, 0) + 1
-    return [level for level in range(1, actor.level + 1) if counts.get(level, 0) < required]
+def owed(actor: Actor, required: int) -> int:
+    """Abilities still missing for the owner's level: `required` per level in all."""
+    return max(0, required * actor.level - len(actor.abilities))
 
 
 def selection(actor: Actor, required: int, options_per_level: int) -> Selection | None:
     """The pending selection, or None. NPCs never have one (PROG-9)."""
-    levels = missing_levels(actor, required) if not actor.is_npc else []
-    if not levels:
+    missing = owed(actor, required) if not actor.is_npc else 0
+    if not missing:
         return None
-    level = levels[0]
-    existing = [a for a in actor.abilities if a.level == level]
-    to_generate = max(0, options_per_level - len(existing))
+    level = len(actor.abilities) // required + 1
     generated = actor.pending_abilities.get(level, [])
-    ready = len(generated) == to_generate
+    ready = len(generated) == options_per_level
     return Selection(
         level=level,
-        required=required,
+        required=min(required, missing),
         options_per_level=options_per_level,
-        options=[*existing, *(generated if ready else [])],
-        preselected=[a.name for a in existing],
+        options=generated if ready else [],
         options_ready=ready,
-        options_to_generate=to_generate,
+        options_to_generate=options_per_level,
     )
 
 
@@ -94,17 +91,28 @@ def choose(
     refused = [normalize(n) for n in declined]
     if len(set(picked)) != len(picked) or len(set(refused)) != len(refused):
         raise RuleViolation("duplicate", "each ability only once")
-    if len(picked) != required:
-        raise RuleViolation("wrong_count", f"choose exactly {required} abilities")
+    if len(picked) != pending.required:
+        raise RuleViolation("wrong_count", f"choose exactly {pending.required} abilities")
     by_name = {normalize(a.name): a for a in pending.options}
     unknown = [n for n in [*picked, *refused] if n not in by_name]
     if unknown:
         raise RuleViolation("unknown_option", f"not an option: {unknown[0]!r}")
-    chosen = [by_name[n].model_copy(update={"level": level}) for n in picked]
-    dropped = [by_name[n].name for n in by_name if n not in picked]  # PROG-6: replaced = declined
-    actor.abilities = sorted(
-        [a for a in actor.abilities if a.level != level] + chosen, key=lambda a: (a.level, a.name)
-    )
+    chosen = [by_name[n] for n in picked]
+    dropped = [by_name[n].name for n in by_name if n not in picked]  # PROG-4: the rest is declined
+    actor.abilities = sorted([*actor.abilities, *chosen], key=lambda a: a.name.lower())
     known_declines = {normalize(n) for n in actor.declined_abilities}
     actor.declined_abilities += [n for n in dropped if normalize(n) not in known_declines]
     actor.pending_abilities.pop(level, None)
+
+
+def edit(actor: Actor, name: str, changed: Ability) -> None:
+    """Replaces the known ability `name` (case-insensitive) with `changed`; the new name must
+    not be another known ability's. Atomic: raises before changing anything."""
+    key = normalize(name)
+    index = next((i for i, a in enumerate(actor.abilities) if normalize(a.name) == key), None)
+    if index is None:
+        raise RuleViolation("unknown_ability", f"no known ability {name!r}")
+    others = {normalize(a.name) for i, a in enumerate(actor.abilities) if i != index}
+    if normalize(changed.name) in others:
+        raise RuleViolation("duplicate", f"{changed.name!r} is already a known ability")
+    actor.abilities = [changed if i == index else a for i, a in enumerate(actor.abilities)]

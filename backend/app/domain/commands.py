@@ -557,7 +557,8 @@ class ChooseAbilities(_Command):
 
 
 class GrantAbilities(_Command):
-    """Starting abilities of a new character; at most `required` per level."""
+    """Abilities for a new character or an NPC's level-up; at most `required` per level of the
+    owner in all (abilities have no level of their own)."""
 
     type: Literal["grant_abilities"] = "grant_abilities"
     actor_id: Id
@@ -669,12 +670,19 @@ class ResetSkills(_Command):
 
 
 class ForgetAbilities(_Command):
-    """Abilities of these levels are dropped: the selection (FP-034) opens again."""
+    """All abilities are dropped: for the player the selection (FP-034) opens again."""
 
     type: Literal["forget_abilities"] = "forget_abilities"
     actor_id: Id
-    from_level: Level
-    to_level: Level
+
+
+class EditAbility(_Command):
+    """A known ability gets a new name, descriptions or type (FP-034)."""
+
+    type: Literal["edit_ability"] = "edit_ability"
+    actor_id: Id
+    name: Name
+    ability: Ability
 
 
 class SetRules(_Command):
@@ -854,6 +862,7 @@ Command = Annotated[
     | SetLastSeen
     | ResetSkills
     | ForgetAbilities
+    | EditAbility
     | SetRules
     | SetLorebook
     | RemoveLorebook
@@ -1538,11 +1547,8 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
             names = [normalize(a.name) for a in [*owner.abilities, *granted]]
             if len(set(names)) != len(names):
                 raise RuleViolation("duplicate", "ability names must be unique")
-            for gift in granted:
-                if not 1 <= gift.level <= owner.level:
-                    raise RuleViolation("wrong_level", f"{gift.name!r}: level {gift.level}")
-                if sum(b.level == gift.level for b in [*owner.abilities, *granted]) > required:
-                    raise RuleViolation("wrong_count", f"at most {required} abilities per level")
+            if len(owner.abilities) + len(granted) > required * owner.level:
+                raise RuleViolation("wrong_count", f"at most {required} abilities per level")
             owner.abilities += granted
         case IncreaseSkill(actor_id=actor_id, skill_id=skill_id, amount=amount):
             registry = SkillRegistry(skills=state.skills)
@@ -1629,13 +1635,12 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
         case ResetSkills(actor_id=actor_id):
             target_actor = actor(state, actor_id)
             target_actor.skills = dict.fromkeys(target_actor.skills, SKILL_BASELINE)
-        case ForgetAbilities(actor_id=actor_id, from_level=low, to_level=high):
+        case ForgetAbilities(actor_id=actor_id):
             target_actor = actor(state, actor_id)
-            target_actor.abilities = [
-                a for a in target_actor.abilities if not low <= a.level <= high
-            ]
-            for level in range(low, high + 1):
-                target_actor.pending_abilities.pop(level, None)
+            target_actor.abilities = []
+            target_actor.pending_abilities = {}
+        case EditAbility(actor_id=actor_id, name=name, ability=changed):
+            abilities.edit(actor(state, actor_id), name, changed)
         case SetRules(rules=new_rules):
             state.rules = new_rules
         case SetLorebook(lorebook=book):

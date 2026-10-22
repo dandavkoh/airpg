@@ -25,7 +25,7 @@ from app.application.relationships import RelationshipGraph, relationship_graph
 from app.application.world_news import WorldNews, world_news
 from app.core.errors import responses
 from app.domain.characters.abilities import Selection
-from app.domain.characters.actor import Actor, PointPools
+from app.domain.characters.actor import Ability, Actor, PointPools
 from app.domain.commands import Holder
 from app.domain.fields import Name
 from app.domain.ids import ID_PATTERN, Id
@@ -608,6 +608,11 @@ class AbilityChoice(BaseModel):
     declined: list[str] = Field(default=[], max_length=12)
 
 
+class AbilityEdit(BaseModel):
+    name: Name = Field(description="The ability's current name (case-insensitive).")
+    ability: Ability = Field(description="The ability as it should be: name, texts, type.")
+
+
 class Suggestions(BaseModel):
     actions: list[str]
 
@@ -646,6 +651,17 @@ async def choose_abilities(
     return await service.choose_abilities(
         campaign_id, choice.level, choice.selected, choice.declined
     )
+
+
+@router.put(
+    "/{campaign_id}/player/abilities",
+    summary="Edit an ability",
+    description="Renames or rewrites one known ability (FP-034); abilities have no level, they "
+    "grow with the character. 422 `unknown_ability` or `duplicate` (another known name).",
+    responses=responses(404, 409, 422),
+)
+async def edit_ability(service: Service, campaign_id: CampaignId, edit: AbilityEdit) -> Actor:
+    return await service.edit_ability(campaign_id, edit.name, edit.ability)
 
 
 @router.post(

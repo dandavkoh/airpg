@@ -11,7 +11,7 @@ import { useToast } from '../../design/primitives/useToast'
 import { fieldMessages } from '../../lib/fieldErrors'
 
 type ToolType = ToolBody['type']
-type Input = 'actor' | 'anyActor' | 'amount' | 'level' | 'need' | 'value' | 'location' | 'minutes' | 'minutesAgo' | 'from' | 'to' | 'thing' | 'holder' | 'item'
+type Input = 'actor' | 'anyActor' | 'amount' | 'level' | 'need' | 'value' | 'location' | 'minutes' | 'minutesAgo' | 'thing' | 'holder' | 'item'
 
 /** FP-162: the inputs each tool needs, in order (legacy slash command arguments). */
 const TOOLS: Record<ToolType, readonly Input[]> = {
@@ -28,7 +28,7 @@ const TOOLS: Record<ToolType, readonly Input[]> = {
   import_item: ['item', 'anyActor'],
   set_last_seen: ['minutesAgo'],
   respec_skills: ['anyActor'],
-  respec_abilities: ['from', 'to', 'anyActor'],
+  respec_abilities: ['anyActor'],
 }
 
 interface ToolFormProps {
@@ -57,8 +57,6 @@ function bodyOf(type: ToolType, v: Values): ToolBody {
     if (input === 'location') body.location_id = v.location ?? ''
     if (input === 'minutes') body.minutes = num('minutes')
     if (input === 'minutesAgo') body.minutes_ago = num('minutesAgo')
-    if (input === 'from') body.from_level = num('from')
-    if (input === 'to') body.to_level = v.to ? num('to') : null
     if (input === 'thing') body.thing_id = v.thing ?? ''
     if (input === 'holder') {
       const [kind = 'location', id = ''] = (v.holder ?? '').split(':', 2)

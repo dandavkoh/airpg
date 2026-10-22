@@ -328,7 +328,7 @@ Alle Felder: Swagger unter `/api/v1/docs` oder `backend/openapi.json`.
 | Kampagnen | `GET/POST /campaigns` (POST = neues Spiel, `progress_id` optional), `GET/PATCH/DELETE /campaigns/{id}`, `…/snapshots`, `…/snapshots/{sid}/restore`, `…/export` |
 | Zug | `POST …/turns` (202), `GET …/turns?limit=`, `GET …/turns/{tid}`, `GET …/turns/{tid}/events` (SSE), `POST …/turns/{tid}/input`, `POST …/turns/{tid}/cancel`, `POST …/action-suggestions` |
 | Szene und Welt | `GET …/scene`, `…/locations/{lid}`, `…/regions/{rid}`, `…/map/region`, `…/map/world`, `POST …/move`, `…/fast-travel/preview`, `POST …/fast-travel`, `…/calendar`, `…/world-news` |
-| Charaktere | `GET …/player`, `…/player/sheet`, `…/actors/{aid}`, `…/actors/{aid}/sheet`, Fertigkeiten, Fähigkeitswahl, Gruppe, Fraktionen und Ruf, Prompt-Hinweise |
+| Charaktere | `GET …/player`, `…/player/sheet`, `…/actors/{aid}`, `…/actors/{aid}/sheet`, Fertigkeiten, Fähigkeitswahl, Fähigkeit bearbeiten (`PUT …/player/abilities`), Gruppe, Fraktionen und Ruf, Prompt-Hinweise |
 | Gegenstände | `GET …/things/{tid}`, öffnen, bewegen, teilen, zusammenführen, Module, Implantate, `POST …/craft`, Handel (`…/npcs/{aid}/trade`, feilschen, abschließen), Währung |
 | Story | Quests und Angebote, Tracker, `…/story/{scenes,scheduled,mysteries,plot}`, Lorebooks, `…/relationships` |
 | Weltprofile | `GET/POST/PUT/DELETE /world-profiles…`, Kalender, `…/character-check` |

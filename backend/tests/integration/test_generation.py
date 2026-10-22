@@ -234,10 +234,9 @@ async def test_names_that_stay_invalid_fail_the_generation() -> None:
 async def test_a_new_game_asks_in_small_parts_and_repairs_only_the_broken_one() -> None:
     """B8 smoke: one plan for everything was too much for a small model. Region and starting
     kit are separate answers; a broken kit is repaired alone, the region is not asked again."""
+    extra = {"name": "Far Sight", "description": "Sees far.", "type": "Passive"}
     greedy = scripts.START_KIT | {
-        "player_abilities": [
-            {"name": "Far Sight", "description": "Sees far.", "type": "Passive", "level": 5}
-        ]
+        "player_abilities": [*scripts.START_KIT["player_abilities"], extra]  # 4 for level 1
     }
     region, _, start = scripts.new_game_script()
     answers = [region, scripts.dumps(greedy), scripts.dumps(scripts.START_KIT), start]
@@ -246,7 +245,7 @@ async def test_a_new_game_asks_in_small_parts_and_repairs_only_the_broken_one() 
     fake.assert_consumed()
     asked = [r.messages[0].content for r in fake.requests]
     assert ["Create the starting region" in a for a in asked] == [True, False, False, False]
-    assert "level 5 is above the player's level" in fake.requests[2].messages[-1].content
+    assert "give at most 3 abilities in all" in fake.requests[2].messages[-1].content
     assert len(state.actors["player"].abilities) == 3 and "village-green" in state.locations
 
 

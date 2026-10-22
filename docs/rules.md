@@ -111,7 +111,14 @@ Umstandsmodifikatoren pro Eintrag höchstens ±5, Summe höchstens ±10, sonst `
 - Vergabe durch die Spielleitung (`raw`): ohne Deckel, Skalierung und 2/3-Faktor; XP fällt nie unter 0.
 - Auf `max_level` sammelt sich XP weiter an, ohne weiteres Level.
 - **Gruppe:** Bekommt der Spieler XP, bekommt jedes Gruppenmitglied den ursprünglichen Betrag, skaliert mit dem eigenen Level. NPC-Vergaben werden nicht geteilt.
-- NPC-Level-ups bringen Fähigkeiten für die neuen Level und verteilte Punkte (per KI vorgeschlagen, geprüft).
+- NPC-Level-ups bringen Fähigkeiten für die neuen Level (`abilities_per_level` je neuem Level, ältere Lücken werden nicht aufgefüllt) und verteilte Punkte (per KI vorgeschlagen, geprüft).
+
+### 9.1 Fähigkeiten
+
+- Fähigkeiten sind erzählerisch (Name, Kurztext, Beschreibung, Art `Active`/`Passive`/`Triggered`) und haben **keine eigene Stufe**: Jede wirkt mit der Stärke einer Figur ihres aktuellen Levels und wächst so mit. Die KI bekommt sie bei jedem Zug mit genau diesem Hinweis.
+- Eine Figur von Level n hat insgesamt `abilities_per_level × n` Fähigkeiten (Standard 3). Fehlen welche, wartet beim Spieler der nächste Aufstieg auf seine Wahl: Die KI bietet `ability_options_per_level` (6) neue an, nie einen bekannten oder abgelehnten Namen; gewählt wird, was noch fehlt, höchstens `abilities_per_level`. Nicht gewählte Optionen gelten als abgelehnt. Solange eine Wahl offen ist, ruhen Züge und Bewegung (409 `pending_choice`).
+- Der Spieler kann jede gelernte Fähigkeit bearbeiten (Name, Texte, Art); der Name bleibt eindeutig (`duplicate`).
+- Die Spielleitung kann alle Fähigkeiten einer Figur vergessen lassen (`respec_abilities`); der Spieler wählt sie danach neu.
 
 ## 10. Statuseffekte
 
