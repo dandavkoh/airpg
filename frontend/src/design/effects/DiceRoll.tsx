@@ -95,7 +95,7 @@ export function DiceRoll({ die, check, degree, onLanded, onDismiss }: DiceRollPr
       aria-hidden="true"
       className={`dice-roll pointer-events-none fixed inset-0 z-50 dice-grade-${look?.grade ?? 'none'} ${landed ? 'dice-roll-landed' : ''}`}
     >
-      <div className="dice-roll-vignette absolute inset-0" />
+      <div className="dice-roll-backdrop absolute inset-0" />
       {check && <DicePlaque check={check} landed={landed} degree={degree} />}
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="dice-roll-stage relative" style={{ transform: `translate(${pose.offset[0]}px, ${pose.offset[1]}px)` }}>

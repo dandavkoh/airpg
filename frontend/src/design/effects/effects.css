@@ -90,10 +90,11 @@
     --spark: var(--outcome-critical-failure);
   }
 
-  /* the page dims around the die and comes back once it has said its piece */
-  .dice-roll-vignette {
-    background: radial-gradient(circle at center, transparent 0 11rem, var(--surface-overlay) 70%);
-    animation: effect-fade var(--motion-slow) var(--ease-standard) both;
+  /* the whole page dims and softens behind the die, so the die, the plaque and the result have the focus */
+  .dice-roll-backdrop {
+    background: var(--surface-overlay);
+    backdrop-filter: blur(3px);
+    animation: effect-fade var(--motion-base) var(--ease-standard) both;
   }
 
   .dice-roll-face {

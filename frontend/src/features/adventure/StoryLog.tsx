@@ -44,12 +44,17 @@ export function StoryLog({ campaignId, entries, language, live, turns, nameOf, s
   const byEntry = new Map(turns.flatMap((turn) => (turn.entry_id ? [[turn.entry_id, turn] as const] : [])))
   const byNpcEntry = new Map(turns.flatMap((turn) => (turn.npc_turns?.entry_id ? [[turn.npc_turns.entry_id, turn] as const] : [])))
 
-  // the thrown die belongs to the log, not to the live entry: it waits for "Continue" even after the turn ends
-  const [thrown, setThrown] = useState<{ roll: RollEvent; landed: boolean; count: number } | null>(null)
+  // the thrown die belongs to the log, not to the live entry: it waits for "Continue" even after the turn ends;
+  // a dismissed roll is remembered, so the still running turn does not throw it again
+  const [thrown, setThrown] = useState<{ roll: RollEvent; landed: boolean; dismissed: boolean; count: number } | null>(
+    null,
+  )
   const roll = live?.roll ?? null
-  if (roll && roll !== thrown?.roll) setThrown({ roll, landed: false, count: (thrown?.count ?? 0) + 1 })
+  if (roll && roll !== thrown?.roll) {
+    setThrown({ roll, landed: false, dismissed: false, count: (thrown?.count ?? 0) + 1 })
+  }
   const landDie = useCallback(() => setThrown((current) => current && { ...current, landed: true }), [])
-  const dismissDie = useCallback(() => setThrown(null), [])
+  const dismissDie = useCallback(() => setThrown((current) => current && { ...current, landed: true, dismissed: true }), [])
 
   const liveEntry = useRef<HTMLLIElement>(null)
   const [atEnd, setAtEnd] = useState(true)
@@ -122,7 +127,7 @@ export function StoryLog({ campaignId, entries, language, live, turns, nameOf, s
           )}
         </ol>
       </div>
-      {thrown && (
+      {thrown && !thrown.dismissed && (
         <DiceRoll
           key={thrown.count}
           die={thrown.roll.die}

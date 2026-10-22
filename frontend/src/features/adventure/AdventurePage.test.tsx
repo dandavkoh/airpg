@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -208,6 +208,24 @@ describe('AdventurePage', () => {
     expect(source.closed).toBe(true)
     // the thrown die outlives the streamed turn: it waits for the player's "Continue"
     expect(document.body.querySelector('.dice-roll')).not.toBeNull()
+  })
+
+  test('[FP-003] "Continue" closes the thrown die for good, even while the turn is still running', async () => {
+    renderApp(PATH)
+    const source = await startTurn()
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+    try {
+      act(() => source.emit('roll', { check: 'perception', die: 7, total: 23, dc: 31, outcome: 'barely_failed' }))
+      act(() => vi.advanceTimersByTime(3000))
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+      expect(document.body.querySelector('.dice-roll')).toBeNull()
+
+      act(() => source.emit('narration_delta', { text: 'The mist thins.' }))
+      expect(await screen.findByText('The mist thins.')).toBeInTheDocument()
+      expect(document.body.querySelector('.dice-roll')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('[FP-140] new narration does not scroll away from what the reader is reading; a button jumps to the end', async () => {
