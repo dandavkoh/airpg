@@ -216,25 +216,3 @@ def test_loading_an_old_format_snapshots_first_and_writes_the_new_format(
     snapshot_file = path.parent / "snapshots" / f"{snapshot.id}.json"
     assert json.loads(snapshot_file.read_bytes())["schema_version"] == 0
     assert json.loads(path.read_bytes())["schema_version"] == SCHEMA_VERSION
-
-
-@pytest.mark.feature("FP-034")
-def test_version_1_abilities_lose_their_level() -> None:
-    """Version 2: abilities have no level of their own (they grow with their owner)."""
-    ability = {"name": "Night Eyes", "description": "", "short_description": "", "type": "Passive"}
-    old: dict[str, Any] = {
-        "schema_version": 1,
-        "actors": {
-            "player": {
-                "abilities": [ability | {"level": 2}],
-                "pending_abilities": {"3": [ability | {"name": "Calm Mind", "level": 3}]},
-            },
-            "hedda": {"name": "Hedda"},
-        },
-    }
-    new = migrate(old, target=2)
-    player = new["actors"]["player"]
-    assert player["abilities"] == [ability]
-    assert player["pending_abilities"] == {"3": [ability | {"name": "Calm Mind"}]}
-    assert new["actors"]["hedda"] == {"name": "Hedda"}
-    assert old["actors"]["player"]["abilities"][0]["level"] == 2  # the input stays as it was

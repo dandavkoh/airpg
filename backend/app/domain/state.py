@@ -36,7 +36,7 @@ from app.domain.world.region import Region, RegionStub
 from app.domain.world.scheduled_events import ScheduledEvent
 from app.domain.world.time import GameTime
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 1
 
 
 class GameState(BaseModel):
