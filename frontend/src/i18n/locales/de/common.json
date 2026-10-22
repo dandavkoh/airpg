@@ -58,7 +58,8 @@
     "skill": "{{value}} Fertigkeit",
     "attribute": "{{value}} Attribut",
     "circumstance": "{{value}} Umstände",
-    "sum": "= {{total}}"
+    "sum": "= {{total}}",
+    "continue": "Weiter"
   },
   "design": {
     "title": "Designsystem",

@@ -13,7 +13,7 @@ import { RollCard } from '../../design/game/RollCard'
 import { rollOfEvent, rollOfTurn } from './rolls'
 import { SpellLine } from './SpellLine'
 import { StoryEntry } from './StoryEntry'
-import type { LiveTurn } from './useTurn'
+import type { LiveTurn, RollEvent } from './useTurn'
 
 /** Pixels from the end that still count as "at the end" (rounding, a last line partly shown). */
 const END_SLACK_PX = 24
@@ -43,6 +43,13 @@ export function StoryLog({ campaignId, entries, language, live, turns, nameOf, s
   // by entry id, not by text: narrations may repeat (turn logs before S50 have no id and show no card)
   const byEntry = new Map(turns.flatMap((turn) => (turn.entry_id ? [[turn.entry_id, turn] as const] : [])))
   const byNpcEntry = new Map(turns.flatMap((turn) => (turn.npc_turns?.entry_id ? [[turn.npc_turns.entry_id, turn] as const] : [])))
+
+  // the thrown die belongs to the log, not to the live entry: it waits for "Continue" even after the turn ends
+  const [thrown, setThrown] = useState<{ roll: RollEvent; landed: boolean; count: number } | null>(null)
+  const roll = live?.roll ?? null
+  if (roll && roll !== thrown?.roll) setThrown({ roll, landed: false, count: (thrown?.count ?? 0) + 1 })
+  const landDie = useCallback(() => setThrown((current) => current && { ...current, landed: true }), [])
+  const dismissDie = useCallback(() => setThrown(null), [])
 
   const liveEntry = useRef<HTMLLIElement>(null)
   const [atEnd, setAtEnd] = useState(true)
@@ -105,9 +112,26 @@ export function StoryLog({ campaignId, entries, language, live, turns, nameOf, s
               </li>
             )
           })}
-          {live && <LiveEntry live={live} language={language} entry={liveEntry} />}
+          {live && (
+            <LiveEntry
+              live={live}
+              language={language}
+              entry={liveEntry}
+              rollHidden={thrown !== null && thrown.roll === live.roll && !thrown.landed}
+            />
+          )}
         </ol>
       </div>
+      {thrown && (
+        <DiceRoll
+          key={thrown.count}
+          die={thrown.roll.die}
+          check={thrown.roll}
+          degree={thrown.roll.outcome}
+          onLanded={landDie}
+          onDismiss={dismissDie}
+        />
+      )}
       {!atEnd && (
         <Button variant="secondary" onClick={toEnd} className="absolute end-4 bottom-2 shadow-raised">
           {t('adventure.toEnd')}
@@ -117,11 +141,17 @@ export function StoryLog({ campaignId, entries, language, live, turns, nameOf, s
   )
 }
 
-function LiveEntry({ live, language, entry }: { live: LiveTurn; language: string; entry: RefObject<HTMLLIElement> }) {
+interface LiveEntryProps {
+  live: LiveTurn
+  language: string
+  entry: RefObject<HTMLLIElement>
+  /** While the thrown die is still rolling, so the card does not give its result away. */
+  rollHidden: boolean
+}
+
+function LiveEntry({ live, language, entry, rollHidden }: LiveEntryProps) {
   const { t } = useTranslation()
   const shown = paragraphs(live.narration)
-  const [dieLanded, setDieLanded] = useState(false)
-  const landDie = useCallback(() => setDieLanded(true), [])
   return (
     <li ref={entry} className="flex flex-col gap-3" aria-busy="true">
       <div className="ms-auto max-w-prose rounded-lg border-s-4 border-accent-action bg-surface-raised px-4 py-2 font-ui">
@@ -129,13 +159,10 @@ function LiveEntry({ live, language, entry }: { live: LiveTurn; language: string
         <p className="whitespace-pre-line">{live.text}</p>
       </div>
       {live.roll && (
-        <>
-          <DiceRoll die={live.roll.die} check={live.roll} degree={live.roll.outcome} onLanded={landDie} />
-          {/* in the DOM (and read out) at once, shown once the die rests */}
-          <div className={dieLanded ? 'dice-roll-reveal' : 'opacity-0'}>
-            <RollCard roll={rollOfEvent(live.roll)} />
-          </div>
-        </>
+        // in the DOM (and read out) at once, shown once the die rests
+        <div className={rollHidden ? 'opacity-0' : 'dice-roll-reveal'}>
+          <RollCard roll={rollOfEvent(live.roll)} />
+        </div>
       )}
       {shown.length > 0 && (
         <div className="flex flex-col gap-3 rounded-lg bg-surface-reading px-5 py-4 font-narrative text-lg leading-relaxed text-text-on-reading">

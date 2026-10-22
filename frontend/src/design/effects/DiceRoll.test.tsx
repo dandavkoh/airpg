@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { DiceRoll } from './DiceRoll'
 
@@ -20,7 +20,7 @@ describe('DiceRoll', () => {
   test('a thrown die is decorative, lands on the given value and then names the outcome', () => {
     mockReducedMotion(false)
     const onLanded = vi.fn()
-    render(<DiceRoll die={20} degree="critical_success" onLanded={onLanded} />)
+    render(<DiceRoll die={20} degree="critical_success" onLanded={onLanded} onDismiss={vi.fn()} />)
     const overlay = document.body.querySelector('.dice-roll')
     expect(overlay).toHaveAttribute('aria-hidden', 'true')
     expect(overlay).toHaveClass('pointer-events-none')
@@ -53,7 +53,7 @@ describe('DiceRoll', () => {
         { degree: 'critical_success', total: 36, die_at_least: 16 },
       ] as const,
     }
-    render(<DiceRoll die={9} check={{ ...check, grades: [...check.grades] }} degree="success" />)
+    render(<DiceRoll die={9} check={{ ...check, grades: [...check.grades] }} degree="success" onDismiss={vi.fn()} />)
     expect(screen.getByText('Stealth')).toBeInTheDocument()
     expect(screen.getByText('DC 16')).toBeInTheDocument()
     expect(screen.getByText('✦ 36+')).toBeInTheDocument()
@@ -71,23 +71,40 @@ describe('DiceRoll', () => {
 
   test('an opposed roll shows the total to beat; without a label it falls back to the id', () => {
     mockReducedMotion(false)
-    render(<DiceRoll die={12} check={{ check: 'persuasion', dc: null, opponent_total: 18, total: 18 }} />)
+    render(<DiceRoll die={12} check={{ check: 'persuasion', dc: null, opponent_total: 18, total: 18 }} onDismiss={vi.fn()} />)
     expect(screen.getByText('persuasion')).toBeInTheDocument()
     expect(screen.getByText('Beat 18')).toBeInTheDocument()
   })
 
   test('a search hides the opponent: no number to beat is shown', () => {
     mockReducedMotion(false)
-    render(<DiceRoll die={12} check={{ check: null, label: null, dc: null, opponent_total: null, total: 18, grades: [] }} />)
+    render(<DiceRoll die={12} check={{ check: null, label: null, dc: null, opponent_total: null, total: 18, grades: [] }} onDismiss={vi.fn()} />)
     expect(screen.getByText('Check')).toBeInTheDocument()
     expect(screen.getByText('Opposed roll')).toBeInTheDocument()
     expect(screen.queryByRole('list')).toBeNull()
   })
 
+  test('the result stays until the player continues: by the button (focused) or Esc, never by itself', () => {
+    mockReducedMotion(false)
+    const onDismiss = vi.fn()
+    render(<DiceRoll die={14} degree="success" onDismiss={onDismiss} />)
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+
+    act(() => vi.advanceTimersByTime(ROLL_MS + 60_000))
+
+    expect(document.body.querySelector('.dice-roll')).not.toBeNull()
+    const proceed = screen.getByRole('button', { name: 'Continue' })
+    expect(proceed).toHaveFocus()
+    fireEvent.click(proceed)
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onDismiss).toHaveBeenCalledTimes(2)
+  })
+
   test('under prefers-reduced-motion nothing is thrown and the result counts as landed at once', () => {
     mockReducedMotion(true)
     const onLanded = vi.fn()
-    render(<DiceRoll die={7} degree="failure" onLanded={onLanded} />)
+    render(<DiceRoll die={7} degree="failure" onLanded={onLanded} onDismiss={vi.fn()} />)
     expect(document.body.querySelector('.dice-roll')).toBeNull()
     expect(onLanded).toHaveBeenCalledTimes(1)
   })

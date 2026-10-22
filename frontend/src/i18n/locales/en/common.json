@@ -58,7 +58,8 @@
     "skill": "{{value}} skill",
     "attribute": "{{value}} attribute",
     "circumstance": "{{value}} circumstances",
-    "sum": "= {{total}}"
+    "sum": "= {{total}}",
+    "continue": "Continue"
   },
   "design": {
     "title": "Design system",

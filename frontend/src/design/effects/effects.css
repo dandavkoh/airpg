@@ -96,10 +96,6 @@
     animation: effect-fade var(--motion-slow) var(--ease-standard) both;
   }
 
-  .dice-roll-landed {
-    animation: dice-roll-exit 450ms ease-in 2300ms forwards;
-  }
-
   .dice-roll-face {
     fill: color-mix(
       in srgb,
@@ -205,6 +201,12 @@
 
   .dice-roll-result {
     translate: -50% 1rem;
+  }
+
+  /* the one control of the overlay: it waits for the player instead of fading away by itself */
+  .dice-roll-continue {
+    translate: -50% 0;
+    animation: effect-fade var(--motion-base) linear 600ms both;
   }
 
   .dice-roll-sum {
@@ -351,12 +353,6 @@
   }
   70% {
     transform: scale(1.08);
-  }
-}
-
-@keyframes dice-roll-exit {
-  to {
-    opacity: 0;
   }
 }
 

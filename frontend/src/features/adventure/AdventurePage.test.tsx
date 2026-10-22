@@ -206,6 +206,8 @@ describe('AdventurePage', () => {
     expect(screen.queryByText('Rolling…')).not.toBeInTheDocument()
     expect(announcer).toHaveTextContent('The wheel creaks.')
     expect(source.closed).toBe(true)
+    // the thrown die outlives the streamed turn: it waits for the player's "Continue"
+    expect(document.body.querySelector('.dice-roll')).not.toBeNull()
   })
 
   test('[FP-140] new narration does not scroll away from what the reader is reading; a button jumps to the end', async () => {

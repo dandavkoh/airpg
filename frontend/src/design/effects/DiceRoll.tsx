@@ -1,6 +1,7 @@
-import { useEffect, useId, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../primitives/Button'
 import { outcomeLook, type Degree, type Grade } from '../primitives/OutcomeBadge'
 import { DicePlaque, type RolledCheck } from './DicePlaque'
 import { DiceSum } from './DiceSum'
@@ -29,14 +30,17 @@ interface DiceRollProps {
   degree?: Degree | null
   /** Called once the die rests (at once under prefers-reduced-motion), e.g. to reveal the roll card. */
   onLanded?: () => void
+  /** The player is done looking: "Continue" or Esc. The result stays until then, so it is never missed. */
+  onDismiss: () => void
 }
 
 /**
  * A d20 thrown onto the page: a real icosahedron that rolls, bounces, rocks and comes to rest on `die`, which
- * the backend already rolled. Then it glints, sparks and names the outcome. Decorative (`aria-hidden`), never
- * blocks input, skipped under prefers-reduced-motion; the roll card stays where the value is read out.
+ * the backend already rolled. Then it glints, sparks and names the outcome, and stays until the player
+ * continues. The show is decorative (`aria-hidden`) and lets clicks through; only the Continue button takes
+ * input. Skipped under prefers-reduced-motion; the roll card stays where the value is read out.
  */
-export function DiceRoll({ die, check, degree, onLanded }: DiceRollProps) {
+export function DiceRoll({ die, check, degree, onLanded, onDismiss }: DiceRollProps) {
   const { t } = useTranslation()
   const [reduced] = useState(prefersReducedMotion)
   const [thrown] = useState(() => randomThrow(window.innerWidth, window.innerHeight))
@@ -61,6 +65,22 @@ export function DiceRoll({ die, check, degree, onLanded }: DiceRollProps) {
     if (landed) onLanded?.()
   }, [landed, onLanded])
 
+  // once it rests: Continue takes the focus (Enter, Space), Esc works too; the focus goes back afterwards
+  const proceed = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!landed || reduced) return
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    proceed.current?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onDismiss()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      before?.focus()
+    }
+  }, [landed, reduced, onDismiss])
+
   if (reduced) return null
   const pose = poseAt(progress, die, thrown)
   const faces = visibleFaces(pose.rotation)
@@ -70,6 +90,7 @@ export function DiceRoll({ die, check, degree, onLanded }: DiceRollProps) {
   }
 
   return createPortal(
+    <>
     <div
       aria-hidden="true"
       className={`dice-roll pointer-events-none fixed inset-0 z-50 dice-grade-${look?.grade ?? 'none'} ${landed ? 'dice-roll-landed' : ''}`}
@@ -143,7 +164,13 @@ export function DiceRoll({ die, check, degree, onLanded }: DiceRollProps) {
           )}
         </div>
       </div>
-    </div>,
+    </div>
+    {landed && (
+      <Button ref={proceed} onClick={onDismiss} className="dice-roll-continue fixed bottom-6 left-1/2 z-50 min-w-40 text-lg shadow-overlay">
+        {t('dice.continue')}
+      </Button>
+    )}
+    </>,
     document.body,
   )
 }

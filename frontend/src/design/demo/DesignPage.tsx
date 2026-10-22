@@ -65,7 +65,8 @@ export function DesignPage() {
   const toast = useToast()
   const fieldId = useId()
   const [replay, setReplay] = useState(0)
-  const demoRoll = replay > 0 ? DEMO_ROLLS[(replay - 1) % DEMO_ROLLS.length] : undefined
+  const [demoDismissed, setDemoDismissed] = useState(0)
+  const demoRoll = replay > demoDismissed ? DEMO_ROLLS[(replay - 1) % DEMO_ROLLS.length] : undefined
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-10 px-4 py-8">
@@ -89,7 +90,7 @@ export function DesignPage() {
             17
           </DiceReveal>
         </p>
-        {demoRoll && <DiceRoll key={replay} {...demoRoll} />}
+        {demoRoll && <DiceRoll key={replay} {...demoRoll} onDismiss={() => setDemoDismissed(replay)} />}
         <Button variant="ghost" onClick={() => setReplay((count) => count + 1)}>
           {t('design.replay')}
         </Button>
