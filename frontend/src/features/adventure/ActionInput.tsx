@@ -18,6 +18,8 @@ interface ActionInputProps {
   kept: string | null
   /** FP-034: known abilities to name in the action. */
   abilities?: SceneView['player']['abilities']
+  /** FP-182: learned spells with their cost, to name in the action. */
+  spells?: SceneView['spells']
   language?: string
   /** More tools next to the prefix help, e.g. action suggestions. */
   tools?: ReactNode
@@ -28,7 +30,7 @@ interface ActionInputProps {
 }
 
 /** Free-text action (FP-001): Enter sends, Shift+Enter breaks the line, with a prefix help. */
-export function ActionInput({ onSubmit, busy, kept, abilities = [], language = 'en', tools, onCommand, gameMaster = false }: ActionInputProps) {
+export function ActionInput({ onSubmit, busy, kept, abilities = [], spells = [], language = 'en', tools, onCommand, gameMaster = false }: ActionInputProps) {
   const box = useRef<HTMLTextAreaElement>(null)
   const { t } = useTranslation()
   const id = useId()
@@ -151,7 +153,7 @@ export function ActionInput({ onSubmit, busy, kept, abilities = [], language = '
       )}
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1">
-        <AbilitiesPanel abilities={abilities} language={language} onPick={insert} />
+        <AbilitiesPanel abilities={abilities} spells={spells} language={language} onPick={insert} />
         {tools}
         <Popover
           label={t('adventure.prefixes.title')}

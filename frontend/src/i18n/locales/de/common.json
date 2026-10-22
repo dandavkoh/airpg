@@ -564,7 +564,7 @@
     },
     "abilities": {
       "open": "Fähigkeiten",
-      "title": "Deine Fähigkeiten"
+      "title": "Deine Fähigkeiten und Zauber"
     },
     "suggestions": {
       "open": "Aktionen vorschlagen",
@@ -787,7 +787,26 @@
       "castOf": "{{name}} wirken",
       "noMana": "Zu wenig Mana",
       "castText": "Ich wirke {{name}}.",
-      "grows": "Zauber haben keine eigene Stufe: Sie wachsen mit dir."
+      "grows": "Zauber haben keine eigene Stufe: Sie wachsen mit dir.",
+      "edit": "Bearbeiten",
+      "editOf": "Bearbeiten: {{name}}",
+      "editTitle": "{{name}} bearbeiten",
+      "save": "Speichern",
+      "field": {
+        "name": "Name",
+        "usage": "Manaverbrauch",
+        "effect": "Wirkung",
+        "description": "Beschreibung"
+      },
+      "usage": {
+        "low": "Niedrig",
+        "medium": "Mittel",
+        "high": "Hoch"
+      },
+      "editRefused": {
+        "already_known": "Du kennst schon einen Zauber mit diesem Namen.",
+        "unknown_reference": "Diesen Zauber gibt es nicht mehr."
+      }
     },
     "implants": {
       "title": "Implantate",

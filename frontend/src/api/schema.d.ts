@@ -990,6 +990,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campaigns/{campaign_id}/player/spells/{spell_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit a spell
+         * @description Renames or rewrites one learned spell (FP-182): name, texts, mana usage; the id stays. 422 `unknown_reference` or `already_known` (another spell has the name).
+         */
+        put: operations["edit_spell_api_v1_campaigns__campaign_id__player_spells__spell_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campaigns/{campaign_id}/player/skills/{skill_id}/increase": {
         parameters: {
             query?: never;
@@ -2503,7 +2523,7 @@ export interface components {
             /** Change */
             change: components["schemas"]["ItemAppear"] | components["schemas"]["PickUp"] | components["schemas"]["Drop"] | components["schemas"]["Transfer"] | components["schemas"]["Consume"] | components["schemas"]["Damage"] | components["schemas"]["Heal"] | components["schemas"]["StatusGained"] | components["schemas"]["StatusLost"] | components["schemas"]["NeedChange"] | components["schemas"]["Currency"] | components["schemas"]["Experience"] | components["schemas"]["ItemUsed"] | components["schemas"]["DefeatedEnemy"] | components["schemas"]["Condition"] | components["schemas"]["NewSkill"] | components["schemas"]["NpcAppear"] | components["schemas"]["NpcArrival"] | components["schemas"]["NpcDeparture"] | components["schemas"]["PlayerMoved"] | components["schemas"]["NewExit"] | components["schemas"]["QuestReceived"] | components["schemas"]["ObjectiveCompleted"] | components["schemas"]["Description"] | components["schemas"]["ScheduleEvent"] | components["schemas"]["Combat"] | components["schemas"]["DispositionChange"] | components["schemas"]["HostileToFriendly"] | components["schemas"]["Relationship"] | components["schemas"]["FactionReputation"] | components["schemas"]["Party"] | components["schemas"]["ModuleInstalled"] | components["schemas"]["ModuleRemoved"] | components["schemas"]["ImplantInstalled"] | components["schemas"]["ImplantRemoved"] | components["schemas"]["SpellLearned"] | components["schemas"]["TrackerChange"] | components["schemas"]["VehicleDeparts"] | components["schemas"]["DangerLevel"] | components["schemas"]["Hide"] | components["schemas"]["Mystery"] | components["schemas"]["TimePassed"];
             /** Commands */
-            commands: (components["schemas"]["AddThing"] | components["schemas"]["MoveThing"] | components["schemas"]["SplitStack"] | components["schemas"]["MergeStacks"] | components["schemas"]["InstallModule"] | components["schemas"]["RemoveModule"] | components["schemas"]["InstallImplant"] | components["schemas"]["RemoveImplant"] | components["schemas"]["SpendNeed"] | components["schemas"]["LearnSpell"] | components["schemas"]["RemoveThing"] | components["schemas"]["ChangeHealth"] | components["schemas"]["AddStatusEffect"] | components["schemas"]["RemoveStatusEffect"] | components["schemas"]["ChangeNeed"] | components["schemas"]["ChangeCurrency"] | components["schemas"]["AwardXp"] | components["schemas"]["AddSkill"] | components["schemas"]["SetCondition"] | components["schemas"]["CountDownCorpses"] | components["schemas"]["Equip"] | components["schemas"]["Unequip"] | components["schemas"]["AddActor"] | components["schemas"]["MoveActor"] | components["schemas"]["AddLocation"] | components["schemas"]["AddExit"] | components["schemas"]["RemoveExit"] | components["schemas"]["UpdateLocation"] | components["schemas"]["AddRegion"] | components["schemas"]["AddRegionStub"] | components["schemas"]["RemoveRegionStub"] | components["schemas"]["RemoveLocation"] | components["schemas"]["VisitLocation"] | components["schemas"]["SetFavorite"] | components["schemas"]["SetCalendar"] | components["schemas"]["AddHistory"] | components["schemas"]["AdvanceTime"] | components["schemas"]["UpdateThing"] | components["schemas"]["AddScheduledEvent"] | components["schemas"]["SettleScheduledEvent"] | components["schemas"]["UseRandomEventSeed"] | components["schemas"]["SetCombat"] | components["schemas"]["ChangeDisposition"] | components["schemas"]["Befriend"] | components["schemas"]["SetRelationship"] | components["schemas"]["ChangeStanding"] | components["schemas"]["SetPartyMember"] | components["schemas"]["AddFaction"] | components["schemas"]["UpdateFaction"] | components["schemas"]["RemoveFaction"] | components["schemas"]["AddMemory"] | components["schemas"]["SetBarterSession"] | components["schemas"]["EndBarterSession"] | components["schemas"]["SetTradeState"] | components["schemas"]["OffscreenUpdate"] | components["schemas"]["CheckOffscreen"] | components["schemas"]["AddSceneSummary"] | components["schemas"]["SetGuidance"] | components["schemas"]["SetShortDescription"] | components["schemas"]["SetAbilityOptions"] | components["schemas"]["ChooseAbilities"] | components["schemas"]["GrantAbilities"] | components["schemas"]["IncreaseSkill"] | components["schemas"]["RaiseAttributes"] | components["schemas"]["AddQuest"] | components["schemas"]["AddQuestOffer"] | components["schemas"]["AnswerQuestOffer"] | components["schemas"]["ClaimQuestReward"] | components["schemas"]["AdjustDisposition"] | components["schemas"]["SetQuestPaused"] | components["schemas"]["RemoveQuest"] | components["schemas"]["SetTracker"] | components["schemas"]["RemoveTracker"] | components["schemas"]["CompleteObjective"] | components["schemas"]["Revive"] | components["schemas"]["SetLevel"] | components["schemas"]["SetNeed"] | components["schemas"]["SetLastSeen"] | components["schemas"]["ResetSkills"] | components["schemas"]["ForgetAbilities"] | components["schemas"]["EditAbility"] | components["schemas"]["SetRules"] | components["schemas"]["SetLorebook"] | components["schemas"]["RemoveLorebook"] | components["schemas"]["NoteMystery"] | components["schemas"]["SetPlot"] | components["schemas"]["MarkMysteriesChecked"] | components["schemas"]["UpdateRegion"] | components["schemas"]["SetImage"] | components["schemas"]["UpdateActor"] | components["schemas"]["DepartVehicle"] | components["schemas"]["SetHidden"] | components["schemas"]["CheckHidden"] | components["schemas"]["TryToHide"])[];
+            commands: (components["schemas"]["AddThing"] | components["schemas"]["MoveThing"] | components["schemas"]["SplitStack"] | components["schemas"]["MergeStacks"] | components["schemas"]["InstallModule"] | components["schemas"]["RemoveModule"] | components["schemas"]["InstallImplant"] | components["schemas"]["RemoveImplant"] | components["schemas"]["SpendNeed"] | components["schemas"]["LearnSpell"] | components["schemas"]["EditSpell"] | components["schemas"]["RemoveThing"] | components["schemas"]["ChangeHealth"] | components["schemas"]["AddStatusEffect"] | components["schemas"]["RemoveStatusEffect"] | components["schemas"]["ChangeNeed"] | components["schemas"]["ChangeCurrency"] | components["schemas"]["AwardXp"] | components["schemas"]["AddSkill"] | components["schemas"]["SetCondition"] | components["schemas"]["CountDownCorpses"] | components["schemas"]["Equip"] | components["schemas"]["Unequip"] | components["schemas"]["AddActor"] | components["schemas"]["MoveActor"] | components["schemas"]["AddLocation"] | components["schemas"]["AddExit"] | components["schemas"]["RemoveExit"] | components["schemas"]["UpdateLocation"] | components["schemas"]["AddRegion"] | components["schemas"]["AddRegionStub"] | components["schemas"]["RemoveRegionStub"] | components["schemas"]["RemoveLocation"] | components["schemas"]["VisitLocation"] | components["schemas"]["SetFavorite"] | components["schemas"]["SetCalendar"] | components["schemas"]["AddHistory"] | components["schemas"]["AdvanceTime"] | components["schemas"]["UpdateThing"] | components["schemas"]["AddScheduledEvent"] | components["schemas"]["SettleScheduledEvent"] | components["schemas"]["UseRandomEventSeed"] | components["schemas"]["SetCombat"] | components["schemas"]["ChangeDisposition"] | components["schemas"]["Befriend"] | components["schemas"]["SetRelationship"] | components["schemas"]["ChangeStanding"] | components["schemas"]["SetPartyMember"] | components["schemas"]["AddFaction"] | components["schemas"]["UpdateFaction"] | components["schemas"]["RemoveFaction"] | components["schemas"]["AddMemory"] | components["schemas"]["SetBarterSession"] | components["schemas"]["EndBarterSession"] | components["schemas"]["SetTradeState"] | components["schemas"]["OffscreenUpdate"] | components["schemas"]["CheckOffscreen"] | components["schemas"]["AddSceneSummary"] | components["schemas"]["SetGuidance"] | components["schemas"]["SetShortDescription"] | components["schemas"]["SetAbilityOptions"] | components["schemas"]["ChooseAbilities"] | components["schemas"]["GrantAbilities"] | components["schemas"]["IncreaseSkill"] | components["schemas"]["RaiseAttributes"] | components["schemas"]["AddQuest"] | components["schemas"]["AddQuestOffer"] | components["schemas"]["AnswerQuestOffer"] | components["schemas"]["ClaimQuestReward"] | components["schemas"]["AdjustDisposition"] | components["schemas"]["SetQuestPaused"] | components["schemas"]["RemoveQuest"] | components["schemas"]["SetTracker"] | components["schemas"]["RemoveTracker"] | components["schemas"]["CompleteObjective"] | components["schemas"]["Revive"] | components["schemas"]["SetLevel"] | components["schemas"]["SetNeed"] | components["schemas"]["SetLastSeen"] | components["schemas"]["ResetSkills"] | components["schemas"]["ForgetAbilities"] | components["schemas"]["EditAbility"] | components["schemas"]["SetRules"] | components["schemas"]["SetLorebook"] | components["schemas"]["RemoveLorebook"] | components["schemas"]["NoteMystery"] | components["schemas"]["SetPlot"] | components["schemas"]["MarkMysteriesChecked"] | components["schemas"]["UpdateRegion"] | components["schemas"]["SetImage"] | components["schemas"]["UpdateActor"] | components["schemas"]["DepartVehicle"] | components["schemas"]["SetHidden"] | components["schemas"]["CheckHidden"] | components["schemas"]["TryToHide"])[];
         };
         /**
          * AreaPosition
@@ -3996,6 +4016,22 @@ export interface components {
             /** Name */
             name: string;
             ability: components["schemas"]["Ability"];
+        };
+        /**
+         * EditSpell
+         * @description A learned spell gets a new name, texts or mana usage (FP-182); its id stays.
+         */
+        EditSpell: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "edit_spell";
+            /** Actor Id */
+            actor_id: string;
+            /** Spell Id */
+            spell_id: string;
+            text: components["schemas"]["SpellText"];
         };
         /** EffectModifier */
         EffectModifier: {
@@ -6979,6 +7015,12 @@ export interface components {
              */
             needs: components["schemas"]["NeedLine"][];
             /**
+             * Spells
+             * @description FP-182: the player's spells with cost and whether mana covers it.
+             * @default []
+             */
+            spells: components["schemas"]["SpellLine"][];
+            /**
              * Trackers
              * @description FP-053: the trackers the player knows of, a countdown with its time left (quest time limits).
              * @default []
@@ -7696,6 +7738,19 @@ export interface components {
              * @default mana
              */
             need_bar: string;
+        };
+        /**
+         * SpellText
+         * @description What the player may change on a learned spell (FP-182); its id stays.
+         */
+        SpellText: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Effect Summary */
+            effect_summary: string;
+            mana_usage: components["schemas"]["ManaUsage"];
         };
         /**
          * SpendNeed
@@ -12082,6 +12137,60 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AbilityEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    edit_spell_api_v1_campaigns__campaign_id__player_spells__spell_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                spell_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpellText"];
             };
         };
         responses: {

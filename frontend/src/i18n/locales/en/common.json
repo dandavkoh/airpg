@@ -564,7 +564,7 @@
     },
     "abilities": {
       "open": "Abilities",
-      "title": "Your abilities"
+      "title": "Your abilities and spells"
     },
     "suggestions": {
       "open": "Suggest actions",
@@ -787,7 +787,26 @@
       "castOf": "Cast {{name}}",
       "noMana": "Not enough mana",
       "castText": "I cast {{name}}.",
-      "grows": "Spells have no level of their own: they grow with you."
+      "grows": "Spells have no level of their own: they grow with you.",
+      "edit": "Edit",
+      "editOf": "Edit {{name}}",
+      "editTitle": "Edit {{name}}",
+      "save": "Save",
+      "field": {
+        "name": "Name",
+        "usage": "Mana usage",
+        "effect": "Effect",
+        "description": "Description"
+      },
+      "usage": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "editRefused": {
+        "already_known": "You already know a spell with this name.",
+        "unknown_reference": "This spell does not exist any more."
+      }
     },
     "implants": {
       "title": "Implants",

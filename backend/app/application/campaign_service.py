@@ -32,8 +32,10 @@ from app.application.barter_service import view as barter_view
 from app.application.character_sheet import (
     CharacterSheet,
     NeedLine,
+    SpellLine,
     character_sheet,
     need_lines,
+    spell_lines,
 )
 from app.application.crafting_service import (
     Conversion,
@@ -56,13 +58,13 @@ from app.domain.characters import abilities
 from app.domain.characters.actor import (
     Ability,
     Actor,
-    CharacterRules,
     PointPools,
     max_health,
     point_pools,
 )
 from app.domain.characters.skills import SkillRegistry
 from app.domain.characters.spec import CharacterSpec
+from app.domain.characters.spells import SpellText
 from app.domain.commands import (
     AddActor,
     AddExit,
@@ -74,6 +76,7 @@ from app.domain.commands import (
     ChooseAbilities,
     Command,
     EditAbility,
+    EditSpell,
     Equip,
     Holder,
     IncreaseSkill,
@@ -187,6 +190,9 @@ class SceneView(BaseModel):
     needs: list[NeedLine] = Field(
         default=[], description="FP-039: the player's need bars with the threshold reached."
     )
+    spells: list[SpellLine] = Field(
+        default=[], description="FP-182: the player's spells with cost and whether mana covers it."
+    )
     trackers: list[TrackerLine] = Field(
         default=[],
         description="FP-053: the trackers the player knows of, a countdown with its time left "
@@ -277,7 +283,7 @@ def region_path(state: GameState, region_id: str) -> list[RegionRef]:
     return path
 
 
-def scene(state: GameState, rules: CharacterRules) -> SceneView:
+def scene(state: GameState, rules: CampaignRules) -> SceneView:
     player = state.actors[state.player_id]
     if player.location_id is None:
         raise AppError(ErrorCode.CONFLICT, 409, "No scene", "the player has no location")
@@ -300,10 +306,12 @@ def scene(state: GameState, rules: CharacterRules) -> SceneView:
         present=present,
         in_combat=state.in_combat,
         max_health={
-            a.id: max_health(a, rules, external_modifiers(state, a)) for a in [player, *present]
+            a.id: max_health(a, rules.character, external_modifiers(state, a))
+            for a in [player, *present]
         },
         things=[ThingStack(thing=state.things[i], count=n) for i, n in location.things.items()],
         needs=need_lines(player),
+        spells=spell_lines(player, rules),
         region_path=region_path(state, location.region_id),
         trackers=tracker_lines(
             (t for t in state.trackers.values() if not t.hidden_from_player), state.time
@@ -484,7 +492,7 @@ class CampaignService:
 
     def scene(self, campaign_id: str) -> SceneView:
         state = self.state(campaign_id)
-        return scene(state, self.rules_of(state).character)
+        return scene(state, self.rules_of(state))
 
     def location(self, campaign_id: str, location_id: str) -> Location:
         state = self.state(campaign_id)
@@ -593,7 +601,7 @@ class CampaignService:
     async def _sync(self, campaign_id: str, change: Callable[[GameState], GameState]) -> SceneView:
         async def run(state: GameState) -> tuple[GameState, SceneView]:
             changed = change(state)
-            return changed, scene(changed, self.rules_of(changed).character)
+            return changed, scene(changed, self.rules_of(changed))
 
         return await self._with_state(campaign_id, run)
 
@@ -788,6 +796,14 @@ class CampaignService:
         """FP-034: the player rewrites one of their abilities; validated like any change."""
         state = await self._change(
             campaign_id, lambda s: [EditAbility(actor_id=s.player_id, name=name, ability=ability)]
+        )
+        return state.actors[state.player_id]
+
+    async def edit_spell(self, campaign_id: str, spell_id: str, text: SpellText) -> Actor:
+        """FP-182: the player rewrites one of their spells; validated like any change."""
+        state = await self._change(
+            campaign_id,
+            lambda s: [EditSpell(actor_id=s.player_id, spell_id=spell_id, text=text)],
         )
         return state.actors[state.player_id]
 
@@ -997,7 +1013,7 @@ class CampaignService:
                 state, exit.to_location_id, exit.travel_minutes, companion_ids, "move"
             )
             self.repo.save(campaign_id, state, campaign.version)
-            return scene(state, self.rules_of(state).character)
+            return scene(state, self.rules_of(state))
 
     def fast_travel_preview(self, campaign_id: str, destination_id: str) -> Route:
         """FP-065, FAST-1: the shortest known route; nothing changes."""
@@ -1022,7 +1038,7 @@ class CampaignService:
                 state, destination_id, route.travel_minutes, companion_ids, "fast-travel"
             )
             self.repo.save(campaign_id, state, campaign.version)
-            return scene(state, self.rules_of(state).character)
+            return scene(state, self.rules_of(state))
 
     async def travel_within_turn(
         self, state: GameState, destination_id: str, minutes: int, companion_ids: Sequence[str]

@@ -49,6 +49,44 @@ describe('spells', () => {
     await waitFor(() => expect(router.state.location.search).toBe(''))
   })
 
+  test('[FP-182] a spell is edited in a dialog: name, mana usage, effect and description go to the backend', async () => {
+    const sent: unknown[] = []
+    server.use(
+      http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(withSpells())),
+      http.put(api('/campaigns/:id/player/spells/:spellId'), async ({ request, params }) => {
+        sent.push({ id: params.spellId, body: await request.json() })
+        return HttpResponse.json(sheet().player)
+      }),
+    )
+    renderApp(PATH)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Spark' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Spark' })
+    expect(dialog).toHaveTextContent('Spells have no level of their own: they grow with you.')
+    const name = within(dialog).getByRole('textbox', { name: 'Name' })
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Ember')
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Mana usage' }), 'medium')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(sent).toEqual([
+      { id: 'spark', body: { name: 'Ember', description: 'Spark.', effect_summary: 'Spark happens.', mana_usage: 'medium' } },
+    ])
+  })
+
+  test('[FP-182] a name another spell has is refused in the dialog, which stays open', async () => {
+    server.use(
+      http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(withSpells())),
+      http.put(api('/campaigns/:id/player/spells/:spellId'), () =>
+        HttpResponse.json({ title: 'Invalid action', status: 422, code: 'invalid_action', detail: 'already_known: no' }, { status: 422 }),
+      ),
+    )
+    renderApp(PATH)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Spark' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Spark' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('You already know a spell with this name.')
+  })
+
   test('[FP-182] without enough mana the spell cannot be cast; the backend decides that', async () => {
     server.use(http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(withSpells())))
     const { router } = renderApp(PATH)

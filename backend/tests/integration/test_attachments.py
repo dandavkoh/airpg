@@ -10,10 +10,17 @@ from app.ai.proposals import apply_all, apply_changes, module_command
 from app.ai.schemas.changes import AnyChange
 from app.application.crafting_service import install_module, remove_module, set_implant
 from app.domain.characters.actor import max_health
-from app.domain.characters.spells import ManaUsage, Spell, SpellRules, spell_cost
+from app.domain.characters.spells import ManaUsage, Spell, SpellRules, SpellText, spell_cost
 from app.domain.characters.status_effects import EffectModifier, StatusEffect
 from app.domain.combat import AttackSpec, TargetSpec, resolve
-from app.domain.commands import Holder, InstallImplant, MoveThing, RemoveImplant, SpendNeed
+from app.domain.commands import (
+    EditSpell,
+    Holder,
+    InstallImplant,
+    MoveThing,
+    RemoveImplant,
+    SpendNeed,
+)
 from app.domain.errors import RuleViolation
 from app.domain.items.thing import ModuleSlot, Thing
 from app.domain.modifiers import external_modifiers
@@ -281,3 +288,37 @@ def test_learning_is_validated() -> None:
     assert [r.code for r in again.rejected] == ["already_known"]
     away = apply_changes(_state(), [CHANGE.validate_python(learn | {"actor_id": "ghost"})], RULES)
     assert [r.code for r in away.rejected] == ["unknown_reference"]
+
+
+@pytest.mark.feature("FP-182")
+def test_a_spell_is_edited_in_place_and_keeps_its_id() -> None:
+    text = SpellText(
+        name="Ember",
+        description="A warm spark.",
+        effect_summary="Lights a fire.",
+        mana_usage="medium",
+    )
+    result = apply_all(_state(), [EditSpell(actor_id="hero", spell_id="spark", text=text)], RULES)
+    [spell] = result.actors["hero"].spells
+    assert (spell.id, spell.name, spell.mana_usage, spell.description) == (
+        "spark",
+        "Ember",
+        ManaUsage.MEDIUM,
+        "A warm spark.",
+    )
+
+
+@pytest.mark.feature("FP-182")
+def test_an_edited_spell_must_exist_and_keep_a_unique_name() -> None:
+    frost = Spell(
+        id="frost", name="Frost", description="d", mana_usage=ManaUsage.LOW, effect_summary="e"
+    )
+    state = _state()
+    state.actors["hero"].spells.append(frost)
+    clash = SpellText(name="spark", description="d", effect_summary="e", mana_usage="low")
+    with pytest.raises(RuleViolation) as twice:
+        apply_all(state, [EditSpell(actor_id="hero", spell_id="frost", text=clash)], RULES)
+    assert twice.value.code == "already_known"
+    with pytest.raises(RuleViolation) as gone:
+        apply_all(state, [EditSpell(actor_id="hero", spell_id="ghost", text=clash)], RULES)
+    assert gone.value.code == "unknown_reference"

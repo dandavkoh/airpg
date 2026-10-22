@@ -84,6 +84,19 @@ class SpellLine(BaseModel):
     affordable: bool
 
 
+def spell_lines(actor: Actor, rules: CampaignRules) -> list[SpellLine]:
+    """FP-182: each learned spell with its cost at the caster's level and whether the mana covers
+    it now; the sheet and the scene show the same lines."""
+    return [
+        SpellLine(
+            spell=spell,
+            cost=(cost := spell_cost(spell, rules.spells, actor.level)),
+            affordable=actor.need_bars.get(rules.spells.need_bar, 0) >= cost,
+        )
+        for spell in actor.spells
+    ]
+
+
 def need_lines(actor: Actor) -> list[NeedLine]:
     """FP-039: each need bar with its range and the threshold reached (for bars in the UI)."""
     bars = default_need_bars().bars
@@ -176,14 +189,7 @@ def character_sheet(
             for key, count in player.inventory.items()
         ],
         feelings=_feelings(player, state.player_id),
-        spells=[
-            SpellLine(
-                spell=spell,
-                cost=(cost := spell_cost(spell, rules.spells, player.level)),
-                affordable=player.need_bars.get(rules.spells.need_bar, 0) >= cost,
-            )
-            for spell in player.spells
-        ],
+        spells=spell_lines(player, rules),
         implant_capacity=rules.implant_capacity,
     )
 

@@ -126,6 +126,7 @@ Umstandsmodifikatoren pro Eintrag höchstens ±5, Summe höchstens ±10, sonst `
 - Ein Zauber hat Name, Beschreibung, Wirkung und Manaverbrauch (`low`/`medium`/`high`), aber **keine eigene Stufe**: Wie eine Fähigkeit wirkt er mit der Stärke einer Figur des aktuellen Levels; die KI bekommt das bei jedem Zug mit.
 - Kosten: `cost_formula` mit `baseCost` (Standard 10/25/50 nach Verbrauch), `level` (das Level des Zaubernden) und `usageRank` (1–3). Standard ist `baseCost`: Die Manaleiste (0–1000) wächst nicht mit, steigende Kosten würden starke Zauberer schwächer machen. Eine Kampagne kann sie mit `level` skalieren lassen.
 - Wirken: Das Backend zieht die Kosten vor der Erzählung ab; reicht das Mana nicht, misslingt der Zauber (`implausible_failure`).
+- Der Spieler kann jeden gelernten Zauber bearbeiten (Name, Beschreibung, Wirkung, Manaverbrauch); die ID bleibt, der Name eindeutig (`already_known`), die Kosten folgen dem neuen Verbrauch. Szene und Charakterblatt zeigen dieselben Kosten (aus `spell_lines`).
 - Lernen: in der Geschichte (Lehrer, Buch, Schriftrolle, Eingebung; Änderung `spell_learned`). Eine Figur, die nach Klasse oder Hintergrund Magie wirkt, beginnt mit 1–3 passenden Zaubern (in einer Welt ohne Magie mit keinem).
 
 ## 10. Statuseffekte

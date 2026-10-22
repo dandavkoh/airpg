@@ -5,6 +5,7 @@ import type { CharacterSheet } from '../../api/queries/character'
 import { Button } from '../../design/primitives/Button'
 import { Panel } from '../../design/primitives/Panel'
 import { ACTION_PARAM } from '../../lib/actionDraft'
+import { SpellEditor } from './SpellEditor'
 
 interface SpellsProps {
   campaignId: string
@@ -52,6 +53,7 @@ export function Spells({ campaignId, sheet, language, readOnly }: SpellsProps) {
                       {t('character.spells.cast')}
                     </Button>
                     {!affordable && <span className="text-sm text-status-warning">{t('character.spells.noMana')}</span>}
+                    <SpellEditor campaignId={campaignId} spell={spell} language={language} />
                   </>
                 )
               }

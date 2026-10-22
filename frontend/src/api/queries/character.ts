@@ -65,6 +65,16 @@ export function useEditAbility(id: string) {
   })
 }
 
+/** FP-182: rewrites one learned spell (name, texts, mana usage); its id stays. */
+export function useEditSpell(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: ({ spellId, text }: { spellId: string; text: components['schemas']['SpellText'] }) =>
+      apiRequest<Actor>(`${path(id)}/spells/${encodeURIComponent(spellId)}`, { method: 'PUT', body: text }),
+    onSuccess: () => invalidate(),
+  })
+}
+
 type Equip = components['schemas']['EquipRequest'] & { wear: boolean }
 
 /** FP-043: the backend picks the first free slot of the item's type when `slot` is left out. */

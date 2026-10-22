@@ -375,7 +375,7 @@ class GameMaster:
             isinstance(tool, RefillNeedsTool) and not tool.actor_id
         ):
             changed = state.actors[tool.actor_id or state.player_id]
-        return AdminResult(scene=scene(state, campaigns.rules_of(state).character), actor=changed)
+        return AdminResult(scene=scene(state, campaigns.rules_of(state)), actor=changed)
 
     async def _npc_progression(
         self, state: GameState, before: GameState, tool: AdminTool

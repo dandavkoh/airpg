@@ -7,7 +7,7 @@ from app.application.campaign_service import CampaignService
 from app.domain.characters.spells import ManaUsage, Spell
 from app.domain.items.thing import ModuleSlot, Thing
 from tests import scripts
-from tests.api.test_turns import MakeApp, play, started, state
+from tests.api.test_turns import API, MakeApp, play, started, state
 
 pytestmark = pytest.mark.anyio
 
@@ -82,3 +82,33 @@ async def test_module_and_implant_endpoints(make_app: MakeApp) -> None:
     assert implanted.json()["implants"] == {"neural": ["tap"]}
     removed = await http.delete(f"{base}/player/implants/tap")
     assert removed.json()["implants"] == {}
+
+
+@pytest.mark.feature("FP-182")
+async def test_a_spell_is_edited_and_the_scene_lists_spells_with_their_cost(
+    make_app: MakeApp,
+) -> None:
+    app, http, cid, _ = await started(make_app)
+    equip_magic(app, cid, mana=20)
+    scene = (await http.get(f"{API}/campaigns/{cid}/scene")).json()
+    assert [(s["spell"]["id"], s["cost"], s["affordable"]) for s in scene["spells"]] == [
+        ("frost", 25, False)
+    ]
+    text = {
+        "name": "Rime Touch",
+        "description": "Frost on the fingers.",
+        "effect_summary": "Chills a target.",
+        "mana_usage": "low",
+    }
+    edited = await http.put(f"{API}/campaigns/{cid}/player/spells/frost", json=text)
+    assert edited.status_code == 200, edited.text
+    assert [s["name"] for s in edited.json()["spells"]] == ["Rime Touch"]
+    scene = (await http.get(f"{API}/campaigns/{cid}/scene")).json()
+    assert [(s["spell"]["id"], s["cost"], s["affordable"]) for s in scene["spells"]] == [
+        ("frost", 10, True)
+    ]
+    before = state(app, cid)
+    gone = await http.put(f"{API}/campaigns/{cid}/player/spells/ghost", json=text)
+    empty = await http.put(f"{API}/campaigns/{cid}/player/spells/frost", json=text | {"name": ""})
+    assert (gone.status_code, empty.status_code) == (422, 422)
+    assert state(app, cid) == before

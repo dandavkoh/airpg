@@ -42,7 +42,7 @@ from app.domain.characters.needs import (
     default_need_bars,
 )
 from app.domain.characters.skills import SkillDefinition, SkillRegistry
-from app.domain.characters.spells import Spell
+from app.domain.characters.spells import Spell, SpellText
 from app.domain.characters.status_effects import StatusEffect
 from app.domain.characters.ticks import advance_time
 from app.domain.errors import RuleViolation
@@ -173,6 +173,15 @@ class LearnSpell(_Command):
     type: Literal["learn_spell"] = "learn_spell"
     actor_id: Id
     spell: Spell
+
+
+class EditSpell(_Command):
+    """A learned spell gets a new name, texts or mana usage (FP-182); its id stays."""
+
+    type: Literal["edit_spell"] = "edit_spell"
+    actor_id: Id
+    spell_id: Id
+    text: SpellText
 
 
 class RemoveThing(_Command):
@@ -792,6 +801,7 @@ Command = Annotated[
     | RemoveImplant
     | SpendNeed
     | LearnSpell
+    | EditSpell
     | RemoveThing
     | ChangeHealth
     | AddStatusEffect
@@ -1195,6 +1205,16 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                 raise RuleViolation("already_known", f"{learner.name} knows {spell.name!r}")
             _new({s.id for s in learner.spells}, spell.id, "spell")
             learner.spells.append(spell)
+        case EditSpell(actor_id=actor_id, spell_id=spell_id, text=text):
+            caster = actor(state, actor_id)
+            spot = next((i for i, s in enumerate(caster.spells) if s.id == spell_id), None)
+            if spot is None:
+                raise _missing("spell", spell_id)
+            other_spells = {normalize(s.name) for i, s in enumerate(caster.spells) if i != spot}
+            if normalize(text.name) in other_spells:
+                raise RuleViolation("already_known", f"{caster.name} knows {text.name!r}")
+            rewritten = Spell(id=spell_id, **text.model_dump())
+            caster.spells = [rewritten if i == spot else s for i, s in enumerate(caster.spells)]
         case RemoveThing(thing_id=thing_id, count=count, holder=holder):
             items = held(state, holder)
             available = items.get(thing_id)

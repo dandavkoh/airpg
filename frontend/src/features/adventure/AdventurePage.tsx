@@ -200,6 +200,7 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
             kept={turn.kept ?? draft}
             onSubmit={(text) => void turn.submit(text)}
             abilities={scene.player.abilities}
+            spells={scene.spells}
             language={scene.language}
             tools={<SuggestionsButton campaignId={campaignId} language={scene.language} busy={busy} onPick={(text) => void turn.submit(text)} />}
           />

@@ -30,6 +30,15 @@ class Spell(BaseModel):
     effect_summary: Text = Field(min_length=1)
 
 
+class SpellText(BaseModel):
+    """What the player may change on a learned spell (FP-182); its id stays."""
+
+    name: Name
+    description: Text = Field(min_length=1)
+    effect_summary: Text = Field(min_length=1)
+    mana_usage: ManaUsage
+
+
 USAGE_RANK = {ManaUsage.LOW: 1, ManaUsage.MEDIUM: 2, ManaUsage.HIGH: 3}
 
 

@@ -50,7 +50,7 @@ test('[FP-034] the choice opens by itself, one option is declined, the known abi
 
   await page.getByRole('heading', { level: 1 }).click()
   await page.keyboard.press('a')
-  const panel = page.getByRole('dialog', { name: 'Your abilities' })
+  const panel = page.getByRole('dialog', { name: 'Your abilities and spells' })
   await expect(panel.getByRole('heading', { name: 'Passive' })).toBeVisible()
   await panel.getByRole('button', { name: /^Iron Lungs/ }).click()
   await expect(input(page)).toHaveValue(/^\[Iron Lungs \d+\]$/)

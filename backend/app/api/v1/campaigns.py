@@ -26,6 +26,7 @@ from app.application.world_news import WorldNews, world_news
 from app.core.errors import responses
 from app.domain.characters.abilities import Selection
 from app.domain.characters.actor import Ability, Actor, PointPools
+from app.domain.characters.spells import SpellText
 from app.domain.commands import Holder
 from app.domain.fields import Name
 from app.domain.ids import ID_PATTERN, Id
@@ -662,6 +663,19 @@ async def choose_abilities(
 )
 async def edit_ability(service: Service, campaign_id: CampaignId, edit: AbilityEdit) -> Actor:
     return await service.edit_ability(campaign_id, edit.name, edit.ability)
+
+
+@router.put(
+    "/{campaign_id}/player/spells/{spell_id}",
+    summary="Edit a spell",
+    description="Renames or rewrites one learned spell (FP-182): name, texts, mana usage; the id "
+    "stays. 422 `unknown_reference` or `already_known` (another spell has the name).",
+    responses=responses(404, 409, 422),
+)
+async def edit_spell(
+    service: Service, campaign_id: CampaignId, spell_id: EntityId, text: SpellText
+) -> Actor:
+    return await service.edit_spell(campaign_id, spell_id, text)
 
 
 @router.post(

@@ -606,11 +606,42 @@ describe('abilities panel (legacy player_abilities_modal_ui)', () => {
     await userEvent.type(box, 'I use  now.')
     box.setSelectionRange(6, 6)
     await userEvent.click(screen.getByRole('button', { name: 'Abilities' }))
-    const panel = await screen.findByRole('dialog', { name: 'Your abilities' })
+    const panel = await screen.findByRole('dialog', { name: 'Your abilities and spells' })
     expect(within(panel).getByRole('heading', { name: 'Active' })).toBeInTheDocument()
     expect(within(panel).getByRole('heading', { name: 'Passive' })).toBeInTheDocument()
     await userEvent.click(within(panel).getByRole('button', { name: /^Quick Draw/ }))
     expect(box).toHaveValue('I use [Quick Draw] now.')
+  })
+
+  test('[FP-182] learned spells show in the panel with their cost; a click names one, too little mana blocks it', async () => {
+    const spell = (id: string, name: string) => ({ id, name, description: `${name}.`, mana_usage: 'low', effect_summary: `${name} happens.` })
+    server.use(
+      http.get(api('/campaigns/:id/scene'), () =>
+        HttpResponse.json(
+          scene({
+            player: { id: 'player', name: 'Ash', health: 10, attributes: {}, abilities: [] },
+            spells: [
+              { spell: spell('spark', 'Spark'), cost: 10, affordable: true },
+              { spell: spell('storm', 'Storm'), cost: 50, affordable: false },
+            ],
+          } as unknown as Partial<Schemas['SceneView']>),
+        ),
+      ),
+    )
+    renderApp(PATH)
+    const box = (await input()) as HTMLTextAreaElement
+    await userEvent.click(screen.getByRole('button', { name: 'Abilities' }))
+    const panel = await screen.findByRole('dialog', { name: 'Your abilities and spells' })
+    expect(within(panel).getByRole('heading', { name: 'Spells' })).toBeInTheDocument()
+    const storm = within(panel).getByRole('button', { name: /^Storm/ })
+    expect(storm).toHaveAttribute('aria-disabled', 'true')
+    expect(storm).toHaveTextContent('Not enough mana')
+    await userEvent.click(storm)
+    expect(box).toHaveValue('')
+    const spark = within(panel).getByRole('button', { name: /^Spark/ })
+    expect(spark).toHaveTextContent('Costs 10 mana')
+    await userEvent.click(spark)
+    expect(box).toHaveValue('[Spark]')
   })
 
   test('[FP-034] "a" opens the panel, but not while typing', async () => {
@@ -618,11 +649,11 @@ describe('abilities panel (legacy player_abilities_modal_ui)', () => {
     renderApp(PATH)
     const box = await input()
     await userEvent.type(box, 'a')
-    expect(screen.queryByRole('dialog', { name: 'Your abilities' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Your abilities and spells' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('heading', { level: 1 }))
     box.blur()
     await userEvent.keyboard('a')
-    expect(await screen.findByRole('dialog', { name: 'Your abilities' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Your abilities and spells' })).toBeInTheDocument()
   })
 })
 

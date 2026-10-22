@@ -4380,6 +4380,90 @@
         }
       }
     },
+    "/api/v1/campaigns/{campaign_id}/player/spells/{spell_id}": {
+      "put": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Edit a spell",
+        "description": "Renames or rewrites one learned spell (FP-182): name, texts, mana usage; the id stays. 422 `unknown_reference` or `already_known` (another spell has the name).",
+        "operationId": "edit_spell_api_v1_campaigns__campaign_id__player_spells__spell_id__put",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "spell_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Spell Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpellText"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{campaign_id}/player/skills/{skill_id}/increase": {
       "post": {
         "tags": [
@@ -9911,6 +9995,9 @@
                   "$ref": "#/components/schemas/LearnSpell"
                 },
                 {
+                  "$ref": "#/components/schemas/EditSpell"
+                },
+                {
                   "$ref": "#/components/schemas/RemoveThing"
                 },
                 {
@@ -10199,6 +10286,7 @@
                   "count_down_corpses": "#/components/schemas/CountDownCorpses",
                   "depart_vehicle": "#/components/schemas/DepartVehicle",
                   "edit_ability": "#/components/schemas/EditAbility",
+                  "edit_spell": "#/components/schemas/EditSpell",
                   "end_barter_session": "#/components/schemas/EndBarterSession",
                   "equip": "#/components/schemas/Equip",
                   "forget_abilities": "#/components/schemas/ForgetAbilities",
@@ -12906,6 +12994,38 @@
         ],
         "title": "EditAbility",
         "description": "A known ability gets a new name, descriptions or type (FP-034)."
+      },
+      "EditSpell": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "edit_spell",
+            "title": "Type",
+            "default": "edit_spell"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "spell_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Spell Id"
+          },
+          "text": {
+            "$ref": "#/components/schemas/SpellText"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "spell_id",
+          "text"
+        ],
+        "title": "EditSpell",
+        "description": "A learned spell gets a new name, texts or mana usage (FP-182); its id stays."
       },
       "EffectModifier": {
         "properties": {
@@ -19551,6 +19671,15 @@
             "description": "FP-039: the player's need bars with the threshold reached.",
             "default": []
           },
+          "spells": {
+            "items": {
+              "$ref": "#/components/schemas/SpellLine"
+            },
+            "type": "array",
+            "title": "Spells",
+            "description": "FP-182: the player's spells with cost and whether mana covers it.",
+            "default": []
+          },
           "trackers": {
             "items": {
               "$ref": "#/components/schemas/TrackerLine"
@@ -21119,6 +21248,40 @@
         "type": "object",
         "title": "SpellRules",
         "description": "Legacy defaults of the spells mod (`manaUsageBaseCosts`, `manaCostFormula`)."
+      },
+      "SpellText": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "effect_summary": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Effect Summary"
+          },
+          "mana_usage": {
+            "$ref": "#/components/schemas/ManaUsage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "effect_summary",
+          "mana_usage"
+        ],
+        "title": "SpellText",
+        "description": "What the player may change on a learned spell (FP-182); its id stays."
       },
       "SpendNeed": {
         "properties": {

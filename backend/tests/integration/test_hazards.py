@@ -109,7 +109,7 @@ def test_aboard_a_huge_vehicle_anywhere_in_its_region() -> None:
     state.actors["hero"].location_id = "hold"
     assert aboard(state, "hold") == "cellar" and aboard(state, "square") is None
     assert '<vehicle id="cellar"' in game_state(state)  # the narrator sees it from the hold
-    assert scene(state, CampaignRules().character).aboard == state.locations["cellar"]
+    assert scene(state, CampaignRules()).aboard == state.locations["cellar"]
     change = VehicleDeparts(
         type="vehicle_departs", vehicle_id="cellar", destination_id="square", travel_minutes=5
     )
