@@ -383,13 +383,13 @@ class ImplantRemoved(_Change):
 
 
 class SpellLearned(_Change):
-    """A character learns a new spell (from a teacher, a book, a revelation)."""
+    """A character learns a new spell (from a teacher, a book, a revelation). It has no level of
+    its own: it grows with the caster."""
 
     type: Literal["spell_learned"]
     actor_id: Id
     name: Name
     description: Text = Field(min_length=1)
-    level: int = Field(ge=1, le=20)
     mana_usage: Literal["low", "medium", "high"]
     effect_summary: Text = Field(min_length=1, description="What the spell does, briefly.")
 

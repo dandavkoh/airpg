@@ -101,7 +101,6 @@ SPARK = {
     "actor_id": "player",
     "name": "Spark",
     "description": "A spark leaps from the fingertips.",
-    "level": 1,
     "mana_usage": "low",
     "effect_summary": "Lights a small fire.",
 }

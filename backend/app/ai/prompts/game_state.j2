@@ -87,9 +87,9 @@
 {% endfor %}
   </inventory>
 {% if player.spells %}
-  <spells>
+  <spells note="No level of their own: each works with the strength of a level {{ player.level }} caster, so they grow as the player levels up.">
 {% for sp in player.spells %}
-    - [{{ sp.id }}] {{ sp.name }} (level {{ sp.level }}, costs {{ spell_costs[sp.id] | round | int }} {{ mana_bar }}): {{ sp.effect_summary }}
+    - [{{ sp.id }}] {{ sp.name }} (costs {{ spell_costs[sp.id] | round | int }} {{ mana_bar }}): {{ sp.effect_summary }}
 {% endfor %}
   </spells>
 {% endif %}

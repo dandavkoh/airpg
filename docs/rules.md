@@ -119,6 +119,14 @@ Umstandsmodifikatoren pro Eintrag höchstens ±5, Summe höchstens ±10, sonst `
 - Eine Figur von Level n hat insgesamt `abilities_per_level × n` Fähigkeiten (Standard 3). Fehlen welche, wartet beim Spieler der nächste Aufstieg auf seine Wahl: Die KI bietet `ability_options_per_level` (6) neue an, nie einen bekannten oder abgelehnten Namen; gewählt wird, was noch fehlt, höchstens `abilities_per_level`. Nicht gewählte Optionen gelten als abgelehnt. Solange eine Wahl offen ist, ruhen Züge und Bewegung (409 `pending_choice`).
 - Der Spieler kann jede gelernte Fähigkeit bearbeiten (Name, Texte, Art); der Name bleibt eindeutig (`duplicate`).
 - Die Spielleitung kann alle Fähigkeiten einer Figur vergessen lassen (`respec_abilities`); der Spieler wählt sie danach neu.
+- **Fähigkeiten sind keine Zauber:** Magische Wirkungen (Feuer schleudern, Teleportieren, Heilen durch Magie …) sind immer Zauber. Fähigkeiten sind Talente, Eigenschaften, Techniken oder Kniffe. Das steht in jeder Anweisung, die Fähigkeiten erzeugt (Start, Aufstieg, NPC-Aufstieg).
+
+### 9.2 Zauber
+
+- Ein Zauber hat Name, Beschreibung, Wirkung und Manaverbrauch (`low`/`medium`/`high`), aber **keine eigene Stufe**: Wie eine Fähigkeit wirkt er mit der Stärke einer Figur des aktuellen Levels; die KI bekommt das bei jedem Zug mit.
+- Kosten: `cost_formula` mit `baseCost` (Standard 10/25/50 nach Verbrauch), `level` (das Level des Zaubernden) und `usageRank` (1–3). Standard ist `baseCost`: Die Manaleiste (0–1000) wächst nicht mit, steigende Kosten würden starke Zauberer schwächer machen. Eine Kampagne kann sie mit `level` skalieren lassen.
+- Wirken: Das Backend zieht die Kosten vor der Erzählung ab; reicht das Mana nicht, misslingt der Zauber (`implausible_failure`).
+- Lernen: in der Geschichte (Lehrer, Buch, Schriftrolle, Eingebung; Änderung `spell_learned`). Eine Figur, die nach Klasse oder Hintergrund Magie wirkt, beginnt mit 1–3 passenden Zaubern (in einer Welt ohne Magie mit keinem).
 
 ## 10. Statuseffekte
 

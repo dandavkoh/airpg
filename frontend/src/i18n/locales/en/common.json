@@ -782,11 +782,12 @@
     "spells": {
       "title": "Spells",
       "none": "No spells learned.",
-      "meta": "Level {{level}} · costs {{cost}} mana",
+      "meta": "Costs {{cost}} mana",
       "cast": "Cast",
       "castOf": "Cast {{name}}",
       "noMana": "Not enough mana",
-      "castText": "I cast {{name}}."
+      "castText": "I cast {{name}}.",
+      "grows": "Spells have no level of their own: they grow with you."
     },
     "implants": {
       "title": "Implants",

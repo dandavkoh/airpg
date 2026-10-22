@@ -27,7 +27,6 @@ LEARN = {
     "actor_id": "hero",
     "name": "Frost Touch",
     "description": "Cold.",
-    "level": 1,
     "mana_usage": "low",
     "effect_summary": "Chills.",
 }

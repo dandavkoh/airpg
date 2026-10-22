@@ -43,8 +43,8 @@
     - [eye] Optic Implant x1 (implant)
     - [tea] Tea x3
   </inventory>
-  <spells>
-    - [spark] Spark (level 1, costs 10 mana): Lights a fire.
+  <spells note="No level of their own: each works with the strength of a level 1 caster, so they grow as the player levels up.">
+    - [spark] Spark (costs 10 mana): Lights a fire.
   </spells>
 </player>
 <characters>

@@ -969,7 +969,7 @@ class TurnService:
             return state, None
         spell = known[0]
         rules = self.campaigns.rules_of(state).spells
-        cost = spell_cost(spell, rules)
+        cost = spell_cost(spell, rules, player.level)
         enough = player.need_bars.get(rules.need_bar, 0) >= cost
         if not enough:
             notes.append(f"not enough {rules.need_bar} for {spell.name!r} (costs {cost:g})")

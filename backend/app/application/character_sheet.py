@@ -179,7 +179,7 @@ def character_sheet(
         spells=[
             SpellLine(
                 spell=spell,
-                cost=(cost := spell_cost(spell, rules.spells)),
+                cost=(cost := spell_cost(spell, rules.spells, player.level)),
                 affordable=player.need_bars.get(rules.spells.need_bar, 0) >= cost,
             )
             for spell in player.spells

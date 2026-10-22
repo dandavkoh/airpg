@@ -1,13 +1,17 @@
 """Learned spells (FP-182). Source: `legacy/modding/ActorActivatableSystem.js`
 (`#normalizeRecord`, `getCost`, `activate`): the cost is a formula of the base cost of the
-usage and the spell level, paid from a need bar (mana); too little mana, no spell."""
+usage, paid from a need bar (mana); too little mana, no spell.
+
+A spell has no level of its own: like an ability it works with the strength of its caster's
+current level, so it grows with them. The mana bar does not grow, so by default the cost stays
+the usage's base cost; a campaign may scale it with the caster's `level` in its formula."""
 
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.errors import RuleViolation
-from app.domain.fields import Level, Name, Text
+from app.domain.fields import Name, Text
 from app.domain.ids import Id
 from app.domain.rules.formulas import evaluate
 
@@ -22,7 +26,6 @@ class Spell(BaseModel):
     id: Id
     name: Name
     description: Text = Field(min_length=1)
-    level: Level = 1
     mana_usage: ManaUsage
     effect_summary: Text = Field(min_length=1)
 
@@ -40,18 +43,18 @@ class SpellRules(BaseModel):
         ManaUsage.MEDIUM: 25,
         ManaUsage.HIGH: 50,
     }
-    cost_formula: str = "baseCost * level"
+    cost_formula: str = "baseCost"
     need_bar: Id = "mana"
 
 
-def spell_cost(spell: Spell, rules: SpellRules) -> float:
-    """Variables: `baseCost`, `level`, `usageRank` (1-3; legacy also `manaUsage`)."""
+def spell_cost(spell: Spell, rules: SpellRules, caster_level: int) -> float:
+    """Variables: `baseCost`, `level` (the caster's), `usageRank` (1-3; legacy also `manaUsage`)."""
     rank = USAGE_RANK[spell.mana_usage]
     cost = evaluate(
         rules.cost_formula,
         {
             "baseCost": rules.base_costs[spell.mana_usage],
-            "level": spell.level,
+            "level": caster_level,
             "usageRank": rank,
             "manaUsage": rank,
         },

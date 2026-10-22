@@ -232,6 +232,19 @@ class AbilityPlan(_Plan):
     type: Literal["Active", "Passive", "Triggered"]
 
 
+MAX_START_SPELLS = 3
+
+
+class SpellPlan(_Plan):
+    """A starting spell (FP-182): costs mana by its usage, no level of its own; it grows with
+    the caster."""
+
+    name: Name
+    description: Text = Field(min_length=1)
+    mana_usage: Literal["low", "medium", "high"]
+    effect_summary: Text = Field(min_length=1, description="What the spell does, briefly.")
+
+
 class AbilityOptions(_Plan):
     abilities: list[AbilityPlan] = Field(max_length=12)
 
@@ -261,6 +274,9 @@ class StartKit(_Plan):
     player_items: list[ThingPlan] = Field(default=[], max_length=6)
     player_abilities: list[AbilityPlan] = Field(
         default=[], max_length=60, description="Starting abilities: 3 for each level, in all."
+    )
+    player_spells: list[SpellPlan] = Field(
+        default=[], max_length=MAX_START_SPELLS, description="Only for a character who works magic."
     )
     faction_standings: list[StandingPlan] = Field(
         default=[], max_length=20, description="One per faction (FP-046)."

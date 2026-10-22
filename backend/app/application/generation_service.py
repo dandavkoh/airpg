@@ -27,9 +27,11 @@ from app.ai.proposals import (
     thing_problems,
 )
 from app.ai.schemas.generation import (
+    MAX_START_SPELLS,
     LocationDetails,
     NewFactionsPlan,
     RegionPlan,
+    SpellPlan,
     StartKit,
     StartRegionPlan,
 )
@@ -37,7 +39,8 @@ from app.core.progress import report
 from app.domain.characters.actor import Ability
 from app.domain.characters.attributes import default_attributes
 from app.domain.characters.gear import default_gear_slots
-from app.domain.commands import Command, GrantAbilities, Holder, RemoveRegionStub
+from app.domain.characters.spells import Spell
+from app.domain.commands import Command, GrantAbilities, Holder, LearnSpell, RemoveRegionStub
 from app.domain.errors import RuleViolation
 from app.domain.ids import new_id
 from app.domain.naming import name_problems, normalize
@@ -149,6 +152,9 @@ class GenerationService:
             most = self.rules.abilities_per_level * player.level
             if len(kit.player_abilities) > most:
                 problems.append(f"give at most {most} abilities in all")
+            spells = [normalize(s.name) for s in kit.player_spells]
+            if len(set(spells)) != len(spells):
+                problems.append("spell names must be unique")
             problems += [p for p in items if "already used" not in p] + thing_problems(
                 kit.player_items
             )
@@ -165,6 +171,8 @@ class GenerationService:
             factions=list(state.factions.values()),
             reputation_range=self.rules.starting_reputation,
             abilities_per_level=self.rules.abilities_per_level,
+            magic=state.world.magic_level,
+            max_spells=MAX_START_SPELLS,
         )
         grant = GrantAbilities(
             actor_id=player.id,
@@ -173,6 +181,7 @@ class GenerationService:
         )
         holder = Holder(kind="actor", id=player.id)
         commands = [*faction_commands(state, [], kit.faction_standings), grant]
+        commands += _start_spells(player.id, kit.player_spells)
         commands += thing_commands(state, kit.player_items, holder, level)
         state = self._apply(state, commands)
         entrance = state.regions[region_id].entrance_location_id
@@ -271,3 +280,15 @@ class GenerationService:
             timeout=self.timeout,
         )
         return (await self.gateway.complete_text(req)).text.strip()
+
+
+def _start_spells(player_id: str, plans: list[SpellPlan]) -> list[Command]:
+    """FP-182: the spells a magic-working character starts with, each learned like in the story."""
+    taken: set[str] = set()
+    commands: list[Command] = []
+    for plan in plans:
+        spell_id = new_id(plan.name, taken, "spell")
+        taken.add(spell_id)
+        spell = Spell.model_validate({"id": spell_id, **plan.model_dump()})
+        commands.append(LearnSpell(actor_id=player_id, spell=spell))
+    return commands

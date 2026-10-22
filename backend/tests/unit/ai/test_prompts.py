@@ -84,6 +84,8 @@ TASKS |= {
         "factions": list(_STATE.factions.values()),
         "reputation_range": (-80, 20),
         "abilities_per_level": 3,
+        "magic": "rare, feared",
+        "max_spells": 3,
     },
     "generate_calendar": {"world": _STATE.world},
     "scheduled_event": {"event": _STATE.scheduled_events["bell"], "player_present": False},

@@ -154,7 +154,6 @@ async def test_the_sheet_names_each_spells_cost_whether_mana_suffices_and_the_im
             id="storm",
             name="Storm",
             description="A storm.",
-            level=2,
             mana_usage="high",
             effect_summary="Rain.",
         ),
@@ -168,7 +167,7 @@ async def test_the_sheet_names_each_spells_cost_whether_mana_suffices_and_the_im
     assert [
         (line["spell"]["id"], line["cost"], line["affordable"]) for line in sheet["spells"]
     ] == [
-        ("spark", spell_cost(player.spells[0], rules.spells), True),
-        ("storm", spell_cost(player.spells[1], rules.spells), False),
+        ("spark", spell_cost(player.spells[0], rules.spells, player.level), True),
+        ("storm", spell_cost(player.spells[1], rules.spells, player.level), False),
     ]
     assert sheet["implant_capacity"] == rules.implant_capacity

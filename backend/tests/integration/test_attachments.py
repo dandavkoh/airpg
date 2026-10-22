@@ -233,24 +233,26 @@ def test_implants_slot_duplicate_capacity_and_inventory_sync() -> None:
 
 
 @pytest.mark.feature("FP-182")
-@pytest.mark.parametrize(
-    ("usage", "level", "cost"), [("low", 1, 10), ("medium", 2, 50), ("high", 3, 150)]
-)
-def test_spell_cost_is_base_cost_times_level(usage: str, level: int, cost: float) -> None:
+@pytest.mark.parametrize(("usage", "cost"), [("low", 10), ("medium", 25), ("high", 50)])
+@pytest.mark.parametrize("caster_level", [1, 7, 20])
+def test_a_spell_costs_its_base_cost_at_any_level(
+    usage: str, cost: float, caster_level: int
+) -> None:
+    """Spells have no level of their own; they grow with the caster, the mana bar does not, so
+    the default cost stays the base cost of the usage."""
     spell = Spell(
-        id="s",
-        name="S",
-        description="d",
-        level=level,
-        mana_usage=ManaUsage(usage),
-        effect_summary="e",
+        id="s", name="S", description="d", mana_usage=ManaUsage(usage), effect_summary="e"
     )
-    assert spell_cost(spell, SpellRules()) == cost
-    custom = SpellRules(cost_formula="baseCost + usageRank")
-    assert (
-        spell_cost(spell, custom)
-        == SpellRules().base_costs[ManaUsage(usage)] + {"low": 1, "medium": 2, "high": 3}[usage]
+    assert spell_cost(spell, SpellRules(), caster_level) == cost
+
+
+@pytest.mark.feature("FP-182")
+def test_a_custom_cost_formula_sees_the_casters_level_and_the_usage_rank() -> None:
+    spell = Spell(
+        id="s", name="S", description="d", mana_usage=ManaUsage.MEDIUM, effect_summary="e"
     )
+    assert spell_cost(spell, SpellRules(cost_formula="baseCost * level"), 4) == 100
+    assert spell_cost(spell, SpellRules(cost_formula="baseCost + usageRank"), 4) == 27
 
 
 @pytest.mark.feature("FP-182")
@@ -270,7 +272,6 @@ def test_learning_is_validated() -> None:
         "actor_id": "hero",
         "name": "Frost Touch",
         "description": "Cold hands.",
-        "level": 2,
         "mana_usage": "medium",
         "effect_summary": "Chills a target.",
     }

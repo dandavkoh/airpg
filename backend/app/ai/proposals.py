@@ -630,7 +630,6 @@ def to_commands(
                 id=new_id(change.name, {s.id for s in learner.spells}, "spell"),
                 name=change.name,
                 description=change.description,
-                level=min(change.level, rules.character.max_level),
                 mana_usage=ManaUsage(change.mana_usage),
                 effect_summary=change.effect_summary,
             )

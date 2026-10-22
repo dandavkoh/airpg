@@ -30,12 +30,14 @@ export function Spells({ campaignId, sheet, language, readOnly }: SpellsProps) {
       {spells.length === 0 ? (
         <p className="text-text-muted">{t('character.spells.none')}</p>
       ) : (
+        <>
+        <p className="mb-2 font-ui text-sm text-text-muted">{t('character.spells.grows')}</p>
         <ul className="grid gap-3 md:grid-cols-2">
           {spells.map(({ spell, cost, affordable }) => (
             <SpellItem
               key={spell.id}
               name={spell.name}
-              meta={t('character.spells.meta', { level: spell.level, cost: number(cost) })}
+              meta={t('character.spells.meta', { cost: number(cost) })}
               effect={spell.effect_summary}
               language={language}
               action={
@@ -56,6 +58,7 @@ export function Spells({ campaignId, sheet, language, readOnly }: SpellsProps) {
             />
           ))}
         </ul>
+        </>
       )}
     </Panel>
   )

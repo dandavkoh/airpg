@@ -8,11 +8,10 @@ import { api, renderApp, server, sheet, thing } from '../../test/renderApp'
 type Schemas = components['schemas']
 const PATH = '/campaigns/valley-days/character'
 
-const spell = (id: string, name: string, level: number, mana_usage: Schemas['ManaUsage']): Schemas['Spell'] => ({
+const spell = (id: string, name: string, mana_usage: Schemas['ManaUsage']): Schemas['Spell'] => ({
   id,
   name,
   description: `${name}.`,
-  level,
   mana_usage,
   effect_summary: `${name} happens.`,
 })
@@ -20,8 +19,8 @@ const spell = (id: string, name: string, level: number, mana_usage: Schemas['Man
 const withSpells = () =>
   sheet({
     spells: [
-      { spell: spell('spark', 'Spark', 1, 'low'), cost: 10, affordable: true },
-      { spell: spell('storm', 'Storm', 2, 'high'), cost: 100, affordable: false },
+      { spell: spell('spark', 'Spark', 'low'), cost: 10, affordable: true },
+      { spell: spell('storm', 'Storm', 'high'), cost: 50, affordable: false },
     ],
   } as unknown as Parameters<typeof sheet>[0])
 
@@ -36,12 +35,13 @@ const withImplants = () =>
   } as unknown as Parameters<typeof sheet>[0])
 
 describe('spells', () => {
-  test('[FP-182] each spell shows level, mana cost from the backend and its effect; casting drafts the action', async () => {
+  test('[FP-182] each spell shows the mana cost from the backend and its effect, and grows with the character; casting drafts the action', async () => {
     server.use(http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(withSpells())))
     const { router } = renderApp(PATH)
     const spells = await screen.findByRole('region', { name: 'Spells' })
     const spark = within(spells).getByRole('listitem', { name: 'Spark' })
-    expect(spark).toHaveTextContent('Level 1 · costs 10 mana')
+    expect(spark).toHaveTextContent('Costs 10 mana')
+    expect(spells).toHaveTextContent('Spells have no level of their own: they grow with you.')
     expect(spark).toHaveTextContent('Spark happens.')
     await userEvent.click(within(spark).getByRole('button', { name: 'Cast Spark' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/valley-days'))

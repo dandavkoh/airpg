@@ -7,7 +7,7 @@ Location: The Rusty Anchor (tavern).
 
 <task>Hero reached level 2. Offer 6 new ability options; the player picks 3 of them.</task>
 
-- Abilities are narrative: no numbers, no mechanics, no level of their own (they grow with the character). "type" is "Active", "Passive" or "Triggered".
+- Abilities are narrative: no numbers, no mechanics, no level of their own (they grow with the character). "type" is "Active", "Passive" or "Triggered". Abilities are never spells: no magical effects such as hurling fire, teleporting or healing wounds by magic (those are spells, which cost mana and are learned in the story); an ability is a talent, a trait, a technique or a knack.
 - Fit the character's class, race, background and what they have been doing in the story; some may synergize with what they have.
 - Every name is new: never one of these (known or declined before):
   - Stove Mastery

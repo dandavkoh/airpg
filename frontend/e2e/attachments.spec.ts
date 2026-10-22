@@ -27,7 +27,7 @@ test('[FP-182] a learned spell is cast from the spell list as an action and spen
 
   await page.getByRole('navigation', { name: 'Campaign' }).getByRole('link', { name: 'Character', exact: true }).click()
   const spark = page.getByRole('region', { name: 'Spells' }).getByRole('listitem', { name: 'Spark' })
-  await expect(spark).toContainText('costs 10 mana')
+  await expect(spark).toContainText('Costs 10 mana')
   await gameMaster(request, id, { type: 'set_need', bar_id: 'mana', value: 50 })
   await page.reload()
   for (const width of WIDTHS) {

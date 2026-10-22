@@ -782,11 +782,12 @@
     "spells": {
       "title": "Zauber",
       "none": "Keine Zauber gelernt.",
-      "meta": "Stufe {{level}} · kostet {{cost}} Mana",
+      "meta": "Kostet {{cost}} Mana",
       "cast": "Wirken",
       "castOf": "{{name}} wirken",
       "noMana": "Zu wenig Mana",
-      "castText": "Ich wirke {{name}}."
+      "castText": "Ich wirke {{name}}.",
+      "grows": "Zauber haben keine eigene Stufe: Sie wachsen mit dir."
     },
     "implants": {
       "title": "Implantate",

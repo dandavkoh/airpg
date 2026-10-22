@@ -2997,7 +2997,7 @@ export interface components {
              *         "low": 10,
              *         "medium": 25
              *       },
-             *       "cost_formula": "baseCost * level",
+             *       "cost_formula": "baseCost",
              *       "need_bar": "mana"
              *     }
              */
@@ -7611,11 +7611,6 @@ export interface components {
             name: string;
             /** Description */
             description: string;
-            /**
-             * Level
-             * @default 1
-             */
-            level: number;
             mana_usage: components["schemas"]["ManaUsage"];
             /** Effect Summary */
             effect_summary: string;
@@ -7638,7 +7633,8 @@ export interface components {
         };
         /**
          * SpellLearned
-         * @description A character learns a new spell (from a teacher, a book, a revelation).
+         * @description A character learns a new spell (from a teacher, a book, a revelation). It has no level of
+         *     its own: it grows with the caster.
          */
         SpellLearned: {
             /**
@@ -7652,8 +7648,6 @@ export interface components {
             name: string;
             /** Description */
             description: string;
-            /** Level */
-            level: number;
             /**
              * Mana Usage
              * @enum {string}
@@ -7694,7 +7688,7 @@ export interface components {
             };
             /**
              * Cost Formula
-             * @default baseCost * level
+             * @default baseCost
              */
             cost_formula: string;
             /**

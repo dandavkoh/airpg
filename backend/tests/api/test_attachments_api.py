@@ -21,7 +21,6 @@ def equip_magic(app: FastAPI, cid: str, mana: float) -> None:
             id="frost",
             name="Frost Touch",
             description="Cold.",
-            level=2,
             mana_usage=ManaUsage.MEDIUM,
             effect_summary="Chills a target.",
         )
@@ -53,9 +52,9 @@ async def test_casting_pays_the_cost_and_too_little_mana_fails_the_action(
         scripts.turn("Frost spreads.", cast(0)),
         scripts.turn("Nothing happens.", cast(0)),
     )
-    equip_magic(app, cid, mana=60)
+    equip_magic(app, cid, mana=35)
     first, _ = await play(http, cid, "I cast Frost Touch on the barrel.", "t1")
-    assert first["spell"]["cast"] and first["spell"]["cost"] == 50
+    assert first["spell"]["cast"] and first["spell"]["cost"] == 25  # medium, at any level
     assert state(app, cid).actors["player"].need_bars["mana"] == 10
     narration = [r for r in fake.requests if r.purpose == "narration"][-1].messages[0].content
     assert "casts Frost Touch: Chills a target." in narration

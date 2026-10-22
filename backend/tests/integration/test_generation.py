@@ -389,3 +389,33 @@ async def test_a_generated_region_brings_large_and_huge_vehicles_with_their_rout
             [DepartVehicle(vehicle_id="ferry", destination_id="village-green", minutes=5)],
             rules,
         )
+
+
+@pytest.mark.feature("FP-182")
+async def test_a_character_who_works_magic_starts_with_spells_not_magic_abilities() -> None:
+    """Abilities are never spells: the starting kit puts a mage's powers into spells, which cost
+    mana and have no level of their own; two spells of one name are repaired."""
+    bolt = {
+        "name": "Fire Bolt",
+        "description": "A dart of flame from the fingertips.",
+        "mana_usage": "low",
+        "effect_summary": "Burns one target nearby.",
+    }
+    blink = bolt | {"name": "Blink", "mana_usage": "medium", "effect_summary": "A short jump."}
+    twice = scripts.START_KIT | {"player_spells": [bolt, bolt]}
+    magical = scripts.START_KIT | {"player_spells": [bolt, blink]}
+    region, _, start = scripts.new_game_script()
+    fake = FakeGateway(
+        {"generation": [region, scripts.dumps(twice), scripts.dumps(magical), start]}
+    )
+    state = await GenerationService(fake).new_world(_skeleton())
+    fake.assert_consumed()
+    kit_prompt = fake.requests[1].messages[-1].content
+    assert "Abilities are never spells" in kit_prompt and '"player_spells"' in kit_prompt
+    assert "spell names must be unique" in fake.requests[2].messages[-1].content
+    spells = state.actors["player"].spells
+    assert [(s.id, s.name, s.mana_usage) for s in spells] == [
+        ("fire-bolt", "Fire Bolt", "low"),
+        ("blink", "Blink", "medium"),
+    ]
+    assert "level" not in spells[0].model_dump()

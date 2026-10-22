@@ -51,7 +51,7 @@ Status: `OPEN`, `DONE`, `DROPPED`. Aufwand grob: S (Stunden), M (ein Tag), L (me
 | BL-21 | Initiative und explizite Kampfrunden (Details §2.1) | Kampf | L | OPEN |
 | BL-22 | Undo des letzten Zuges über Snapshots (Details §2.1) | Spielstände | M | OPEN |
 | BL-23 | Spieler-Journal und Chronik (Details §2.1) | Story-Tools | M | OPEN |
-| BL-24 | Mechanische Fähigkeiten (Kosten, Wirkung); heute sind Fähigkeiten erzählerisch und ohne eigene Stufe (sie wachsen mit der Figur), Zauber haben Kosten | Charakter | L | OPEN |
+| BL-24 | Mechanische Fähigkeiten (Kosten, Wirkung); heute sind Fähigkeiten erzählerisch und ohne eigene Stufe (sie wachsen mit der Figur); Magie ist immer ein Zauber (mit Manakosten, ebenfalls ohne eigene Stufe) | Charakter | L | OPEN |
 | BL-25 | Versteckte Gegenstände, Kulissen und Ausgänge mit Entdeckungsprobe (Details §2.1) | `backend/app/domain/hiding.py` | M | OPEN |
 | BL-26 | Szenenillustration als Kernfeature | Bilder | M | OPEN |
 | BL-27 | Benutzerkonten und Login (vorbereitet: `owner_id`, `current_user()`) | Architektur §15 | L | OPEN |

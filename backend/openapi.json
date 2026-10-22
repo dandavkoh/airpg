@@ -11170,7 +11170,7 @@
                 "low": 10.0,
                 "medium": 25.0
               },
-              "cost_formula": "baseCost * level",
+              "cost_formula": "baseCost",
               "need_bar": "mana"
             }
           },
@@ -20954,12 +20954,6 @@
             "minLength": 1,
             "title": "Description"
           },
-          "level": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Level",
-            "default": 1
-          },
           "mana_usage": {
             "$ref": "#/components/schemas/ManaUsage"
           },
@@ -21039,12 +21033,6 @@
             "minLength": 1,
             "title": "Description"
           },
-          "level": {
-            "type": "integer",
-            "maximum": 20.0,
-            "minimum": 1.0,
-            "title": "Level"
-          },
           "mana_usage": {
             "type": "string",
             "enum": [
@@ -21069,12 +21057,11 @@
           "actor_id",
           "name",
           "description",
-          "level",
           "mana_usage",
           "effect_summary"
         ],
         "title": "SpellLearned",
-        "description": "A character learns a new spell (from a teacher, a book, a revelation)."
+        "description": "A character learns a new spell (from a teacher, a book, a revelation). It has no level of\nits own: it grows with the caster."
       },
       "SpellLine": {
         "properties": {
@@ -21119,7 +21106,7 @@
           "cost_formula": {
             "type": "string",
             "title": "Cost Formula",
-            "default": "baseCost * level"
+            "default": "baseCost"
           },
           "need_bar": {
             "type": "string",
