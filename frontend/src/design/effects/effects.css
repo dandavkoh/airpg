@@ -65,6 +65,173 @@
     animation: effect-dice-phone var(--motion-base) var(--ease-standard) both;
   }
 
+  /*
+   * The thrown d20 (DiceRoll). Its die body takes the roll card's colours (--accent-action, numbers in
+   * --text-on-accent); light and shadow on it are physical, so they mix toward white and black instead of a
+   * theme colour. The outcome grade picks the colour of the sparks. Nothing here takes pointer events.
+   */
+  .dice-roll {
+    --spark: var(--accent-highlight);
+  }
+
+  .dice-grade-critical-success {
+    --spark: var(--outcome-critical-success);
+  }
+  .dice-grade-success {
+    --spark: var(--outcome-success);
+  }
+  .dice-grade-partial {
+    --spark: var(--outcome-partial);
+  }
+  .dice-grade-failure {
+    --spark: var(--outcome-failure);
+  }
+  .dice-grade-critical-failure {
+    --spark: var(--outcome-critical-failure);
+  }
+
+  /* the page dims around the die and comes back once it has said its piece */
+  .dice-roll-vignette {
+    background: radial-gradient(circle at center, transparent 0 11rem, var(--surface-overlay) 70%);
+    animation: effect-fade var(--motion-slow) var(--ease-standard) both;
+  }
+
+  .dice-roll-landed {
+    animation: dice-roll-exit 450ms ease-in 2300ms forwards;
+  }
+
+  .dice-roll-face {
+    fill: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--accent-action) calc(var(--shade) * 100%), black),
+      white calc(var(--gloss) * 55%)
+    );
+    stroke: color-mix(in srgb, var(--accent-action) 55%, white);
+    stroke-width: 1.1;
+    stroke-linejoin: round;
+  }
+
+  .dice-roll-number {
+    fill: var(--text-on-accent);
+    font-weight: 600;
+  }
+
+  .dice-roll-shadow {
+    position: absolute;
+    left: 50%;
+    top: 78%;
+    width: 11rem;
+    height: 3rem;
+    margin-left: -5.5rem;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, black, transparent);
+    filter: blur(2px);
+  }
+
+  .dice-roll-landed .dice-roll-body {
+    animation: dice-roll-impact 650ms var(--ease-standard) both;
+  }
+
+  .dice-roll-glint-stop {
+    stop-color: white;
+  }
+
+  .dice-roll-glint {
+    animation: dice-roll-glint 900ms ease-in-out 250ms both;
+  }
+
+  .dice-roll-ring {
+    position: absolute;
+    inset: 12%;
+    border: 3px solid var(--spark);
+    border-radius: 9999px;
+    box-shadow: 0 0 1.2rem var(--spark);
+    animation: dice-roll-ring 750ms var(--ease-standard) both;
+  }
+
+  .dice-roll-spark {
+    /* just inside the die's rim (it is 74–89 px), so sparks come out from under its edge */
+    --rim: 4.5rem;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(var(--size) * 4);
+    height: var(--size);
+    margin: calc(var(--size) / -2) 0 0 calc(var(--size) * -2);
+    border-radius: 9999px;
+    background: var(--spark);
+    box-shadow: 0 0 0.6rem var(--spark);
+    animation: dice-roll-spark 900ms cubic-bezier(0.1, 0.7, 0.3, 1) var(--delay) both;
+  }
+
+  /* failures do not burst: a few embers drop and die */
+  .dice-grade-failure .dice-roll-spark,
+  .dice-grade-partial .dice-roll-spark {
+    animation-name: dice-roll-ember;
+    animation-duration: 1100ms;
+  }
+
+  .dice-grade-critical-failure.dice-roll-landed .dice-roll-stage {
+    animation: dice-roll-shake 450ms linear both;
+  }
+
+  /* a critical success gets a slowly turning halo of rays behind the die */
+  .dice-roll-rays {
+    position: absolute;
+    inset: -60%;
+    border-radius: 9999px;
+    background: repeating-conic-gradient(
+      from 0deg,
+      color-mix(in srgb, var(--spark) 45%, transparent) 0 5deg,
+      transparent 5deg 15deg
+    );
+    mask: radial-gradient(closest-side, black 20%, transparent);
+    animation:
+      dice-roll-rays-in 600ms var(--ease-standard) both,
+      dice-roll-rays-turn 9s linear infinite;
+  }
+
+  /* what is rolled for and what it must reach; the die flies over it, it stays put */
+  .dice-roll-plaque {
+    translate: -50% 0;
+    animation: dice-roll-plaque var(--motion-slow) var(--ease-standard) both;
+  }
+
+  /* the grade the total reached, on the plaque's ladder */
+  .dice-roll-reached {
+    box-shadow: 0 0 0.9rem var(--spark);
+    animation: dice-roll-reached 500ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+
+  .dice-roll-result {
+    translate: -50% 1rem;
+  }
+
+  .dice-roll-sum {
+    animation: effect-fade var(--motion-base) linear 400ms both;
+  }
+
+  .dice-roll-outcome {
+    animation: dice-roll-outcome 500ms cubic-bezier(0.2, 1.4, 0.4, 1) 150ms both;
+  }
+
+  .dice-grade-critical-success .dice-roll-outcome,
+  .dice-grade-critical-failure .dice-roll-outcome {
+    font-size: 1.875rem;
+    box-shadow: 0 0 1.5rem var(--spark);
+  }
+
+  /* the live roll card shows once the die rests, so the die does not spoil its own result */
+  .dice-roll-reveal {
+    animation: effect-fade var(--motion-base) linear both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dice-roll {
+      display: none;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .effect-dice-ink,
     .effect-dice-digital,
@@ -184,5 +351,124 @@
   }
   70% {
     transform: scale(1.08);
+  }
+}
+
+@keyframes dice-roll-exit {
+  to {
+    opacity: 0;
+  }
+}
+
+/* the touchdown: a squash and a flash in the grade's colour */
+@keyframes dice-roll-impact {
+  from {
+    transform: scale(1.06, 0.94);
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  20% {
+    transform: scale(1.14);
+    filter: drop-shadow(0 0 1.4rem var(--spark));
+  }
+  45% {
+    transform: scale(1);
+  }
+  to {
+    filter: drop-shadow(0 0 0.7rem var(--spark));
+  }
+}
+
+@keyframes dice-roll-glint {
+  from {
+    transform: translateX(-140px);
+  }
+  to {
+    transform: translateX(140px);
+  }
+}
+
+@keyframes dice-roll-ring {
+  from {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes dice-roll-spark {
+  from {
+    opacity: 1;
+    transform: rotate(var(--angle)) translateX(var(--rim)) scaleX(1.4);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateX(calc(var(--rim) + var(--reach))) scaleX(0.2);
+  }
+}
+
+@keyframes dice-roll-ember {
+  from {
+    opacity: 1;
+    translate: 0 0;
+    transform: rotate(var(--angle)) translateX(var(--rim)) scaleX(0.4);
+  }
+  to {
+    opacity: 0;
+    translate: 0 4rem;
+    transform: rotate(var(--angle)) translateX(calc(var(--rim) + var(--reach) / 3)) scaleX(0.25);
+  }
+}
+
+@keyframes dice-roll-shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes dice-roll-rays-in {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+
+@keyframes dice-roll-rays-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes dice-roll-outcome {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(-0.25rem) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+@keyframes dice-roll-plaque {
+  from {
+    opacity: 0;
+    transform: translateY(-1.5rem);
+  }
+}
+
+/* the reached step pulses; it never fades, it was on the plaque all along */
+@keyframes dice-roll-reached {
+  40% {
+    transform: scale(1.18);
   }
 }

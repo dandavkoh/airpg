@@ -228,6 +228,39 @@ def classify(
     return degree
 
 
+class GradeStep(BaseModel):
+    """The least total that reaches a success grade (FP-003 display)."""
+
+    degree: Degree
+    total: int
+    #: a critical success also needs at least this natural die
+    die_at_least: int | None = None
+
+
+def success_steps(
+    rules: CheckRules, *, against: int, level: int, mode: CriticalMode = CriticalMode.NORMAL
+) -> list[GradeStep]:
+    """The least total for each success grade against a DC or an opposing total, from the
+    configured margins; mirrors `classify` (margin >= m  <=>  total >= ceil(against + m)).
+    Not meant for `trivial` difficulty, where every roll is at least a success."""
+    m = rules.outcome_margins.at(level)
+    crit_success, _ = _critical_at(rules, mode, level)
+
+    def least(key: str) -> int:
+        return math.ceil(against + m[key])
+
+    return [
+        GradeStep(degree=Degree.BARELY_SUCCEEDED, total=least("barely_succeeded")),
+        GradeStep(degree=Degree.SUCCESS, total=least("success")),
+        GradeStep(degree=Degree.MAJOR_SUCCESS, total=least("major_success")),
+        GradeStep(
+            degree=Degree.CRITICAL_SUCCESS,
+            total=least("critical_success"),
+            die_at_least=math.ceil(crit_success),
+        ),
+    ]
+
+
 def bounded_circumstance(modifiers: Sequence[int], max_entry: int, max_total: int) -> int:
     """Sum of circumstance modifiers; out-of-range entries or totals are rejected (BUG-05)."""
     total = sum(modifiers)

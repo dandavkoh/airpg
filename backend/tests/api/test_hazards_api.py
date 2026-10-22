@@ -48,8 +48,11 @@ async def test_hide2_hide3_an_explicit_search_rolls_against_the_hidden(
         s.rng = Rng(state=HIDER_SEED)  # Old Tam's own roll stays mid-range, whatever came before
 
     edit(app, cid, hide)
-    turn, _ = await play(http, cid, f"<{die}> I search the green for anyone hiding.")
+    turn, events = await play(http, cid, f"<{die}> I search the green for anyone hiding.")
     assert turn["roll"]["result"]["die"] == die and turn["roll"]["result"]["dc"] is None
+    # the live roll does not give the hidden away: no opposing total, no steps to beat
+    rolled = next(d for e, d in events if e == "roll")
+    assert rolled["opponent_total"] is None and rolled["grades"] == []
     assert turn["roll"]["opponent_id"] == ("old-tam" if found else None)  # no name on failure
     assert state(app, cid).actors["old-tam"].hidden_from_player is not found
     scene = (await http.get(f"{API}/campaigns/{cid}/scene")).json()

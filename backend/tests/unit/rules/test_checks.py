@@ -15,6 +15,7 @@ from app.domain.rules.checks import (
     parse_difficulty,
     resolve_check,
     resolve_opposed_check,
+    success_steps,
 )
 from app.domain.rules.dice import Rng
 
@@ -279,3 +280,36 @@ def test_numeric_config_values_are_accepted_like_legacy_yaml() -> None:
     )
     assert dc_for(rules, Difficulty.LEGENDARY, 1) == 25
     assert classify(rules, margin=20, die=16, level=1) is Degree.MAJOR_SUCCESS
+
+
+@pytest.mark.feature("FP-003")
+@pytest.mark.parametrize("mode", list(CriticalMode))
+@pytest.mark.parametrize("level", range(1, 21))
+def test_success_steps_name_the_least_total_for_each_success_grade(
+    level: int, mode: CriticalMode
+) -> None:
+    """The ladder shown while the die rolls agrees with `classify` at every step: the step's total
+    reaches its grade, one less does not (the critical step also needs its natural die)."""
+    against = 17
+    steps = success_steps(RULES, against=against, level=level, mode=mode)
+    assert [s.degree for s in steps] == [
+        Degree.BARELY_SUCCEEDED,
+        Degree.SUCCESS,
+        Degree.MAJOR_SUCCESS,
+        Degree.CRITICAL_SUCCESS,
+    ]
+    assert [s.total for s in steps] == sorted(s.total for s in steps)
+    for step in steps:
+        die = step.die_at_least or 10
+        assert classify(RULES, margin=step.total - against, die=die, level=level, mode=mode) == (
+            step.degree
+        )
+        below = classify(RULES, margin=step.total - 1 - against, die=die, level=level, mode=mode)
+        assert below != step.degree
+    critical = steps[-1]
+    assert critical.die_at_least is not None
+    no_crit_die = critical.die_at_least - 1
+    assert (
+        classify(RULES, margin=critical.total - against, die=no_crit_die, level=level, mode=mode)
+        == Degree.MAJOR_SUCCESS
+    )

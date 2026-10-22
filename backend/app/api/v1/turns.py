@@ -61,7 +61,9 @@ def get_turn(service: Service, campaign_id: CampaignId, turn_id: TurnId) -> Turn
 @router.get(
     "/{turn_id}/events",
     summary="Turn events (SSE)",
-    description="`text/event-stream` with `status` {phase}, `roll` {check, die, total, dc, "
+    description="`text/event-stream` with `status` {phase}, `roll` {check, label, die, skill, "
+    "attribute_bonus, circumstance, total, dc, opponent_total, grades [{degree, total, "
+    "die_at_least}] (least total per success grade; empty for searches and trivial checks), "
     "outcome}, `narration_delta` {text}, then `turn_completed` {turn} or `turn_failed` "
     "{code, title}. Earlier events are replayed; a finished turn sends its final event only. "
     "A heartbeat comment every 15 s.",

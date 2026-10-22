@@ -47,6 +47,19 @@
     "implausible_failure": "Unplausibel",
     "critical_failure": "Kritischer Fehlschlag"
   },
+  "dice": {
+    "check": "Probe",
+    "dc": "SG {{dc}}",
+    "beat": "Übertreffe {{total}}",
+    "opposed": "Vergleichende Probe",
+    "atLeast": "{{total}}+",
+    "critDie": "W20 ≥ {{die}}",
+    "die": "W20 {{die}}",
+    "skill": "{{value}} Fertigkeit",
+    "attribute": "{{value}} Attribut",
+    "circumstance": "{{value}} Umstände",
+    "sum": "= {{total}}"
+  },
   "design": {
     "title": "Designsystem",
     "intro": "Alle Primitives in allen Zuständen, im aktiven Theme. Nur in der Entwicklung.",

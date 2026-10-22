@@ -342,7 +342,7 @@ Alle Felder: Swagger unter `/api/v1/docs` oder `backend/openapi.json`.
 | Ereignis | Inhalt |
 |---|---|
 | `status` | `{phase}`: `interpreting`, `rolling`, `narrating`, `applying`, `npc_turns`, `events`, `background` |
-| `roll` | `{check, die, total, dc, outcome}` |
+| `roll` | `{check, label, die, skill, attribute_bonus, circumstance, total, dc, opponent_total, grades, outcome}`: `label` ist der Anzeigename (Fertigkeit der Welt, sonst Attribut), `grades` die kleinste Summe je Erfolgsgrad (`[{degree, total, die_at_least}]`, aus `success_steps`, gleiche Regeln wie `classify`); bei einer Suche nach Versteckten bleiben `opponent_total` und `grades` leer, damit nichts verraten wird, bei `trivial` ist `grades` leer |
 | `attack` | `{attacker_id, target_id, die, total, dc, hit, damage, defeated}` |
 | `narration_delta` | `{text}` |
 | `awaiting_input` | `{kind: "roll" \| "question", prompt, subject}`; Antwort per `POST …/turns/{tid}/input` |

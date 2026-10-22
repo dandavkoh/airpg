@@ -47,6 +47,19 @@
     "implausible_failure": "Implausible",
     "critical_failure": "Critical failure"
   },
+  "dice": {
+    "check": "Check",
+    "dc": "DC {{dc}}",
+    "beat": "Beat {{total}}",
+    "opposed": "Opposed roll",
+    "atLeast": "{{total}}+",
+    "critDie": "d20 ≥ {{die}}",
+    "die": "d20 {{die}}",
+    "skill": "{{value}} skill",
+    "attribute": "{{value}} attribute",
+    "circumstance": "{{value}} circumstances",
+    "sum": "= {{total}}"
+  },
   "design": {
     "title": "Design system",
     "intro": "Every primitive in every state, in the active theme. Development only.",

@@ -1,3 +1,4 @@
+import type { RolledCheck } from '../../design/effects/DicePlaque'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, isAbort, type ErrorCode } from '../../api/client'
 import { answerTurn, cancelTurn, startTurn, useInvalidateCampaignState } from '../../api/queries/adventure'
@@ -11,8 +12,8 @@ type AwaitingInput = components['schemas']['AwaitingInput']
 
 export type Phase = 'interpreting' | 'rolling' | 'narrating' | 'applying' | 'npc_turns' | 'events' | 'background'
 
-/** The `roll` event (architecture §9.3), shown as it came. */
-export interface RollEvent {
+/** The `roll` event (architecture §9.3), shown as it came; label, parts and grades are newer and optional. */
+export interface RollEvent extends RolledCheck {
   check: string | null
   die: number
   total: number

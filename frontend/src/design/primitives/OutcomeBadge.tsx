@@ -3,7 +3,7 @@ import type { components } from '../../api/schema'
 
 export type Degree = components['schemas']['Degree']
 
-type Grade = 'critical-success' | 'success' | 'partial' | 'failure' | 'critical-failure'
+export type Grade = 'critical-success' | 'success' | 'partial' | 'failure' | 'critical-failure'
 
 /** Ten backend degrees on five outcome colours; each grade also has its own glyph and the text. */
 const GRADE: Record<Degree, Grade> = {
@@ -27,10 +27,16 @@ const STYLE: Record<Grade, { className: string; glyph: string }> = {
   'critical-failure': { className: 'border-outcome-critical-failure text-outcome-critical-failure', glyph: '☠' },
 }
 
+/** Grade, colour classes (text and border) and glyph of a degree, for every display of an outcome. */
+export function outcomeLook(degree: Degree) {
+  const grade = GRADE[degree]
+  return { grade, ...STYLE[grade] }
+}
+
 /** Result grade of a check: colour plus glyph plus translated text, never colour alone. */
 export function OutcomeBadge({ degree }: { degree: Degree }) {
   const { t } = useTranslation()
-  const { className, glyph } = STYLE[GRADE[degree]]
+  const { className, glyph } = outcomeLook(degree)
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-sm border-2 bg-surface-raised px-2 py-0.5 font-ui text-sm font-semibold ${className}`}

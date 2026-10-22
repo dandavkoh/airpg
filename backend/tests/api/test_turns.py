@@ -104,6 +104,23 @@ async def test_a_turn_streams_rolls_narration_and_commits_its_changes(make_app: 
     assert events[-1][1]["turn"] == turn
     assert turn["roll"]["skill"] == "perception" and turn["roll"]["result"]["dc"] == 11
     assert turn["outcome"] == turn["roll"]["result"]["degree"]
+    # the live roll names the check, shows its parts and what each success grade needs
+    rolled = next(d for e, d in events if e == "roll")
+    result = turn["roll"]["result"]
+    assert rolled["check"] == "perception" and rolled["label"] == "Perception"
+    assert (rolled["skill"], rolled["attribute_bonus"], rolled["circumstance"]) == (
+        result["skill"],
+        result["attribute_bonus"],
+        result["circumstance"],
+    )
+    assert rolled["opponent_total"] is None
+    assert [g["degree"] for g in rolled["grades"]] == [
+        "barely_succeeded",
+        "success",
+        "major_success",
+        "critical_success",
+    ]
+    assert rolled["grades"][0]["total"] == 11 and rolled["grades"][-1]["die_at_least"] == 16
     after = state(app, cid)
     assert "lost-coin-purse" in after.actors["player"].inventory
     assert after.time.total_minutes == before.time.total_minutes + 10
@@ -571,3 +588,23 @@ async def test_recent_turns_list_finished_turns_oldest_first(make_app: MakeApp) 
     assert [t["id"] for t in latest] == ["t2"]
     assert (await http.get(f"{API}/campaigns/{cid}/turns?limit=0")).status_code == 422
     assert (await http.get(f"{API}/campaigns/nowhere/turns")).status_code == 404
+
+
+@pytest.mark.feature("FP-003")
+async def test_an_opposed_roll_shows_what_beats_the_opponents_total(make_app: MakeApp) -> None:
+    check = scripts.check(
+        skill="Persuasion", attribute="charisma", difficulty=None, opposed={"opponent": "Old Tam"}
+    )
+    app, http, cid, _ = await started(
+        make_app, scripts.turn("Old Tam shrugs.", scripts.intent("plausible", 2, check))
+    )
+    turn, events = await play(http, cid, "I talk Old Tam into lending me his boat.")
+    rolled = next(d for e, d in events if e == "roll")
+    result = turn["roll"]["result"]
+    assert rolled["dc"] is None and rolled["opponent_total"] == result["opponent_total"]
+    # a tie goes to the actor: the least total for a success is the opponent's own
+    assert rolled["grades"][0] == {
+        "degree": "barely_succeeded",
+        "total": result["opponent_total"],
+        "die_at_least": None,
+    }

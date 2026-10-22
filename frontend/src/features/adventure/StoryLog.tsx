@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { HistoryEntry } from '../../api/queries/adventure'
 import type { TurnRecord } from '../../api/sse'
+import { DiceRoll } from '../../design/effects/DiceRoll'
 import { TextReveal } from '../../design/effects/TextReveal'
 import { Button } from '../../design/primitives/Button'
 import { AttackCard } from './AttackCard'
@@ -119,13 +120,23 @@ export function StoryLog({ campaignId, entries, language, live, turns, nameOf, s
 function LiveEntry({ live, language, entry }: { live: LiveTurn; language: string; entry: RefObject<HTMLLIElement> }) {
   const { t } = useTranslation()
   const shown = paragraphs(live.narration)
+  const [dieLanded, setDieLanded] = useState(false)
+  const landDie = useCallback(() => setDieLanded(true), [])
   return (
     <li ref={entry} className="flex flex-col gap-3" aria-busy="true">
       <div className="ms-auto max-w-prose rounded-lg border-s-4 border-accent-action bg-surface-raised px-4 py-2 font-ui">
         <span className="block text-xs text-text-muted">{t('adventure.you')}</span>
         <p className="whitespace-pre-line">{live.text}</p>
       </div>
-      {live.roll && <RollCard roll={rollOfEvent(live.roll)} />}
+      {live.roll && (
+        <>
+          <DiceRoll die={live.roll.die} check={live.roll} degree={live.roll.outcome} onLanded={landDie} />
+          {/* in the DOM (and read out) at once, shown once the die rests */}
+          <div className={dieLanded ? 'dice-roll-reveal' : 'opacity-0'}>
+            <RollCard roll={rollOfEvent(live.roll)} />
+          </div>
+        </>
+      )}
       {shown.length > 0 && (
         <div className="flex flex-col gap-3 rounded-lg bg-surface-reading px-5 py-4 font-narrative text-lg leading-relaxed text-text-on-reading">
           {shown.map((text, index) => (

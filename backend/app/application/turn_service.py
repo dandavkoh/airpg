@@ -52,6 +52,7 @@ from app.application.upkeep import Upkeep, UpkeepRecord
 from app.application.world_events import EventRecord, WorldEvents
 from app.core.errors import AppError, ErrorCode
 from app.domain.characters.actor import Actor, check_side
+from app.domain.characters.attributes import default_attributes
 from app.domain.characters.skills import SkillRegistry
 from app.domain.characters.spells import spell_cost
 from app.domain.combat import AttackOutcome, hostile_here, resolve
@@ -77,6 +78,7 @@ from app.domain.rules.checks import (
     bounded_circumstance,
     resolve_check,
     resolve_opposed_check,
+    success_steps,
 )
 from app.domain.state import GameState, actors_named
 from app.domain.story.history import Role
@@ -239,6 +241,16 @@ class _Live:
 
 def _sse(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def _check_label(state: GameState, skill: str | None, attribute: str | None) -> str | None:
+    """Display name of a check: the world's skill label, else the attribute's (as on the sheet)."""
+    if skill:
+        return state.skills[skill].label if skill in state.skills else skill
+    if attribute:
+        labels = default_attributes()
+        return labels[attribute].label if attribute in labels else attribute
+    return None
 
 
 def _attribute(actor: Actor, name: str | None) -> str | None:
@@ -574,18 +586,8 @@ class TurnService:
             else:
                 assert intent.check is not None
                 roll = self._roll(state, player, intent.check, notes, die)
-            result = roll.result
-            await live.emit(
-                "roll",
-                {
-                    "check": roll.skill or roll.attribute,
-                    "die": result.die,
-                    "total": result.total,
-                    "dc": result.dc,
-                    "outcome": result.degree.value,
-                },
-            )
-            outcome = result.degree
+            await live.emit("roll", self._roll_event(state, player, roll, hidden=searching))
+            outcome = roll.result.degree
         else:
             outcome = automatic_degree(Plausibility(intent.type)) or Degree.AUTOMATIC_SUCCESS
 
@@ -1027,6 +1029,34 @@ class TurnService:
             opponent_id=opponent,
             result=result,
         )
+
+    def _roll_event(
+        self, state: GameState, player: Actor, roll: Roll, *, hidden: bool
+    ) -> dict[str, Any]:
+        """The live `roll` event: the check by id and label, the parts of the total and the least
+        total per success grade. A search goes against hidden characters, so it shows neither
+        their total nor the steps (they would give it away)."""
+        result = roll.result
+        against = result.dc if result.dc is not None else result.opponent_total
+        trivial = result.difficulty is Difficulty.TRIVIAL
+        steps = []
+        if against is not None and not hidden and not trivial:
+            level = state.locations[player.location_id or ""].base_level
+            rules = self.campaigns.rules_of(state).checks
+            steps = success_steps(rules, against=against, level=level)
+        return {
+            "check": roll.skill or roll.attribute,
+            "label": _check_label(state, roll.skill, roll.attribute),
+            "die": result.die,
+            "skill": result.skill,
+            "attribute_bonus": result.attribute_bonus,
+            "circumstance": result.circumstance,
+            "total": result.total,
+            "dc": result.dc,
+            "opponent_total": None if hidden else result.opponent_total,
+            "grades": [step.model_dump() for step in steps],
+            "outcome": result.degree.value,
+        }
 
     def _roll(
         self,

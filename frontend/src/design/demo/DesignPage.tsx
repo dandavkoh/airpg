@@ -2,6 +2,8 @@ import { useId, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { ApiError } from '../../api/client'
 import { DiceReveal } from '../effects/DiceReveal'
+import type { RolledCheck } from '../effects/DicePlaque'
+import { DiceRoll } from '../effects/DiceRoll'
 import { Highlight } from '../effects/Highlight'
 import { TextReveal } from '../effects/TextReveal'
 import { Badge } from '../primitives/Badge'
@@ -31,6 +33,30 @@ const DEGREES: readonly Degree[] = [
   'critical_failure',
 ]
 
+/** Each replay throws the next of these, so every landing (critical, success, partial, failure) can be seen. */
+const DEMO_GRADES = [
+  { degree: 'barely_succeeded', total: 16 },
+  { degree: 'success', total: 19 },
+  { degree: 'major_success', total: 26 },
+  { degree: 'critical_success', total: 36, die_at_least: 16 },
+] as const
+const demoCheck = (label: string, die: number, circumstance: number) => ({
+  label,
+  dc: 16,
+  skill: 4,
+  attribute_bonus: 2,
+  circumstance,
+  total: die + 6 + circumstance, // demo data only; real totals come from the backend
+  grades: [...DEMO_GRADES],
+})
+const DEMO_ROLLS: readonly { die: number; degree: Degree; check: RolledCheck }[] = [
+  { die: 20, degree: 'major_success', check: demoCheck('Perception', 20, 2) },
+  { die: 11, degree: 'success', check: demoCheck('Athletics', 11, 3) },
+  { die: 9, degree: 'barely_failed', check: demoCheck('Stealth', 9, -1) },
+  { die: 6, degree: 'failure', check: { label: 'Persuasion', opponent_total: 18, skill: 3, attribute_bonus: 1, circumstance: 0, total: 10 } },
+  { die: 1, degree: 'critical_failure', check: { ...demoCheck('Arcana', 1, -5), dc: 26, grades: [] } },
+]
+
 const DEMO_ERROR = new ApiError({ status: 503, code: 'ai_unavailable', title: 'AI unavailable', requestId: 'req-demo-42' })
 
 /** Dev-only showcase (route `/_design`): every primitive in every state, in the active theme. */
@@ -39,6 +65,7 @@ export function DesignPage() {
   const toast = useToast()
   const fieldId = useId()
   const [replay, setReplay] = useState(0)
+  const demoRoll = replay > 0 ? DEMO_ROLLS[(replay - 1) % DEMO_ROLLS.length] : undefined
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-10 px-4 py-8">
@@ -62,6 +89,7 @@ export function DesignPage() {
             17
           </DiceReveal>
         </p>
+        {demoRoll && <DiceRoll key={replay} {...demoRoll} />}
         <Button variant="ghost" onClick={() => setReplay((count) => count + 1)}>
           {t('design.replay')}
         </Button>
