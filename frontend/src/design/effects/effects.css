@@ -206,7 +206,6 @@
 
   /* the one control of the overlay: it waits for the player instead of fading away by itself */
   .dice-roll-continue {
-    translate: -50% 0;
     animation: effect-fade var(--motion-base) linear 600ms both;
   }
 

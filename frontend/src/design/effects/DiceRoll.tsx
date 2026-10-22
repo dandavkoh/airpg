@@ -166,9 +166,13 @@ export function DiceRoll({ die, check, degree, onLanded, onDismiss }: DiceRollPr
       </div>
     </div>
     {landed && (
-      <Button ref={proceed} onClick={onDismiss} className="dice-roll-continue fixed bottom-6 left-1/2 z-50 min-w-40 text-lg shadow-overlay">
-        {t('dice.continue')}
-      </Button>
+      // centred by its row, not by a translate: the button's press effect sets `translate` and would slide it
+      // half its width sideways, out from under the finger, so the tap was lost
+      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center">
+        <Button ref={proceed} onClick={onDismiss} className="dice-roll-continue pointer-events-auto min-w-40 text-lg shadow-overlay">
+          {t('dice.continue')}
+        </Button>
+      </div>
     )}
     </>,
     document.body,
