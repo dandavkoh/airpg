@@ -37,8 +37,8 @@ class CampaignRules(BaseModel):
         enabled=False, max_friendly=1, max_hostile=1, frequency=0.3
     )
     combat_npc_turns: NpcTurnRules = NpcTurnRules(
-        enabled=True, max_friendly=2, max_hostile=2, frequency=1.0
-    )
+        enabled=True, max_friendly=2, max_hostile=6, frequency=1.0
+    )  # §14.1: every enemy in the initiative order takes its turn
     max_minutes_per_turn: int = Field(1440, ge=0)  # one game day
     max_travel_minutes: int = Field(7 * 1440, ge=0)
     max_status_minutes: int = Field(30 * 1440, ge=1)

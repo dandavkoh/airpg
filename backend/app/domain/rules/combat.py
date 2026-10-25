@@ -7,14 +7,48 @@ die overrides are bounded like checks (BUG-05).
 
 import math
 from collections.abc import Sequence
+from enum import StrEnum
 from functools import cache
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain import defs
 from app.domain.errors import RuleViolation
-from app.domain.rules.checks import bounded_circumstance, roll_d20
+from app.domain.ids import Id
+from app.domain.rules.checks import D20, bounded_circumstance, roll_d20
 from app.domain.rules.dice import Rng
+
+
+class Edge(StrEnum):
+    """D&D advantage and disadvantage: two d20, the higher or the lower counts."""
+
+    ADVANTAGE = "advantage"
+    DISADVANTAGE = "disadvantage"
+
+
+def roll_edge(rng: Rng, edge: Edge | None, die: int | None = None) -> tuple[int, list[int]]:
+    """The kept d20 and every d20 rolled; `die` replaces the first one (1..20)."""
+    first = roll_d20(rng, die)
+    if edge is None:
+        return first, [first]
+    second = rng.randint(*D20)
+    pick = max if edge is Edge.ADVANTAGE else min
+    return pick(first, second), [first, second]
+
+
+class InitiativeRules(BaseModel):
+    """D&D 5e initiative (docs/rules.md §14.1): a Dexterity check rolled once per fight."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    attribute: Id = "dexterity"
+    # D&D 2014: the surprised lose their first turn; 2024: disadvantage on initiative only
+    surprise: Literal["lose_turn", "disadvantage"] = "lose_turn"
+    overload_disadvantage: bool = True  # PHB variant encumbrance: heavily encumbered
+    round_seconds: int = Field(6, ge=1, le=60)
+    roll_own: bool = False  # the player throws their own initiative d20
+    opportunity_attacks: bool = True  # leaving a fight without disengaging provokes them
 
 
 class CombatRules(BaseModel):
@@ -26,6 +60,7 @@ class CombatRules(BaseModel):
     max_circumstance_entry: int = 5
     max_circumstance_total: int = 10
     effectiveness_multipliers: dict[int, float] = {1: 0, 2: 0.5, 3: 1, 4: 2, 5: 3}
+    initiative: InitiativeRules = InitiativeRules()
 
 
 @cache

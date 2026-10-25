@@ -8,9 +8,8 @@ shared roll; each target's position changes its defense and damage like legacy.
 """
 
 import math
-from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.domain.characters.actor import (
     Actor,
@@ -27,31 +26,26 @@ from app.domain.commands import (
     RemoveStatusEffect,
     SetHidden,
 )
+from app.domain.encounter import AreaPosition, AttackSpec
 from app.domain.errors import RuleViolation
 from app.domain.ids import Id, slugify
 from app.domain.modifiers import external_modifiers
 from app.domain.naming import normalize
 from app.domain.rules.campaign import CampaignRules
-from app.domain.rules.checks import bounded_circumstance, roll_d20
+from app.domain.rules.checks import bounded_circumstance
 from app.domain.rules.combat import (
     AttackResult,
     DefenseOption,
+    Edge,
     rarity_damage_multiplier,
     resolve_attack,
+    roll_edge,
     weapon_base_damage,
 )
 from app.domain.state import GameState
 
 DEFAULT_DAMAGE_ATTRIBUTE = "strength"
 DEFAULT_DEFENSE_SKILLS = ("Dodge",)  # legacy fell back to Evade/Deflect; the skill list has Dodge
-
-
-class AreaPosition(StrEnum):
-    CENTER = "center"
-    NEAR = "near"
-    EDGE = "edge"
-    BEHIND_COVER = "behind_cover"
-    UNCERTAIN = "uncertain"
 
 
 # legacy `positionAdjustments`: defense bonus for the target, damage multiplier
@@ -64,29 +58,6 @@ POSITIONS = {
 }
 
 
-class _Spec(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-
-class TargetSpec(_Spec):
-    target_id: Id
-    effectiveness: int | None = Field(None, ge=1, le=5)
-    position: AreaPosition = AreaPosition.CENTER  # area attacks only
-    defense_skills: list[str] = []
-    toughness_attribute: Id | None = None
-    circumstances: list[int] = []
-
-
-class AttackSpec(_Spec):
-    attacker_id: Id
-    targets: list[TargetSpec] = Field(min_length=1)
-    weapon_id: Id | None = None  # None: barehanded or natural weapons
-    attack_skill: str | None = None
-    damage_attribute: Id | None = None
-    circumstances: list[int] = []
-    area: bool = False
-
-
 class AttackOutcome(BaseModel):
     attacker_id: Id
     target_id: Id
@@ -95,6 +66,8 @@ class AttackOutcome(BaseModel):
     position: AreaPosition | None = None
     circumstances_dropped: bool = False  # out of bounds (BUG-05), rolled without them
     result: AttackResult
+    edge: Edge | None = Field(None, description="Advantage or disadvantage on the roll.")
+    dice: list[int] = Field(default=[], description="Every d20 rolled; `result.die` counted.")
 
 
 def can_act(actor: Actor) -> bool:
@@ -137,10 +110,15 @@ def _weapon_damage(
 
 
 def resolve(
-    state: GameState, spec: AttackSpec, rules: CampaignRules, scene: str
+    state: GameState,
+    spec: AttackSpec,
+    rules: CampaignRules,
+    scene: str,
+    edge: Edge | None = None,
 ) -> tuple[list[AttackOutcome], list[Command]]:
     """Rolls the attack with `state.rng` (the caller's copy) and returns the outcomes and the
-    damage commands. Everyone involved must be at `scene` and able to act or be hit."""
+    damage commands. Everyone involved must be at `scene` and able to act or be hit. `edge`
+    is advantage or disadvantage (two d20, decided by the rules, never by the AI)."""
     attacker = state.actors.get(spec.attacker_id)
     if attacker is None or attacker.location_id != scene:
         raise RuleViolation("not_present", f"attacker {spec.attacker_id!r} is not here")
@@ -157,7 +135,7 @@ def resolve(
     damage_attribute = _attribute(attacker, spec.damage_attribute) or DEFAULT_DAMAGE_ATTRIBUTE
     attack_attribute = _attribute(attacker, skill_attribute) or damage_attribute
     weapon = _weapon_damage(state, rules, attacker, spec.weapon_id)
-    die = roll_d20(state.rng)  # one roll, shared by all targets of an area attack
+    die, dice = roll_edge(state.rng, edge)  # one roll, shared by all targets of an area attack
     outcomes: list[AttackOutcome] = []
     commands: list[Command] = []
     if attacker.hidden_from_player:  # HIDE-5: attacking reveals, hit or miss
@@ -216,6 +194,8 @@ def resolve(
                 position=target_spec.position if spec.area else None,
                 circumstances_dropped=dropped,
                 result=result,
+                edge=edge,
+                dice=dice,
             )
         )
         if result.damage > 0:

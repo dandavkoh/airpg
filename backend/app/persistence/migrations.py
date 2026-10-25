@@ -24,7 +24,14 @@ def _drop_faction_count(doc: Raw) -> Raw:
     return doc
 
 
-MIGRATIONS: dict[int, Migration] = {1: _drop_faction_count}
+def _add_initiative(doc: Raw) -> Raw:
+    """2 -> 3: a fight keeps its initiative order (`combat`); a fight under way rolls it on
+    its next turn."""
+    doc.setdefault("combat", None)
+    return doc
+
+
+MIGRATIONS: dict[int, Migration] = {1: _drop_faction_count, 2: _add_initiative}
 
 
 class MigrationError(ValueError):

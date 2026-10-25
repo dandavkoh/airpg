@@ -10753,6 +10753,36 @@
         ],
         "title": "AdvanceTime"
       },
+      "Ambush": {
+        "properties": {
+          "by_player": {
+            "type": "boolean",
+            "title": "By Player"
+          },
+          "stealth": {
+            "items": {
+              "$ref": "#/components/schemas/StealthRoll"
+            },
+            "type": "array",
+            "title": "Stealth"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "type": "array",
+            "title": "Notices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "by_player",
+          "stealth",
+          "notices"
+        ],
+        "title": "Ambush",
+        "description": "Who sprang the ambush, their stealth rolls and who noticed it."
+      },
       "AnswerQuestOffer": {
         "properties": {
           "type": {
@@ -10860,7 +10890,7 @@
                 "$ref": "#/components/schemas/ScheduleEvent"
               },
               {
-                "$ref": "#/components/schemas/Combat"
+                "$ref": "#/components/schemas/app__ai__schemas__changes__Combat"
               },
               {
                 "$ref": "#/components/schemas/DispositionChange"
@@ -10915,7 +10945,7 @@
             "discriminator": {
               "propertyName": "type",
               "mapping": {
-                "combat": "#/components/schemas/Combat",
+                "combat": "#/components/schemas/app__ai__schemas__changes__Combat",
                 "condition": "#/components/schemas/Condition",
                 "consume": "#/components/schemas/Consume",
                 "currency": "#/components/schemas/Currency",
@@ -11103,6 +11133,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/SetCombat"
+                },
+                {
+                  "$ref": "#/components/schemas/SetInitiative"
                 },
                 {
                   "$ref": "#/components/schemas/ChangeDisposition"
@@ -11358,6 +11391,7 @@
                   "set_guidance": "#/components/schemas/SetGuidance",
                   "set_hidden": "#/components/schemas/SetHidden",
                   "set_image": "#/components/schemas/SetImage",
+                  "set_initiative": "#/components/schemas/SetInitiative",
                   "set_last_seen": "#/components/schemas/SetLastSeen",
                   "set_level": "#/components/schemas/SetLevel",
                   "set_lorebook": "#/components/schemas/SetLorebook",
@@ -11454,6 +11488,26 @@
           },
           "result": {
             "$ref": "#/components/schemas/AttackResult"
+          },
+          "edge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Edge"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Advantage or disadvantage on the roll."
+          },
+          "dice": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Dice",
+            "description": "Every d20 rolled; `result.die` counted.",
+            "default": []
           }
         },
         "type": "object",
@@ -11603,6 +11657,78 @@
           "defeated"
         ],
         "title": "AttackResult"
+      },
+      "AttackSpec": {
+        "properties": {
+          "attacker_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Attacker Id"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetSpec"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Targets"
+          },
+          "weapon_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weapon Id"
+          },
+          "attack_skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attack Skill"
+          },
+          "damage_attribute": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Damage Attribute"
+          },
+          "circumstances": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Circumstances",
+            "default": []
+          },
+          "area": {
+            "type": "boolean",
+            "title": "Area",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "attacker_id",
+          "targets"
+        ],
+        "title": "AttackSpec"
       },
       "AttributeLine": {
         "properties": {
@@ -12191,6 +12317,14 @@
                 "3": 1.0,
                 "4": 2.0,
                 "5": 3.0
+              },
+              "initiative": {
+                "attribute": "dexterity",
+                "opportunity_attacks": true,
+                "overload_disadvantage": true,
+                "roll_own": false,
+                "round_seconds": 6,
+                "surprise": "lose_turn"
               }
             }
           },
@@ -12208,7 +12342,7 @@
             "default": {
               "enabled": true,
               "max_friendly": 2,
-              "max_hostile": 2,
+              "max_hostile": 6,
               "frequency": 1.0
             }
           },
@@ -13288,31 +13422,6 @@
         ],
         "title": "Clock"
       },
-      "Combat": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "combat",
-            "title": "Type"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "started",
-              "ended"
-            ],
-            "title": "State"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "type",
-          "state"
-        ],
-        "title": "Combat",
-        "description": "Combat starts (someone is about to fight the player or the party) or is over."
-      },
       "CombatRules": {
         "properties": {
           "base_weapon_damage": {
@@ -13353,11 +13462,89 @@
               "4": 2,
               "5": 3
             }
+          },
+          "initiative": {
+            "$ref": "#/components/schemas/InitiativeRules",
+            "default": {
+              "attribute": "dexterity",
+              "surprise": "lose_turn",
+              "overload_disadvantage": true,
+              "round_seconds": 6,
+              "roll_own": false,
+              "opportunity_attacks": true
+            }
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "CombatRules"
+      },
+      "Combatant": {
+        "properties": {
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "initiative": {
+            "type": "integer",
+            "title": "Initiative",
+            "description": "The kept d20 plus the modifier."
+          },
+          "dice": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Dice",
+            "description": "Every d20 rolled."
+          },
+          "modifier": {
+            "type": "integer",
+            "title": "Modifier",
+            "description": "Attribute modifier of the initiative attribute."
+          },
+          "edge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Edge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score",
+            "description": "The initiative attribute's value; breaks ties."
+          },
+          "surprised": {
+            "type": "boolean",
+            "title": "Surprised",
+            "description": "Loses its first turn (D&D 2014 surprise).",
+            "default": false
+          },
+          "reaction_used": {
+            "type": "boolean",
+            "title": "Reaction Used",
+            "description": "Regained at the start of its own turn.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "initiative",
+          "dice",
+          "modifier",
+          "score"
+        ],
+        "title": "Combatant",
+        "description": "One place in the initiative order with the roll that earned it."
       },
       "CompleteObjective": {
         "properties": {
@@ -14051,6 +14238,15 @@
           "thing_id"
         ],
         "title": "Drop"
+      },
+      "Edge": {
+        "type": "string",
+        "enum": [
+          "advantage",
+          "disadvantage"
+        ],
+        "title": "Edge",
+        "description": "D&D advantage and disadvantage: two d20, the higher or the lower counts."
       },
       "EditAbility": {
         "properties": {
@@ -15752,6 +15948,79 @@
         "title": "IncreaseSkill",
         "description": "Spend skill points (legacy `increaseSkill`, PROG-8)."
       },
+      "InitiativeRecord": {
+        "properties": {
+          "order": {
+            "items": {
+              "$ref": "#/components/schemas/Combatant"
+            },
+            "type": "array",
+            "title": "Order"
+          },
+          "ambush": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ambush"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stealth against passive perception."
+          }
+        },
+        "type": "object",
+        "required": [
+          "order"
+        ],
+        "title": "InitiativeRecord",
+        "description": "A fight that started in this turn: the rolled order and, for an ambush, who noticed."
+      },
+      "InitiativeRules": {
+        "properties": {
+          "attribute": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Attribute",
+            "default": "dexterity"
+          },
+          "surprise": {
+            "type": "string",
+            "enum": [
+              "lose_turn",
+              "disadvantage"
+            ],
+            "title": "Surprise",
+            "default": "lose_turn"
+          },
+          "overload_disadvantage": {
+            "type": "boolean",
+            "title": "Overload Disadvantage",
+            "default": true
+          },
+          "round_seconds": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Round Seconds",
+            "default": 6
+          },
+          "roll_own": {
+            "type": "boolean",
+            "title": "Roll Own",
+            "default": false
+          },
+          "opportunity_attacks": {
+            "type": "boolean",
+            "title": "Opportunity Attacks",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "InitiativeRules",
+        "description": "D&D 5e initiative (docs/rules.md §14.1): a Dexterity check rolled once per fight."
+      },
       "InstallImplant": {
         "properties": {
           "type": {
@@ -15948,8 +16217,33 @@
             "type": "array",
             "maxItems": 4,
             "title": "Attacks",
-            "description": "Attacks the action makes now: the player's, and those of companions who act at once. Empty when nobody attacks.",
+            "description": "The player's own attacks in this action (companions act on their own turn). Empty when the player does not attack.",
             "default": []
+          },
+          "ambush": {
+            "type": "boolean",
+            "title": "Ambush",
+            "description": "True when the player attacks from hiding or lies in wait so the targets may not see it coming (the game rolls stealth against their perception).",
+            "default": false
+          },
+          "disengage": {
+            "type": "boolean",
+            "title": "Disengage",
+            "description": "True when the player carefully withdraws from a fight (no attack this turn, leaving provokes no opportunity attacks).",
+            "default": false
+          },
+          "ready": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready",
+            "description": "Only when the player holds the attacks until something happens: the trigger in a few words (e.g. 'when the orc charges'). Otherwise null."
           },
           "search": {
             "type": "boolean",
@@ -17960,6 +18254,31 @@
         "title": "NoteMystery",
         "description": "FP-093: a private mystery note, within the thread limits of the rules."
       },
+      "Notice": {
+        "properties": {
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "passive_perception": {
+            "type": "integer",
+            "title": "Passive Perception"
+          },
+          "surprised": {
+            "type": "boolean",
+            "title": "Surprised",
+            "description": "Every hider's stealth met its passive perception."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor_id",
+          "passive_perception",
+          "surprised"
+        ],
+        "title": "Notice"
+      },
       "NpcAction": {
         "properties": {
           "actor_id": {
@@ -18237,6 +18556,34 @@
             },
             "type": "array",
             "title": "Notes",
+            "default": []
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array",
+            "title": "Turns",
+            "description": "In a fight: every turn in initiative order (rules §14.1).",
+            "default": []
+          },
+          "rule_attacks": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+            },
+            "type": "array",
+            "title": "Rule Attacks",
+            "description": "Who attacked by the rules because no plan named them.",
+            "default": []
+          },
+          "readied_attacks": {
+            "items": {
+              "$ref": "#/components/schemas/AttackOutcome"
+            },
+            "type": "array",
+            "title": "Readied Attacks",
+            "description": "The player's readied attacks that went off.",
             "default": []
           }
         },
@@ -19399,6 +19746,33 @@
         "title": "RandomEventRules",
         "description": "Chances as fractions of 1 (legacy `random_event_frequency`; party is off there too)."
       },
+      "ReadiedAction": {
+        "properties": {
+          "trigger": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Trigger"
+          },
+          "attacks": {
+            "items": {
+              "$ref": "#/components/schemas/AttackSpec"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Attacks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "trigger",
+          "attacks"
+        ],
+        "title": "ReadiedAction",
+        "description": "The player's Ready action: held attacks that go off before the trigger's action."
+      },
       "RefillNeedsTool": {
         "properties": {
           "actor_id": {
@@ -20003,7 +20377,7 @@
                 "$ref": "#/components/schemas/ScheduleEvent"
               },
               {
-                "$ref": "#/components/schemas/Combat"
+                "$ref": "#/components/schemas/app__ai__schemas__changes__Combat"
               },
               {
                 "$ref": "#/components/schemas/DispositionChange"
@@ -20058,7 +20432,7 @@
             "discriminator": {
               "propertyName": "type",
               "mapping": {
-                "combat": "#/components/schemas/Combat",
+                "combat": "#/components/schemas/app__ai__schemas__changes__Combat",
                 "condition": "#/components/schemas/Condition",
                 "consume": "#/components/schemas/Consume",
                 "currency": "#/components/schemas/Currency",
@@ -21001,6 +21375,17 @@
             "title": "In Combat",
             "description": "FP-097: a fight is going on."
           },
+          "combat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__domain__encounter__Combat"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "§14.1: initiative order and round, without hidden characters."
+          },
           "max_health": {
             "patternProperties": {
               "^[a-z0-9][a-z0-9-]{0,63}$": {
@@ -21528,7 +21913,8 @@
         "required": [
           "in_combat"
         ],
-        "title": "SetCombat"
+        "title": "SetCombat",
+        "description": "A fight starts or ends; an ending fight drops its initiative order."
       },
       "SetCondition": {
         "properties": {
@@ -21682,6 +22068,33 @@
         ],
         "title": "SetImage",
         "description": "FP-049/FP-130/FP-131: the picture of an entity (`None` removes it)."
+      },
+      "SetInitiative": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "set_initiative",
+            "title": "Type",
+            "default": "set_initiative"
+          },
+          "combat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__domain__encounter__Combat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "combat"
+        ],
+        "title": "SetInitiative",
+        "description": "The initiative order and round (rules §14.1), built by `domain/initiative.py`; an\norder means a fight is under way."
       },
       "SetLastSeen": {
         "properties": {
@@ -23015,6 +23428,30 @@
         "title": "StatusText",
         "description": "What the player may write on a status effect of their own; modifiers and need-bar\ndeltas stay as they are (an effect the player creates has none)."
       },
+      "StealthRoll": {
+        "properties": {
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "die": {
+            "type": "integer",
+            "title": "Die"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor_id",
+          "die",
+          "total"
+        ],
+        "title": "StealthRoll"
+      },
       "Step": {
         "properties": {
           "exit_id": {
@@ -23273,6 +23710,66 @@
           "target_id"
         ],
         "title": "TargetPlan"
+      },
+      "TargetSpec": {
+        "properties": {
+          "target_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Target Id"
+          },
+          "effectiveness": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effectiveness"
+          },
+          "position": {
+            "$ref": "#/components/schemas/AreaPosition",
+            "default": "center"
+          },
+          "defense_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Defense Skills",
+            "default": []
+          },
+          "toughness_attribute": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toughness Attribute"
+          },
+          "circumstances": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Circumstances",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target_id"
+        ],
+        "title": "TargetSpec"
       },
       "TeleportThingTool": {
         "properties": {
@@ -24275,6 +24772,41 @@
         "title": "TryToHide",
         "description": "HIDE-4: the character's hiding against the player's perception; hidden only on\nsuccess (rolled with the campaign RNG)."
       },
+      "Turn": {
+        "properties": {
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "round": {
+            "type": "integer",
+            "title": "Round"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "act",
+              "down",
+              "surprised"
+            ],
+            "title": "Kind"
+          },
+          "repeat": {
+            "type": "boolean",
+            "title": "Repeat",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor_id",
+          "round",
+          "kind"
+        ],
+        "title": "Turn",
+        "description": "One turn between two player inputs: it acts, it is down (dead, incapacitated), or it\nloses the turn to surprise. `repeat`: its second turn in the same stretch."
+      },
       "TurnError": {
         "properties": {
           "code": {
@@ -24498,6 +25030,43 @@
               }
             ],
             "description": "What the NPCs did afterwards."
+          },
+          "initiative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InitiativeRecord"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A fight started in this turn: the initiative order (rules §14.1)."
+          },
+          "outpaced": {
+            "type": "boolean",
+            "title": "Outpaced",
+            "description": "Faster enemies took their turns first; the action was not carried out and is the player's to make again.",
+            "default": false
+          },
+          "opportunity_attacks": {
+            "items": {
+              "$ref": "#/components/schemas/AttackOutcome"
+            },
+            "type": "array",
+            "title": "Opportunity Attacks",
+            "description": "Enemies striking the fleeing player (rules §14.1).",
+            "default": []
+          },
+          "readied": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadiedAction"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The action the player readied for a trigger."
           },
           "ai_calls": {
             "items": {
@@ -25572,6 +26141,66 @@
           "profiles"
         ],
         "title": "WorldProfileList"
+      },
+      "app__ai__schemas__changes__Combat": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "combat",
+            "title": "Type"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "started",
+              "ended"
+            ],
+            "title": "State"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "state"
+        ],
+        "title": "Combat",
+        "description": "Combat starts (someone is about to fight the player or the party) or is over."
+      },
+      "app__domain__encounter__Combat": {
+        "properties": {
+          "round": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Round",
+            "default": 1
+          },
+          "order": {
+            "items": {
+              "$ref": "#/components/schemas/Combatant"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Order"
+          },
+          "readied": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadiedAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "order"
+        ],
+        "title": "Combat",
+        "description": "The running fight: initiative order (highest first) and the current round. Between two\nturns it is always the player's turn; the order is rolled once per fight."
       }
     }
   }

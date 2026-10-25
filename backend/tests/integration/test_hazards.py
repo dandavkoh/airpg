@@ -9,7 +9,7 @@ from app.ai.proposals import apply_all, apply_changes
 from app.ai.schemas.changes import Hide, VehicleDeparts
 from app.application.campaign_service import scene
 from app.domain.characters.actor import Actor
-from app.domain.combat import AttackSpec, TargetSpec, resolve
+from app.domain.combat import resolve
 from app.domain.commands import (
     AdvanceTime,
     CheckHidden,
@@ -19,6 +19,7 @@ from app.domain.commands import (
     SetHidden,
     TryToHide,
 )
+from app.domain.encounter import AttackSpec, TargetSpec
 from app.domain.errors import RuleViolation
 from app.domain.rules.campaign import CampaignRules
 from app.domain.rules.dice import Rng

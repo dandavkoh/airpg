@@ -62,8 +62,23 @@ class Intent(_Schema):
     attacks: list[AttackPlan] = Field(
         default=[],
         max_length=4,
-        description="Attacks the action makes now: the player's, and those of companions who "
-        "act at once. Empty when nobody attacks.",
+        description="The player's own attacks in this action (companions act on their own "
+        "turn). Empty when the player does not attack.",
+    )
+    ambush: bool = Field(
+        False,
+        description="True when the player attacks from hiding or lies in wait so the targets "
+        "may not see it coming (the game rolls stealth against their perception).",
+    )
+    disengage: bool = Field(
+        False,
+        description="True when the player carefully withdraws from a fight (no attack this "
+        "turn, leaving provokes no opportunity attacks).",
+    )
+    ready: Text | None = Field(
+        None,
+        description="Only when the player holds the attacks until something happens: the "
+        "trigger in a few words (e.g. 'when the orc charges'). Otherwise null.",
     )
     search: bool = Field(
         False,

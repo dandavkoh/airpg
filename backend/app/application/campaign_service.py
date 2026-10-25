@@ -109,6 +109,7 @@ from app.domain.commands import (
     UpdateFaction,
     VisitLocation,
 )
+from app.domain.encounter import Combat
 from app.domain.errors import RuleViolation
 from app.domain.fields import Label, Language, Name, Text
 from app.domain.ids import Id, new_id
@@ -205,6 +206,9 @@ class SceneView(BaseModel):
         None, description="The world's own name for implants; null: the UI's own word."
     )
     in_combat: bool = Field(description="FP-097: a fight is going on.")
+    combat: Combat | None = Field(
+        None, description="§14.1: initiative order and round, without hidden characters."
+    )
     max_health: dict[Id, int] = Field(
         description="FP-095: maximum health of the player and of every present character, "
         "for health bars; derived on the server."
@@ -312,6 +316,13 @@ def _own_label(world: WorldProfile, field: str) -> str | None:
     return None if value == WorldProfile.model_fields[field].default else value
 
 
+def _visible_combat(state: GameState) -> Combat | None:
+    if state.combat is None:
+        return None
+    seen = [c for c in state.combat.order if not state.actors[c.actor_id].hidden_from_player]
+    return state.combat.model_copy(update={"order": seen})
+
+
 def scene(state: GameState, rules: CampaignRules) -> SceneView:
     player = state.actors[state.player_id]
     if player.location_id is None:
@@ -336,6 +347,7 @@ def scene(state: GameState, rules: CampaignRules) -> SceneView:
         player=player,
         present=present,
         in_combat=state.in_combat,
+        combat=_visible_combat(state),
         max_health={
             a.id: max_health(a, rules.character, external_modifiers(state, a))
             for a in [player, *present]

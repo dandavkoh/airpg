@@ -47,6 +47,7 @@ from app.domain.characters.skills import SkillDefinition, SkillRegistry
 from app.domain.characters.spells import Spell, SpellText
 from app.domain.characters.status_effects import StatusEffect, StatusText
 from app.domain.characters.ticks import advance_time
+from app.domain.encounter import Combat
 from app.domain.errors import RuleViolation
 from app.domain.fields import Count, Level, Name, Text
 from app.domain.hiding import contest, hidden_here
@@ -435,8 +436,18 @@ class UseRandomEventSeed(_Command):
 
 
 class SetCombat(_Command):
+    """A fight starts or ends; an ending fight drops its initiative order."""
+
     type: Literal["set_combat"] = "set_combat"
     in_combat: bool
+
+
+class SetInitiative(_Command):
+    """The initiative order and round (rules §14.1), built by `domain/initiative.py`; an
+    order means a fight is under way."""
+
+    type: Literal["set_initiative"] = "set_initiative"
+    combat: Combat | None
 
 
 class ChangeDisposition(_Command):
@@ -912,6 +923,7 @@ Command = Annotated[
     | SettleScheduledEvent
     | UseRandomEventSeed
     | SetCombat
+    | SetInitiative
     | ChangeDisposition
     | Befriend
     | SetRelationship
@@ -1594,6 +1606,11 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
             seed_owner.random_events.remove(seed)
         case SetCombat(in_combat=value):
             state.in_combat = value
+            if not value:
+                state.combat = None
+        case SetInitiative(combat=combat):
+            state.combat = combat
+            state.in_combat = state.in_combat or combat is not None
         case ChangeDisposition(actor_id=actor_id, target_id=target_id, kind=kind, direction=d):
             target_actor = actor(state, actor_id)
             actor(state, target_id)

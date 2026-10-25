@@ -14,7 +14,8 @@ from app.domain.rules.checks import CheckResult, CheckSide, resolve_opposed_chec
 from app.domain.state import GameState
 
 
-def _side(state: GameState, actor: Actor, rules: CampaignRules, *, hiding: bool) -> CheckSide:
+def sense_side(state: GameState, actor: Actor, rules: CampaignRules, *, hiding: bool) -> CheckSide:
+    """The actor's stealth (`hiding`) or perception values for a check."""
     world = state.world
     attribute = (world.hiding_attribute if hiding else world.perception_attribute) or (
         "dexterity" if hiding else "wisdom"
@@ -38,8 +39,8 @@ def contest(
     is the one rolling, HIDE-4). `die` sets the roller's d20 (FP-005). Uses `state.rng`."""
     player = state.actors[state.player_id]
     scene = state.locations[player.location_id or ""]
-    seeker = _side(state, player, rules, hiding=False)
-    hider = _side(state, npc, rules, hiding=True)
+    seeker = sense_side(state, player, rules, hiding=False)
+    hider = sense_side(state, npc, rules, hiding=True)
     side, opponent = (hider, seeker) if npc_hides else (seeker, hider)
     return resolve_opposed_check(
         rules.checks, state.rng, level=scene.base_level, side=side, opponent=opponent, die=die

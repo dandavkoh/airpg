@@ -4,7 +4,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domain.combat import AreaPosition, AttackSpec, TargetSpec
+from app.domain.encounter import AreaPosition, AttackSpec, TargetSpec
 from app.domain.fields import Label, Name, Text
 from app.domain.ids import Id
 
@@ -81,3 +81,8 @@ class NpcTurnPlan(_Plan):
     """Characters who act now, in order; nobody twice."""
 
     actions: list[NpcAction] = Field(default=[], max_length=8)
+    readied_trigger: Id | None = Field(
+        None,
+        description="Only when the player has a readied action: id of the first character "
+        "whose action sets it off, or null when none does.",
+    )

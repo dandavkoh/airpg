@@ -12,7 +12,7 @@ from app.application.crafting_service import install_module, remove_module, set_
 from app.domain.characters.actor import max_health
 from app.domain.characters.spells import ManaUsage, Spell, SpellRules, SpellText, spell_cost
 from app.domain.characters.status_effects import EffectModifier, StatusEffect
-from app.domain.combat import AttackSpec, TargetSpec, resolve
+from app.domain.combat import resolve
 from app.domain.commands import (
     EditSpell,
     Holder,
@@ -21,6 +21,7 @@ from app.domain.commands import (
     RemoveImplant,
     SpendNeed,
 )
+from app.domain.encounter import AttackSpec, TargetSpec
 from app.domain.errors import RuleViolation
 from app.domain.items.thing import ModuleSlot, Thing
 from app.domain.modifiers import external_modifiers

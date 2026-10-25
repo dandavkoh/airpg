@@ -20,8 +20,12 @@ from tests.api.test_turns import MakeApp, merge, play, started, state
 pytestmark = pytest.mark.anyio
 
 
-def hostile(app: FastAPI, cid: str, *names: str) -> None:
-    """Puts hostile NPCs into the scene and gives the player a fire bomb."""
+QUICK, SLOW = 60, 1  # dexterity: +25 and -5 on initiative, so the order never depends on the d20
+
+
+def hostile(app: FastAPI, cid: str, *names: str, faster: bool = False) -> None:
+    """Puts hostile NPCs into the scene and gives the player a fire bomb. The player wins the
+    initiative unless the enemies are `faster`."""
     service: CampaignService = app.state.campaigns
     campaign, s = service.repo.load(cid)
     here = s.actors[s.player_id].location_id
@@ -34,7 +38,9 @@ def hostile(app: FastAPI, cid: str, *names: str) -> None:
             is_npc=True,
         )
         npc.is_hostile, npc.location_id = True, here
+        npc.attributes["dexterity"] = QUICK if faster else SLOW
         s.actors[npc.id] = npc
+    s.actors[s.player_id].attributes["dexterity"] = SLOW if faster else QUICK
     s.things["fire-bomb"] = Thing(id="fire-bomb", name="Fire Bomb", rarity="Common", level=1)
     s.actors[s.player_id].inventory["fire-bomb"] = 1
     service.repo.save(cid, s, campaign.version)
@@ -103,7 +109,7 @@ async def test_combat1_a_hostile_npc_attacks_once_and_is_not_scheduled_twice(
 
 @pytest.mark.feature("FP-095")
 @pytest.mark.feature("FP-096")
-async def test_combat2_a_companion_attacking_with_the_player_gets_its_own_roll_and_no_npc_turn(
+async def test_combat2_a_companion_attacking_starts_the_fight_and_acts_in_its_own_slot(
     make_app: MakeApp,
 ) -> None:
     app, http, cid, fake = await started(
@@ -114,9 +120,14 @@ async def test_combat2_a_companion_attacking_with_the_player_gets_its_own_roll_a
     )
     hostile(app, cid, "Grey Wolf")
     turn, _ = await play(http, cid, "Hedda and I fight the wolf.")
-    assert [a["attacker_id"] for a in turn["attacks"]] == ["hedda-brook"]
-    assert [a["actor_id"] for a in turn["npc_turns"]["actions"]] == ["grey-wolf"]
-    assert turn["npc_turns"]["notes"] == ["'hedda-brook' cannot act now"]
+    assert turn["attacks"] == []  # §14.1: the companion attacks on its own turn
+    assert turn["notes"] == ["'hedda-brook' attacks on its own turn"]
+    assert {c["actor_id"] for c in turn["initiative"]["order"]} == {
+        "player",
+        "hedda-brook",
+        "grey-wolf",
+    }
+    assert [a["attacker_id"] for a in turn["npc_turns"]["attacks"]] == ["grey-wolf"]
     fake.assert_consumed()
 
 
@@ -141,6 +152,7 @@ async def test_combat3_an_area_attack_shares_one_roll_across_distinct_targets(
             scripts.changes({"type": "consume", "thing_id": "fire-bomb"}),
         ),
         npc_plan(),
+        npc_prose(),
     )
     hostile(app, cid, "Giant Rat", "Sewer Rat")
     before = state(app, cid)
@@ -154,16 +166,7 @@ async def test_combat3_an_area_attack_shares_one_roll_across_distinct_targets(
         target = a["target_id"]
         assert after.actors[target].health == before.actors[target].health - a["result"]["damage"]
     assert "fire-bomb" not in after.things
-    assert turn["npc_turns"] == {
-        "actions": [],
-        "attacks": [],
-        "spells": {},
-        "prose": "",
-        "entry_id": None,
-        "applied": [],
-        "rejected": [],
-        "notes": [],
-    }
+    assert turn["initiative"]["order"][0]["actor_id"] == "player"  # the player was faster
 
 
 @pytest.mark.feature("FP-095")
@@ -174,6 +177,7 @@ async def test_invalid_attacks_are_dropped_with_a_note(make_app: MakeApp) -> Non
         make_app,
         scripts.turn("You flail.", intent(twice, single_multi, attack("player", "nobody"))),
         npc_plan(),
+        npc_prose(),
     )
     hostile(app, cid, "Grey Wolf")
     turn, _ = await play(http, cid, "I attack everyone.")
@@ -240,7 +244,8 @@ async def test_npc_turns_never_exceed_the_turn_budget(make_app: MakeApp) -> None
     hostile(app, cid, "Grey Wolf")
     turn, _ = await play(http, cid, "I wait.")
     assert turn["status"] == "completed" and len(turn["ai_calls"]) == 4
-    assert turn["npc_turns"] is None  # the plan was made, its prose did not fit: skipped
+    npc = turn["npc_turns"]  # the plan was made, its prose did not fit: the mechanics stand
+    assert npc["prose"] == "" and npc["actions"][0]["actor_id"] == "grey-wolf"
 
 
 @pytest.mark.feature("FP-096")

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from app.domain.characters.actor import Actor
 from app.domain.characters.gear import default_gear_slots
 from app.domain.characters.skills import SkillDefinition
+from app.domain.encounter import Combat
 from app.domain.fields import Language, LongText
 from app.domain.ids import Id
 from app.domain.items.barter import BarterSession
@@ -36,7 +37,7 @@ from app.domain.world.region import Region, RegionStub
 from app.domain.world.scheduled_events import ScheduledEvent
 from app.domain.world.time import GameTime
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class GameState(BaseModel):
@@ -48,6 +49,7 @@ class GameState(BaseModel):
     calendar: Calendar
     time: GameTime = GameTime()
     in_combat: bool = False  # FP-097: legacy `Globals.inCombat`
+    combat: Combat | None = None  # initiative order and round once rolled (rules §14.1)
     rng: Rng
     player_id: Id
     actors: dict[Id, Actor]
@@ -121,6 +123,7 @@ def invariant_violations(state: GameState) -> list[str]:
                 f"{name}[{k!r}] has id {v.id!r}" for k, v in collection.items() if k != v.id
             ]
     _actors(state, problems)
+    _combat(state, problems)
     _things(state, problems)
     _world(state, problems)
     _story(state, problems)
@@ -170,6 +173,19 @@ def _actors(state: GameState, problems: _Problems) -> None:
                     problems.append(f"{owner}: implant {item_id!r} is not in the inventory")
                 elif thing.implant_slot != slot:
                     problems.append(f"{owner}: {item_id!r} is not an implant for {slot!r}")
+
+
+def _combat(state: GameState, problems: _Problems) -> None:
+    if state.combat is None:
+        return
+    ids = [c.actor_id for c in state.combat.order]
+    problems.missing("combat", "actor", ids, state.actors)
+    if len(set(ids)) != len(ids):
+        problems.append("combat: an actor has two places in the order")
+    if not state.in_combat:
+        problems.append("combat: an initiative order without a fight")
+    if state.player_id not in ids:
+        problems.append("combat: the player is not in the order")
 
 
 def _holders(state: GameState) -> Iterable[tuple[str, Mapping[str, int]]]:

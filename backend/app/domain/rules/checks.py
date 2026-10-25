@@ -293,6 +293,12 @@ def _side_total(side: CheckSide, die: int) -> tuple[int, int]:
     return die + (side.skill or 0) + bonus, bonus
 
 
+def side_total(side: CheckSide, die: int) -> int:
+    """`die + skill + attribute bonus (doubled without skill)`; with 10 for the die it is the
+    passive score (D&D passive perception)."""
+    return _side_total(side, die)[0]
+
+
 def resolve_check(
     rules: CheckRules,
     rng: Rng,

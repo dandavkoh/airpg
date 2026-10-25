@@ -4,7 +4,8 @@ import pytest
 
 from app.ai.schemas.combat import NpcAction
 from app.application.npc_turns import prune
-from app.domain.combat import AttackSpec, TargetSpec, can_act, resolve
+from app.domain.combat import can_act, resolve
+from app.domain.encounter import AttackSpec, TargetSpec
 from app.domain.errors import RuleViolation
 from app.domain.rules.campaign import CampaignRules, NpcTurnRules
 from app.domain.state import GameState
@@ -47,7 +48,8 @@ def test_bug14_hostile_npcs_act_up_to_their_own_limit() -> None:
 def test_npc_turn_defaults_follow_the_legacy_config() -> None:
     assert (RULES.npc_turns.enabled, RULES.npc_turns.frequency) == (False, 0.3)
     assert (RULES.combat_npc_turns.enabled, RULES.combat_npc_turns.frequency) == (True, 1.0)
-    assert RULES.combat_npc_turns.max_hostile == RULES.combat_npc_turns.max_friendly == 2
+    # §14.1: with initiative every enemy takes its turn, so the hostile limit grew from 2
+    assert (RULES.combat_npc_turns.max_hostile, RULES.combat_npc_turns.max_friendly) == (6, 2)
 
 
 @pytest.mark.feature("FP-095")

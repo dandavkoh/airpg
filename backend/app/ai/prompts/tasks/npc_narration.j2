@@ -1,6 +1,16 @@
 {# Narration of the NPC turns (legacy NPC action prose); prose and changes in one answer
-   (app/ai/schemas/events.py NarratedChanges). #}
+   (app/ai/schemas/events.py NarratedChanges). In a fight the turns came in initiative order. #}
 <task>Narrate what these characters do now, in order, as a continuation of the story. Write 1-2 short paragraphs; do not narrate the player's actions or decisions.</task>
+{% if waiting_action | default(none) %}
+The player was about to act ("{{ waiting_action }}"), but these characters were faster and acted first. Narrate up to the moment it is the player's turn; the player's action has not happened yet, do not narrate it or its result.
+{% endif %}
+{% if turns | default([]) %}
+Turns in initiative order:
+{% for t in turns %}
+- Round {{ t.round }}: {{ actors[t.actor_id].name }} [{{ t.actor_id }}]{% if t.kind == "surprised" %}: caught by surprise, loses this turn{% elif t.kind == "down" %}: down, cannot act{% endif %}
+
+{% endfor %}
+{% endif %}
 {% for action in actions %}
 - {{ actors[action.actor_id].name }} [{{ action.actor_id }}]: {{ action.action }}
 {% set sp = spells.get(action.actor_id) %}
@@ -10,6 +20,10 @@
   Tries to cast {{ sp.name }} but lacks the {{ mana_bar }}: the spell fails.
 {% endif %}
 {% endfor %}
+{% if readied_attacks | default([]) %}
+The player's readied action went off first:
+{% with attacks = readied_attacks %}{% include "attacks.j2" %}{% endwith %}
+{% endif %}
 {% include "attacks.j2" %}
 {% if writing_style_notes %}
 

@@ -1,6 +1,31 @@
 {# Ported from legacy/prompts next-npc-list (npcActionInfo) and the NPC action prompt,
-   XML → JSON (app/ai/schemas/combat.py NpcTurnPlan). #}
+   XML → JSON (app/ai/schemas/combat.py NpcTurnPlan). In a fight the turns come in
+   initiative order (docs/rules.md §14.1). #}
 <task>
+{% if turns | default([]) %}
+A fight is under way. These characters take their turns now, in initiative order: decide what each one does on its turn. Hostile characters attack or press the fight, allies fight alongside the player or protect themselves; anyone may also flee, hold back, surrender or speak instead.
+{% if waiting_action | default(none) %}
+The player was about to act ("{{ waiting_action }}"), but these characters are faster: they take their turns first, before the player's action happens. They may react to what the player is about to do.
+{% endif %}
+
+Characters who take a turn (nobody else):
+{% for a in actors %}
+  - [{{ a.id }}] {{ a.name }}{% if a.id in hostile %} (hostile){% endif %}{% if a.hidden_from_player %} (hidden from the player, lying in wait){% endif %}: {{ a.short_description or a.description }}
+{% endfor %}
+
+Turn order:
+{% for t in turns %}
+  - Round {{ t.round }}: [{{ t.actor_id }}]{% if t.repeat %} (its second turn: it repeats its attack){% endif %}
+
+{% endfor %}
+{% if readied | default(none) %}
+
+The player has readied an action for when this happens: "{{ readied.trigger }}". If one of the actions sets it off, put that character's id in "readied_trigger" (the player's readied attack goes off just before that action); otherwise leave it null.
+{% endif %}
+
+Rules:
+- Give each character above exactly one entry in "actions", for its first turn.
+{% else %}
 The player has just acted. Decide which of the characters below act now, and what each one does. {% if in_combat %}Combat is under way: hostile characters attack or press the fight, allies fight alongside the player or protect themselves.{% else %}Characters act only when they have a reason to: a reaction, an errand, something they want.{% endif %}
 
 Characters who may act (nobody else):
@@ -10,6 +35,7 @@ Characters who may act (nobody else):
 
 Rules:
 - At most {{ max_hostile }} hostile and {{ max_friendly }} other characters act. Each acts at most once. It is fine if nobody acts.
+{% endif %}
 - "action" says in 1-2 sentences what the character does now, in character.
 - A character may use their own abilities and spells (see the characters in the game state). If they cast a spell, set "spell" to its exact name; the game takes the cost from their mana. Leave "spell" null otherwise.
 - If a character attacks, add "attack": the attacker is the acting character, targets are ids in the game state, "weapon_id" is an item the attacker carries or null for barehanded. Several targets only for an area attack ("area": true) with one roll. Do not decide hits or damage; the rules do.

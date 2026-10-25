@@ -45,6 +45,14 @@ from app.application.campaign_service import (
     pending_choice,
     require_game_master,
 )
+from app.application.combat_round import (
+    InitiativeRecord,
+    begin,
+    end_commands,
+    opportunity_attacks,
+    rejoin,
+    sprung_or_started,
+)
 from app.application.memories import Memories
 from app.application.npc_turns import NpcTurnRecord, NpcTurns
 from app.application.prose import deslop
@@ -55,18 +63,21 @@ from app.core.errors import AppError, ErrorCode
 from app.domain.characters.actor import Actor, check_side
 from app.domain.characters.attributes import default_attributes
 from app.domain.characters.skills import SkillRegistry
-from app.domain.combat import AttackOutcome, hostile_here, resolve
+from app.domain.combat import AttackOutcome, can_act, hostile_here, resolve
 from app.domain.commands import (
     CheckHidden,
     Command,
     CountDownCorpses,
     SetCombat,
     SetHidden,
+    SetInitiative,
 )
+from app.domain.encounter import Combat, ReadiedAction
 from app.domain.errors import RuleViolation
 from app.domain.fields import LongText
 from app.domain.hiding import contest, hidden_here
 from app.domain.ids import Id
+from app.domain.initiative import Turn, attack_edge, begin_player_turn, turns_until_player
 from app.domain.naming import normalize
 from app.domain.rules.checks import (
     CheckResult,
@@ -206,6 +217,20 @@ class TurnRecord(BaseModel):
     slop: Findings | None = Field(None, description="Overused language found (FP-021).")
     upkeep: list[UpkeepRecord] = Field(default=[], description="Quest check, housekeeping.")
     npc_turns: NpcTurnRecord | None = Field(None, description="What the NPCs did afterwards.")
+    initiative: InitiativeRecord | None = Field(
+        None, description="A fight started in this turn: the initiative order (rules §14.1)."
+    )
+    outpaced: bool = Field(
+        False,
+        description="Faster enemies took their turns first; the action was not carried out "
+        "and is the player's to make again.",
+    )
+    opportunity_attacks: list[AttackOutcome] = Field(
+        default=[], description="Enemies striking the fleeing player (rules §14.1)."
+    )
+    readied: ReadiedAction | None = Field(
+        None, description="The action the player readied for a trigger."
+    )
     ai_calls: list[AICall] = []
     awaiting: AwaitingInput | None = Field(None, description="Set while the turn waits.")
     error: TurnError | None = None
@@ -555,6 +580,34 @@ class TurnService:
             )
 
         notes: list[str] = []
+        scene_id = player.location_id or ""
+        if state.combat is not None:  # rules §14.1: the player's turn
+            turn_start = begin_player_turn(state, state.combat)
+            state = self.campaigns.apply(state, [SetInitiative(combat=turn_start)])
+        last_combat = state.combat
+        intent, extra, readied = self._declare(state, intent, notes)
+        state = self._ready(state, readied)
+        initiative: InitiativeRecord | None = None
+        unaware: set[str] = set()
+        if not rules.rp_mode and state.combat is None and extra and not intent.attacks:
+            # a companion's attack starts the fight; the order is rolled before the NPC turns
+            state = self.campaigns.apply(state, [SetCombat(in_combat=True)])
+        if not rules.rp_mode and state.combat is None and intent.attacks:
+            state, initiative, ahead = await self._start_fight(live, state, intent, extra)
+            last_combat = state.combat
+            unaware = initiative.ambush.surprised if initiative.ambush else set()
+            if any(t.kind == "act" for t in ahead):  # faster enemies first, the action waits
+                return await self._outpaced(
+                    campaign_id,
+                    live,
+                    state,
+                    campaign.version,
+                    record,
+                    text,
+                    initiative,
+                    ahead,
+                    seen,
+                )
         searching = intent.search and bool(hidden_here(state))
         travel = _travel(state, player, intent, notes)
         state, spell = self._cast(state, intent, notes)
@@ -580,22 +633,20 @@ class TurnService:
         else:
             outcome = automatic_degree(Plausibility(intent.type)) or Degree.AUTOMATIC_SUCCESS
 
-        state, attacks = self._attacks(state, intent, notes)
-        for a in attacks:
-            await live.emit(
-                "attack",
-                {
-                    "attacker_id": a.attacker_id,
-                    "target_id": a.target_id,
-                    "die": a.result.die,
-                    "total": a.result.hit_total,
-                    "dc": a.result.hit_dc,
-                    "hit": a.result.hit,
-                    "damage": a.result.damage,
-                    "defeated": a.result.defeated,
-                },
-            )
+        state, attacks = self._attacks(state, intent, notes, unaware)
+        await self._emit_attacks(live, attacks)
 
+        opportunity: list[AttackOutcome] = []
+        if travel is not None and outcome.success and state.combat is not None:
+            if intent.disengage:  # D&D Disengage: away without openings
+                notes.append("disengaged: no opportunity attacks")
+            else:
+                state, opportunity = opportunity_attacks(state, rules, scene_id, notes)
+                await self._emit_attacks(live, opportunity)
+            if not can_act(state.actors[state.player_id]):
+                notes.append("struck down while leaving the fight")
+                travel = None
+        in_fight = state.combat is not None  # rounds pass as time when the fight ends
         if travel is not None and outcome.success:
             state = await self._set_out(state, travel, notes)
             player = state.actors[state.player_id]
@@ -649,7 +700,8 @@ class TurnService:
         if not rules.rp_mode:  # FP-167: no event checks
             # facts from what was shown; the rewrite is wording only
             extracted = await self._extract(gateway, state, original, attacks, budget_id, calls)
-        changes = [*extracted.changes, TimePassed(type="time_passed", minutes=intent.minutes)]
+        minutes = 0 if in_fight else intent.minutes
+        changes = [*extracted.changes, TimePassed(type="time_passed", minutes=minutes)]
         applied = apply_changes(state, changes, rules)
         state = applied.state
         state = self.campaigns.apply(state, [user_entry])
@@ -668,23 +720,25 @@ class TurnService:
         await live.emit("status", {"phase": "npc_turns"})
         npcs = NpcTurns(gateway, rules, self.campaigns.now, turn_id=budget_id, on_call=on_call)
         acted = {a.attacker_id for a in attacks}
-        npc_turns = None
+        npc_turns: NpcTurnRecord | None = None
         if not rules.rp_mode:  # FP-167: no NPC turns
-            state, npc_turns = await npcs.run(state, acted)
-        for a in npc_turns.attacks if npc_turns else []:
-            await live.emit(
-                "attack",
-                {
-                    "attacker_id": a.attacker_id,
-                    "target_id": a.target_id,
-                    "die": a.result.die,
-                    "total": a.result.hit_total,
-                    "dc": a.result.hit_dc,
-                    "hit": a.result.hit,
-                    "damage": a.result.damage,
-                    "defeated": a.result.defeated,
-                },
-            )
+            spot = state.actors[state.player_id].location_id or ""
+            hiders, starts = sprung_or_started(state, spot)
+            if starts:  # an ambush springs, or the story started the fight
+                state, initiative = begin(state, rules, spot, extra=extra, hiders=hiders)
+                await live.emit("initiative", initiative.model_dump(mode="json"))
+            state = rejoin(state, rules, spot)
+            if state.combat is not None:
+                # the action was the player's turn: the order runs on after the player
+                combat, turns = turns_until_player(state, state.combat, from_start=False)
+                state = self.campaigns.apply(state, [SetInitiative(combat=combat)])
+                last_combat = state.combat
+                if hostile_here(state, spot):
+                    state, npc_turns = await npcs.fight(state, turns)
+            else:
+                state, npc_turns = await npcs.run(state, acted)
+        if npc_turns:
+            await self._emit_attacks(live, [*npc_turns.readied_attacks, *npc_turns.attacks])
 
         await live.emit("status", {"phase": "events"})
         world = WorldEvents(gateway, rules, self.campaigns.now, turn_id=budget_id, on_call=on_call)
@@ -698,10 +752,21 @@ class TurnService:
         if not rules.rp_mode:  # FP-167: no random events
             state, random_event = await world.random_event(state)
             events += [random_event] if random_event else []
-        commands: list[Command] = [CheckHidden(seen_before=seen), CountDownCorpses()]
         scene = state.actors[state.player_id].location_id
-        if state.in_combat and (scene is None or not hostile_here(state, scene)):
-            commands.append(SetCombat(in_combat=False))  # nobody left to fight
+        if (  # an NPC turn outside the fight started one: its order begins with the player
+            not rules.rp_mode
+            and state.in_combat
+            and state.combat is None
+            and scene
+            and hostile_here(state, scene)
+        ):
+            state, started = begin(state, rules, scene)
+            initiative = initiative or started
+            await live.emit("initiative", started.model_dump(mode="json"))
+            last_combat = state.combat
+        last_combat = state.combat or last_combat
+        commands: list[Command] = [CheckHidden(seen_before=seen), CountDownCorpses()]
+        commands += end_commands(state, rules, last_combat)  # nobody left to fight
         state = self.campaigns.apply(state, commands)
         state = await self._expand_scene(state)
         self._commit(campaign_id, state, campaign.version, record.number)
@@ -722,6 +787,9 @@ class TurnService:
                 "slop": slop,
                 "upkeep": [u for u in (checked, kept) if u],
                 "npc_turns": npc_turns,
+                "initiative": initiative,
+                "opportunity_attacks": opportunity,
+                "readied": readied,
                 "ai_calls": calls,
             }
         )
@@ -954,10 +1022,11 @@ class TurnService:
         return cast(state, state.player_id, intent.spell, self.campaigns.rules_of(state), notes)
 
     def _attacks(
-        self, state: GameState, intent: Intent, notes: list[str]
+        self, state: GameState, intent: Intent, notes: list[str], unaware: set[str]
     ) -> tuple[GameState, list[AttackOutcome]]:
         """FP-095: the action's attacks, rolled with the campaign RNG; damage is applied at
-        once and combat starts. An invalid attack is dropped with a note."""
+        once and combat starts. An invalid attack is dropped with a note. Targets caught
+        unaware by the player's ambush are struck with advantage (rules §14.1)."""
         scene = state.actors[state.player_id].location_id
         outcomes: list[AttackOutcome] = []
         if scene is None or not intent.attacks:
@@ -965,12 +1034,125 @@ class TurnService:
         candidate, rules = state.model_copy(deep=True), self.campaigns.rules_of(state)
         for plan in intent.attacks:
             try:
-                rolled, commands = resolve(candidate, plan.spec(), rules, scene)
+                spec = plan.spec()
+                edge = attack_edge(candidate, spec, unaware)
+                rolled, commands = resolve(candidate, spec, rules, scene, edge)
                 candidate = apply_all(candidate, [*commands, SetCombat(in_combat=True)], rules)
                 outcomes += rolled
             except RuleViolation as exc:
                 notes.append(f"attack by {plan.attacker_id!r} dropped: {exc}")
         return candidate, outcomes
+
+    def _declare(
+        self, state: GameState, intent: Intent, notes: list[str]
+    ) -> tuple[Intent, list[Id], ReadiedAction | None]:
+        """Rules §14.1: the player's attacks only (companions take their own turns, they and
+        the targets join the fight); a disengaging player does not attack; a readied action
+        holds the attacks until its trigger. Returns the intent, who joins, the readied action."""
+        if self.campaigns.rules_of(state).rp_mode or not intent.attacks:
+            return intent, [], None
+        player = state.player_id
+        own = [a for a in intent.attacks if a.attacker_id == player]
+        others = [a for a in intent.attacks if a.attacker_id != player]
+        notes += [f"{a.attacker_id!r} attacks on its own turn" for a in others]
+        targets = [t.target_id for a in intent.attacks for t in a.targets]
+        extra = list(dict.fromkeys([*(a.attacker_id for a in others), *targets]))
+        readied: ReadiedAction | None = None
+        if state.combat is not None and intent.disengage and own:
+            notes.append("disengaging: no attack this turn")
+            own = []
+        elif state.combat is not None and intent.ready and own:
+            readied = ReadiedAction(trigger=intent.ready, attacks=[a.spec() for a in own])
+            own = []
+        return intent.model_copy(update={"attacks": own}), extra, readied
+
+    def _ready(self, state: GameState, readied: ReadiedAction | None) -> GameState:
+        if readied is None or state.combat is None:
+            return state
+        held = state.combat.model_copy(update={"readied": readied})
+        return self.campaigns.apply(state, [SetInitiative(combat=held)])
+
+    async def _start_fight(
+        self, live: _Live, state: GameState, intent: Intent, extra: list[Id]
+    ) -> tuple[GameState, InitiativeRecord, list[Turn]]:
+        """Rules §14.1: the player's attack starts a fight, so everyone rolls initiative first;
+        an ambush (`intent.ambush`) pits the player's stealth against the enemies' passive
+        perception. Returns the turns of those faster than the player."""
+        rules = self.campaigns.rules_of(state)
+        scene = state.actors[state.player_id].location_id or ""
+        die = None
+        if rules.combat.initiative.roll_own:  # the player throws the initiative d20
+            die = int(await self._wait(live, "roll", intent.reason, "initiative"))
+        hiders = [state.player_id] if intent.ambush and not state.in_combat else []
+        state, initiative = begin(
+            state, rules, scene, extra=extra, hiders=hiders, by_player=True, player_die=die
+        )
+        await live.emit("initiative", initiative.model_dump(mode="json"))
+        assert state.combat is not None
+        combat, ahead = turns_until_player(state, state.combat, from_start=True)
+        return self.campaigns.apply(state, [SetInitiative(combat=combat)]), initiative, ahead
+
+    async def _outpaced(
+        self,
+        campaign_id: str,
+        live: _Live,
+        state: GameState,
+        version: int,
+        record: TurnRecord,
+        text: str,
+        initiative: InitiativeRecord,
+        ahead: list[Turn],
+        seen: list[Id],
+    ) -> TurnRecord:
+        """Rules §14.1: enemies with a higher initiative take their turns before the player's
+        first action. The action is not carried out (no check, no time, no history entry);
+        the client offers it again for the player's turn."""
+        rules, budget_id = self.campaigns.rules_of(state), f"{campaign_id}:{record.id}"
+        calls = record.ai_calls
+
+        def on_call(purpose: str, result: TextResult, attempts: int) -> None:
+            calls.append(_call(purpose, result, attempts))
+
+        await live.emit("status", {"phase": "npc_turns"})
+        npcs = NpcTurns(
+            self.campaigns.gateway(), rules, self.campaigns.now, turn_id=budget_id, on_call=on_call
+        )
+        last: Combat | None = state.combat
+        state, npc = await npcs.fight(state, ahead, waiting_action=text)
+        if npc:
+            await self._emit_attacks(live, [*npc.readied_attacks, *npc.attacks])
+        commands: list[Command] = [CheckHidden(seen_before=seen), CountDownCorpses()]
+        commands += end_commands(state, rules, state.combat or last)
+        state = self.campaigns.apply(state, commands)
+        self._commit(campaign_id, state, version, record.number)
+        return record.model_copy(
+            update={
+                "status": TurnStatus.COMPLETED,
+                "outpaced": True,
+                "initiative": initiative,
+                "npc_turns": npc,
+                "ai_calls": calls,
+            }
+        )
+
+    @staticmethod
+    async def _emit_attacks(live: _Live, attacks: list[AttackOutcome]) -> None:
+        for a in attacks:
+            await live.emit(
+                "attack",
+                {
+                    "attacker_id": a.attacker_id,
+                    "target_id": a.target_id,
+                    "die": a.result.die,
+                    "dice": a.dice,
+                    "edge": a.edge,
+                    "total": a.result.hit_total,
+                    "dc": a.result.hit_dc,
+                    "hit": a.result.hit,
+                    "damage": a.result.damage,
+                    "defeated": a.result.defeated,
+                },
+            )
 
     def _search(self, state: GameState, reason: str, die: int | None) -> tuple[GameState, Roll]:
         """The player's perception against each hidden character here (one roll each, the
