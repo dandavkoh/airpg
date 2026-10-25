@@ -529,7 +529,9 @@
       "harvest": "Ernten",
       "harvestThing": "{{name}} ernten",
       "craft": "Etwas herstellen",
-      "needs": "Deine Bedürfnisse"
+      "needs": "Deine Bedürfnisse",
+      "dead": "tot",
+      "incapacitated": "kampfunfähig"
     },
     "weather": {
       "now": "{{name}} ({{exposure}})",
@@ -578,6 +580,11 @@
       "travelling": "Unterwegs …",
       "location": "{{name}} wird erkundet …",
       "region": "Die Region {{name}} wird erkundet …"
+    },
+    "gameOver": {
+      "title": "Du bist tot",
+      "description": "Dieses Abenteuer geht hier nicht weiter. Lade einen früheren Spielstand, um es noch einmal zu versuchen.",
+      "restore": "Spielstand laden"
     }
   },
   "campaignNav": {

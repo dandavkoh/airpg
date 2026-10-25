@@ -794,6 +794,45 @@ def test_a_corpse_leaves_the_scene_after_five_committed_turns() -> None:
     assert state.actors["mira"].previous_location_id == "square"
 
 
+@pytest.mark.feature("FP-037")
+def test_whoever_drops_to_zero_health_dies_by_rule_not_by_the_model() -> None:
+    state = _enemy_state()
+    state.actors["mira"].health = 1
+    state.actors["mira"].inventory = {"tea": 3}
+    state.actors["hero"].inventory.pop("tea")
+    _, result = run(
+        {"type": "damage", "actor_id": "mira", "severity": "low"},
+        {"type": "condition", "actor_id": "mira", "outcome": "dead"},  # the model says it too
+        state=state,
+    )
+    mira = result.state.actors["mira"]
+    assert mira.is_dead and mira.corpse_countdown == 5 and mira.inventory == {}
+    assert result.state.locations["square"].things["tea"] == 3
+    assert [r.code for r in result.rejected] == ["actor_dead"]
+
+
+@pytest.mark.feature("FP-037")
+def test_a_poison_tick_to_zero_health_kills_and_a_knockout_does_not() -> None:
+    from app.domain.characters.status_effects import NeedBarDelta, StatusEffect
+
+    state = _enemy_state()
+    poison = StatusEffect(
+        id="poison",
+        name="Poison",
+        description="Burns.",
+        need_bars=[NeedBarDelta(bar="health", delta=-1)],
+    )
+    state.actors["mira"].health, state.actors["mira"].status_effects = 2, [poison]
+    _, result = run(
+        {"type": "condition", "actor_id": "hero", "outcome": "incapacitated"},
+        {"type": "time_passed", "minutes": 5},
+        state=state,
+    )
+    assert result.state.actors["mira"].is_dead
+    hero = result.state.actors["hero"]
+    assert hero.is_incapacitated and not hero.is_dead and hero.health > 0
+
+
 @pytest.mark.feature("FP-038")
 def test_using_an_item_again_refreshes_its_effect() -> None:
     state = small_state()

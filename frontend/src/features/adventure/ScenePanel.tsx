@@ -101,8 +101,10 @@ export function ScenePanel({ campaignId, scene, calendar, onMove, onPickUp, busy
                     </Link>
                   </EntityTooltip>
                 </div>
-                {actor.is_hostile && <Badge tone="danger">{t('adventure.scene.hostile')}</Badge>}
-                {!actor.is_hostile && actor.willing_to_trade !== false && (
+                {actor.is_dead && <Badge tone="danger">{t('adventure.scene.dead')}</Badge>}
+                {actor.is_incapacitated && <Badge>{t('adventure.scene.incapacitated')}</Badge>}
+                {actor.is_hostile && !actor.is_dead && <Badge tone="danger">{t('adventure.scene.hostile')}</Badge>}
+                {!actor.is_hostile && !actor.is_dead && !actor.is_incapacitated && actor.willing_to_trade !== false && (
                   <Button variant="ghost" aria-label={t('adventure.scene.tradeWith', { name: actor.name })} onClick={() => openDialog({ trade: actor.id })}>
                     {t('adventure.scene.trade')}
                   </Button>

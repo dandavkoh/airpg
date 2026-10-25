@@ -149,7 +149,7 @@ Umstandsmodifikatoren pro Eintrag höchstens ±5, Summe höchstens ±10, sonst `
 
 ## 12. Tod und Kampfunfähigkeit
 
-- **Tod:** Gesundheit 0, Ausrüstung abgelegt, Inventar fallengelassen. Gruppenmitglieder bleiben als Leiche erhalten; alle anderen bekommen einen Countdown von 5 Zügen, danach kann die Leiche entfernt werden. Ein toter Spieler kann keine Züge mehr spielen (`player_dead`).
+- **Tod:** Wer durch Schaden oder einen Effekt (Gift, Blutung) auf Gesundheit 0 fällt, stirbt; das entscheidet die Regel, nicht die KI. Ohne Tod außer Gefecht setzen geht nur über „kampfunfähig“. Beim Tod: Gesundheit 0, Ausrüstung abgelegt, Inventar fallengelassen (zu dem, was dort schon liegt; ohne Ort behält es die Leiche). Gruppenmitglieder bleiben als Leiche erhalten; alle anderen bekommen einen Countdown von 5 Zügen, danach kann die Leiche entfernt werden. Ein toter Spieler kann keine Züge mehr spielen (`player_dead`). Die Abenteuer-Ansicht zeigt dann statt der Eingabe „Du bist tot“ mit dem Weg zu den Spielständen; Tote und Kampfunfähige sind in der Szene markiert.
 - **Kampfunfähig:** ändert die Gesundheit nicht. Tote können nicht kampfunfähig werden.
 - **Wiederbeleben** setzt Tod, Kampfunfähigkeit und Countdown zurück; Gesundheit mindestens 1.
 - Tod und Kampfunfähigkeit sind Flags am Akteur, keine Statuseffekte mit Text; die Anzeige übersetzt das Frontend.

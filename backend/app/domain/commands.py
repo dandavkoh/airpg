@@ -1054,6 +1054,20 @@ def _equipped(state: GameState, holder: Holder) -> frozenset[str]:
     return equipped_items(state.actors[holder.id]) if holder.kind == "actor" else frozenset()
 
 
+def _die(state: GameState, target: Actor) -> None:
+    """Death by rule (FP-037): an explicit `dead`, or health run down to 0. The inventory drops
+    where the body lies; with no location the corpse keeps it."""
+    dropped = kill(target, in_player_party=in_party(state, target.id))
+    target.hidden_from_player = False  # HIDE-6: a corpse is seen
+    target.implants = {}  # they left the body with the inventory
+    if target.location_id is None:
+        target.inventory = dropped
+        return
+    floor = state.locations[target.location_id].things
+    for item_id, count in dropped.items():
+        floor[item_id] = floor.get(item_id, 0) + count
+
+
 def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
     """Apply one command in place; raises `RuleViolation` without a defined partial state
     (callers work on a copy)."""
@@ -1239,6 +1253,8 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
             if target_actor.is_dead:
                 raise RuleViolation("actor_dead", f"{actor_id} is dead")
             change_health(target_actor, character, delta, external_modifiers(state, target_actor))
+            if target_actor.health <= 0:
+                _die(state, target_actor)
         case AddStatusEffect(actor_id=actor_id, effect=effect):
             target_actor = actor(state, actor_id)
             if target_actor.is_dead:
@@ -1296,13 +1312,7 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
             else:
                 if target_actor.location_id is None and target_actor.inventory:
                     raise RuleViolation("no_location", f"{actor_id} has nowhere to drop items")
-                dropped = kill(target_actor, in_player_party=in_party(state, actor_id))
-                target_actor.hidden_from_player = False  # HIDE-6: a corpse is seen
-                target_actor.implants = {}  # they left the body with the inventory
-                if target_actor.location_id is not None:
-                    floor = state.locations[target_actor.location_id].things
-                    for item_id, count in dropped.items():
-                        floor[item_id] = count
+                _die(state, target_actor)
         case CountDownCorpses():
             for a in state.actors.values():
                 if finalize_turn(a) and a.location_id is not None:
@@ -1427,6 +1437,8 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                         was_in_party=a.was_ever_in_party,
                         modifiers=external_modifiers(state, a),
                     )
+                    if a.health <= 0:  # a health tick (poison, bleeding) ran out
+                        _die(state, a)
         case UpdateThing(thing=thing):
             if thing.id not in state.things:
                 raise _missing("thing", thing.id)

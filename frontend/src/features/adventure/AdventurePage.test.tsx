@@ -111,6 +111,27 @@ describe('AdventurePage', () => {
     expect(await within(sceneArea).findByText('Moonday, Mud 1, 8:00 AM')).toBeInTheDocument()
   })
 
+  test('[FP-037] a dead player gets the game over with a way to a save; a corpse is marked and cannot trade', async () => {
+    const base = scene()
+    server.use(
+      http.get(api('/campaigns/:id/scene'), () =>
+        HttpResponse.json(
+          scene({
+            player: { ...base.player, health: 0, is_dead: true },
+            present: base.present.map((actor) => ({ ...actor, health: 0, is_dead: true })),
+          }),
+        ),
+      ),
+    )
+    renderApp(PATH)
+    expect(await screen.findByText('You are dead')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Load a save' })).toHaveAttribute('href', '/campaigns/valley-days/snapshots')
+    expect(screen.queryByRole('textbox', { name: 'Your action' })).not.toBeInTheDocument()
+    const sceneArea = screen.getByRole('complementary', { name: 'Scene' })
+    expect(within(sceneArea).getByText('dead')).toBeInTheDocument()
+    expect(within(sceneArea).queryByRole('button', { name: /Trade/ })).not.toBeInTheDocument()
+  })
+
   test('[FP-039] [FP-061] [FP-080] the scene shows the needs, the regions around this one and the rarity of things', async () => {
     const base = scene()
     server.use(

@@ -529,7 +529,9 @@
       "harvest": "Harvest",
       "harvestThing": "Harvest {{name}}",
       "craft": "Craft something",
-      "needs": "Your needs"
+      "needs": "Your needs",
+      "dead": "dead",
+      "incapacitated": "incapacitated"
     },
     "weather": {
       "now": "{{name}} ({{exposure}})",
@@ -578,6 +580,11 @@
       "travelling": "On the way…",
       "location": "Discovering {{name}}…",
       "region": "Discovering the region {{name}}…"
+    },
+    "gameOver": {
+      "title": "You are dead",
+      "description": "This adventure ends here. Load an earlier save to try again.",
+      "restore": "Load a save"
     }
   },
   "campaignNav": {

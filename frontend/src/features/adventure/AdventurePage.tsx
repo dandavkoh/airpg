@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { useCalendar, useHistory, usePickUp, useRecentTurns, useScene, type SceneView } from '../../api/queries/adventure'
 import { ApiError, isAbort } from '../../api/client'
 import { useCampaign } from '../../api/queries/campaigns'
 import { useGameMaster } from '../../api/queries/rules'
-import { Button } from '../../design/primitives/Button'
+import { Button, buttonClass } from '../../design/primitives/Button'
+import { EmptyState } from '../../design/primitives/EmptyState'
 import { ErrorState } from '../../design/primitives/ErrorState'
 import { Skeleton } from '../../design/primitives/Skeleton'
 import { ACTION_PARAM } from '../../lib/actionDraft'
@@ -194,17 +195,29 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
             />
           )}
           {output && <CommandResult output={output} onClose={() => setOutput(null)} />}
-          <ActionInput
-            onCommand={onCommand}
-            gameMaster={gameMaster}
-            busy={busy}
-            kept={turn.kept ?? draft}
-            onSubmit={(text) => void turn.submit(text)}
-            abilities={scene.player.abilities}
-            spells={scene.spells}
-            language={scene.language}
-            tools={<SuggestionsButton campaignId={campaignId} language={scene.language} busy={busy} onPick={(text) => void turn.submit(text)} />}
-          />
+          {scene.player.is_dead ? (
+            <EmptyState
+              title={t('adventure.gameOver.title')}
+              description={t('adventure.gameOver.description')}
+              action={
+                <Link to={`/campaigns/${encodeURIComponent(campaignId)}/snapshots`} className={buttonClass()}>
+                  {t('adventure.gameOver.restore')}
+                </Link>
+              }
+            />
+          ) : (
+            <ActionInput
+              onCommand={onCommand}
+              gameMaster={gameMaster}
+              busy={busy}
+              kept={turn.kept ?? draft}
+              onSubmit={(text) => void turn.submit(text)}
+              abilities={scene.player.abilities}
+              spells={scene.spells}
+              language={scene.language}
+              tools={<SuggestionsButton campaignId={campaignId} language={scene.language} busy={busy} onPick={(text) => void turn.submit(text)} />}
+            />
+          )}
         </section>
         <aside
           aria-label={t('adventure.view.scene')}
