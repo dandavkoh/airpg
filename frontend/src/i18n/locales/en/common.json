@@ -722,7 +722,23 @@
       "title": "Status",
       "none": "No effects right now.",
       "lasting": "lasting",
-      "remaining": "{{time}} left"
+      "remaining": "{{time}} left",
+      "add": "Add status",
+      "edit": "Edit",
+      "editOf": "Edit {{name}}",
+      "editTitle": "Edit {{name}}",
+      "save": "Save",
+      "remove": "Remove",
+      "removeOf": "Remove {{name}}",
+      "removeTitle": "Remove {{name}}?",
+      "removeDescription": "The effect ends now, together with whatever it changes.",
+      "hint": "Name, description and time left; an effect's bonuses and penalties stay as they are.",
+      "field": {
+        "name": "Name",
+        "description": "Description",
+        "minutes": "Minutes left",
+        "minutesHint": "Empty: lasting until removed."
+      }
     },
     "attributes": "Attributes",
     "skills": "Skills",
@@ -825,6 +841,32 @@
       "carried": "{{name}} (slot: {{slot}})",
       "implant": "Implant",
       "implantOf": "Implant {{name}}"
+    },
+    "freeAttributePoints_one": "{{count}} free attribute point",
+    "freeAttributePoints_other": "{{count}} free attribute points",
+    "reset": {
+      "confirm": "Reset",
+      "points": {
+        "label": "Reset attributes and skills",
+        "title": "Reset attributes and skills?",
+        "description": "Every attribute goes back to 10 and every skill to 1; all points are free to spend again. Health above the new maximum is lost."
+      },
+      "abilities": {
+        "label": "Reset abilities",
+        "title": "Forget all abilities?",
+        "description": "Every ability is forgotten. You choose new ones level by level; the adventure waits until you have chosen."
+      },
+      "spells": {
+        "label": "Forget all spells",
+        "title": "Forget all spells?",
+        "description": "Every spell is forgotten. New spells are learned in the story again."
+      }
+    },
+    "refused": {
+      "unknown_reference": "This no longer exists.",
+      "actor_dead": "The dead have no status effects.",
+      "not_enough_points": "No free points left.",
+      "attribute_out_of_range": "This value is at its limit."
     }
   },
   "slots": {

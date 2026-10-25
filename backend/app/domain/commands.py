@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.characters import abilities, dispositions
 from app.domain.characters.actor import (
+    ATTRIBUTE_BASELINE,
     SKILL_BASELINE,
     Ability,
     Actor,
@@ -31,6 +32,7 @@ from app.domain.characters.actor import (
     reconcile_health,
     remove_status_effect,
     revive,
+    set_attribute,
     set_level,
 )
 from app.domain.characters.gear import equip, equipped_items, unequip
@@ -43,7 +45,7 @@ from app.domain.characters.needs import (
 )
 from app.domain.characters.skills import SkillDefinition, SkillRegistry
 from app.domain.characters.spells import Spell, SpellText
-from app.domain.characters.status_effects import StatusEffect
+from app.domain.characters.status_effects import StatusEffect, StatusText
 from app.domain.characters.ticks import advance_time
 from app.domain.errors import RuleViolation
 from app.domain.fields import Count, Level, Name, Text
@@ -203,6 +205,16 @@ class AddStatusEffect(_Command):
     type: Literal["add_status_effect"] = "add_status_effect"
     actor_id: Id
     effect: StatusEffect
+
+
+class EditStatusEffect(_Command):
+    """The player rewrites a status effect (name, description, time left); its id, modifiers
+    and need-bar deltas stay, so health is not touched."""
+
+    type: Literal["edit_status_effect"] = "edit_status_effect"
+    actor_id: Id
+    effect_id: Id
+    text: StatusText
 
 
 class RemoveStatusEffect(_Command):
@@ -575,6 +587,14 @@ class GrantAbilities(_Command):
     required: int = Field(3, ge=1)
 
 
+class IncreaseAttribute(_Command):
+    """Spend one free attribute point (FP-033); the pool and the bounds are checked."""
+
+    type: Literal["increase_attribute"] = "increase_attribute"
+    actor_id: Id
+    attribute_id: Id
+
+
 class IncreaseSkill(_Command):
     """Spend skill points (legacy `increaseSkill`, PROG-8)."""
 
@@ -675,6 +695,20 @@ class ResetSkills(_Command):
     """Every skill back to the baseline: the points are free to spend again."""
 
     type: Literal["reset_skills"] = "reset_skills"
+    actor_id: Id
+
+
+class ResetAttributes(_Command):
+    """Every attribute back to the baseline: the points are free to spend again (FP-033)."""
+
+    type: Literal["reset_attributes"] = "reset_attributes"
+    actor_id: Id
+
+
+class ForgetSpells(_Command):
+    """All learned spells are dropped (FP-182); new ones come from the story again."""
+
+    type: Literal["forget_spells"] = "forget_spells"
     actor_id: Id
 
 
@@ -805,6 +839,7 @@ Command = Annotated[
     | RemoveThing
     | ChangeHealth
     | AddStatusEffect
+    | EditStatusEffect
     | RemoveStatusEffect
     | ChangeNeed
     | ChangeCurrency
@@ -854,6 +889,7 @@ Command = Annotated[
     | SetAbilityOptions
     | ChooseAbilities
     | GrantAbilities
+    | IncreaseAttribute
     | IncreaseSkill
     | RaiseAttributes
     | AddQuest
@@ -871,6 +907,8 @@ Command = Annotated[
     | SetNeed
     | SetLastSeen
     | ResetSkills
+    | ResetAttributes
+    | ForgetSpells
     | ForgetAbilities
     | EditAbility
     | SetRules
@@ -1267,6 +1305,14 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                 effect,
                 external_modifiers(state, target_actor),
             )
+        case EditStatusEffect(actor_id=actor_id, effect_id=effect_id, text=text):
+            target_actor = actor(state, actor_id)
+            if not any(e.id == effect_id for e in target_actor.status_effects):
+                raise _missing("status effect", effect_id)
+            target_actor.status_effects = [
+                e.model_copy(update=text.model_dump()) if e.id == effect_id else e
+                for e in target_actor.status_effects
+            ]
         case RemoveStatusEffect(actor_id=actor_id, effect_id=effect_id):
             target_actor = actor(state, actor_id)
             mods = external_modifiers(state, target_actor)
@@ -1582,6 +1628,16 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
             if len(owner.abilities) + len(granted) > required * owner.level:
                 raise RuleViolation("wrong_count", f"at most {required} abilities per level")
             owner.abilities += granted
+        case IncreaseAttribute(actor_id=actor_id, attribute_id=attribute_id):
+            target_actor = actor(state, actor_id)
+            set_attribute(
+                target_actor,
+                character,
+                SkillRegistry(skills=state.skills),
+                attribute_id,
+                target_actor.attributes.get(attribute_id, ATTRIBUTE_BASELINE) + 1,
+                external_modifiers(state, target_actor),
+            )
         case IncreaseSkill(actor_id=actor_id, skill_id=skill_id, amount=amount):
             registry = SkillRegistry(skills=state.skills)
             increase_skill(actor(state, actor_id), character, registry, skill_id, amount)
@@ -1667,6 +1723,17 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
         case ResetSkills(actor_id=actor_id):
             target_actor = actor(state, actor_id)
             target_actor.skills = dict.fromkeys(target_actor.skills, SKILL_BASELINE)
+        case ResetAttributes(actor_id=actor_id):
+            target_actor = actor(state, actor_id)
+            old_max = max_health(target_actor, character, external_modifiers(state, target_actor))
+            target_actor.attributes = dict.fromkeys(target_actor.attributes, ATTRIBUTE_BASELINE)
+            reconcile_health(
+                target_actor,
+                old_max,
+                max_health(target_actor, character, external_modifiers(state, target_actor)),
+            )
+        case ForgetSpells(actor_id=actor_id):
+            actor(state, actor_id).spells = []
         case ForgetAbilities(actor_id=actor_id):
             target_actor = actor(state, actor_id)
             target_actor.abilities = []

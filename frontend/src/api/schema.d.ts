@@ -1010,6 +1010,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campaigns/{campaign_id}/player/spells/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forget all spells
+         * @description Every learned spell is dropped (FP-182); new ones are learned in the story.
+         */
+        post: operations["reset_spells_api_v1_campaigns__campaign_id__player_spells_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/player/abilities/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forget all abilities
+         * @description Every ability is dropped (FP-034); the ability selection opens again and blocks turns until it is made (409 `pending_choice`).
+         */
+        post: operations["reset_abilities_api_v1_campaigns__campaign_id__player_abilities_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/player/points/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset attributes and skills
+         * @description Every attribute back to 10, every skill back to 1 (FP-033): all points are free to spend again. A lower maximum health only clamps the health.
+         */
+        post: operations["reset_points_api_v1_campaigns__campaign_id__player_points_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/player/attributes/{attribute_id}/increase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Spend an attribute point */
+        post: operations["increase_attribute_api_v1_campaigns__campaign_id__player_attributes__attribute_id__increase_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/player/status-effects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a status effect
+         * @description A status effect of the player's own (FP-038): name, description, minutes left (null = lasting); it has no modifiers. 422 `actor_dead`.
+         */
+        post: operations["add_status_effect_api_v1_campaigns__campaign_id__player_status_effects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/player/status-effects/{effect_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit a status effect
+         * @description Rewrites name, description and minutes left of one of the player's status effects (FP-038); its id, modifiers and need-bar deltas stay. 422 `unknown_reference`.
+         */
+        put: operations["edit_status_effect_api_v1_campaigns__campaign_id__player_status_effects__effect_id__put"];
+        post?: never;
+        /**
+         * Remove a status effect
+         * @description FP-038; a lower maximum health only clamps the health. 422 `unknown_reference`.
+         */
+        delete: operations["remove_status_effect_api_v1_campaigns__campaign_id__player_status_effects__effect_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campaigns/{campaign_id}/player/skills/{skill_id}/increase": {
         parameters: {
             query?: never;
@@ -2523,7 +2644,7 @@ export interface components {
             /** Change */
             change: components["schemas"]["ItemAppear"] | components["schemas"]["PickUp"] | components["schemas"]["Drop"] | components["schemas"]["Transfer"] | components["schemas"]["Consume"] | components["schemas"]["Damage"] | components["schemas"]["Heal"] | components["schemas"]["StatusGained"] | components["schemas"]["StatusLost"] | components["schemas"]["NeedChange"] | components["schemas"]["Currency"] | components["schemas"]["Experience"] | components["schemas"]["ItemUsed"] | components["schemas"]["DefeatedEnemy"] | components["schemas"]["Condition"] | components["schemas"]["NewSkill"] | components["schemas"]["NpcAppear"] | components["schemas"]["NpcArrival"] | components["schemas"]["NpcDeparture"] | components["schemas"]["PlayerMoved"] | components["schemas"]["NewExit"] | components["schemas"]["QuestReceived"] | components["schemas"]["ObjectiveCompleted"] | components["schemas"]["Description"] | components["schemas"]["ScheduleEvent"] | components["schemas"]["Combat"] | components["schemas"]["DispositionChange"] | components["schemas"]["HostileToFriendly"] | components["schemas"]["Relationship"] | components["schemas"]["FactionReputation"] | components["schemas"]["Party"] | components["schemas"]["ModuleInstalled"] | components["schemas"]["ModuleRemoved"] | components["schemas"]["ImplantInstalled"] | components["schemas"]["ImplantRemoved"] | components["schemas"]["SpellLearned"] | components["schemas"]["TrackerChange"] | components["schemas"]["VehicleDeparts"] | components["schemas"]["DangerLevel"] | components["schemas"]["Hide"] | components["schemas"]["Mystery"] | components["schemas"]["TimePassed"];
             /** Commands */
-            commands: (components["schemas"]["AddThing"] | components["schemas"]["MoveThing"] | components["schemas"]["SplitStack"] | components["schemas"]["MergeStacks"] | components["schemas"]["InstallModule"] | components["schemas"]["RemoveModule"] | components["schemas"]["InstallImplant"] | components["schemas"]["RemoveImplant"] | components["schemas"]["SpendNeed"] | components["schemas"]["LearnSpell"] | components["schemas"]["EditSpell"] | components["schemas"]["RemoveThing"] | components["schemas"]["ChangeHealth"] | components["schemas"]["AddStatusEffect"] | components["schemas"]["RemoveStatusEffect"] | components["schemas"]["ChangeNeed"] | components["schemas"]["ChangeCurrency"] | components["schemas"]["AwardXp"] | components["schemas"]["AddSkill"] | components["schemas"]["SetCondition"] | components["schemas"]["CountDownCorpses"] | components["schemas"]["Equip"] | components["schemas"]["Unequip"] | components["schemas"]["AddActor"] | components["schemas"]["MoveActor"] | components["schemas"]["AddLocation"] | components["schemas"]["AddExit"] | components["schemas"]["RemoveExit"] | components["schemas"]["UpdateLocation"] | components["schemas"]["AddRegion"] | components["schemas"]["AddRegionStub"] | components["schemas"]["RemoveRegionStub"] | components["schemas"]["RemoveLocation"] | components["schemas"]["VisitLocation"] | components["schemas"]["SetFavorite"] | components["schemas"]["SetCalendar"] | components["schemas"]["AddHistory"] | components["schemas"]["AdvanceTime"] | components["schemas"]["UpdateThing"] | components["schemas"]["AddScheduledEvent"] | components["schemas"]["SettleScheduledEvent"] | components["schemas"]["UseRandomEventSeed"] | components["schemas"]["SetCombat"] | components["schemas"]["ChangeDisposition"] | components["schemas"]["Befriend"] | components["schemas"]["SetRelationship"] | components["schemas"]["ChangeStanding"] | components["schemas"]["SetPartyMember"] | components["schemas"]["AddFaction"] | components["schemas"]["UpdateFaction"] | components["schemas"]["RemoveFaction"] | components["schemas"]["AddMemory"] | components["schemas"]["SetBarterSession"] | components["schemas"]["EndBarterSession"] | components["schemas"]["SetTradeState"] | components["schemas"]["OffscreenUpdate"] | components["schemas"]["CheckOffscreen"] | components["schemas"]["AddSceneSummary"] | components["schemas"]["SetGuidance"] | components["schemas"]["SetShortDescription"] | components["schemas"]["SetAbilityOptions"] | components["schemas"]["ChooseAbilities"] | components["schemas"]["GrantAbilities"] | components["schemas"]["IncreaseSkill"] | components["schemas"]["RaiseAttributes"] | components["schemas"]["AddQuest"] | components["schemas"]["AddQuestOffer"] | components["schemas"]["AnswerQuestOffer"] | components["schemas"]["ClaimQuestReward"] | components["schemas"]["AdjustDisposition"] | components["schemas"]["SetQuestPaused"] | components["schemas"]["RemoveQuest"] | components["schemas"]["SetTracker"] | components["schemas"]["RemoveTracker"] | components["schemas"]["CompleteObjective"] | components["schemas"]["Revive"] | components["schemas"]["SetLevel"] | components["schemas"]["SetNeed"] | components["schemas"]["SetLastSeen"] | components["schemas"]["ResetSkills"] | components["schemas"]["ForgetAbilities"] | components["schemas"]["EditAbility"] | components["schemas"]["SetRules"] | components["schemas"]["SetLorebook"] | components["schemas"]["RemoveLorebook"] | components["schemas"]["NoteMystery"] | components["schemas"]["SetPlot"] | components["schemas"]["MarkMysteriesChecked"] | components["schemas"]["UpdateRegion"] | components["schemas"]["SetImage"] | components["schemas"]["UpdateActor"] | components["schemas"]["DepartVehicle"] | components["schemas"]["SetHidden"] | components["schemas"]["CheckHidden"] | components["schemas"]["TryToHide"])[];
+            commands: (components["schemas"]["AddThing"] | components["schemas"]["MoveThing"] | components["schemas"]["SplitStack"] | components["schemas"]["MergeStacks"] | components["schemas"]["InstallModule"] | components["schemas"]["RemoveModule"] | components["schemas"]["InstallImplant"] | components["schemas"]["RemoveImplant"] | components["schemas"]["SpendNeed"] | components["schemas"]["LearnSpell"] | components["schemas"]["EditSpell"] | components["schemas"]["RemoveThing"] | components["schemas"]["ChangeHealth"] | components["schemas"]["AddStatusEffect"] | components["schemas"]["EditStatusEffect"] | components["schemas"]["RemoveStatusEffect"] | components["schemas"]["ChangeNeed"] | components["schemas"]["ChangeCurrency"] | components["schemas"]["AwardXp"] | components["schemas"]["AddSkill"] | components["schemas"]["SetCondition"] | components["schemas"]["CountDownCorpses"] | components["schemas"]["Equip"] | components["schemas"]["Unequip"] | components["schemas"]["AddActor"] | components["schemas"]["MoveActor"] | components["schemas"]["AddLocation"] | components["schemas"]["AddExit"] | components["schemas"]["RemoveExit"] | components["schemas"]["UpdateLocation"] | components["schemas"]["AddRegion"] | components["schemas"]["AddRegionStub"] | components["schemas"]["RemoveRegionStub"] | components["schemas"]["RemoveLocation"] | components["schemas"]["VisitLocation"] | components["schemas"]["SetFavorite"] | components["schemas"]["SetCalendar"] | components["schemas"]["AddHistory"] | components["schemas"]["AdvanceTime"] | components["schemas"]["UpdateThing"] | components["schemas"]["AddScheduledEvent"] | components["schemas"]["SettleScheduledEvent"] | components["schemas"]["UseRandomEventSeed"] | components["schemas"]["SetCombat"] | components["schemas"]["ChangeDisposition"] | components["schemas"]["Befriend"] | components["schemas"]["SetRelationship"] | components["schemas"]["ChangeStanding"] | components["schemas"]["SetPartyMember"] | components["schemas"]["AddFaction"] | components["schemas"]["UpdateFaction"] | components["schemas"]["RemoveFaction"] | components["schemas"]["AddMemory"] | components["schemas"]["SetBarterSession"] | components["schemas"]["EndBarterSession"] | components["schemas"]["SetTradeState"] | components["schemas"]["OffscreenUpdate"] | components["schemas"]["CheckOffscreen"] | components["schemas"]["AddSceneSummary"] | components["schemas"]["SetGuidance"] | components["schemas"]["SetShortDescription"] | components["schemas"]["SetAbilityOptions"] | components["schemas"]["ChooseAbilities"] | components["schemas"]["GrantAbilities"] | components["schemas"]["IncreaseAttribute"] | components["schemas"]["IncreaseSkill"] | components["schemas"]["RaiseAttributes"] | components["schemas"]["AddQuest"] | components["schemas"]["AddQuestOffer"] | components["schemas"]["AnswerQuestOffer"] | components["schemas"]["ClaimQuestReward"] | components["schemas"]["AdjustDisposition"] | components["schemas"]["SetQuestPaused"] | components["schemas"]["RemoveQuest"] | components["schemas"]["SetTracker"] | components["schemas"]["RemoveTracker"] | components["schemas"]["CompleteObjective"] | components["schemas"]["Revive"] | components["schemas"]["SetLevel"] | components["schemas"]["SetNeed"] | components["schemas"]["SetLastSeen"] | components["schemas"]["ResetSkills"] | components["schemas"]["ResetAttributes"] | components["schemas"]["ForgetSpells"] | components["schemas"]["ForgetAbilities"] | components["schemas"]["EditAbility"] | components["schemas"]["SetRules"] | components["schemas"]["SetLorebook"] | components["schemas"]["RemoveLorebook"] | components["schemas"]["NoteMystery"] | components["schemas"]["SetPlot"] | components["schemas"]["MarkMysteriesChecked"] | components["schemas"]["UpdateRegion"] | components["schemas"]["SetImage"] | components["schemas"]["UpdateActor"] | components["schemas"]["DepartVehicle"] | components["schemas"]["SetHidden"] | components["schemas"]["CheckHidden"] | components["schemas"]["TryToHide"])[];
         };
         /**
          * AreaPosition
@@ -4033,6 +4154,23 @@ export interface components {
             spell_id: string;
             text: components["schemas"]["SpellText"];
         };
+        /**
+         * EditStatusEffect
+         * @description The player rewrites a status effect (name, description, time left); its id, modifiers
+         *     and need-bar deltas stay, so health is not touched.
+         */
+        EditStatusEffect: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "edit_status_effect";
+            /** Actor Id */
+            actor_id: string;
+            /** Effect Id */
+            effect_id: string;
+            text: components["schemas"]["StatusText"];
+        };
         /** EffectModifier */
         EffectModifier: {
             /** Target */
@@ -4375,6 +4513,19 @@ export interface components {
             /** Actor Id */
             actor_id: string;
         };
+        /**
+         * ForgetSpells
+         * @description All learned spells are dropped (FP-182); new ones come from the story again.
+         */
+        ForgetSpells: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "forget_spells";
+            /** Actor Id */
+            actor_id: string;
+        };
         /** GameTime */
         GameTime: {
             /**
@@ -4706,6 +4857,21 @@ export interface components {
              * @enum {string}
              */
             type: "incapacitate";
+        };
+        /**
+         * IncreaseAttribute
+         * @description Spend one free attribute point (FP-033); the pool and the bounds are checked.
+         */
+        IncreaseAttribute: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "increase_attribute";
+            /** Actor Id */
+            actor_id: string;
+            /** Attribute Id */
+            attribute_id: string;
         };
         /**
          * IncreaseSkill
@@ -6844,6 +7010,19 @@ export interface components {
             penalties: string[];
         };
         /**
+         * ResetAttributes
+         * @description Every attribute back to the baseline: the points are free to spend again (FP-033).
+         */
+        ResetAttributes: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "reset_attributes";
+            /** Actor Id */
+            actor_id: string;
+        };
+        /**
          * ResetSkills
          * @description Every skill back to the baseline: the points are free to spend again.
          */
@@ -7885,6 +8064,19 @@ export interface components {
             actor_id: string;
             /** Effect Id */
             effect_id: string;
+        };
+        /**
+         * StatusText
+         * @description What the player may write on a status effect of their own; modifiers and need-bar
+         *     deltas stay as they are (an effect the player creates has none).
+         */
+        StatusText: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Remaining Minutes */
+            remaining_minutes?: number | null;
         };
         /** Step */
         Step: {
@@ -12193,6 +12385,360 @@ export interface operations {
                 "application/json": components["schemas"]["SpellText"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reset_spells_api_v1_campaigns__campaign_id__player_spells_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_abilities_api_v1_campaigns__campaign_id__player_abilities_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_points_api_v1_campaigns__campaign_id__player_points_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    increase_attribute_api_v1_campaigns__campaign_id__player_attributes__attribute_id__increase_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                attribute_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_status_effect_api_v1_campaigns__campaign_id__player_status_effects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    edit_status_effect_api_v1_campaigns__campaign_id__player_status_effects__effect_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                effect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_status_effect_api_v1_campaigns__campaign_id__player_status_effects__effect_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                effect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

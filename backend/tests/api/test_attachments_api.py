@@ -112,3 +112,42 @@ async def test_a_spell_is_edited_and_the_scene_lists_spells_with_their_cost(
     empty = await http.put(f"{API}/campaigns/{cid}/player/spells/frost", json=text | {"name": ""})
     assert (gone.status_code, empty.status_code) == (422, 422)
     assert state(app, cid) == before
+
+
+@pytest.mark.feature("FP-038")
+async def test_the_player_adds_edits_and_removes_a_status_effect(make_app: MakeApp) -> None:
+    app, http, cid, _ = await started(make_app)
+    base = f"{API}/campaigns/{cid}/player/status-effects"
+    added = await http.post(base, json={"name": "Blessed", "description": "A priest's blessing."})
+    assert added.status_code == 200, added.text
+    [effect] = added.json()["status_effects"]
+    assert (effect["id"], effect["remaining_minutes"]) == ("blessed", None)
+    text = {"name": "Blessed", "description": "Fading.", "remaining_minutes": 60}
+    edited = await http.put(f"{base}/blessed", json=text)
+    assert edited.json()["status_effects"][0]["remaining_minutes"] == 60
+    before = state(app, cid)
+    gone = await http.put(f"{base}/ghost", json=text)
+    empty = await http.post(base, json={"name": "", "description": "x"})
+    assert (gone.status_code, empty.status_code) == (422, 422)
+    assert state(app, cid) == before
+    removed = await http.delete(f"{base}/blessed")
+    assert removed.json()["status_effects"] == []
+
+
+@pytest.mark.feature("FP-033")
+async def test_resets_free_points_and_forget_abilities_and_spells(make_app: MakeApp) -> None:
+    app, http, cid, _ = await started(make_app)
+    equip_magic(app, cid, mana=20)
+    base = f"{API}/campaigns/{cid}/player"
+    reset = await http.post(f"{base}/points/reset")
+    assert reset.status_code == 200, reset.text
+    assert set(reset.json()["attributes"].values()) == {10}
+    assert set(reset.json()["skills"].values()) == {1}
+    points = (await http.get(f"{API}/campaigns/{cid}/actors/player/points")).json()
+    assert points["attribute_remaining"] == points["attribute_total"] > 0
+    raised = await http.post(f"{base}/attributes/strength/increase")
+    assert raised.json()["attributes"]["strength"] == 11
+    assert (await http.post(f"{base}/spells/reset")).json()["spells"] == []
+    assert (await http.post(f"{base}/abilities/reset")).json()["abilities"] == []
+    selection = (await http.get(f"{base}/ability-selection")).json()
+    assert selection["level"] == 1

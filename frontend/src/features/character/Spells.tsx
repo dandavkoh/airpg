@@ -5,6 +5,7 @@ import type { CharacterSheet } from '../../api/queries/character'
 import { Button } from '../../design/primitives/Button'
 import { Panel } from '../../design/primitives/Panel'
 import { ACTION_PARAM } from '../../lib/actionDraft'
+import { ResetButton } from './ResetButton'
 import { SpellEditor } from './SpellEditor'
 
 interface SpellsProps {
@@ -60,6 +61,7 @@ export function Spells({ campaignId, sheet, language, readOnly }: SpellsProps) {
             />
           ))}
         </ul>
+        {!readOnly && <ResetButton campaignId={campaignId} kind="spells" />}
         </>
       )}
     </Panel>

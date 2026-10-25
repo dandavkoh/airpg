@@ -722,7 +722,23 @@
       "title": "Status",
       "none": "Gerade keine Effekte.",
       "lasting": "dauerhaft",
-      "remaining": "noch {{time}}"
+      "remaining": "noch {{time}}",
+      "add": "Status hinzufügen",
+      "edit": "Bearbeiten",
+      "editOf": "{{name}} bearbeiten",
+      "editTitle": "{{name}} bearbeiten",
+      "save": "Speichern",
+      "remove": "Entfernen",
+      "removeOf": "{{name}} entfernen",
+      "removeTitle": "{{name}} entfernen?",
+      "removeDescription": "Der Effekt endet sofort, mit allem, was er verändert.",
+      "hint": "Name, Beschreibung und Restdauer; Boni und Mali des Effekts bleiben, wie sie sind.",
+      "field": {
+        "name": "Name",
+        "description": "Beschreibung",
+        "minutes": "Restdauer in Minuten",
+        "minutesHint": "Leer: bleibt, bis er entfernt wird."
+      }
     },
     "attributes": "Attribute",
     "skills": "Fertigkeiten",
@@ -825,6 +841,32 @@
       "carried": "{{name}} (Platz: {{slot}})",
       "implant": "Implantieren",
       "implantOf": "{{name}} implantieren"
+    },
+    "freeAttributePoints_one": "{{count}} freier Attributpunkt",
+    "freeAttributePoints_other": "{{count}} freie Attributpunkte",
+    "reset": {
+      "confirm": "Zurücksetzen",
+      "points": {
+        "label": "Attribute und Fertigkeiten zurücksetzen",
+        "title": "Attribute und Fertigkeiten zurücksetzen?",
+        "description": "Jedes Attribut geht auf 10 zurück, jede Fertigkeit auf 1; alle Punkte sind wieder frei. Gesundheit über dem neuen Maximum geht verloren."
+      },
+      "abilities": {
+        "label": "Fähigkeiten zurücksetzen",
+        "title": "Alle Fähigkeiten vergessen?",
+        "description": "Alle Fähigkeiten werden vergessen. Du wählst Level für Level neue; das Abenteuer wartet, bis du gewählt hast."
+      },
+      "spells": {
+        "label": "Alle Zauber vergessen",
+        "title": "Alle Zauber vergessen?",
+        "description": "Alle Zauber werden vergessen. Neue lernst du wieder in der Geschichte."
+      }
+    },
+    "refused": {
+      "unknown_reference": "Das gibt es nicht mehr.",
+      "actor_dead": "Tote haben keine Statuseffekte.",
+      "not_enough_points": "Keine freien Punkte mehr.",
+      "attribute_out_of_range": "Dieser Wert ist an seiner Grenze."
     }
   },
   "slots": {

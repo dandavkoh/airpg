@@ -23,6 +23,15 @@ class NeedBarDelta(BaseModel):
     delta: float
 
 
+class StatusText(BaseModel):
+    """What the player may write on a status effect of their own; modifiers and need-bar
+    deltas stay as they are (an effect the player creates has none)."""
+
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=2000)
+    remaining_minutes: int | None = Field(default=None, ge=1, le=3650 * 1440)
+
+
 class StatusEffect(BaseModel):
     id: Id
     name: str = Field(max_length=200)

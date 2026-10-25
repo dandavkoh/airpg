@@ -65,10 +65,12 @@ from app.domain.characters.actor import (
 from app.domain.characters.skills import SkillRegistry
 from app.domain.characters.spec import CharacterSpec
 from app.domain.characters.spells import SpellText
+from app.domain.characters.status_effects import StatusEffect, StatusText
 from app.domain.commands import (
     AddActor,
     AddExit,
     AddFaction,
+    AddStatusEffect,
     AdvanceTime,
     AnswerQuestOffer,
     ChangeStanding,
@@ -77,13 +79,20 @@ from app.domain.commands import (
     Command,
     EditAbility,
     EditSpell,
+    EditStatusEffect,
     Equip,
+    ForgetAbilities,
+    ForgetSpells,
     Holder,
+    IncreaseAttribute,
     IncreaseSkill,
     MoveActor,
     RemoveExit,
     RemoveFaction,
     RemoveQuest,
+    RemoveStatusEffect,
+    ResetAttributes,
+    ResetSkills,
     SetAbilityOptions,
     SetCalendar,
     SetFavorite,
@@ -805,6 +814,58 @@ class CampaignService:
             campaign_id,
             lambda s: [EditSpell(actor_id=s.player_id, spell_id=spell_id, text=text)],
         )
+        return state.actors[state.player_id]
+
+    async def add_status_effect(self, campaign_id: str, text: StatusText) -> Actor:
+        """The player gives their character a status effect of their own (text only)."""
+
+        def commands(state: GameState) -> list[Command]:
+            taken = {e.id for e in state.actors[state.player_id].status_effects}
+            effect = StatusEffect(id=new_id(text.name, taken, "effect"), **text.model_dump())
+            return [AddStatusEffect(actor_id=state.player_id, effect=effect)]
+
+        return self._player(await self._change(campaign_id, commands))
+
+    async def edit_status_effect(self, campaign_id: str, effect_id: str, text: StatusText) -> Actor:
+        state = await self._change(
+            campaign_id,
+            lambda s: [EditStatusEffect(actor_id=s.player_id, effect_id=effect_id, text=text)],
+        )
+        return self._player(state)
+
+    async def remove_status_effect(self, campaign_id: str, effect_id: str) -> Actor:
+        state = await self._change(
+            campaign_id, lambda s: [RemoveStatusEffect(actor_id=s.player_id, effect_id=effect_id)]
+        )
+        return self._player(state)
+
+    async def reset_points(self, campaign_id: str) -> Actor:
+        """FP-033: attributes and skills back to the baseline, every point free again."""
+        state = await self._change(
+            campaign_id,
+            lambda s: [ResetAttributes(actor_id=s.player_id), ResetSkills(actor_id=s.player_id)],
+        )
+        return self._player(state)
+
+    async def reset_abilities(self, campaign_id: str) -> Actor:
+        """FP-034: all abilities forgotten; the selection opens again for every level."""
+        state = await self._change(campaign_id, lambda s: [ForgetAbilities(actor_id=s.player_id)])
+        return self._player(state)
+
+    async def reset_spells(self, campaign_id: str) -> Actor:
+        """FP-182: all spells forgotten; new ones are learned in the story."""
+        state = await self._change(campaign_id, lambda s: [ForgetSpells(actor_id=s.player_id)])
+        return self._player(state)
+
+    async def increase_attribute(self, campaign_id: str, attribute_id: str) -> Actor:
+        state = await self._change(
+            campaign_id,
+            lambda s: [IncreaseAttribute(actor_id=s.player_id, attribute_id=attribute_id)],
+        )
+        return self._player(state)
+
+    @staticmethod
+    def _player(state: GameState) -> Actor:
         return state.actors[state.player_id]
 
     async def increase_skill(self, campaign_id: str, skill_id: str) -> Actor:

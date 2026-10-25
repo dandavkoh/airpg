@@ -108,3 +108,47 @@ export function useSetImplant(id: string) {
     onSuccess: () => invalidate(),
   })
 }
+
+/** FP-033: spends one free attribute point; the backend refuses without one. */
+export function useIncreaseAttribute(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (attributeId: string) =>
+      apiRequest<Actor>(`${path(id)}/attributes/${encodeURIComponent(attributeId)}/increase`, { method: 'POST' }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+/** `points`: attributes and skills back to the baseline (FP-033); `abilities` reopens the selection (FP-034); `spells` forgets every spell (FP-182). */
+export type ResetKind = 'points' | 'abilities' | 'spells'
+
+export function useReset(id: string, kind: ResetKind) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: () => apiRequest<Actor>(`${path(id)}/${kind}/reset`, { method: 'POST' }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+type StatusText = components['schemas']['StatusText']
+
+/** FP-038: the player's own status effects; without `effectId` a new one is added. Modifiers stay as they are. */
+export function useSaveStatusEffect(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: ({ effectId, text }: { effectId?: string; text: StatusText }) =>
+      effectId
+        ? apiRequest<Actor>(`${path(id)}/status-effects/${encodeURIComponent(effectId)}`, { method: 'PUT', body: text })
+        : apiRequest<Actor>(`${path(id)}/status-effects`, { method: 'POST', body: text }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useRemoveStatusEffect(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (effectId: string) =>
+      apiRequest<Actor>(`${path(id)}/status-effects/${encodeURIComponent(effectId)}`, { method: 'DELETE' }),
+    onSuccess: () => invalidate(),
+  })
+}

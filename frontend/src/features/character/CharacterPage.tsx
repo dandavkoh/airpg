@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useScene } from '../../api/queries/adventure'
-import { useAbilitySelection, useIncreaseSkill, useSheet, type CharacterSheet } from '../../api/queries/character'
+import { useAbilitySelection, useIncreaseAttribute, useIncreaseSkill, useSheet, type CharacterSheet } from '../../api/queries/character'
 import { useActorSheet } from '../../api/queries/people'
 import { useGameMaster } from '../../api/queries/rules'
 import { Button, buttonClass } from '../../design/primitives/Button'
@@ -13,12 +13,14 @@ import { Panel } from '../../design/primitives/Panel'
 import { Skeleton } from '../../design/primitives/Skeleton'
 import { CHOICE_PARAM } from '../../lib/choice'
 import { Equipment } from './Equipment'
-import { minutes, whole } from '../../lib/numbers'
+import { whole } from '../../lib/numbers'
 import { About } from './About'
 import { AbilityGroup } from './AbilityGroup'
 import { groupByType } from '../../design/game/abilityGroups'
 import { Implants } from './Implants'
+import { ResetButton } from './ResetButton'
 import { Spells } from './Spells'
+import { StatusEffects } from './StatusEffects'
 import { ValueTable } from './ValueTable'
 
 /**
@@ -81,6 +83,8 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
   const ui = i18n.language
   const raise = useIncreaseSkill(campaignId)
   const free = sheet.points.skill_remaining
+  const raiseAttribute = useIncreaseAttribute(campaignId)
+  const freeAttributes = sheet.points.attribute_remaining
   const kind = [player.race, player.class_name].filter(Boolean).join(' · ')
   const gameMaster = useGameMaster(campaignId)
 
@@ -136,31 +140,26 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
             <NeedMeters needs={sheet.needs} />
           </div>
         </Panel>
-        <Panel heading={t('character.status.title')}>
-          {player.status_effects.length === 0 ? (
-            <p className="text-text-muted">{t('character.status.none')}</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {player.status_effects.map((effect) => (
-                <li key={effect.id}>
-                  <span lang={language} className="font-semibold">
-                    {effect.name}
-                  </span>{' '}
-                  <span className="font-ui text-sm text-text-muted">
-                    {effect.remaining_minutes == null
-                      ? t('character.status.lasting')
-                      : t('character.status.remaining', { time: minutes(effect.remaining_minutes, ui) })}
-                  </span>
-                  <p lang={language} className="text-sm">
-                    {effect.description}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
+        <StatusEffects campaignId={readOnly ? undefined : campaignId} effects={player.status_effects} language={language} />
         <Panel heading={t('character.attributes')}>
-          <ValueTable caption={t('character.attributes')} lines={sheet.attributes} />
+          {!readOnly && <p className="mb-2 font-ui text-sm">{t('character.freeAttributePoints', { count: freeAttributes })}</p>}
+          <ValueTable
+            caption={t('character.attributes')}
+            lines={sheet.attributes}
+            action={readOnly ? undefined : (line) => (
+              <Button
+                variant="ghost"
+                className="px-2"
+                aria-label={t('character.raise', { name: line.label })}
+                aria-disabled={freeAttributes <= 0 || raiseAttribute.isPending}
+                onClick={() => freeAttributes > 0 && !raiseAttribute.isPending && raiseAttribute.mutate(line.id)}
+              >
+                <span aria-hidden="true">+</span>
+              </Button>
+            )}
+          />
+          {raiseAttribute.isError && <ErrorState error={raiseAttribute.error} />}
+          {!readOnly && <ResetButton campaignId={campaignId} kind="points" />}
         </Panel>
         <Panel heading={t('character.skills')}>
           {!readOnly && <p className="mb-2 font-ui text-sm">{t('character.freeSkillPoints', { count: free })}</p>}
@@ -198,6 +197,7 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
             ))}
           </div>
         )}
+        {!readOnly && player.abilities.length > 0 && <ResetButton campaignId={campaignId} kind="abilities" />}
       </Panel>
       <Spells campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
       <Implants campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />

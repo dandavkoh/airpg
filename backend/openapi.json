@@ -4464,6 +4464,501 @@
         }
       }
     },
+    "/api/v1/campaigns/{campaign_id}/player/spells/reset": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Forget all spells",
+        "description": "Every learned spell is dropped (FP-182); new ones are learned in the story.",
+        "operationId": "reset_spells_api_v1_campaigns__campaign_id__player_spells_reset_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/player/abilities/reset": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Forget all abilities",
+        "description": "Every ability is dropped (FP-034); the ability selection opens again and blocks turns until it is made (409 `pending_choice`).",
+        "operationId": "reset_abilities_api_v1_campaigns__campaign_id__player_abilities_reset_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/player/points/reset": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Reset attributes and skills",
+        "description": "Every attribute back to 10, every skill back to 1 (FP-033): all points are free to spend again. A lower maximum health only clamps the health.",
+        "operationId": "reset_points_api_v1_campaigns__campaign_id__player_points_reset_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/player/attributes/{attribute_id}/increase": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Spend an attribute point",
+        "operationId": "increase_attribute_api_v1_campaigns__campaign_id__player_attributes__attribute_id__increase_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "attribute_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Attribute Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/player/status-effects": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Add a status effect",
+        "description": "A status effect of the player's own (FP-038): name, description, minutes left (null = lasting); it has no modifiers. 422 `actor_dead`.",
+        "operationId": "add_status_effect_api_v1_campaigns__campaign_id__player_status_effects_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusText"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/player/status-effects/{effect_id}": {
+      "put": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Edit a status effect",
+        "description": "Rewrites name, description and minutes left of one of the player's status effects (FP-038); its id, modifiers and need-bar deltas stay. 422 `unknown_reference`.",
+        "operationId": "edit_status_effect_api_v1_campaigns__campaign_id__player_status_effects__effect_id__put",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "effect_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Effect Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusText"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Remove a status effect",
+        "description": "FP-038; a lower maximum health only clamps the health. 422 `unknown_reference`.",
+        "operationId": "remove_status_effect_api_v1_campaigns__campaign_id__player_status_effects__effect_id__delete",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "effect_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Effect Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{campaign_id}/player/skills/{skill_id}/increase": {
       "post": {
         "tags": [
@@ -10007,6 +10502,9 @@
                   "$ref": "#/components/schemas/AddStatusEffect"
                 },
                 {
+                  "$ref": "#/components/schemas/EditStatusEffect"
+                },
+                {
                   "$ref": "#/components/schemas/RemoveStatusEffect"
                 },
                 {
@@ -10154,6 +10652,9 @@
                   "$ref": "#/components/schemas/GrantAbilities"
                 },
                 {
+                  "$ref": "#/components/schemas/IncreaseAttribute"
+                },
+                {
                   "$ref": "#/components/schemas/IncreaseSkill"
                 },
                 {
@@ -10203,6 +10704,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/ResetSkills"
+                },
+                {
+                  "$ref": "#/components/schemas/ResetAttributes"
+                },
+                {
+                  "$ref": "#/components/schemas/ForgetSpells"
                 },
                 {
                   "$ref": "#/components/schemas/ForgetAbilities"
@@ -10287,10 +10794,13 @@
                   "depart_vehicle": "#/components/schemas/DepartVehicle",
                   "edit_ability": "#/components/schemas/EditAbility",
                   "edit_spell": "#/components/schemas/EditSpell",
+                  "edit_status_effect": "#/components/schemas/EditStatusEffect",
                   "end_barter_session": "#/components/schemas/EndBarterSession",
                   "equip": "#/components/schemas/Equip",
                   "forget_abilities": "#/components/schemas/ForgetAbilities",
+                  "forget_spells": "#/components/schemas/ForgetSpells",
                   "grant_abilities": "#/components/schemas/GrantAbilities",
+                  "increase_attribute": "#/components/schemas/IncreaseAttribute",
                   "increase_skill": "#/components/schemas/IncreaseSkill",
                   "install_implant": "#/components/schemas/InstallImplant",
                   "install_module": "#/components/schemas/InstallModule",
@@ -10313,6 +10823,7 @@
                   "remove_status_effect": "#/components/schemas/RemoveStatusEffect",
                   "remove_thing": "#/components/schemas/RemoveThing",
                   "remove_tracker": "#/components/schemas/RemoveTracker",
+                  "reset_attributes": "#/components/schemas/ResetAttributes",
                   "reset_skills": "#/components/schemas/ResetSkills",
                   "revive": "#/components/schemas/Revive",
                   "set_ability_options": "#/components/schemas/SetAbilityOptions",
@@ -13027,6 +13538,38 @@
         "title": "EditSpell",
         "description": "A learned spell gets a new name, texts or mana usage (FP-182); its id stays."
       },
+      "EditStatusEffect": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "edit_status_effect",
+            "title": "Type",
+            "default": "edit_status_effect"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "effect_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Effect Id"
+          },
+          "text": {
+            "$ref": "#/components/schemas/StatusText"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "effect_id",
+          "text"
+        ],
+        "title": "EditStatusEffect",
+        "description": "The player rewrites a status effect (name, description, time left); its id, modifiers\nand need-bar deltas stay, so health is not touched."
+      },
       "EffectModifier": {
         "properties": {
           "target": {
@@ -13752,6 +14295,28 @@
         ],
         "title": "ForgetAbilities",
         "description": "All abilities are dropped: for the player the selection (FP-034) opens again."
+      },
+      "ForgetSpells": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "forget_spells",
+            "title": "Type",
+            "default": "forget_spells"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id"
+        ],
+        "title": "ForgetSpells",
+        "description": "All learned spells are dropped (FP-182); new ones come from the story again."
       },
       "GameTime": {
         "properties": {
@@ -14517,6 +15082,34 @@
           "type"
         ],
         "title": "IncapacitateTool"
+      },
+      "IncreaseAttribute": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "increase_attribute",
+            "title": "Type",
+            "default": "increase_attribute"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "attribute_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Attribute Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "attribute_id"
+        ],
+        "title": "IncreaseAttribute",
+        "description": "Spend one free attribute point (FP-033); the pool and the bounds are checked."
       },
       "IncreaseSkill": {
         "properties": {
@@ -19292,6 +19885,28 @@
         ],
         "title": "ReputationTier"
       },
+      "ResetAttributes": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "reset_attributes",
+            "title": "Type",
+            "default": "reset_attributes"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id"
+        ],
+        "title": "ResetAttributes",
+        "description": "Every attribute back to the baseline: the points are free to spend again (FP-033)."
+      },
       "ResetSkills": {
         "properties": {
           "type": {
@@ -21579,6 +22194,42 @@
           "effect_id"
         ],
         "title": "StatusLost"
+      },
+      "StatusText": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "remaining_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5256000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "StatusText",
+        "description": "What the player may write on a status effect of their own; modifiers and need-bar\ndeltas stay as they are (an effect the player creates has none)."
       },
       "Step": {
         "properties": {

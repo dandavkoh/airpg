@@ -94,6 +94,7 @@ Umstandsmodifikatoren pro Eintrag höchstens ±5, Summe höchstens ±10, sonst `
 - Frei = gesamt − ausgegeben. Attribute geben ab 10 aus (Werte unter 10 bringen Punkte zurück), Fertigkeiten ab 1. Freie Punkte werden berechnet, nie gespeichert.
 - Formelvariablen: `level`, `number_of_attributes`, `number_of_skills`, `attribute.<id>.value|bonus`, `attribute_modified.<id>.value|bonus`, `skill.<id>` (IDs mit `_` statt `-`).
 - **Jeder** Schreibweg (`set_attribute`, `set_skill`, `increase_skill`) prüft den Pool: Eine Erhöhung braucht genug freie Punkte, eine Senkung ist immer erlaubt. Senkungen werden vor Erhöhungen verrechnet, die Reihenfolge einer Anfrage spielt keine Rolle.
+- Der Spieler gibt freie Punkte auf dem Charakterblatt aus (Attribut oder Fertigkeit je +1) und kann jederzeit **alles zurücksetzen** (`POST …/player/points/reset`): jedes Attribut auf 10, jede Fertigkeit auf 1, alle Punkte wieder frei. Sinkt dadurch die maximale Gesundheit, wird nur gekürzt (§8).
 - Einheitliche Grenzen für jeden Weg (Erstellung, `set_level`, XP): Attribut `min_attribute` (1) bis `max_attribute`, Fertigkeit `min_skill` (0) bis `max_skill`, Level 1 bis `max_level` (20).
 
 ## 8. Gesundheit
@@ -118,7 +119,7 @@ Umstandsmodifikatoren pro Eintrag höchstens ±5, Summe höchstens ±10, sonst `
 - Fähigkeiten sind erzählerisch (Name, Kurztext, Beschreibung, Art `Active`/`Passive`/`Triggered`) und haben **keine eigene Stufe**: Jede wirkt mit der Stärke einer Figur ihres aktuellen Levels und wächst so mit. Die KI bekommt sie bei jedem Zug mit genau diesem Hinweis.
 - Eine Figur von Level n hat insgesamt `abilities_per_level × n` Fähigkeiten (Standard 3). Fehlen welche, wartet beim Spieler der nächste Aufstieg auf seine Wahl: Die KI bietet `ability_options_per_level` (6) neue an, nie einen bekannten oder abgelehnten Namen; gewählt wird, was noch fehlt, höchstens `abilities_per_level`. Nicht gewählte Optionen gelten als abgelehnt. Solange eine Wahl offen ist, ruhen Züge und Bewegung (409 `pending_choice`).
 - Der Spieler kann jede gelernte Fähigkeit bearbeiten (Name, Texte, Art); der Name bleibt eindeutig (`duplicate`).
-- Die Spielleitung kann alle Fähigkeiten einer Figur vergessen lassen (`respec_abilities`); der Spieler wählt sie danach neu.
+- Die Spielleitung kann alle Fähigkeiten einer Figur vergessen lassen (`respec_abilities`), der Spieler seine eigenen auf dem Charakterblatt (`POST …/player/abilities/reset`); er wählt sie danach Level für Level neu.
 - **Fähigkeiten sind keine Zauber:** Magische Wirkungen (Feuer schleudern, Teleportieren, Heilen durch Magie …) sind immer Zauber. Fähigkeiten sind Talente, Eigenschaften, Techniken oder Kniffe. Das steht in jeder Anweisung, die Fähigkeiten erzeugt (Start, Aufstieg, NPC-Aufstieg).
 
 ### 9.2 Zauber
@@ -127,6 +128,7 @@ Umstandsmodifikatoren pro Eintrag höchstens ±5, Summe höchstens ±10, sonst `
 - Kosten: `cost_formula` mit `baseCost` (Standard 10/25/50 nach Verbrauch), `level` (das Level des Zaubernden) und `usageRank` (1–3). Standard ist `baseCost`: Die Manaleiste (0–1000) wächst nicht mit, steigende Kosten würden starke Zauberer schwächer machen. Eine Kampagne kann sie mit `level` skalieren lassen.
 - Wirken: Das Backend zieht die Kosten vor der Erzählung ab; reicht das Mana nicht, misslingt der Zauber (`implausible_failure`).
 - Der Spieler kann jeden gelernten Zauber bearbeiten (Name, Beschreibung, Wirkung, Manaverbrauch); die ID bleibt, der Name eindeutig (`already_known`), die Kosten folgen dem neuen Verbrauch. Szene und Charakterblatt zeigen dieselben Kosten (aus `spell_lines`).
+- Der Spieler kann alle Zauber vergessen (`POST …/player/spells/reset`); neue lernt er wieder in der Geschichte.
 - Lernen: in der Geschichte (Lehrer, Buch, Schriftrolle, Eingebung; Änderung `spell_learned`). Eine Figur, die nach Klasse oder Hintergrund Magie wirkt, beginnt mit 1–3 passenden Zaubern (in einer Welt ohne Magie mit keinem).
 
 ## 10. Statuseffekte
@@ -136,6 +138,7 @@ Umstandsmodifikatoren pro Eintrag höchstens ±5, Summe höchstens ±10, sonst `
 - Gleiche `id` ersetzt den alten Effekt. Ändert Hinzufügen, Entfernen oder Ablauf die maximale Gesundheit, gilt §8.
 - **Ablauf genau am Ende der Dauer:** Ein 10-Minuten-Effekt ist nach 9 Minuten noch aktiv (Rest 1) und nach 10 Minuten entfernt. Bedürfnis-Deltas wirken nur für die Minuten, in denen der Effekt aktiv war.
 - Die Restdauer ist eine ganze Zahl ≥ 1; Freitextdauern werden nie geparst, die KI liefert Minuten.
+- Der Spieler kann eigene Statuseffekte anlegen, bearbeiten und entfernen (`…/player/status-effects`): Name, Beschreibung, Restdauer (leer = permanent). Ein angelegter Effekt hat keine Modifikatoren; beim Bearbeiten bleiben ID, Modifikatoren und Bedürfnis-Deltas, die Gesundheit ändert sich also nicht. Entfernen gleicht die Gesundheit wie in §8 ab.
 
 ## 11. Zeitfortschritt und Bedürfnisleisten
 

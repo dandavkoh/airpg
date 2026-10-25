@@ -27,6 +27,7 @@ from app.core.errors import responses
 from app.domain.characters.abilities import Selection
 from app.domain.characters.actor import Ability, Actor, PointPools
 from app.domain.characters.spells import SpellText
+from app.domain.characters.status_effects import StatusText
 from app.domain.commands import Holder
 from app.domain.fields import Name
 from app.domain.ids import ID_PATTERN, Id
@@ -676,6 +677,85 @@ async def edit_spell(
     service: Service, campaign_id: CampaignId, spell_id: EntityId, text: SpellText
 ) -> Actor:
     return await service.edit_spell(campaign_id, spell_id, text)
+
+
+@router.post(
+    "/{campaign_id}/player/spells/reset",
+    summary="Forget all spells",
+    description="Every learned spell is dropped (FP-182); new ones are learned in the story.",
+    responses=responses(404, 409),
+)
+async def reset_spells(service: Service, campaign_id: CampaignId) -> Actor:
+    return await service.reset_spells(campaign_id)
+
+
+@router.post(
+    "/{campaign_id}/player/abilities/reset",
+    summary="Forget all abilities",
+    description="Every ability is dropped (FP-034); the ability selection opens again and "
+    "blocks turns until it is made (409 `pending_choice`).",
+    responses=responses(404, 409),
+)
+async def reset_abilities(service: Service, campaign_id: CampaignId) -> Actor:
+    return await service.reset_abilities(campaign_id)
+
+
+@router.post(
+    "/{campaign_id}/player/points/reset",
+    summary="Reset attributes and skills",
+    description="Every attribute back to 10, every skill back to 1 (FP-033): all points are "
+    "free to spend again. A lower maximum health only clamps the health.",
+    responses=responses(404, 409),
+)
+async def reset_points(service: Service, campaign_id: CampaignId) -> Actor:
+    return await service.reset_points(campaign_id)
+
+
+@router.post(
+    "/{campaign_id}/player/attributes/{attribute_id}/increase",
+    summary="Spend an attribute point",
+    responses=responses(404, 409, 422),
+)
+async def increase_attribute(
+    service: Service, campaign_id: CampaignId, attribute_id: EntityId
+) -> Actor:
+    return await service.increase_attribute(campaign_id, attribute_id)
+
+
+@router.post(
+    "/{campaign_id}/player/status-effects",
+    summary="Add a status effect",
+    description="A status effect of the player's own (FP-038): name, description, minutes left "
+    "(null = lasting); it has no modifiers. 422 `actor_dead`.",
+    responses=responses(404, 409, 422),
+)
+async def add_status_effect(service: Service, campaign_id: CampaignId, text: StatusText) -> Actor:
+    return await service.add_status_effect(campaign_id, text)
+
+
+@router.put(
+    "/{campaign_id}/player/status-effects/{effect_id}",
+    summary="Edit a status effect",
+    description="Rewrites name, description and minutes left of one of the player's status "
+    "effects (FP-038); its id, modifiers and need-bar deltas stay. 422 `unknown_reference`.",
+    responses=responses(404, 409, 422),
+)
+async def edit_status_effect(
+    service: Service, campaign_id: CampaignId, effect_id: EntityId, text: StatusText
+) -> Actor:
+    return await service.edit_status_effect(campaign_id, effect_id, text)
+
+
+@router.delete(
+    "/{campaign_id}/player/status-effects/{effect_id}",
+    summary="Remove a status effect",
+    description="FP-038; a lower maximum health only clamps the health. 422 `unknown_reference`.",
+    responses=responses(404, 409, 422),
+)
+async def remove_status_effect(
+    service: Service, campaign_id: CampaignId, effect_id: EntityId
+) -> Actor:
+    return await service.remove_status_effect(campaign_id, effect_id)
 
 
 @router.post(
