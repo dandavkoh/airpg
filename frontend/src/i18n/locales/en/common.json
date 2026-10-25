@@ -559,7 +559,8 @@
         "edge": "at the edge",
         "behind_cover": "behind cover",
         "uncertain": "position uncertain"
-      }
+      },
+      "dice": "Dice {{dice}}"
     },
     "spell": {
       "cast": "You cast {{name}} ({{cost}} mana).",
@@ -585,6 +586,25 @@
       "title": "You are dead",
       "description": "This adventure ends here. Load an earlier save to try again.",
       "restore": "Load a save"
+    },
+    "edge": {
+      "advantage": "Advantage",
+      "disadvantage": "Disadvantage"
+    },
+    "initiative": {
+      "title": "Roll for initiative!",
+      "ambush": "Ambush!",
+      "order": "Initiative order",
+      "round": "Round {{round}}",
+      "you": "{{name}} (you)",
+      "roll": "d20 {{dice}} {{modifier}}",
+      "surprised": "Surprised",
+      "down": "Down",
+      "stealth": "{{name}} sneaks: d20 {{die}}, stealth {{total}}",
+      "caught": "{{name}} is caught off guard (passive perception {{passive}})",
+      "noticed": "{{name}} notices the danger (passive perception {{passive}})",
+      "readied": "Readied: {{trigger}}",
+      "outpaced": "They are faster – your action waits. It is back in the input for your turn."
     }
   },
   "campaignNav": {
@@ -1508,7 +1528,14 @@
       "while_away": "“While you were away” after (minutes)",
       "max_abilities": "Most abilities (0 = no limit)",
       "max_spells": "Most spells (0 = no limit)",
-      "forget_to_learn": "At the limit, forget one to learn a new one"
+      "forget_to_learn": "At the limit, forget one to learn a new one",
+      "initiative": "Initiative",
+      "attribute": "Attribute",
+      "surprise": "Surprise (lose_turn: 2014, disadvantage: 2024)",
+      "overload_disadvantage": "Overloaded: disadvantage on initiative",
+      "round_seconds": "Seconds per round",
+      "roll_own": "Roll your own initiative d20",
+      "opportunity_attacks": "Opportunity attacks"
     }
   },
   "map": {

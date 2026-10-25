@@ -194,3 +194,25 @@ Schaden         = max(0, 1 + round(Waffenschaden × min(0,75 + Grad/4, 2) + Scha
 - Wirksamkeit 1–5 multipliziert den Schaden mit 0 / 0,5 / 1 / 2 / 3; bei 0,5 wird aufgerundet. Eine unbekannte Wirksamkeit ist ein Fehler.
 - Umstände und Würfelvorgabe wie bei Proben (§4.3).
 - Flächenangriffe sind dieselbe Formel je Ziel.
+
+### 14.1 Initiative, Runden und Überraschung (nach D&D 5e)
+
+```
+Initiative          = W20 + Attributbonus(Geschicklichkeit)      (ohne das Attribut: Wert 10)
+Passive Wahrnehmung = 10 + Wahrnehmungswerte (Fertigkeit + Attributbonus, wie bei Proben)
+Heimlichkeit        = W20 + Heimlichkeitswerte
+Kampfdauer          = ceil(Runden × 6 s / 60) Minuten
+```
+
+- **Wurf:** einmal pro Kampf, wenn er beginnt; die Reihenfolge gilt für den ganzen Kampf. Gleichstand: höherer Attributwert, dann die Seite des Spielers. Wer später dazukommt, würfelt beim Eintreten; wer geht, fällt heraus. Überladen (§13) würfelt mit Nachteil. Attribut, Rundenlänge und die Optionen unten stehen in `rules.combat.initiative`.
+- **Vorteil / Nachteil:** zwei W20, der höhere bzw. niedrigere zählt; beide Würfel stehen im Ergebnis.
+- **Züge:** Die Eingabe des Spielers ist sein Zug. Zwischen zwei Eingaben handeln alle nach ihm in dieser Runde und alle vor ihm in der nächsten, jeder in seinem Platz (Begleiter eigenständig). Ein Zug beginnt damit, dass die Reaktion zurückkommt.
+- **Kampfbeginn durch den Spieler:** Greift der Spieler an, wird zuerst gewürfelt. Schnellere Gegner handeln vor seinem ersten Angriff; seine Aktion wird dann nicht ausgeführt (`outpaced`) und steht für seinen Zug wieder im Eingabefeld. Beginnt der Kampf in der Erzählung oder durch Begleiter, läuft die Reihenfolge nach dem Spieler weiter.
+- **Hinterhalt:** Wer versteckt angreift oder lauert, würfelt Heimlichkeit gegen die passive Wahrnehmung jedes Ziels. Erreicht jeder Wurf den Wert, ist das Ziel überrascht. Das geht in beide Richtungen: der Spieler mit `ambush`, versteckte feindliche NPCs, sobald sie zuschlagen.
+- **Überraschung:** Standard (2014): Überraschte verlieren ihren ersten Zug und haben bis dahin keine Reaktion. Option `surprise: disadvantage` (2024): Überraschte würfeln die Initiative mit Nachteil.
+- **Unsichtbare Angreifer:** Ein versteckter Angreifer und Angriffe auf Ziele, die den Hinterhalt nicht bemerkt haben, haben Vorteil.
+- **Gelegenheitsangriffe:** Wer einen Kampf durch einen Ausgang verlässt, wird von jedem handlungsfähigen Gegner mit Reaktion einmal angegriffen, in Initiativereihenfolge. `disengage` verhindert das, kostet aber den Angriff dieses Zuges. Abschaltbar mit `opportunity_attacks: false`.
+- **Bereithalten:** Mit `ready` hält der Spieler seine Angriffe bis zu einem Auslöser zurück. Handelt der Auslöser, gehen sie vorher los und verbrauchen die Reaktion. Bis zum nächsten Zug des Spielers nicht ausgelöst, verfallen sie.
+- **Regelangriffe:** Ein Gegner ohne Planeintrag (oder wenn der Plan scheitert) greift nach Regeln an: geführte Waffe, Spieler zuerst, dann dessen Gruppe. Ein gefallenes Ziel wird durch das nächste ersetzt. Scheitert die Erzählung, bleiben die gewürfelten Ergebnisse.
+- **Zeit:** Im Kampf vergehen keine Aktionsminuten. Endet der Kampf (kein handlungsfähiger Gegner mehr hier oder das Ende in der Erzählung), vergeht die Kampfdauer.
+- **Grenzen:** Im Kampf handeln höchstens 6 Gegner und 2 andere Figuren pro Abschnitt (`combat_npc_turns`), in Initiativereihenfolge ausgewählt.

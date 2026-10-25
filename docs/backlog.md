@@ -41,6 +41,9 @@ Status: `OPEN`, `DONE`, `DROPPED`. Aufwand grob: S (Stunden), M (ein Tag), L (me
 | BL-58 | Fünf Quelldateien über 800 Zeilen: `commands.py` (1706), `proposals.py` (1627), `campaign_service.py` (1139), `turn_service.py` (1136), `api/v1/campaigns.py` (925); nach Fachbereich aufteilen, ohne Verhalten zu ändern | `backend/app/domain/commands.py`, `backend/app/ai/proposals.py`, `backend/app/application/campaign_service.py`, `backend/app/application/turn_service.py`, `backend/app/api/v1/campaigns.py` | Wartbarkeit, Reviews, parallele Arbeit | M | OPEN |
 | BL-59 | Keine CI: Backend-, Frontend- und E2E-Suite laufen nur lokal (Push auf `main` ohne automatische Prüfung); ein Vitest-Test wackelt gelegentlich unter Last | README „Tests“ | vor weiterer Arbeit auf `main`, mehrere Beitragende | M | OPEN |
 | BL-60 | Kein Monitoring: nur JSON-Logs; keine Metriken (Zuglatenz, KI-Fehlerquote, Reparaturen pro Aufruf, Kosten), kein Alerting | Architektur §11 | Betrieb über längere Zeit oder für mehrere Nutzer | M | OPEN |
+| BL-65 | Gelegenheitsangriffe ohne Positionen und Reichweite: jeder Gegner im Kampf zählt | `backend/app/application/combat_round.py:94` | eine Karte mit Positionen oder Reichweite pro Waffe | M | OPEN |
+| BL-66 | Ein Kampf, der in der Erzählung, durch Begleiter oder einen Hinterhalt im NPC-Abschnitt beginnt, läuft ab dem Spieler weiter; schnellere Gegner handeln in Runde 1 erst nach seiner Aktion | `backend/app/application/turn_service.py` (NPC-Abschnitt) | wenn Spieler es als unfair empfinden; dann vor der Aktion würfeln | M | OPEN |
+| BL-67 | Regelangriffe (Gegner ohne Planeintrag, Gelegenheitsangriffe) nutzen nur die geführte Waffe, ohne Angriffsfertigkeit und Schadensattribut | `backend/app/domain/initiative.py` (`default_attack`) | wenn Regelangriffe zu schwach wirken | S | OPEN |
 | BL-63 | Referenzordner `legacy/` (137 MB) entfernen: den Spielstand-Korpus der Tests nach `backend/tests/fixtures/` übernehmen, Code-Kommentare mit Verweisen darauf bereinigen | `backend/tests/legacy_fixtures/`, `backend/app` | kleineres Repository, schnellere Klone | M | OPEN |
 
 ## 2. Neue Funktionen
@@ -48,7 +51,7 @@ Status: `OPEN`, `DONE`, `DROPPED`. Aufwand grob: S (Stunden), M (ein Tag), L (me
 | ID | Punkt | Quelle | Aufwand | Status |
 |---|---|---|---|---|
 | BL-20 | **Gerüchtesystem** (Details §2.1): Hörensagen über Orte, Personen und Ereignisse, die der Spieler nicht selbst sah | Seite „Neuigkeiten“ | M–L | OPEN |
-| BL-21 | Initiative und explizite Kampfrunden (Details §2.1) | Kampf | L | OPEN |
+| BL-21 | Initiative und explizite Kampfrunden (Details §2.1) | Kampf | L | DONE (2026-10-25, Initiative nach D&D 5e, Regeln §14.1) |
 | BL-22 | Undo des letzten Zuges über Snapshots (Details §2.1) | Spielstände | M | OPEN |
 | BL-23 | Spieler-Journal und Chronik (Details §2.1) | Story-Tools | M | OPEN |
 | BL-24 | Mechanische Fähigkeiten (Kosten, Wirkung); heute sind Fähigkeiten erzählerisch und ohne eigene Stufe (sie wachsen mit der Figur); Magie ist immer ein Zauber (mit Manakosten, ebenfalls ohne eigene Stufe) | Charakter | L | OPEN |
@@ -64,10 +67,8 @@ Status: `OPEN`, `DONE`, `DROPPED`. Aufwand grob: S (Stunden), M (ein Tag), L (me
 - *Fehlt:* Hörensagen über Orte, Personen und Ereignisse, die der Spieler nie selbst erlebt hat, z. B. von NPCs in Gasthäusern, gegen Bezahlung oder als Aufhänger für Quests.
 - *Offene Fragen:* Woher kommen Gerüchte (Offscreen-Ereignisse, Fraktionen, Mysterien, Plotnotizen)? Dürfen sie falsch sein? Wie wird verhindert, dass dasselbe Gerücht ständig wiederkehrt? Eigene Seite oder Teil der Neuigkeiten? Kosten (KI-Aufrufe)?
 
-**BL-21 Initiative und Kampfrunden**
-- *Vorhanden:* Kampf nach Regeln (Trefferwurf, Schaden, Verteidigung, Flächenangriffe), Kampfstatus `in_combat`, nach dem Spielerzug handeln feindliche NPCs je höchstens einmal (`backend/app/application/npc_turns.py`). Das ist faktisch eine Runde „Spieler, dann Gegner“. Die KI entscheidet, ob ein Kampf beginnt und welche NPCs handeln.
-- *Fehlt:* Initiativewurf, der die Reihenfolge festlegt (ein schneller Gegner kann vor dem Spieler handeln); explizites Rundenmodell mit Rundenzähler und fester Zugfolge; Anzeige der Reihenfolge in der UI.
-- *Offene Fragen:* Welches Attribut bzw. welche Fertigkeit bestimmt die Initiative? Handeln Verbündete (Gruppe) eigenständig in der Reihenfolge? Was passiert mit Aktionen, die länger als eine Runde dauern? Bleibt die KI für die Wahl der NPC-Aktion zuständig?
+**BL-21 Initiative und Kampfrunden** – erledigt 2026-10-25
+- Initiative `W20 + Geschicklichkeitsbonus` einmal pro Kampf, feste Reihenfolge mit Rundenzähler, Begleiter in eigenen Plätzen, schnellere Gegner vor dem ersten Angriff des Spielers, Hinterhalte in beide Richtungen, Überraschung (2014, Option 2024), Vorteil für Unsichtbare, Gelegenheitsangriffe, Rückzug, Bereithalten, Regelangriffe als Rückfall, Kampfdauer als Spielzeit; Anzeige als Initiativeleiste und Initiativekarte. Regeln §14.1; Grenzen BL-65 bis BL-67.
 
 **BL-22 Undo des letzten Zuges**
 - *Vorhanden:* ein Autosave-Snapshot vor jedem Zug (rotierend, Standard: die letzten 20), Wiederherstellen eines Snapshots (`POST …/snapshots/{sid}/restore`, Seite „Spielstände“), vorher automatisch `pre-restore`.

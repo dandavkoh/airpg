@@ -64,16 +64,24 @@ def begin(
         player_die=player_die,
     )
     candidate = apply_all(candidate, [SetInitiative(combat=combat)], rules)
-    return candidate, InitiativeRecord(order=combat.order, ambush=sprung)
+    # lurkers who stay hidden are not revealed by the record; those springing it are
+    seen = [
+        c
+        for c in combat.order
+        if c.actor_id in hiders or not candidate.actors[c.actor_id].hidden_from_player
+    ]
+    return candidate, InitiativeRecord(order=seen, ambush=sprung)
 
 
-def rejoin(state: GameState, rules: CampaignRules, scene: str) -> GameState:
+def rejoin(
+    state: GameState, rules: CampaignRules, scene: str, extra: Collection[Id] = ()
+) -> GameState:
     """Newcomers to a running fight roll and take their place; who left drops out."""
     if state.combat is None:
         return state
     candidate = state.model_copy(deep=True)
     assert candidate.combat is not None
-    combat = join(candidate, rules, candidate.combat, scene)
+    combat = join(candidate, rules, candidate.combat, scene, extra)
     return apply_all(candidate, [SetInitiative(combat=combat)], rules)
 
 
@@ -91,7 +99,8 @@ def opportunity_attacks(
 ) -> tuple[GameState, list[AttackOutcome]]:
     """Leaving a fight without disengaging: every enemy who can act and still has its
     reaction strikes the player once, in initiative order.
-    ponytail: no positions or reach, every enemy in the fight counts; add reach with a map."""
+    ponytail: no positions or reach, every enemy in the fight counts; add reach with a map
+    (BL-65)."""
     combat = state.combat
     if combat is None or not rules.combat.initiative.opportunity_attacks:
         return state, []

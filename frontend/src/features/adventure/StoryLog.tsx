@@ -7,6 +7,7 @@ import { TextReveal } from '../../design/effects/TextReveal'
 import { Button } from '../../design/primitives/Button'
 import { AttackCard } from './AttackCard'
 import { ChangeSummary } from './ChangeSummary'
+import { InitiativeCard } from './Initiative'
 import type { NameOf } from './describeChange'
 import { paragraphs } from './paragraphs'
 import { RollCard } from '../../design/game/RollCard'
@@ -98,9 +99,23 @@ export function StoryLog({ campaignId, entries, language, live, turns, nameOf, s
             const npcTurn = byNpcEntry.get(entry.id)
             const turn = npcTurn ? undefined : byEntry.get(entry.id)
             const roll = turn && rollOfTurn(turn)
-            const attacks = (npcTurn ? npcTurn.npc_turns?.attacks : turn?.attacks) ?? []
+            const attacks = npcTurn
+              ? [...(npcTurn.npc_turns?.readied_attacks ?? []), ...(npcTurn.npc_turns?.attacks ?? [])]
+              : [
+                  ...(turn?.opportunity_attacks ?? []),
+                  ...(turn?.attacks ?? []),
+                  // the enemies' prose may be missing (failed or nobody to narrate); their rolls still count
+                  ...(turn?.npc_turns && !turn.npc_turns.entry_id
+                    ? [...turn.npc_turns.readied_attacks, ...turn.npc_turns.attacks]
+                    : []),
+                ]
+            // §14.1: the fight's start goes with the player's narration, or with the enemies' turn when they were faster
+            const started = turn ?? (npcTurn?.outpaced ? npcTurn : undefined)
             return (
               <li key={entry.id} className="flex flex-col gap-3">
+                {started?.initiative && (
+                  <InitiativeCard initiative={started.initiative} outpaced={!!started.outpaced} nameOf={nameOf} />
+                )}
                 {roll && <RollCard roll={roll} />}
                 <StoryEntry
                   campaignId={campaignId}
@@ -112,11 +127,23 @@ export function StoryLog({ campaignId, entries, language, live, turns, nameOf, s
                     <AttackCard key={index} attack={attack} nameOf={nameOf} />
                   ))}
                 </StoryEntry>
+                {turn?.readied && <p className="font-ui text-sm text-text-muted">{t('adventure.initiative.readied', { trigger: turn.readied.trigger })}</p>}
                 {turn?.spell && <SpellLine spell={turn.spell} />}
                 {turn && <ChangeSummary turn={turn} nameOf={nameOf} />}
               </li>
             )
           })}
+          {/* an outpaced turn whose enemy prose failed has no entry at all */}
+          {turns
+            .filter((turn) => turn.outpaced && !turn.npc_turns?.entry_id)
+            .map((turn) => (
+              <li key={turn.id} className="flex flex-col gap-3">
+                {turn.initiative && <InitiativeCard initiative={turn.initiative} outpaced nameOf={nameOf} />}
+                {(turn.npc_turns?.attacks ?? []).map((attack, index) => (
+                  <AttackCard key={index} attack={attack} nameOf={nameOf} />
+                ))}
+              </li>
+            ))}
           {live && (
             <LiveEntry
               live={live}

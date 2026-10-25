@@ -3,7 +3,8 @@ import { createCampaign, expectFitsAt, WIDTHS } from './helpers'
 
 // S26 against the real backend with the fake AI: "I attack" makes the player attack the first present
 // character, who strikes back in the NPC turn (`tests/e2e_server.py`). A game master edit makes that
-// character hostile first, so the fight goes on after the round.
+// character hostile first, so the fight goes on after the round. The fixed seed makes Ash win the
+// initiative, so the attack is carried out before the NPC's turn.
 
 test('[FP-095] [FP-096] [FP-097] a combat round: attack card, the NPC strikes back, health bars and combat state', async ({
   page,
@@ -34,7 +35,11 @@ test('[FP-095] [FP-096] [FP-097] a combat round: attack card, the NPC strikes ba
   await expect(others).toContainText('The blow is answered at once.')
   await expect(others.getByRole('region', { name: `Attack: ${npc?.name} against Ash` })).toBeVisible()
 
+  await expect(page.getByRole('region', { name: 'Roll for initiative!' })).toBeVisible()
   await expect(scene.getByText('In combat')).toBeVisible()
+  const order = scene.getByRole('region', { name: 'Initiative order' })
+  await expect(order).toContainText('Ash (you)')
+  await expect(order).toContainText(npc?.name ?? '')
   const after = Number(await npcHealth.getAttribute('aria-valuenow'))
   const hit = (await attack.textContent())?.includes('Damage')
   expect(after < before).toBe(Boolean(hit))

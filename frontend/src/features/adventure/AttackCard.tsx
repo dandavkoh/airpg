@@ -25,6 +25,11 @@ export function AttackCard({ attack, nameOf }: { attack: AttackOutcome; nameOf: 
         <DiceReveal className="font-display text-4xl text-accent-action">
           <span data-testid="attack-die">{result.die}</span>
         </DiceReveal>
+        {attack.dice.length > 1 && (
+          <span className="text-xs text-text-muted" data-testid="attack-dice">
+            {t('adventure.attack.dice', { dice: attack.dice.join(' / ') })}
+          </span>
+        )}
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <p className="font-semibold">{label}</p>
@@ -60,6 +65,11 @@ export function AttackCard({ attack, nameOf }: { attack: AttackOutcome; nameOf: 
         <Badge tone={result.hit ? 'success' : 'neutral'} icon={result.hit ? '✔' : '✕'}>
           {result.hit ? t('adventure.attack.hit') : t('adventure.attack.miss')}
         </Badge>
+        {attack.edge && (
+          <Badge tone={attack.edge === 'advantage' ? 'info' : 'warning'} icon={attack.edge === 'advantage' ? '▲' : '▼'}>
+            {t(`adventure.edge.${attack.edge}`)}
+          </Badge>
+        )}
         {result.defeated && (
           <Badge tone="danger" icon="☠">
             {t('adventure.attack.defeated')}

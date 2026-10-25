@@ -559,7 +559,8 @@
         "edge": "am Rand",
         "behind_cover": "in Deckung",
         "uncertain": "Lage unklar"
-      }
+      },
+      "dice": "Würfel {{dice}}"
     },
     "spell": {
       "cast": "Du wirkst {{name}} ({{cost}} Mana).",
@@ -585,6 +586,25 @@
       "title": "Du bist tot",
       "description": "Dieses Abenteuer geht hier nicht weiter. Lade einen früheren Spielstand, um es noch einmal zu versuchen.",
       "restore": "Spielstand laden"
+    },
+    "edge": {
+      "advantage": "Vorteil",
+      "disadvantage": "Nachteil"
+    },
+    "initiative": {
+      "title": "Initiative würfeln!",
+      "ambush": "Hinterhalt!",
+      "order": "Initiative-Reihenfolge",
+      "round": "Runde {{round}}",
+      "you": "{{name}} (du)",
+      "roll": "W20 {{dice}} {{modifier}}",
+      "surprised": "Überrascht",
+      "down": "Kampfunfähig",
+      "stealth": "{{name}} schleicht: W20 {{die}}, Heimlichkeit {{total}}",
+      "caught": "{{name}} wird überrumpelt (passive Wahrnehmung {{passive}})",
+      "noticed": "{{name}} bemerkt die Gefahr (passive Wahrnehmung {{passive}})",
+      "readied": "Bereitgehalten: {{trigger}}",
+      "outpaced": "Sie sind schneller – deine Aktion wartet. Sie steht für deinen Zug wieder im Eingabefeld."
     }
   },
   "campaignNav": {
@@ -1508,7 +1528,14 @@
       "while_away": "„Während du weg warst“ ab (Minuten)",
       "max_abilities": "Höchstzahl Fähigkeiten (0 = keine Grenze)",
       "max_spells": "Höchstzahl Zauber (0 = keine Grenze)",
-      "forget_to_learn": "An der Grenze eins vergessen, um Neues zu lernen"
+      "forget_to_learn": "An der Grenze eins vergessen, um Neues zu lernen",
+      "initiative": "Initiative",
+      "attribute": "Attribut",
+      "surprise": "Überraschung (lose_turn: 2014, disadvantage: 2024)",
+      "overload_disadvantage": "Überladen: Nachteil auf Initiative",
+      "round_seconds": "Sekunden pro Runde",
+      "roll_own": "Initiative-W20 selbst würfeln",
+      "opportunity_attacks": "Gelegenheitsangriffe"
     }
   },
   "map": {

@@ -127,6 +127,8 @@ export function useTurn(campaignId: string) {
         writePending(campaignId, null)
         if (turn.status === 'completed') {
           setFinished((turns) => [...turns, turn])
+          // §14.1: faster enemies acted first; the action was not carried out and waits in the input
+          if (turn.outpaced) setKept(pending.text)
           if (soundOn.current) playChime()
         }
         else {

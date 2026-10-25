@@ -215,3 +215,43 @@ async def test_a_fight_takes_its_rounds_as_game_time(make_app: MakeApp) -> None:
     after = state(app, cid)
     assert not after.in_combat and after.combat is None
     assert after.time.total_minutes - before == 1
+
+
+async def test_a_faster_companion_does_not_hold_back_the_players_attack(make_app: MakeApp) -> None:
+    app, http, cid, _ = await started(
+        make_app,
+        scripts.turn("You strike.", act(attacks=[attack("player", "grey-wolf")])),
+        npc_plan(("grey-wolf", None)),
+        npc_prose(),
+    )
+    hostile(app, cid, "Grey Wolf")
+    service: CampaignService = app.state.campaigns
+    campaign, s = service.repo.load(cid)
+    s.actors["player"].party_member_ids = ["hedda-brook"]
+    s.actors["player"].attributes["dexterity"] = 40  # +15 beats the wolf's best, 20 - 5
+    s.actors["hedda-brook"].attributes["dexterity"] = 100
+    service.repo.save(cid, s, campaign.version)
+    turn, _ = await play(http, cid, "I strike the wolf.")
+    assert turn["status"] == "completed", turn["error"]
+    assert turn["initiative"]["order"][0]["actor_id"] == "hedda-brook"
+    assert not turn["outpaced"] and [a["attacker_id"] for a in turn["attacks"]] == ["player"]
+    acted = [(t["actor_id"], t["round"]) for t in turn["npc_turns"]["turns"]]
+    assert acted[0] == ("hedda-brook", 1)  # her turn ahead of the player comes after the action
+
+
+async def test_the_initiative_record_does_not_reveal_hidden_characters(make_app: MakeApp) -> None:
+    app, http, cid, _ = await started(
+        make_app,
+        scripts.turn("You strike.", act(attacks=[attack("player", "grey-wolf")])),
+        npc_plan(),
+        npc_prose(),
+    )
+    hostile(app, cid, "Grey Wolf", "Shadow Cat")
+    service: CampaignService = app.state.campaigns
+    campaign, s = service.repo.load(cid)
+    s.actors["shadow-cat"].hidden_from_player = True
+    service.repo.save(cid, s, campaign.version)
+    turn, _ = await play(http, cid, "I strike the wolf.")
+    assert turn["status"] == "completed", turn["error"]
+    assert [c["actor_id"] for c in turn["initiative"]["order"]] == ["player", "grey-wolf"]
+    assert state(app, cid).combat is not None and state(app, cid).combat.get("shadow-cat")

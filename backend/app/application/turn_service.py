@@ -63,7 +63,7 @@ from app.core.errors import AppError, ErrorCode
 from app.domain.characters.actor import Actor, check_side
 from app.domain.characters.attributes import default_attributes
 from app.domain.characters.skills import SkillRegistry
-from app.domain.combat import AttackOutcome, can_act, hostile_here, resolve
+from app.domain.combat import AttackOutcome, can_act, hostile_here, is_hostile, resolve
 from app.domain.commands import (
     CheckHidden,
     Command,
@@ -589,6 +589,7 @@ class TurnService:
         state = self._ready(state, readied)
         initiative: InitiativeRecord | None = None
         unaware: set[str] = set()
+        ahead: list[Turn] = []  # turns before the player's first one in a fight just started
         if not rules.rp_mode and state.combat is None and extra and not intent.attacks:
             # a companion's attack starts the fight; the order is rolled before the NPC turns
             state = self.campaigns.apply(state, [SetCombat(in_combat=True)])
@@ -596,7 +597,10 @@ class TurnService:
             state, initiative, ahead = await self._start_fight(live, state, intent, extra)
             last_combat = state.combat
             unaware = initiative.ambush.surprised if initiative.ambush else set()
-            if any(t.kind == "act" for t in ahead):  # faster enemies first, the action waits
+            enemies_first = rules.combat_npc_turns.enabled and any(
+                t.kind == "act" and is_hostile(state, state.actors[t.actor_id]) for t in ahead
+            )
+            if enemies_first:  # faster enemies first, the action waits
                 return await self._outpaced(
                     campaign_id,
                     live,
@@ -727,14 +731,17 @@ class TurnService:
             if starts:  # an ambush springs, or the story started the fight
                 state, initiative = begin(state, rules, spot, extra=extra, hiders=hiders)
                 await live.emit("initiative", initiative.model_dump(mode="json"))
-            state = rejoin(state, rules, spot)
+            state = rejoin(state, rules, spot, extra)
             if state.combat is not None:
-                # the action was the player's turn: the order runs on after the player
+                # the action was the player's turn: the order runs on after the player.
+                # ponytail: a fight started in the story starts at the player, so faster
+                # enemies strike after the action in round 1; roll before the action (BL-66)
                 combat, turns = turns_until_player(state, state.combat, from_start=False)
                 state = self.campaigns.apply(state, [SetInitiative(combat=combat)])
                 last_combat = state.combat
                 if hostile_here(state, spot):
-                    state, npc_turns = await npcs.fight(state, turns)
+                    # faster companions (no faster enemy) act after the action, before the rest
+                    state, npc_turns = await npcs.fight(state, [*ahead, *turns])
             else:
                 state, npc_turns = await npcs.run(state, acted)
         if npc_turns:
@@ -1082,7 +1089,7 @@ class TurnService:
         scene = state.actors[state.player_id].location_id or ""
         die = None
         if rules.combat.initiative.roll_own:  # the player throws the initiative d20
-            die = int(await self._wait(live, "roll", intent.reason, "initiative"))
+            die = int(await self._wait(live, "roll", intent.reason, "Initiative"))
         hiders = [state.player_id] if intent.ambush and not state.in_combat else []
         state, initiative = begin(
             state, rules, scene, extra=extra, hiders=hiders, by_player=True, player_die=die

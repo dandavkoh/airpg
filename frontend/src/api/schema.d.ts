@@ -2727,6 +2727,18 @@ export interface components {
             minutes: number;
         };
         /**
+         * Ambush
+         * @description Who sprang the ambush, their stealth rolls and who noticed it.
+         */
+        Ambush: {
+            /** By Player */
+            by_player: boolean;
+            /** Stealth */
+            stealth: components["schemas"]["StealthRoll"][];
+            /** Notices */
+            notices: components["schemas"]["Notice"][];
+        };
+        /**
          * AnswerQuestOffer
          * @description Accepting moves the offer into the journal (legacy `resolveConfirmation`).
          */
@@ -2744,9 +2756,9 @@ export interface components {
         /** AppliedChange */
         AppliedChange: {
             /** Change */
-            change: components["schemas"]["ItemAppear"] | components["schemas"]["PickUp"] | components["schemas"]["Drop"] | components["schemas"]["Transfer"] | components["schemas"]["Consume"] | components["schemas"]["Damage"] | components["schemas"]["Heal"] | components["schemas"]["StatusGained"] | components["schemas"]["StatusLost"] | components["schemas"]["NeedChange"] | components["schemas"]["Currency"] | components["schemas"]["Experience"] | components["schemas"]["ItemUsed"] | components["schemas"]["DefeatedEnemy"] | components["schemas"]["Condition"] | components["schemas"]["NewSkill"] | components["schemas"]["NpcAppear"] | components["schemas"]["NpcArrival"] | components["schemas"]["NpcDeparture"] | components["schemas"]["PlayerMoved"] | components["schemas"]["NewExit"] | components["schemas"]["QuestReceived"] | components["schemas"]["ObjectiveCompleted"] | components["schemas"]["Description"] | components["schemas"]["ScheduleEvent"] | components["schemas"]["Combat"] | components["schemas"]["DispositionChange"] | components["schemas"]["HostileToFriendly"] | components["schemas"]["Relationship"] | components["schemas"]["FactionReputation"] | components["schemas"]["Party"] | components["schemas"]["ModuleInstalled"] | components["schemas"]["ModuleRemoved"] | components["schemas"]["ImplantInstalled"] | components["schemas"]["ImplantRemoved"] | components["schemas"]["SpellLearned"] | components["schemas"]["TrackerChange"] | components["schemas"]["VehicleDeparts"] | components["schemas"]["DangerLevel"] | components["schemas"]["Hide"] | components["schemas"]["Mystery"] | components["schemas"]["TimePassed"];
+            change: components["schemas"]["ItemAppear"] | components["schemas"]["PickUp"] | components["schemas"]["Drop"] | components["schemas"]["Transfer"] | components["schemas"]["Consume"] | components["schemas"]["Damage"] | components["schemas"]["Heal"] | components["schemas"]["StatusGained"] | components["schemas"]["StatusLost"] | components["schemas"]["NeedChange"] | components["schemas"]["Currency"] | components["schemas"]["Experience"] | components["schemas"]["ItemUsed"] | components["schemas"]["DefeatedEnemy"] | components["schemas"]["Condition"] | components["schemas"]["NewSkill"] | components["schemas"]["NpcAppear"] | components["schemas"]["NpcArrival"] | components["schemas"]["NpcDeparture"] | components["schemas"]["PlayerMoved"] | components["schemas"]["NewExit"] | components["schemas"]["QuestReceived"] | components["schemas"]["ObjectiveCompleted"] | components["schemas"]["Description"] | components["schemas"]["ScheduleEvent"] | components["schemas"]["app__ai__schemas__changes__Combat"] | components["schemas"]["DispositionChange"] | components["schemas"]["HostileToFriendly"] | components["schemas"]["Relationship"] | components["schemas"]["FactionReputation"] | components["schemas"]["Party"] | components["schemas"]["ModuleInstalled"] | components["schemas"]["ModuleRemoved"] | components["schemas"]["ImplantInstalled"] | components["schemas"]["ImplantRemoved"] | components["schemas"]["SpellLearned"] | components["schemas"]["TrackerChange"] | components["schemas"]["VehicleDeparts"] | components["schemas"]["DangerLevel"] | components["schemas"]["Hide"] | components["schemas"]["Mystery"] | components["schemas"]["TimePassed"];
             /** Commands */
-            commands: (components["schemas"]["AddThing"] | components["schemas"]["MoveThing"] | components["schemas"]["SplitStack"] | components["schemas"]["MergeStacks"] | components["schemas"]["InstallModule"] | components["schemas"]["RemoveModule"] | components["schemas"]["InstallImplant"] | components["schemas"]["RemoveImplant"] | components["schemas"]["SpendNeed"] | components["schemas"]["LearnSpell"] | components["schemas"]["EditSpell"] | components["schemas"]["QueueSpell"] | components["schemas"]["SwapSpell"] | components["schemas"]["RemoveSpell"] | components["schemas"]["RemoveThing"] | components["schemas"]["ChangeHealth"] | components["schemas"]["AddStatusEffect"] | components["schemas"]["EditStatusEffect"] | components["schemas"]["RemoveStatusEffect"] | components["schemas"]["ChangeNeed"] | components["schemas"]["ChangeCurrency"] | components["schemas"]["AwardXp"] | components["schemas"]["AddSkill"] | components["schemas"]["SetCondition"] | components["schemas"]["CountDownCorpses"] | components["schemas"]["Equip"] | components["schemas"]["Unequip"] | components["schemas"]["AddActor"] | components["schemas"]["MoveActor"] | components["schemas"]["AddLocation"] | components["schemas"]["AddExit"] | components["schemas"]["RemoveExit"] | components["schemas"]["UpdateLocation"] | components["schemas"]["AddRegion"] | components["schemas"]["AddRegionStub"] | components["schemas"]["RemoveRegionStub"] | components["schemas"]["RemoveLocation"] | components["schemas"]["VisitLocation"] | components["schemas"]["SetFavorite"] | components["schemas"]["SetCalendar"] | components["schemas"]["AddHistory"] | components["schemas"]["AdvanceTime"] | components["schemas"]["UpdateThing"] | components["schemas"]["AddScheduledEvent"] | components["schemas"]["SettleScheduledEvent"] | components["schemas"]["UseRandomEventSeed"] | components["schemas"]["SetCombat"] | components["schemas"]["ChangeDisposition"] | components["schemas"]["Befriend"] | components["schemas"]["SetRelationship"] | components["schemas"]["ChangeStanding"] | components["schemas"]["SetPartyMember"] | components["schemas"]["AddFaction"] | components["schemas"]["UpdateFaction"] | components["schemas"]["RemoveFaction"] | components["schemas"]["AddMemory"] | components["schemas"]["SetBarterSession"] | components["schemas"]["EndBarterSession"] | components["schemas"]["SetTradeState"] | components["schemas"]["OffscreenUpdate"] | components["schemas"]["CheckOffscreen"] | components["schemas"]["AddSceneSummary"] | components["schemas"]["SetGuidance"] | components["schemas"]["SetShortDescription"] | components["schemas"]["SetAbilityOptions"] | components["schemas"]["ChooseAbilities"] | components["schemas"]["GrantAbilities"] | components["schemas"]["IncreaseAttribute"] | components["schemas"]["IncreaseSkill"] | components["schemas"]["RaiseAttributes"] | components["schemas"]["AddQuest"] | components["schemas"]["AddQuestOffer"] | components["schemas"]["AnswerQuestOffer"] | components["schemas"]["ClaimQuestReward"] | components["schemas"]["AdjustDisposition"] | components["schemas"]["SetQuestPaused"] | components["schemas"]["RemoveQuest"] | components["schemas"]["SetTracker"] | components["schemas"]["RemoveTracker"] | components["schemas"]["CompleteObjective"] | components["schemas"]["Revive"] | components["schemas"]["SetLevel"] | components["schemas"]["SetNeed"] | components["schemas"]["SetLastSeen"] | components["schemas"]["ResetSkills"] | components["schemas"]["ResetAttributes"] | components["schemas"]["ForgetSpells"] | components["schemas"]["ForgetAbilities"] | components["schemas"]["EditAbility"] | components["schemas"]["AddAbility"] | components["schemas"]["ForgetAbility"] | components["schemas"]["SetRules"] | components["schemas"]["SetLorebook"] | components["schemas"]["RemoveLorebook"] | components["schemas"]["NoteMystery"] | components["schemas"]["SetPlot"] | components["schemas"]["MarkMysteriesChecked"] | components["schemas"]["UpdateRegion"] | components["schemas"]["SetImage"] | components["schemas"]["UpdateActor"] | components["schemas"]["DepartVehicle"] | components["schemas"]["SetHidden"] | components["schemas"]["CheckHidden"] | components["schemas"]["TryToHide"])[];
+            commands: (components["schemas"]["AddThing"] | components["schemas"]["MoveThing"] | components["schemas"]["SplitStack"] | components["schemas"]["MergeStacks"] | components["schemas"]["InstallModule"] | components["schemas"]["RemoveModule"] | components["schemas"]["InstallImplant"] | components["schemas"]["RemoveImplant"] | components["schemas"]["SpendNeed"] | components["schemas"]["LearnSpell"] | components["schemas"]["EditSpell"] | components["schemas"]["QueueSpell"] | components["schemas"]["SwapSpell"] | components["schemas"]["RemoveSpell"] | components["schemas"]["RemoveThing"] | components["schemas"]["ChangeHealth"] | components["schemas"]["AddStatusEffect"] | components["schemas"]["EditStatusEffect"] | components["schemas"]["RemoveStatusEffect"] | components["schemas"]["ChangeNeed"] | components["schemas"]["ChangeCurrency"] | components["schemas"]["AwardXp"] | components["schemas"]["AddSkill"] | components["schemas"]["SetCondition"] | components["schemas"]["CountDownCorpses"] | components["schemas"]["Equip"] | components["schemas"]["Unequip"] | components["schemas"]["AddActor"] | components["schemas"]["MoveActor"] | components["schemas"]["AddLocation"] | components["schemas"]["AddExit"] | components["schemas"]["RemoveExit"] | components["schemas"]["UpdateLocation"] | components["schemas"]["AddRegion"] | components["schemas"]["AddRegionStub"] | components["schemas"]["RemoveRegionStub"] | components["schemas"]["RemoveLocation"] | components["schemas"]["VisitLocation"] | components["schemas"]["SetFavorite"] | components["schemas"]["SetCalendar"] | components["schemas"]["AddHistory"] | components["schemas"]["AdvanceTime"] | components["schemas"]["UpdateThing"] | components["schemas"]["AddScheduledEvent"] | components["schemas"]["SettleScheduledEvent"] | components["schemas"]["UseRandomEventSeed"] | components["schemas"]["SetCombat"] | components["schemas"]["SetInitiative"] | components["schemas"]["ChangeDisposition"] | components["schemas"]["Befriend"] | components["schemas"]["SetRelationship"] | components["schemas"]["ChangeStanding"] | components["schemas"]["SetPartyMember"] | components["schemas"]["AddFaction"] | components["schemas"]["UpdateFaction"] | components["schemas"]["RemoveFaction"] | components["schemas"]["AddMemory"] | components["schemas"]["SetBarterSession"] | components["schemas"]["EndBarterSession"] | components["schemas"]["SetTradeState"] | components["schemas"]["OffscreenUpdate"] | components["schemas"]["CheckOffscreen"] | components["schemas"]["AddSceneSummary"] | components["schemas"]["SetGuidance"] | components["schemas"]["SetShortDescription"] | components["schemas"]["SetAbilityOptions"] | components["schemas"]["ChooseAbilities"] | components["schemas"]["GrantAbilities"] | components["schemas"]["IncreaseAttribute"] | components["schemas"]["IncreaseSkill"] | components["schemas"]["RaiseAttributes"] | components["schemas"]["AddQuest"] | components["schemas"]["AddQuestOffer"] | components["schemas"]["AnswerQuestOffer"] | components["schemas"]["ClaimQuestReward"] | components["schemas"]["AdjustDisposition"] | components["schemas"]["SetQuestPaused"] | components["schemas"]["RemoveQuest"] | components["schemas"]["SetTracker"] | components["schemas"]["RemoveTracker"] | components["schemas"]["CompleteObjective"] | components["schemas"]["Revive"] | components["schemas"]["SetLevel"] | components["schemas"]["SetNeed"] | components["schemas"]["SetLastSeen"] | components["schemas"]["ResetSkills"] | components["schemas"]["ResetAttributes"] | components["schemas"]["ForgetSpells"] | components["schemas"]["ForgetAbilities"] | components["schemas"]["EditAbility"] | components["schemas"]["AddAbility"] | components["schemas"]["ForgetAbility"] | components["schemas"]["SetRules"] | components["schemas"]["SetLorebook"] | components["schemas"]["RemoveLorebook"] | components["schemas"]["NoteMystery"] | components["schemas"]["SetPlot"] | components["schemas"]["MarkMysteriesChecked"] | components["schemas"]["UpdateRegion"] | components["schemas"]["SetImage"] | components["schemas"]["UpdateActor"] | components["schemas"]["DepartVehicle"] | components["schemas"]["SetHidden"] | components["schemas"]["CheckHidden"] | components["schemas"]["TryToHide"])[];
         };
         /**
          * AreaPosition
@@ -2773,6 +2785,14 @@ export interface components {
              */
             circumstances_dropped: boolean;
             result: components["schemas"]["AttackResult"];
+            /** @description Advantage or disadvantage on the roll. */
+            edge?: components["schemas"]["Edge"] | null;
+            /**
+             * Dice
+             * @description Every d20 rolled; `result.die` counted.
+             * @default []
+             */
+            dice: number[];
         };
         /** AttackPlan */
         AttackPlan: {
@@ -2824,6 +2844,29 @@ export interface components {
             remaining_health: number | null;
             /** Defeated */
             defeated: boolean;
+        };
+        /** AttackSpec */
+        AttackSpec: {
+            /** Attacker Id */
+            attacker_id: string;
+            /** Targets */
+            targets: components["schemas"]["TargetSpec"][];
+            /** Weapon Id */
+            weapon_id?: string | null;
+            /** Attack Skill */
+            attack_skill?: string | null;
+            /** Damage Attribute */
+            damage_attribute?: string | null;
+            /**
+             * Circumstances
+             * @default []
+             */
+            circumstances: number[];
+            /**
+             * Area
+             * @default false
+             */
+            area: boolean;
         };
         /** AttributeLine */
         AttributeLine: {
@@ -3147,6 +3190,14 @@ export interface components {
              *         "3": 1,
              *         "4": 2,
              *         "5": 3
+             *       },
+             *       "initiative": {
+             *         "attribute": "dexterity",
+             *         "opportunity_attacks": true,
+             *         "overload_disadvantage": true,
+             *         "roll_own": false,
+             *         "round_seconds": 6,
+             *         "surprise": "lose_turn"
              *       }
              *     }
              */
@@ -3164,7 +3215,7 @@ export interface components {
              * @default {
              *       "enabled": true,
              *       "max_friendly": 2,
-             *       "max_hostile": 2,
+             *       "max_hostile": 6,
              *       "frequency": 1
              *     }
              */
@@ -3840,22 +3891,6 @@ export interface components {
             /** Lighting */
             lighting: string | null;
         };
-        /**
-         * Combat
-         * @description Combat starts (someone is about to fight the player or the party) or is over.
-         */
-        Combat: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "combat";
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "started" | "ended";
-        };
         /** CombatRules */
         CombatRules: {
             /**
@@ -3896,6 +3931,58 @@ export interface components {
             effectiveness_multipliers: {
                 [key: string]: number;
             };
+            /**
+             * @default {
+             *       "attribute": "dexterity",
+             *       "surprise": "lose_turn",
+             *       "overload_disadvantage": true,
+             *       "round_seconds": 6,
+             *       "roll_own": false,
+             *       "opportunity_attacks": true
+             *     }
+             */
+            initiative: components["schemas"]["InitiativeRules"];
+        };
+        /**
+         * Combatant
+         * @description One place in the initiative order with the roll that earned it.
+         */
+        Combatant: {
+            /** Actor Id */
+            actor_id: string;
+            /**
+             * Initiative
+             * @description The kept d20 plus the modifier.
+             */
+            initiative: number;
+            /**
+             * Dice
+             * @description Every d20 rolled.
+             */
+            dice: number[];
+            /**
+             * Modifier
+             * @description Attribute modifier of the initiative attribute.
+             */
+            modifier: number;
+            edge?: components["schemas"]["Edge"] | null;
+            /**
+             * Score
+             * @description The initiative attribute's value; breaks ties.
+             */
+            score: number;
+            /**
+             * Surprised
+             * @description Loses its first turn (D&D 2014 surprise).
+             * @default false
+             */
+            surprised: boolean;
+            /**
+             * Reaction Used
+             * @description Regained at the start of its own turn.
+             * @default false
+             */
+            reaction_used: boolean;
         };
         /** CompleteObjective */
         CompleteObjective: {
@@ -4269,6 +4356,12 @@ export interface components {
              */
             quantity: number;
         };
+        /**
+         * Edge
+         * @description D&D advantage and disadvantage: two d20, the higher or the lower counts.
+         * @enum {string}
+         */
+        Edge: "advantage" | "disadvantage";
         /**
          * EditAbility
          * @description A known ability gets a new name, descriptions or type (FP-034).
@@ -5053,6 +5146,53 @@ export interface components {
             amount: number;
         };
         /**
+         * InitiativeRecord
+         * @description A fight that started in this turn: the rolled order and, for an ambush, who noticed.
+         */
+        InitiativeRecord: {
+            /** Order */
+            order: components["schemas"]["Combatant"][];
+            /** @description Stealth against passive perception. */
+            ambush?: components["schemas"]["Ambush"] | null;
+        };
+        /**
+         * InitiativeRules
+         * @description D&D 5e initiative (docs/rules.md §14.1): a Dexterity check rolled once per fight.
+         */
+        InitiativeRules: {
+            /**
+             * Attribute
+             * @default dexterity
+             */
+            attribute: string;
+            /**
+             * Surprise
+             * @default lose_turn
+             * @enum {string}
+             */
+            surprise: "lose_turn" | "disadvantage";
+            /**
+             * Overload Disadvantage
+             * @default true
+             */
+            overload_disadvantage: boolean;
+            /**
+             * Round Seconds
+             * @default 6
+             */
+            round_seconds: number;
+            /**
+             * Roll Own
+             * @default false
+             */
+            roll_own: boolean;
+            /**
+             * Opportunity Attacks
+             * @default true
+             */
+            opportunity_attacks: boolean;
+        };
+        /**
          * InstallImplant
          * @description FP-181 (legacy `ActorAttachmentSystem.install`); `capacity` per slot closes the legacy
          *     gap of unlimited slots.
@@ -5131,10 +5271,27 @@ export interface components {
             spell?: string | null;
             /**
              * Attacks
-             * @description Attacks the action makes now: the player's, and those of companions who act at once. Empty when nobody attacks.
+             * @description The player's own attacks in this action (companions act on their own turn). Empty when the player does not attack.
              * @default []
              */
             attacks: components["schemas"]["AttackPlan"][];
+            /**
+             * Ambush
+             * @description True when the player attacks from hiding or lies in wait so the targets may not see it coming (the game rolls stealth against their perception).
+             * @default false
+             */
+            ambush: boolean;
+            /**
+             * Disengage
+             * @description True when the player carefully withdraws from a fight (no attack this turn, leaving provokes no opportunity attacks).
+             * @default false
+             */
+            disengage: boolean;
+            /**
+             * Ready
+             * @description Only when the player holds the attacks until something happens: the trigger in a few words (e.g. 'when the orc charges'). Otherwise null.
+             */
+            ready?: string | null;
             /**
              * Search
              * @description True when the player actively searches for hidden people (the game rolls the perception checks; leave check null for it).
@@ -6043,6 +6200,18 @@ export interface components {
              */
             resolved: boolean;
         };
+        /** Notice */
+        Notice: {
+            /** Actor Id */
+            actor_id: string;
+            /** Passive Perception */
+            passive_perception: number;
+            /**
+             * Surprised
+             * @description Every hider's stealth met its passive perception.
+             */
+            surprised: boolean;
+        };
         /** NpcAction */
         NpcAction: {
             /** Actor Id */
@@ -6183,6 +6352,24 @@ export interface components {
              * @default []
              */
             notes: string[];
+            /**
+             * Turns
+             * @description In a fight: every turn in initiative order (rules §14.1).
+             * @default []
+             */
+            turns: components["schemas"]["Turn"][];
+            /**
+             * Rule Attacks
+             * @description Who attacked by the rules because no plan named them.
+             * @default []
+             */
+            rule_attacks: string[];
+            /**
+             * Readied Attacks
+             * @description The player's readied attacks that went off.
+             * @default []
+             */
+            readied_attacks: components["schemas"]["AttackOutcome"][];
         };
         /**
          * NpcTurnRules
@@ -6788,6 +6975,16 @@ export interface components {
              */
             multiplier: number;
         };
+        /**
+         * ReadiedAction
+         * @description The player's Ready action: held attacks that go off before the trigger's action.
+         */
+        ReadiedAction: {
+            /** Trigger */
+            trigger: string;
+            /** Attacks */
+            attacks: components["schemas"]["AttackSpec"][];
+        };
         /** RefillNeedsTool */
         RefillNeedsTool: {
             /**
@@ -6989,7 +7186,7 @@ export interface components {
         /** RejectedChange */
         RejectedChange: {
             /** Change */
-            change: components["schemas"]["ItemAppear"] | components["schemas"]["PickUp"] | components["schemas"]["Drop"] | components["schemas"]["Transfer"] | components["schemas"]["Consume"] | components["schemas"]["Damage"] | components["schemas"]["Heal"] | components["schemas"]["StatusGained"] | components["schemas"]["StatusLost"] | components["schemas"]["NeedChange"] | components["schemas"]["Currency"] | components["schemas"]["Experience"] | components["schemas"]["ItemUsed"] | components["schemas"]["DefeatedEnemy"] | components["schemas"]["Condition"] | components["schemas"]["NewSkill"] | components["schemas"]["NpcAppear"] | components["schemas"]["NpcArrival"] | components["schemas"]["NpcDeparture"] | components["schemas"]["PlayerMoved"] | components["schemas"]["NewExit"] | components["schemas"]["QuestReceived"] | components["schemas"]["ObjectiveCompleted"] | components["schemas"]["Description"] | components["schemas"]["ScheduleEvent"] | components["schemas"]["Combat"] | components["schemas"]["DispositionChange"] | components["schemas"]["HostileToFriendly"] | components["schemas"]["Relationship"] | components["schemas"]["FactionReputation"] | components["schemas"]["Party"] | components["schemas"]["ModuleInstalled"] | components["schemas"]["ModuleRemoved"] | components["schemas"]["ImplantInstalled"] | components["schemas"]["ImplantRemoved"] | components["schemas"]["SpellLearned"] | components["schemas"]["TrackerChange"] | components["schemas"]["VehicleDeparts"] | components["schemas"]["DangerLevel"] | components["schemas"]["Hide"] | components["schemas"]["Mystery"] | components["schemas"]["TimePassed"];
+            change: components["schemas"]["ItemAppear"] | components["schemas"]["PickUp"] | components["schemas"]["Drop"] | components["schemas"]["Transfer"] | components["schemas"]["Consume"] | components["schemas"]["Damage"] | components["schemas"]["Heal"] | components["schemas"]["StatusGained"] | components["schemas"]["StatusLost"] | components["schemas"]["NeedChange"] | components["schemas"]["Currency"] | components["schemas"]["Experience"] | components["schemas"]["ItemUsed"] | components["schemas"]["DefeatedEnemy"] | components["schemas"]["Condition"] | components["schemas"]["NewSkill"] | components["schemas"]["NpcAppear"] | components["schemas"]["NpcArrival"] | components["schemas"]["NpcDeparture"] | components["schemas"]["PlayerMoved"] | components["schemas"]["NewExit"] | components["schemas"]["QuestReceived"] | components["schemas"]["ObjectiveCompleted"] | components["schemas"]["Description"] | components["schemas"]["ScheduleEvent"] | components["schemas"]["app__ai__schemas__changes__Combat"] | components["schemas"]["DispositionChange"] | components["schemas"]["HostileToFriendly"] | components["schemas"]["Relationship"] | components["schemas"]["FactionReputation"] | components["schemas"]["Party"] | components["schemas"]["ModuleInstalled"] | components["schemas"]["ModuleRemoved"] | components["schemas"]["ImplantInstalled"] | components["schemas"]["ImplantRemoved"] | components["schemas"]["SpellLearned"] | components["schemas"]["TrackerChange"] | components["schemas"]["VehicleDeparts"] | components["schemas"]["DangerLevel"] | components["schemas"]["Hide"] | components["schemas"]["Mystery"] | components["schemas"]["TimePassed"];
             /** Code */
             code: string;
             /** Reason */
@@ -7398,6 +7595,8 @@ export interface components {
              * @description FP-097: a fight is going on.
              */
             in_combat: boolean;
+            /** @description §14.1: initiative order and round, without hidden characters. */
+            combat?: components["schemas"]["app__domain__encounter__Combat"] | null;
             /**
              * Max Health
              * @description FP-095: maximum health of the player and of every present character, for health bars; derived on the server.
@@ -7636,7 +7835,10 @@ export interface components {
             type: "set_calendar";
             calendar: components["schemas"]["Calendar"];
         };
-        /** SetCombat */
+        /**
+         * SetCombat
+         * @description A fight starts or ends; an ending fight drops its initiative order.
+         */
         SetCombat: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -7723,6 +7925,19 @@ export interface components {
             id: string;
             /** Image Id */
             image_id: string | null;
+        };
+        /**
+         * SetInitiative
+         * @description The initiative order and round (rules §14.1), built by `domain/initiative.py`; an
+         *     order means a fight is under way.
+         */
+        SetInitiative: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "set_initiative";
+            combat: components["schemas"]["app__domain__encounter__Combat"] | null;
         };
         /** SetLastSeen */
         SetLastSeen: {
@@ -8320,6 +8535,15 @@ export interface components {
             /** Remaining Minutes */
             remaining_minutes?: number | null;
         };
+        /** StealthRoll */
+        StealthRoll: {
+            /** Actor Id */
+            actor_id: string;
+            /** Die */
+            die: number;
+            /** Total */
+            total: number;
+        };
         /** Step */
         Step: {
             /** Exit Id */
@@ -8424,6 +8648,27 @@ export interface components {
              * @default []
              */
             circumstance_modifiers: components["schemas"]["CircumstanceModifier"][];
+        };
+        /** TargetSpec */
+        TargetSpec: {
+            /** Target Id */
+            target_id: string;
+            /** Effectiveness */
+            effectiveness?: number | null;
+            /** @default center */
+            position: components["schemas"]["AreaPosition"];
+            /**
+             * Defense Skills
+             * @default []
+             */
+            defense_skills: string[];
+            /** Toughness Attribute */
+            toughness_attribute?: string | null;
+            /**
+             * Circumstances
+             * @default []
+             */
+            circumstances: number[];
         };
         /** TeleportThingTool */
         TeleportThingTool: {
@@ -8868,6 +9113,27 @@ export interface components {
             /** Actor Id */
             actor_id: string;
         };
+        /**
+         * Turn
+         * @description One turn between two player inputs: it acts, it is down (dead, incapacitated), or it
+         *     loses the turn to surprise. `repeat`: its second turn in the same stretch.
+         */
+        Turn: {
+            /** Actor Id */
+            actor_id: string;
+            /** Round */
+            round: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "act" | "down" | "surprised";
+            /**
+             * Repeat
+             * @default false
+             */
+            repeat: boolean;
+        };
         /** TurnError */
         TurnError: {
             /** Code */
@@ -8961,6 +9227,22 @@ export interface components {
             upkeep: components["schemas"]["UpkeepRecord"][];
             /** @description What the NPCs did afterwards. */
             npc_turns?: components["schemas"]["NpcTurnRecord"] | null;
+            /** @description A fight started in this turn: the initiative order (rules §14.1). */
+            initiative?: components["schemas"]["InitiativeRecord"] | null;
+            /**
+             * Outpaced
+             * @description Faster enemies took their turns first; the action was not carried out and is the player's to make again.
+             * @default false
+             */
+            outpaced: boolean;
+            /**
+             * Opportunity Attacks
+             * @description Enemies striking the fleeing player (rules §14.1).
+             * @default []
+             */
+            opportunity_attacks: components["schemas"]["AttackOutcome"][];
+            /** @description The action the player readied for a trigger. */
+            readied?: components["schemas"]["ReadiedAction"] | null;
             /**
              * Ai Calls
              * @default []
@@ -9503,6 +9785,37 @@ export interface components {
         WorldProfileList: {
             /** Profiles */
             profiles: components["schemas"]["WorldProfileEntry"][];
+        };
+        /**
+         * Combat
+         * @description Combat starts (someone is about to fight the player or the party) or is over.
+         */
+        app__ai__schemas__changes__Combat: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "combat";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "started" | "ended";
+        };
+        /**
+         * Combat
+         * @description The running fight: initiative order (highest first) and the current round. Between two
+         *     turns it is always the player's turn; the order is rolled once per fight.
+         */
+        app__domain__encounter__Combat: {
+            /**
+             * Round
+             * @default 1
+             */
+            round: number;
+            /** Order */
+            order: components["schemas"]["Combatant"][];
+            readied?: components["schemas"]["ReadiedAction"] | null;
         };
     };
     responses: never;

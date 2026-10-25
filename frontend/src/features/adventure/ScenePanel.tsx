@@ -17,6 +17,7 @@ import { CampaignThemeSelect } from '../../design/theme/CampaignThemeSelect'
 import { ExitList } from './ExitList'
 import { Trackers } from './Trackers'
 import { GameClock } from './GameClock'
+import { InitiativeTracker } from './Initiative'
 
 interface ScenePanelProps {
   campaignId: string
@@ -41,12 +42,21 @@ export function ScenePanel({ campaignId, scene, calendar, onMove, onPickUp, busy
     max === undefined ? whole(value, i18n.language) : t('adventure.scene.healthValue', { value: whole(value, i18n.language), max: whole(max, i18n.language) })
   return (
     <div className="flex flex-col gap-5 font-ui">
-      {scene.in_combat && (
-        <p>
-          <Badge tone="danger" icon="⚔">
-            {t('adventure.scene.inCombat')}
-          </Badge>
-        </p>
+      {scene.combat ? (
+        <InitiativeTracker
+          combat={scene.combat}
+          playerId={scene.player.id}
+          nameOf={(id) => (id === scene.player.id ? scene.player.name : (scene.present.find((a) => a.id === id)?.name ?? id ?? ''))}
+          down={new Set(scene.present.filter((a) => a.is_dead || a.is_incapacitated).map((a) => a.id))}
+        />
+      ) : (
+        scene.in_combat && (
+          <p>
+            <Badge tone="danger" icon="⚔">
+              {t('adventure.scene.inCombat')}
+            </Badge>
+          </p>
+        )
       )}
       {calendar && <GameClock calendar={calendar} scene={scene} />}
       <Meter

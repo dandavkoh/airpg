@@ -17,7 +17,7 @@
 
 | Feld | Typ | Inhalt |
 |---|---|---|
-| `schema_version` | int | Format des Zustands; aktuell 2 (1 → 2: die nie gelesene Regel `faction_count` entfällt, die Fraktionszahl setzt `world.default_faction_count`) |
+| `schema_version` | int | Format des Zustands; aktuell 3 (1 → 2: die nie gelesene Regel `faction_count` entfällt, die Fraktionszahl setzt `world.default_faction_count`; 2 → 3: `combat` kommt dazu, `null`, ein laufender Kampf würfelt die Initiative beim nächsten Zug) |
 | `language` | BCP-47 | Erzählsprache der Kampagne |
 | `world` | `WorldProfile` | Setting, Ton, Prompt-Bausteine, Startwerte, `ui_theme`, Modul- und Implantat-Begriffe |
 | `rules` | `CampaignRules` | Formeln, Grenzen, Intervalle, Spielleitermodus |
@@ -37,6 +37,7 @@
 | `trackers` | Id → `Tracker` | Countdowns und Fortschrittsanzeigen |
 | `scheduled_events` | Id → `ScheduledEvent` | geplante Ereignisse |
 | `mystery_boxes`, `mystery_threads` | Id → … | Mysterien und ihre Fäden |
+| `combat` | `Combat` \| null | laufender Kampf (Regeln §14.1): Runde, Initiativereihenfolge (`Combatant`: Wurf, Würfel, Bonus, Vorteil/Nachteil, Attributwert, überrascht, Reaktion verbraucht), bereitgehaltene Aktion des Spielers; nur mit `in_combat` |
 | `history` | Liste `HistoryEntry` | Verlauf (Eingaben, Erzählung, Ereignisse, Berichte bei der Rückkehr) |
 | `scenes` | Liste `SceneSummary` | Szenenzusammenfassungen für den Kontext |
 

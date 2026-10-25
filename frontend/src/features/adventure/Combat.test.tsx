@@ -22,6 +22,7 @@ const outcome = (overrides: Partial<Schemas['AttackOutcome']> = {}): Schemas['At
   area: false,
   position: null,
   circumstances_dropped: false,
+  dice: [17],
   result: { die: 17, hit_total: 26, hit_dc: 14, defense: 3, hit: true, hit_degree: 1.5, damage: 6, remaining_health: 4, defeated: false },
   ...overrides,
 })
@@ -178,5 +179,106 @@ describe('Combat', () => {
     const area = await screen.findByRole('complementary', { name: 'Scene' })
     await within(area).findByRole('meter', { name: 'Health of Hedda Brook' })
     expect(within(area).queryByText('In combat')).not.toBeInTheDocument()
+  })
+
+  test('[FP-097] the scene shows the initiative order with the round, the player marked and the surprised', async () => {
+    server.use(
+      http.get(api('/campaigns/:id/scene'), () =>
+        HttpResponse.json(
+          scene({
+            present: [wolf],
+            in_combat: true,
+            combat: {
+              round: 2,
+              order: [
+                { actor_id: 'grey-wolf', initiative: 19, dice: [17], modifier: 2, score: 14, surprised: true },
+                { actor_id: 'player', initiative: 12, dice: [12], modifier: 0, score: 10 },
+              ],
+              readied: { trigger: 'when the wolf charges', attacks: [{ attacker_id: 'player', targets: [{ target_id: 'grey-wolf' }] }] },
+            },
+            max_health: { player: 20, 'grey-wolf': 10 },
+            player: { id: 'player', name: 'Ash', health: 12, attributes: {} },
+          } as unknown as Partial<Schemas['SceneView']>),
+        ),
+      ),
+    )
+    renderApp(PATH)
+    const order = await screen.findByRole('region', { name: 'Initiative order' })
+    expect(order).toHaveTextContent('Round 2')
+    const [first, second] = within(order).getAllByRole('listitem')
+    expect(first).toHaveTextContent('19Grey WolfSurprised')
+    expect(second).toHaveTextContent('12Ash (you)')
+    expect(second).toHaveAttribute('aria-current', 'step')
+    expect(order).toHaveTextContent('Readied: when the wolf charges')
+  })
+
+  test('[FP-097] an ambush shows stealth against passive perception and the blow with advantage', async () => {
+    const ambushed = {
+      ...record(),
+      attacks: [outcome({ edge: 'advantage', dice: [17, 4] })],
+      initiative: {
+        order: [
+          { actor_id: 'player', initiative: 22, dice: [20], modifier: 2, score: 14 },
+          { actor_id: 'grey-wolf', initiative: 5, dice: [6], modifier: -1, score: 8, surprised: true },
+        ],
+        ambush: {
+          by_player: true,
+          stealth: [{ actor_id: 'player', die: 15, total: 19 }],
+          notices: [{ actor_id: 'grey-wolf', passive_perception: 11, surprised: true }],
+        },
+      },
+    }
+    server.use(
+      http.get(api('/campaigns/:id/turns/:tid'), () => {
+        afterTurn = true
+        return HttpResponse.json(ambushed)
+      }),
+    )
+    await fight()
+    const card = await screen.findByRole('region', { name: 'Ambush!' })
+    expect(card).toHaveTextContent('Ash sneaks: d20 15, stealth 19')
+    expect(card).toHaveTextContent('Grey Wolf is caught off guard (passive perception 11)')
+    expect(card).toHaveTextContent('d20 6 − 1')
+    const blow = screen.getByRole('region', { name: 'Attack: Ash against Grey Wolf' })
+    expect(within(blow).getByTestId('attack-dice')).toHaveTextContent('Dice 17 / 4')
+    expect(blow).toHaveTextContent('Advantage')
+  })
+
+  test('[FP-097] when the enemies are faster the action waits and is back in the input', async () => {
+    const outpaced = {
+      ...record(),
+      outpaced: true,
+      narration: '',
+      entry_id: null,
+      attacks: [],
+      initiative: {
+        order: [
+          { actor_id: 'grey-wolf', initiative: 21, dice: [18], modifier: 3, score: 16 },
+          { actor_id: 'player', initiative: 9, dice: [9], modifier: 0, score: 10 },
+        ],
+        ambush: null,
+      },
+    }
+    server.use(
+      http.get(api('/campaigns/:id/turns/:tid'), () => {
+        afterTurn = true
+        return HttpResponse.json(outpaced)
+      }),
+      http.get(api('/campaigns/:id/history'), () =>
+        HttpResponse.json(
+          afterTurn
+            ? [historyEntry(), historyEntry({ id: 'h4', role: 'assistant', kind: 'npc-turn', content: NPC_PROSE })]
+            : [historyEntry()],
+        ),
+      ),
+    )
+    renderApp(PATH)
+    const input = await screen.findByRole('textbox', { name: 'Your action' })
+    await userEvent.type(input, 'I attack the wolf.{Enter}')
+    await waitFor(() => expect(posted).toBe(1))
+    act(() => latestStream().emit('turn_completed', { turn: outpaced }))
+    const card = await screen.findByRole('region', { name: 'Roll for initiative!' })
+    expect(within(card).getByRole('status')).toHaveTextContent('They are faster')
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Your action' })).toHaveValue('I attack the wolf.'))
   })
 })

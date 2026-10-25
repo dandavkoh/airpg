@@ -88,10 +88,11 @@ backend/
     api/v1/            Router je Bereich; nur HTTP <-> Anwendungsdienst
     application/       Use-Cases und Transaktionsgrenze: Lock → laden → Domäne → KI → prüfen → anwenden → speichern
                        turn_service, campaign_service, generation_service, crafting_service, barter_service,
-                       background_jobs, npc_turns, spellcasting, upkeep, game_master, story_tools, world_news, images …
+                       background_jobs, npc_turns, combat_round, spellcasting, upkeep, game_master, story_tools, world_news, images …
     domain/            reine Fachlogik, keine I/O
       state.py         GameState-Aggregat mit Invarianten
       commands.py      alle erlaubten Zustandsänderungen und apply()
+      encounter.py, initiative.py  Kampfmodelle (Angriffe, Initiativereihenfolge) und Initiative, Überraschung (Regeln §14.1)
       rules/           dice (Seed-RNG), checks, formulas, combat, progression, campaign (CampaignRules)
       characters/      actor, attributes, skills, abilities, needs, status_effects, dispositions, gear, inventory, spells
       world/           location, region, exits, routes, time, clock, calendar, weather, danger, vehicles, living
@@ -235,7 +236,7 @@ sequenceDiagram
   T-->>C: turn_completed {narration, applied, rejected, rolls}
 ```
 
-Danach folgen bei Bedarf NPC-Züge, fällige Ereignisse und Upkeep (Quests, Ruf) und, nach dem Commit, Hintergrundjobs.
+Greift der Spieler einen Kampf an, wird vorher die Initiative gewürfelt (`combat_round.begin`). Sind Gegner schneller, handeln nur sie (NPC-Plan und -Erzählung) und der Zug endet ohne Aktion des Spielers (`outpaced`). Im laufenden Kampf handeln im NPC-Abschnitt alle bis zum nächsten Zug des Spielers in Initiativereihenfolge, ein Plan- und ein Erzählaufruf für alle (Regeln §14.1). Danach folgen bei Bedarf NPC-Züge, fällige Ereignisse und Upkeep (Quests, Ruf) und, nach dem Commit, Hintergrundjobs.
 
 Jeder `ProposedChange` wird geprüft: Parsen gegen eine diskriminierte Union → Referenzen (IDs existieren, sind sichtbar) → Fachregeln (XP höchstens `max_xp_per_event`, Umstandsmodifikatoren ±5 je Eintrag und ±10 gesamt, Zeit höchstens `max_minutes_per_turn`, Bedürfnisse nur in Stufen, Disposition nur um `typical_step`, Mengen bleiben erhalten) → Commands → Anwendung auf eine Kopie → Speichern. Ein Vorschlag, der im selben Stapel genau so schon vorkam, wird als `duplicate` verworfen (sonst wirkte er doppelt). Eine neue Figur (`npc_appear`) mit einem Namen, den schon eine Figur trägt (Groß-/Kleinschreibung und Leerraum egal), wird ebenfalls als `duplicate` verworfen, auf jedem Weg: Zug, Ereignis, Offscreen-Aktivität. Verworfene Vorschläge landen mit Grund im Zugprotokoll. Der Kreativmodus (Präfix `!`) hebt Plausibilitäts- und Probenpflicht auf, nicht die Validierung.
 
@@ -343,7 +344,8 @@ Alle Felder: Swagger unter `/api/v1/docs` oder `backend/openapi.json`.
 |---|---|
 | `status` | `{phase}`: `interpreting`, `rolling`, `narrating`, `applying`, `npc_turns`, `events`, `background` |
 | `roll` | `{check, label, die, skill, attribute_bonus, circumstance, total, dc, opponent_total, grades, outcome}`: `label` ist der Anzeigename (Fertigkeit der Welt, sonst Attribut), `grades` die kleinste Summe je Erfolgsgrad (`[{degree, total, die_at_least}]`, aus `success_steps`, gleiche Regeln wie `classify`); bei einer Suche nach Versteckten bleiben `opponent_total` und `grades` leer, damit nichts verraten wird, bei `trivial` ist `grades` leer |
-| `attack` | `{attacker_id, target_id, die, total, dc, hit, damage, defeated}` |
+| `initiative` | `{order, ambush}`: der Kampf beginnt, jeder Wurf der Reihenfolge, bei einem Hinterhalt Heimlichkeit gegen passive Wahrnehmung |
+| `attack` | `{attacker_id, target_id, die, dice, edge, total, dc, hit, damage, defeated}` (`dice`: beide W20 bei Vorteil/Nachteil) |
 | `narration_delta` | `{text}` |
 | `awaiting_input` | `{kind: "roll" \| "question", prompt, subject}`; Antwort per `POST …/turns/{tid}/input` |
 | `turn_completed` | `{turn}` wie `GET …/turns/{tid}` |

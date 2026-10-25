@@ -339,6 +339,9 @@ def fallback_target(state: GameState, combat: Combat, attacker_id: Id) -> Id | N
 
 
 def default_attack(state: GameState, combat: Combat, attacker_id: Id) -> AttackSpec | None:
+    """The attack of an enemy the plan left out: its wielded weapon at the first target.
+    ponytail: no attack skill or damage attribute (base values only); pick them from the
+    actor's best combat skill when rule attacks feel too weak (BL-67)."""
     target = fallback_target(state, combat, attacker_id)
     if target is None:
         return None
