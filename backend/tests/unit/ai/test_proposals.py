@@ -887,3 +887,18 @@ def test_the_player_is_not_moved_from_a_scene_elsewhere() -> None:
 def test_a_companion_must_be_in_the_scene() -> None:
     _, result = run({"type": "player_moved", "location_id": "kitchen", "companion_ids": ["ghost"]})
     assert result.applied == [] and result.rejected[0].code in {"unknown_reference", "not_present"}
+
+
+@pytest.mark.feature("FP-089")
+def test_a_new_character_never_takes_a_name_already_in_use() -> None:
+    """Events and offscreen turns have no repair prompt: the shared validation rejects a
+    name a character already has (case and spacing ignored), even within the same batch."""
+    _, result = run(
+        {"type": "npc_appear", "name": "Tobin"},
+        {"type": "npc_appear", "name": " tobin", "description": "Another boy."},
+    )
+    assert [a.change.name for a in result.applied] == ["Tobin"]
+    assert [r.code for r in result.rejected] == ["duplicate"]
+    _, again = run({"type": "npc_appear", "name": "TOBIN"}, state=result.state)
+    assert [r.code for r in again.rejected] == ["duplicate"]
+    assert again.state == result.state

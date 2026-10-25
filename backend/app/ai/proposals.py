@@ -658,8 +658,11 @@ def to_commands(
             )
             return [AddSkill(skill=skill)]
         case NpcAppear():
-            if banned := name_problems("npc", [change.name], [], state.language):
-                raise _reject("banned_name", banned[0])  # FP-089, whatever proposed it
+            taken = [a.name for a in state.actors.values()]
+            if problems := name_problems("npc", [change.name], taken, state.language):
+                # FP-089, whatever proposed it: events and offscreen turns get no repair prompt
+                code = "duplicate" if "already used" in problems[0] else "banned_name"
+                raise _reject(code, problems[0])
             here = _here(state, at)
             npc = new_actor(
                 rules.character,
