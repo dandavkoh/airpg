@@ -756,3 +756,22 @@ describe('action suggestions', () => {
     expect(debug).toHaveTextContent('"amount":-99')
   })
 })
+
+describe('carrying capacity in the scene', () => {
+  test('the load stays out of the scene while the player is not overloaded', async () => {
+    server.use(http.get(api('/campaigns/:id/scene'), () => HttpResponse.json(scene())))
+    renderApp(PATH)
+    await screen.findByRole('meter', { name: 'Your health' })
+    expect(screen.queryByRole('meter', { name: 'Load' })).not.toBeInTheDocument()
+  })
+
+  test('an overloaded player sees the load in the scene', async () => {
+    server.use(
+      http.get(api('/campaigns/:id/scene'), () =>
+        HttpResponse.json(scene({ load: { carried: 70, capacity: 50, overloaded: true } } as unknown as Partial<Schemas['SceneView']>)),
+      ),
+    )
+    renderApp(PATH)
+    expect(await screen.findByText('Overloaded: 70 kg of 50 kg')).toBeInTheDocument()
+  })
+})

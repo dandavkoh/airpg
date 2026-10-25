@@ -10,6 +10,7 @@ from app.domain.characters.dispositions import dispositions, label
 from app.domain.characters.needs import default_need_bars, is_active, threshold
 from app.domain.characters.spells import spell_cost
 from app.domain.combat import is_hostile
+from app.domain.items.load import load
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState
 from app.domain.story.factions import reached_tier
@@ -180,6 +181,7 @@ def game_state(state: GameState, rules: CampaignRules | None = None, at: str | N
         if here
         else LocalWeather(exposure=WeatherExposure.NONE),
         needs=_needs(player),
+        load=load(state, player, rules.character),
         open_quests=[q for q in state.quests.values() if not q.completed],
         trackers=tracker_lines(state.trackers.values(), state.time),
         mystery_threads=active_threads(state)[: rules.max_mystery_threads],

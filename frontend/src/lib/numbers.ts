@@ -7,6 +7,9 @@ export const signed = (value: number, language: string): string =>
 export const whole = (value: number, language: string): string =>
   new Intl.NumberFormat(language, { maximumFractionDigits: 0 }).format(value)
 
+export const kilograms = (value: number, language: string): string =>
+  new Intl.NumberFormat(language, { style: 'unit', unit: 'kilogram', maximumFractionDigits: 1 }).format(value)
+
 export const minutes = (value: number, language: string): string =>
   new Intl.NumberFormat(language, { style: 'unit', unit: 'minute', unitDisplay: 'long' }).format(value)
 

@@ -96,6 +96,8 @@
 
 {% endfor %}
   </inventory>
+  <load carried_kg="{{ load.carried }}" capacity_kg="{{ load.capacity }}"{% if load.overloaded %} overloaded="true">The player carries more than they can: they move slowly and tire quickly.</load>{% else %} />{% endif %}
+
 {% if spells_full %}
   <spellLimit>The player knows as many spells as they can: they learn no new spell (no spell_learned for the player).</spellLimit>
 {% endif %}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import type { CalendarView, SceneView } from '../../api/queries/adventure'
 import { EntityTooltip } from '../../design/game/EntityTooltip'
+import { LoadMeter } from '../../design/game/LoadMeter'
 import { NeedMeters } from '../../design/game/NeedMeters'
 import { Picture } from '../../design/game/Picture'
 import { ItemName } from '../../design/game/ItemName'
@@ -60,6 +61,7 @@ export function ScenePanel({ campaignId, scene, calendar, onMove, onPickUp, busy
           <NeedMeters needs={scene.needs ?? []} />
         </section>
       )}
+      {scene.load.overloaded && <LoadMeter load={scene.load} />}
       <div>
         <div className="flex items-center gap-3">
           <Picture kind="location" id={scene.location.id} name={scene.location.name} imageId={scene.location.image_id} />

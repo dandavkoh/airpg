@@ -3093,7 +3093,10 @@ export interface components {
              *       "health_regen_percent_per_minute": 0.01736111111,
              *       "xp_threshold": 100,
              *       "xp_rollover_multiplier": 0.6666666666666666,
-             *       "max_xp_per_event": 100
+             *       "max_xp_per_event": 100,
+             *       "carry_attribute": "strength",
+             *       "carry_kg_per_point": 5,
+             *       "overloaded_travel_factor": 1.5
              *     }
              */
             character: components["schemas"]["CharacterRules"];
@@ -3561,6 +3564,21 @@ export interface components {
              * @default 100
              */
             max_xp_per_event: number;
+            /**
+             * Carry Attribute
+             * @default strength
+             */
+            carry_attribute: string;
+            /**
+             * Carry Kg Per Point
+             * @default 5
+             */
+            carry_kg_per_point: number;
+            /**
+             * Overloaded Travel Factor
+             * @default 1.5
+             */
+            overloaded_travel_factor: number;
         };
         /** CharacterSheet */
         CharacterSheet: {
@@ -3577,6 +3595,8 @@ export interface components {
             skills: components["schemas"]["ValueLine"][];
             /** Needs */
             needs: components["schemas"]["NeedLine"][];
+            /** @description What the character carries against the carrying capacity (kg). */
+            load: components["schemas"]["Load"];
             /** Gear */
             gear: components["schemas"]["SlotLine"][];
             /** Inventory */
@@ -5237,6 +5257,15 @@ export interface components {
              * @default 1
              */
             count: number;
+        };
+        /** Load */
+        Load: {
+            /** Carried */
+            carried: number;
+            /** Capacity */
+            capacity: number;
+            /** Overloaded */
+            overloaded: boolean;
         };
         /**
          * LocalWeather
@@ -7382,6 +7411,8 @@ export interface components {
              * @default []
              */
             needs: components["schemas"]["NeedLine"][];
+            /** @description What the player carries against the carrying capacity (kg). */
+            load: components["schemas"]["Load"];
             /**
              * Spells
              * @description FP-182: the player's spells with cost and whether mana covers it.

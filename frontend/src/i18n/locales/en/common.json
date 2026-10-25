@@ -729,6 +729,11 @@
     "condition": "Condition",
     "health": "Health",
     "experience": "Experience to the next level",
+    "load": {
+      "label": "Load",
+      "value": "{{carried}} of {{capacity}}",
+      "overloaded": "Overloaded: {{carried}} of {{capacity}}"
+    },
     "ofMax": "{{value}} / {{max}}",
     "needState": "{{state}} ({{value}} / {{max}})",
     "status": {
@@ -1411,6 +1416,9 @@
       "xp_threshold": "Experience per level",
       "xp_rollover_multiplier": "Experience carried over (factor)",
       "max_xp_per_event": "Most experience per event",
+      "carry_attribute": "Carrying attribute",
+      "carry_kg_per_point": "Carrying capacity per point (kg)",
+      "overloaded_travel_factor": "Travel time when overloaded (factor)",
       "checks": "Checks",
       "dc": "Difficulty classes (formulas)",
       "trivial": "Trivial",

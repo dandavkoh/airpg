@@ -67,6 +67,7 @@ export const scene = (overrides: Partial<Schemas['SceneView']> = {}): Schemas['S
     ui_theme: null,
     in_combat: false,
     max_health: { player: 30, 'hedda-brook': 30 },
+    load: { carried: 12.5, capacity: 50, overloaded: false },
     ...overrides,
   }) as unknown as Schemas['SceneView']
 
@@ -125,6 +126,7 @@ export const sheet = (overrides: Partial<Schemas['CharacterSheet']> = {}): Schem
     },
     max_health: 30,
     xp_threshold: 100,
+    load: { carried: 12.5, capacity: 50, overloaded: false },
     points: { attribute_total: 2, attribute_remaining: 0, skill_total: 3, skill_remaining: 1, max_attribute: 20, max_skill: 20 },
     attributes: [
       {

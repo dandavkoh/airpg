@@ -20,6 +20,7 @@ from app.domain.characters.needs import Threshold, default_need_bars, threshold
 from app.domain.characters.skills import SkillRegistry
 from app.domain.characters.spells import Spell, spell_cost
 from app.domain.ids import Id
+from app.domain.items.load import Load, load
 from app.domain.items.thing import Thing
 from app.domain.modifiers import external_modifiers
 from app.domain.rules.campaign import CampaignRules
@@ -122,6 +123,7 @@ class CharacterSheet(BaseModel):
     attributes: list[AttributeLine]
     skills: list[ValueLine]
     needs: list[NeedLine]
+    load: Load = Field(description="What the character carries against the carrying capacity (kg).")
     gear: list[SlotLine]
     inventory: list[InventoryLine]
     spells: list[SpellLine] = Field(default=[], description="FP-182: cost formula and mana check.")
@@ -176,6 +178,7 @@ def character_sheet(
             key=lambda line: line.label.lower(),
         ),
         needs=need_lines(player),
+        load=load(state, player, rules.character),
         gear=[
             SlotLine(id=s.id, type=s.type, label=s.label, item_id=player.gear.get(s.id))
             for s in default_gear_slots().values()

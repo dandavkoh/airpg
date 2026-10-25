@@ -12137,7 +12137,10 @@
               "health_regen_percent_per_minute": 0.01736111111,
               "xp_threshold": 100.0,
               "xp_rollover_multiplier": 0.6666666666666666,
-              "max_xp_per_event": 100.0
+              "max_xp_per_event": 100.0,
+              "carry_attribute": "strength",
+              "carry_kg_per_point": 5.0,
+              "overloaded_travel_factor": 1.5
             }
           },
           "checks": {
@@ -12762,6 +12765,23 @@
             "minimum": 0.0,
             "title": "Max Xp Per Event",
             "default": 100
+          },
+          "carry_attribute": {
+            "type": "string",
+            "title": "Carry Attribute",
+            "default": "strength"
+          },
+          "carry_kg_per_point": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Carry Kg Per Point",
+            "default": 5
+          },
+          "overloaded_travel_factor": {
+            "type": "number",
+            "minimum": 1.0,
+            "title": "Overloaded Travel Factor",
+            "default": 1.5
           }
         },
         "additionalProperties": false,
@@ -12805,6 +12825,10 @@
             },
             "type": "array",
             "title": "Needs"
+          },
+          "load": {
+            "$ref": "#/components/schemas/Load",
+            "description": "What the character carries against the carrying capacity (kg)."
           },
           "gear": {
             "items": {
@@ -12854,6 +12878,7 @@
           "attributes",
           "skills",
           "needs",
+          "load",
           "gear",
           "inventory"
         ],
@@ -16179,6 +16204,29 @@
           "thing_id"
         ],
         "title": "Line"
+      },
+      "Load": {
+        "properties": {
+          "carried": {
+            "type": "number",
+            "title": "Carried"
+          },
+          "capacity": {
+            "type": "number",
+            "title": "Capacity"
+          },
+          "overloaded": {
+            "type": "boolean",
+            "title": "Overloaded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "carried",
+          "capacity",
+          "overloaded"
+        ],
+        "title": "Load"
       },
       "LocalWeather": {
         "properties": {
@@ -20972,6 +21020,10 @@
             "description": "FP-039: the player's need bars with the threshold reached.",
             "default": []
           },
+          "load": {
+            "$ref": "#/components/schemas/Load",
+            "description": "What the player carries against the carrying capacity (kg)."
+          },
           "spells": {
             "items": {
               "$ref": "#/components/schemas/SpellLine"
@@ -21014,7 +21066,8 @@
           "language",
           "ui_theme",
           "in_combat",
-          "max_health"
+          "max_health",
+          "load"
         ],
         "title": "SceneView"
       },

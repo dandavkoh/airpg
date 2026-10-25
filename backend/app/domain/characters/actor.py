@@ -43,6 +43,9 @@ class CharacterRules(BaseModel):
     xp_threshold: float = Field(100, gt=0)
     xp_rollover_multiplier: float = Field(2 / 3, ge=0, le=1)
     max_xp_per_event: float = Field(100, ge=0)
+    carry_attribute: str = "strength"  # capacity = attribute x carry_kg_per_point
+    carry_kg_per_point: float = Field(5, ge=0)
+    overloaded_travel_factor: float = Field(1.5, ge=1)
 
 
 class Ability(BaseModel):

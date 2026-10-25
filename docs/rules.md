@@ -171,6 +171,7 @@ Umstandsmodifikatoren pro Eintrag höchstens ±5, Summe höchstens ±10, sonst `
 - Jede Operation gelingt ganz oder wirft, bevor sich etwas ändert. Die Gesamtmenge bleibt erhalten (Property-Test über 2000 Zufallsoperationen).
 - Ausgerüstete Gegenstände lassen sich nicht übertragen (`item_equipped`).
 - Währung ist ≥ 0; wer mehr ausgibt, als er hat, bekommt `insufficient_funds`.
+- **Traglast:** `getragen = Σ Gewicht × Stapel` über das ganze Inventar (ausgerüstet und implantiert eingeschlossen, Behälterinhalt in jeder Tiefe; ohne Gewicht zählt 0). `Tragkraft = max(0, effektives carry_attribute) × carry_kg_per_point`, Standard `strength` × 5 kg; fehlt das Attribut, zählt 10. Über der Tragkraft ist die Figur **überladen**: Nichts wird abgelehnt (Aufheben, Kauf, Belohnung gelingen), aber jede Reise des Spielers (Ausgang, Schnellreise, Reise im Zug) dauert `ceil(Minuten × overloaded_travel_factor)`, Standard 1,5; Fahrzeuge nicht. Der Charakterbogen zeigt die Last immer, die Szene nur bei Überladung; der Prompt nennt sie.
 - **Ausrüstung:** 13 Slottypen mit 17 Slots, Slot-IDs als Slugs (`right-hand`). Ohne Slotangabe wird der erste freie Slot des Typs genommen, sonst der erste (der alte Gegenstand wird ersetzt). Ein Gegenstand belegt höchstens einen Slot.
 - Fehler sind typisiert (`item_not_found`, `not_equippable`, `unknown_slot`, `incompatible_slot`).
 - Ein Ausrüstungswechsel behält das Verhältnis Gesundheit/Maximum (anders als Statuseffekte, §8).

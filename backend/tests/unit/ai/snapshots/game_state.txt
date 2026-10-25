@@ -43,6 +43,7 @@
     - [eye] Optic Implant x1 (Implant)
     - [tea] Tea x3
   </inventory>
+  <load carried_kg="1.5" capacity_kg="55.0" />
   <spells note="No level of their own: each works with the strength of a level 1 caster, so they grow as the player levels up.">
     - [spark] Spark (costs 10 mana): Lights a fire.
   </spells>

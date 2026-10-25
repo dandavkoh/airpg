@@ -113,6 +113,7 @@ from app.domain.errors import RuleViolation
 from app.domain.fields import Label, Language, Name, Text
 from app.domain.ids import Id, new_id
 from app.domain.items.barter import Line
+from app.domain.items.load import Load, load, travel_minutes
 from app.domain.items.thing import Thing
 from app.domain.modifiers import external_modifiers
 from app.domain.new_game import skeleton
@@ -211,6 +212,7 @@ class SceneView(BaseModel):
     needs: list[NeedLine] = Field(
         default=[], description="FP-039: the player's need bars with the threshold reached."
     )
+    load: Load = Field(description="What the player carries against the carrying capacity (kg).")
     spells: list[SpellLine] = Field(
         default=[], description="FP-182: the player's spells with cost and whether mana covers it."
     )
@@ -340,6 +342,7 @@ def scene(state: GameState, rules: CampaignRules) -> SceneView:
         },
         things=[ThingStack(thing=state.things[i], count=n) for i, n in location.things.items()],
         needs=need_lines(player),
+        load=load(state, player, rules.character),
         spells=spell_lines(player, rules),
         region_path=region_path(state, location.region_id),
         trackers=tracker_lines(
@@ -1228,6 +1231,7 @@ class CampaignService:
         )
         commands += [MoveActor(actor_id=player.id, location_id=target)]
         commands += [MoveActor(actor_id=m, location_id=target) for m in followers]
+        minutes = travel_minutes(state, minutes, self.rules_of(state).character)
         commands += [AdvanceTime(minutes=minutes), VisitLocation(location_id=target)]
         state = self.apply(state, commands)
         if kind is not None:

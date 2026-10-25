@@ -6,6 +6,7 @@ import { useActorSheet } from '../../api/queries/people'
 import { useGameMaster } from '../../api/queries/rules'
 import { Button, buttonClass } from '../../design/primitives/Button'
 import { ErrorState } from '../../design/primitives/ErrorState'
+import { LoadMeter } from '../../design/game/LoadMeter'
 import { NeedMeters } from '../../design/game/NeedMeters'
 import { Picture } from '../../design/game/Picture'
 import { Meter } from '../../design/primitives/Meter'
@@ -147,6 +148,7 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
               tone="ai"
             />
             <NeedMeters needs={sheet.needs} />
+            <LoadMeter load={sheet.load} />
           </div>
         </Panel>
         <StatusEffects campaignId={readOnly ? undefined : campaignId} effects={player.status_effects} language={language} />

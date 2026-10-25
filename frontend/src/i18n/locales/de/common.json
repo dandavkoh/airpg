@@ -729,6 +729,11 @@
     "condition": "Zustand",
     "health": "Gesundheit",
     "experience": "Erfahrung bis zur nächsten Stufe",
+    "load": {
+      "label": "Traglast",
+      "value": "{{carried}} von {{capacity}}",
+      "overloaded": "Überladen: {{carried}} von {{capacity}}"
+    },
     "ofMax": "{{value}} / {{max}}",
     "needState": "{{state}} ({{value}} / {{max}})",
     "status": {
@@ -1411,6 +1416,9 @@
       "xp_threshold": "Erfahrung pro Stufe",
       "xp_rollover_multiplier": "Übertragene Erfahrung (Faktor)",
       "max_xp_per_event": "Höchste Erfahrung pro Ereignis",
+      "carry_attribute": "Attribut für die Tragkraft",
+      "carry_kg_per_point": "Tragkraft pro Punkt (kg)",
+      "overloaded_travel_factor": "Reisezeit bei Überladung (Faktor)",
       "checks": "Proben",
       "dc": "Schwierigkeitsgrade (Formeln)",
       "trivial": "Trivial",

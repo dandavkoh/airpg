@@ -381,3 +381,17 @@ test('[FP-034] another character\'s sheet shows abilities without an edit button
   expect(within(panel).getByText('Trail Sense')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
 })
+
+describe('carrying capacity', () => {
+  test('the load shows carried weight against the capacity from the backend, and overloaded', async () => {
+    server.use(
+      http.get(api('/campaigns/:id/player/sheet'), () =>
+        HttpResponse.json(sheet({ load: { carried: 61.25, capacity: 55, overloaded: true } } as unknown as Parameters<typeof sheet>[0])),
+      ),
+    )
+    renderApp(PATH)
+    const meter = await screen.findByRole('meter', { name: 'Load' })
+    expect(meter).toHaveAttribute('aria-valuenow', '61.25')
+    expect(screen.getByText('Overloaded: 61.3 kg of 55 kg')).toBeInTheDocument()
+  })
+})
