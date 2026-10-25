@@ -91,9 +91,6 @@ export function ScenePanel({ campaignId, scene, calendar, onMove, onPickUp, busy
           </p>
         )}
       </div>
-      <Block title={t('adventure.scene.exits')}>
-        <ExitList campaignId={campaignId} exits={scene.exits} language={lang} onMove={onMove} busy={busy} moving={moving} />
-      </Block>
       <Block title={t('adventure.scene.people')}>
         {scene.present.length === 0 ? (
           <p className="text-sm text-text-muted">{t('adventure.scene.nobody')}</p>
@@ -133,6 +130,9 @@ export function ScenePanel({ campaignId, scene, calendar, onMove, onPickUp, busy
             ))}
           </ul>
         )}
+      </Block>
+      <Block title={t('adventure.scene.exits')}>
+        <ExitList campaignId={campaignId} exits={scene.exits} language={lang} onMove={onMove} busy={busy} moving={moving} />
       </Block>
       <Block title={t('adventure.scene.things')}>
         {scene.things.length === 0 ? (
