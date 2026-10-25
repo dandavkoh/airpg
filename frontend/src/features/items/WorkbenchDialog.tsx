@@ -28,7 +28,9 @@ interface WorkbenchDialogProps {
 export function WorkbenchDialog({ campaignId, baseId, language, onClose }: WorkbenchDialogProps) {
   const { t } = useTranslation()
   const sheet = useSheet(campaignId)
-  const here = useScene(campaignId).data?.things ?? []
+  const scene = useScene(campaignId).data
+  const here = scene?.things ?? []
+  const label = scene?.module_label
   const install = useInstallModule(campaignId)
   const remove = useRemoveModule(campaignId)
   const slotsId = useId()
@@ -62,7 +64,13 @@ export function WorkbenchDialog({ campaignId, baseId, language, onClose }: Workb
       open
       wide
       onOpenChange={(next) => !next && onClose()}
-      title={base ? t('items.workbench.title', { name: base.name }) : t('items.workbench.titleLoading')}
+      title={
+        base
+          ? label
+            ? t('items.workbench.titleOwn', { label, name: base.name })
+            : t('items.workbench.title', { name: base.name })
+          : (label ?? t('items.workbench.titleLoading'))
+      }
       closeLabel={t('ui.close')}
     >
       {!base ? (

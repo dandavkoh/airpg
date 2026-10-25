@@ -25,6 +25,7 @@ from app.domain.ids import Id
 from app.domain.state import GameState
 from app.domain.world.clock import date_of
 from app.domain.world.location import WeatherExposure
+from app.domain.world.profile import WorldProfile
 from app.domain.world.weather import exposure
 from app.persistence.images import ImageStore, refused, sniff
 
@@ -32,6 +33,7 @@ log = logging.getLogger(__name__)
 
 Kind = Literal["actor", "location", "thing", "faction", "exit"]
 KEEP_JOBS = 200
+MAX_IMAGE_PROMPT = 2000
 
 
 class ImageTarget(BaseModel):
@@ -90,6 +92,19 @@ def _entity(state: GameState, target: ImageTarget) -> tuple[str, str]:
     if found is None:
         raise _not_found(f"{target.kind} {target.id!r}")
     return found
+
+
+def image_prompt(world: WorldProfile, kind: Kind, text: str) -> str:
+    """The written prompt behind the profile's prefix for its kind (legacy
+    `imagePromptPrefix*`; an exit pictures the scenery it leads to, factions have none)."""
+    prefix = {
+        "actor": world.image_prefix_character,
+        "thing": world.image_prefix_item,
+        "location": world.image_prefix_location,
+        "exit": world.image_prefix_scenery,
+    }.get(kind, "").strip()
+    combined = f"{prefix}\n\n{text.strip()}" if prefix else text.strip()
+    return combined[:MAX_IMAGE_PROMPT]
 
 
 class ImageService:
@@ -173,7 +188,8 @@ class ImageService:
                     ],
                 )
             )
-            image = await gateway.generate_image(ImageRequest(prompt=prompt.text.strip()[:2000]))
+            painted = image_prompt(state.world, target.kind, prompt.text)
+            image = await gateway.generate_image(ImageRequest(prompt=painted))
             image_id = self.store.save(image.data)
             lock = self.campaigns.locks.setdefault(campaign_id, asyncio.Lock())
             async with lock:  # waits for a running turn instead of failing

@@ -74,6 +74,12 @@ describe('Module workbench', () => {
     await waitFor(() => expect(sent[1]).toEqual({ method: 'DELETE', url: '/api/v1/campaigns/valley-days/things/rifle/modules/scope', body: null }))
   })
 
+  test('[FP-180] the title carries the world\'s own name for modules', async () => {
+    server.use(http.get(api('/campaigns/:id/scene'), () => HttpResponse.json(scene({ module_label: 'Materia' }))))
+    renderApp('/campaigns/valley-days?workbench=rifle')
+    expect(await screen.findByRole('dialog', { name: 'Materia: Old Rifle' })).toBeInTheDocument()
+  })
+
   test('[FP-180] a module may also be dragged onto a free slot (optional)', async () => {
     renderApp('/campaigns/valley-days?workbench=rifle')
     const dialog = await screen.findByRole('dialog', { name: 'Modules of Old Rifle' })

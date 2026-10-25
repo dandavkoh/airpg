@@ -109,7 +109,7 @@ from app.domain.commands import (
     VisitLocation,
 )
 from app.domain.errors import RuleViolation
-from app.domain.fields import Language, Name, Text
+from app.domain.fields import Label, Language, Name, Text
 from app.domain.ids import Id, new_id
 from app.domain.items.barter import Line
 from app.domain.items.thing import Thing
@@ -196,6 +196,12 @@ class SceneView(BaseModel):
     )
     language: Language = Field(description="Narration language of the campaign (BCP-47).")
     ui_theme: Id | None = Field(description="Display theme of the world profile (NF-15).")
+    module_label: Label | None = Field(
+        None, description="The world's own name for modules; null: the UI's own word."
+    )
+    implant_label: Label | None = Field(
+        None, description="The world's own name for implants; null: the UI's own word."
+    )
     in_combat: bool = Field(description="FP-097: a fight is going on.")
     max_health: dict[Id, int] = Field(
         description="FP-095: maximum health of the player and of every present character, "
@@ -297,6 +303,12 @@ def region_path(state: GameState, region_id: str) -> list[RegionRef]:
     return path
 
 
+def _own_label(world: WorldProfile, field: str) -> str | None:
+    """A label the profile changed from its default, in the campaign language."""
+    value = getattr(world, field)
+    return None if value == WorldProfile.model_fields[field].default else value
+
+
 def scene(state: GameState, rules: CampaignRules) -> SceneView:
     player = state.actors[state.player_id]
     if player.location_id is None:
@@ -316,6 +328,8 @@ def scene(state: GameState, rules: CampaignRules) -> SceneView:
         aboard=state.locations.get(aboard(state, location.id) or ""),
         language=state.language,
         ui_theme=state.world.ui_theme,
+        module_label=_own_label(state.world, "module_label"),
+        implant_label=_own_label(state.world, "implant_label"),
         player=player,
         present=present,
         in_combat=state.in_combat,

@@ -9,13 +9,17 @@
 {% endif %}
 {% if world.tech_level %}  <technology>{{ world.tech_level }}</technology>
 {% endif %}
+{% if world.difficulty %}  <difficulty>{{ world.difficulty }}</difficulty>
+{% endif %}
 {% if world.currency_name %}  <currency>{{ world.currency_name_plural or world.currency_name }}</currency>
+{% endif %}
+{% if world.currency_notes %}  <currencyNotes>{{ world.currency_notes }}</currencyNotes>
 {% endif %}
 </setting>
 {% set cal = state.calendar %}
 <time day_index="{{ state.time.day_index }}" minute_of_day="{{ state.time.minute }}" clock="{{ '%02d:%02d' % (state.time.minute // 60, state.time.minute % 60) }}" segment="{{ clock.segment }}">
   <date>{{ cal.weekdays[clock.date.weekday] }}, {{ cal.months[clock.date.month].name }} {{ clock.date.day }}, {{ cal.year_name }} {{ clock.date.year }}</date>
-  <season>{{ cal.seasons[clock.date.season].name }}{% if cal.seasons[clock.date.season].description %}: {{ cal.seasons[clock.date.season].description }}{% endif %}</season>
+  <season{% if cal.seasons[clock.date.season].day_length_minutes %} daylight_minutes="{{ cal.seasons[clock.date.season].day_length_minutes }}"{% endif %}>{{ cal.seasons[clock.date.season].name }}{% if cal.seasons[clock.date.season].description %}: {{ cal.seasons[clock.date.season].description }}{% endif %}</season>
 {% if clock.date.holiday is not none %}
   <holiday>{{ cal.holidays[clock.date.holiday].name }}</holiday>
 {% endif %}
@@ -66,6 +70,12 @@
 <player id="{{ player.id }}">
   <name>{{ player.name }}</name>
   <description>{{ player.description }}</description>
+{% if player.class_name %}  <class>{{ player.class_name }}</class>
+{% endif %}
+{% if player.race %}  <race>{{ player.race }}</race>
+{% endif %}
+{% if player.gender %}  <gender>{{ player.gender }}</gender>
+{% endif %}
   <level>{{ player.level }}</level>
   <health>{{ player.health | round | int }}/{{ player_max_health }}</health>
   <currency>{{ player.currency }}</currency>
@@ -82,7 +92,7 @@
   </needBars>
   <inventory>
 {% for id, count in player.inventory.items() if id not in installed %}
-    - [{{ id }}] {{ state.things[id].name }} x{{ count }}{% if id in equipped %} (equipped){% endif %}{% if id in implanted %} (implant){% endif %}{% for m in state.things[id].installed_module_ids %}{% if loop.first %} [modules:{% endif %} [{{ m }}] {{ state.things[m].name }}{% if loop.last %}]{% endif %}{% endfor %}
+    - [{{ id }}] {{ state.things[id].name }} x{{ count }}{% if id in equipped %} (equipped){% endif %}{% if id in implanted %} ({{ world.implant_label }}){% endif %}{% for m in state.things[id].installed_module_ids %}{% if loop.first %} [{{ world.module_label }}:{% endif %} [{{ m }}] {{ state.things[m].name }}{% if loop.last %}]{% endif %}{% endfor %}
 
 {% endfor %}
   </inventory>
@@ -114,7 +124,16 @@
 {% if feelings[a.id] %}
     Toward the player: {{ feelings[a.id] | join('; ') }}
 {% endif %}
-{% if a.personality.goals and not a.is_dead %}
+{% set who = [a.race, a.class_name, a.gender] | select | join(', ') %}
+{% if who %}
+    {{ who }}
+{% endif %}
+{% set p = a.personality %}
+{% set character = [p.type, p.traits, p.notes] | select | join('; ') %}
+{% if character and not a.is_dead %}
+    Personality: {{ character }}
+{% endif %}
+{% if p.goals and not a.is_dead %}
     Goals: {{ a.personality.goals | join('; ') }}
 {% endif %}
 {% for other, text in a.relationships.items() if other in state.actors %}

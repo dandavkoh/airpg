@@ -3337,11 +3337,6 @@ export interface components {
                 number
             ];
             /**
-             * Faction Count
-             * @default 7
-             */
-            faction_count: number;
-            /**
              * Max Memories
              * @default 30
              */
@@ -7326,6 +7321,16 @@ export interface components {
              * @description Display theme of the world profile (NF-15).
              */
             ui_theme: string | null;
+            /**
+             * Module Label
+             * @description The world's own name for modules; null: the UI's own word.
+             */
+            module_label?: string | null;
+            /**
+             * Implant Label
+             * @description The world's own name for implants; null: the UI's own word.
+             */
+            implant_label?: string | null;
             /**
              * In Combat
              * @description FP-097: a fight is going on.

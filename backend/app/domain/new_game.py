@@ -36,7 +36,7 @@ def skeleton(
     """Player, world profile, calendar, factions and skills; no places yet. Raises
     `RuleViolation` for invalid point spending."""
     profile = start.profile
-    registry = SkillRegistry.default()
+    registry = SkillRegistry.default(profile.default_skills)
     player = new_player(start, character, rules, registry)
     init_need_bars(player, default_need_bars())
     return GameState(

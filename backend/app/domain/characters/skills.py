@@ -4,6 +4,8 @@ BUG-06: legacy registered any unknown skill name an AI produced. Here the regist
 grows through `add`, which the validated-proposal path calls explicitly.
 """
 
+from collections.abc import Sequence
+
 from pydantic import BaseModel
 
 from app.domain import defs
@@ -22,10 +24,12 @@ class SkillRegistry(BaseModel):
     skills: dict[str, SkillDefinition] = {}
 
     @classmethod
-    def default(cls) -> "SkillRegistry":
-        names = defs.load("default_skills")
-        assert isinstance(names, list)
-        return cls(skills={slugify(n): SkillDefinition(id=slugify(n), label=n) for n in names})
+    def default(cls, names: Sequence[str] = ()) -> "SkillRegistry":
+        """The world profile's skills (`default_skills`); without any, the built-in ones."""
+        built_in = defs.load("default_skills")
+        assert isinstance(built_in, list)
+        chosen = list(names) or [str(n) for n in built_in]
+        return cls(skills={slugify(n): SkillDefinition(id=slugify(n), label=n) for n in chosen})
 
     def find(self, name: str) -> SkillDefinition | None:
         """Case-insensitive lookup by id or label; never registers anything."""

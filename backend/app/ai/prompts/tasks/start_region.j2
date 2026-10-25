@@ -11,6 +11,10 @@ The player character:
 {% if player.race %}  - Race: {{ player.race }}
 {% endif %}
   - Description: {{ player.description }}
+{% if world.starting_location_type %}
+
+Starting location type: {{ world.starting_location_type }}
+{% endif %}
 {% if world.starting_location_instructions %}
 
 Starting location instructions: {{ world.starting_location_instructions }}

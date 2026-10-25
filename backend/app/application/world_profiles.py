@@ -107,8 +107,9 @@ def check_character(
 ) -> CharacterCheck:
     """Same rules as `POST /campaigns`; a `RuleViolation` names its field (422 via the app's
     handler)."""
-    registry = SkillRegistry.default()
-    player = new_player(get_profile(repo, profile_id), character, rules, registry)
+    start = get_profile(repo, profile_id)
+    registry = SkillRegistry.default(start.profile.default_skills)
+    player = new_player(start, character, rules, registry)
     attributes = [
         AttributeValue(**d.model_dump(), value=player.attributes[key])
         for key, d in default_attributes().items()

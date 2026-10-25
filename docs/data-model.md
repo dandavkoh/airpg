@@ -17,7 +17,7 @@
 
 | Feld | Typ | Inhalt |
 |---|---|---|
-| `schema_version` | int | Format des Zustands |
+| `schema_version` | int | Format des Zustands; aktuell 2 (1 → 2: die nie gelesene Regel `faction_count` entfällt, die Fraktionszahl setzt `world.default_faction_count`) |
 | `language` | BCP-47 | Erzählsprache der Kampagne |
 | `world` | `WorldProfile` | Setting, Ton, Prompt-Bausteine, Startwerte, `ui_theme`, Modul- und Implantat-Begriffe |
 | `rules` | `CampaignRules` | Formeln, Grenzen, Intervalle, Spielleitermodus |

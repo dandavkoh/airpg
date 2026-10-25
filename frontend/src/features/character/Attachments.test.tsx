@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, test } from 'vitest'
 import type { components } from '../../api/schema'
-import { api, renderApp, server, sheet, thing } from '../../test/renderApp'
+import { api, renderApp, scene, server, sheet, thing } from '../../test/renderApp'
 
 type Schemas = components['schemas']
 const PATH = '/campaigns/valley-days/character'
@@ -126,6 +126,16 @@ describe('implants', () => {
     await userEvent.click(within(implants).getByRole('button', { name: 'Remove implant Arm Blade' }))
     await userEvent.click(within(implants).getByRole('button', { name: 'Implant Glass Eye' }))
     await waitFor(() => expect(sent).toEqual(['out arm-blade', 'in glass-eye']))
+  })
+
+  test('[FP-181] the panel carries the world\'s own name for implants', async () => {
+    server.use(
+      http.get(api('/campaigns/:id/player/sheet'), () => HttpResponse.json(withImplants())),
+      http.get(api('/campaigns/:id/scene'), () => HttpResponse.json(scene({ implant_label: 'Cyberware' }))),
+    )
+    renderApp(PATH)
+    const implants = await screen.findByRole('region', { name: 'Cyberware' })
+    expect(within(implants).getByText('arm: 1 of 1')).toBeInTheDocument()
   })
 
   test('[FP-181] a full slot is refused with the reason', async () => {

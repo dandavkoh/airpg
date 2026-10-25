@@ -39,8 +39,8 @@
     - [food] Food 800/1000: Hero is not feeling hungry. (No effect)
   </needBars>
   <inventory>
-    - [sword] Sword x1 (equipped) [modules: [ember-crystal] Ember Crystal]
-    - [eye] Optic Implant x1 (implant)
+    - [sword] Sword x1 (equipped) [Crystal: [ember-crystal] Ember Crystal]
+    - [eye] Optic Implant x1 (Implant)
     - [tea] Tea x3
   </inventory>
   <spells note="No level of their own: each works with the strength of a level 1 caster, so they grow as the player levels up.">

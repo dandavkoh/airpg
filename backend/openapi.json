@@ -12341,12 +12341,6 @@
               20
             ]
           },
-          "faction_count": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Faction Count",
-            "default": 7
-          },
           "max_memories": {
             "type": "integer",
             "minimum": 1.0,
@@ -20813,6 +20807,32 @@
             ],
             "title": "Ui Theme",
             "description": "Display theme of the world profile (NF-15)."
+          },
+          "module_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module Label",
+            "description": "The world's own name for modules; null: the UI's own word."
+          },
+          "implant_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implant Label",
+            "description": "The world's own name for implants; null: the UI's own word."
           },
           "in_combat": {
             "type": "boolean",

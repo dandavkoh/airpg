@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { useScene } from '../../api/queries/adventure'
 import { useSetImplant, type CharacterSheet } from '../../api/queries/character'
 import { Button } from '../../design/primitives/Button'
 import { Panel } from '../../design/primitives/Panel'
@@ -17,6 +18,7 @@ interface ImplantsProps {
  */
 export function Implants({ campaignId, sheet, language, readOnly }: ImplantsProps) {
   const { t } = useTranslation()
+  const label = useScene(campaignId).data?.implant_label // the world's own name; null: the UI's word
   const set = useSetImplant(campaignId)
   const implants = sheet.player.implants ?? {}
   const implanted = new Set(Object.values(implants).flat())
@@ -26,7 +28,7 @@ export function Implants({ campaignId, sheet, language, readOnly }: ImplantsProp
   if (slots.length === 0 && candidates.length === 0) return null
   const act = (itemId: string, install: boolean) => !set.isPending && set.mutate({ itemId, install })
   return (
-    <Panel heading={t('character.implants.title')}>
+    <Panel heading={label ? <span lang={language}>{label}</span> : t('character.implants.title')}>
       <div className="flex flex-col gap-3 font-ui">
         {set.isError && <RefusalError error={set.error} />}
         {slots.length === 0 && <p className="text-text-muted">{t('character.implants.none')}</p>}

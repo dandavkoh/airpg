@@ -1,0 +1,6 @@
+{# The world profile's rules for every character the AI creates (legacy characterGenInstructions). #}
+{% if character_instructions | default('') %}
+
+Instructions for every character you create in this world:
+{{ character_instructions }}
+{% endif %}

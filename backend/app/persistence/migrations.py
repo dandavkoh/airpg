@@ -14,7 +14,17 @@ from app.domain.state import SCHEMA_VERSION
 Raw = dict[str, Any]
 Migration = Callable[[Raw], Raw]
 
-MIGRATIONS: dict[int, Migration] = {}  # no format change since version 1
+
+def _drop_faction_count(doc: Raw) -> Raw:
+    """1 -> 2: the campaign rule `faction_count` was never read; the world profile's
+    `default_faction_count` sets how many factions a new game has."""
+    rules = doc.get("rules")
+    if isinstance(rules, dict):
+        doc["rules"] = {k: v for k, v in rules.items() if k != "faction_count"}
+    return doc
+
+
+MIGRATIONS: dict[int, Migration] = {1: _drop_faction_count}
 
 
 class MigrationError(ValueError):

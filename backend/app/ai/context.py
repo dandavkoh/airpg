@@ -43,7 +43,26 @@ def system_prompt(world: WorldProfile, language: str) -> str:
         language=language,
         banned_tropes=banned_tropes(language),
         extra_instructions=world.writing_style_notes,
+        tonal_scale=tonal_scale(world),
     )
+
+
+def tonal_scale(world: WorldProfile) -> str:
+    """The profile's tonal scale as named levels (legacy `unifiedTonalScale`); the nearest
+    level of each set axis, empty without any."""
+    raw = defs.load("unified_tonal_scale")
+    assert isinstance(raw, dict)
+    lines = []
+    for axis, value in world.tonal_scale.model_dump().items():
+        if value is None:
+            continue
+        spec = raw["axes"][axis]
+        levels = spec["levels"]
+        level = levels[min(max(round(value), 1), len(levels)) - 1]
+        lines.append(
+            f"- {spec['title']} ({spec['framing']}): {level['name']}. {level['description']}"
+        )
+    return "Keep the story on this tonal scale:\n" + "\n".join(lines) if lines else ""
 
 
 def user_prompt(task: str, state: GameState, **context: Any) -> str:
@@ -56,6 +75,7 @@ def scene_prompt(task: str, state: GameState, at: str | None, **context: Any) ->
         "base_context.j2",
         task=f"tasks/{task}.j2",
         preamble=state.world.context_preamble,
+        character_instructions=state.world.character_instructions,
         game_state=game_state(state, at=at),
         lore=lore(state, at, str(context.get("action", ""))),
         **context,
