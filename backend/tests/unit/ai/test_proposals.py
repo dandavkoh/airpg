@@ -770,6 +770,14 @@ def test_defeat_xp_is_scaled_once_and_replaces_accomplishment_xp() -> None:
     assert [r.code for r in result.rejected] == ["superseded_by_defeat", "duplicate"]
 
 
+def test_an_exact_repeat_in_one_batch_is_rejected_but_a_different_one_applies() -> None:
+    """The model sometimes lists a change twice; the summary showed it twice and it hit twice."""
+    hurt = {"type": "damage", "actor_id": "hero", "severity": "low", "reason": "a thorn"}
+    _, result = run(hurt, hurt, {**hurt, "reason": "a fall"})
+    assert [a.change.reason for a in result.applied] == ["a thorn", "a fall"]
+    assert [r.code for r in result.rejected] == ["duplicate"]
+
+
 @pytest.mark.feature("FP-037")
 def test_a_corpse_leaves_the_scene_after_five_committed_turns() -> None:
     from app.domain.commands import CountDownCorpses, apply

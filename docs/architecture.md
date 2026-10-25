@@ -237,7 +237,7 @@ sequenceDiagram
 
 Danach folgen bei Bedarf NPC-Züge, fällige Ereignisse und Upkeep (Quests, Ruf) und, nach dem Commit, Hintergrundjobs.
 
-Jeder `ProposedChange` wird geprüft: Parsen gegen eine diskriminierte Union → Referenzen (IDs existieren, sind sichtbar) → Fachregeln (XP höchstens `max_xp_per_event`, Umstandsmodifikatoren ±5 je Eintrag und ±10 gesamt, Zeit höchstens `max_minutes_per_turn`, Bedürfnisse nur in Stufen, Disposition nur um `typical_step`, Mengen bleiben erhalten) → Commands → Anwendung auf eine Kopie → Speichern. Verworfene Vorschläge landen mit Grund im Zugprotokoll. Der Kreativmodus (Präfix `!`) hebt Plausibilitäts- und Probenpflicht auf, nicht die Validierung.
+Jeder `ProposedChange` wird geprüft: Parsen gegen eine diskriminierte Union → Referenzen (IDs existieren, sind sichtbar) → Fachregeln (XP höchstens `max_xp_per_event`, Umstandsmodifikatoren ±5 je Eintrag und ±10 gesamt, Zeit höchstens `max_minutes_per_turn`, Bedürfnisse nur in Stufen, Disposition nur um `typical_step`, Mengen bleiben erhalten) → Commands → Anwendung auf eine Kopie → Speichern. Ein Vorschlag, der im selben Stapel genau so schon vorkam, wird als `duplicate` verworfen (sonst wirkte er doppelt). Verworfene Vorschläge landen mit Grund im Zugprotokoll. Der Kreativmodus (Präfix `!`) hebt Plausibilitäts- und Probenpflicht auf, nicht die Validierung.
 
 ### 7.5 Prompts
 

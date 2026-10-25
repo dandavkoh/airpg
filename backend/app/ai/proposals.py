@@ -796,8 +796,10 @@ def apply_changes(
     created = 0
     defeated: set[str] = set()
     any_defeat = any(isinstance(c, DefeatedEnemy) for c in changes)
-    for change in changes:
+    for index, change in enumerate(changes):
         try:
+            if change in changes[:index]:
+                raise _reject("duplicate", "the same change was already proposed")
             if isinstance(change, Experience) and any_defeat:
                 # legacy: accomplishment XP is skipped in a turn with a defeat
                 raise _reject("superseded_by_defeat", "defeat XP replaces this award")

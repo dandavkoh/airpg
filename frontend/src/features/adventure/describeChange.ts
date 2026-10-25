@@ -29,7 +29,13 @@ export function describeChange(change: Change, t: TFunction, nameOf: NameOf, lan
     case 'xp':
       return t(key, { amount: signed(change.amount) })
     case 'damage':
-      return t(key, { actor: nameOf(change.actor_id), severity: t(`adventure.severity.${change.severity}`) })
+      return t(change.reason ? `${key}_reason` : key, {
+        actor: nameOf(change.actor_id),
+        severity: t(`adventure.severity.${change.severity}`),
+        reason: change.reason,
+      })
+    case 'description':
+      return t(key, { target: nameOf(change.target_id), description: change.description })
     case 'heal':
       return t(key, { actor: nameOf(change.actor_id), magnitude: t(`adventure.magnitude.${change.magnitude}`) })
     case 'need':

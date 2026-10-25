@@ -111,7 +111,10 @@ def test_a_first_impression_reward_counts_triple() -> None:
 
 @pytest.mark.feature("BUG-13")
 def test_bug13_quests_with_the_same_name_stay_apart() -> None:
-    state = _apply(small_state(), OFFER, OFFER).state
+    other_cat = OFFER | {
+        "secret_notes": "The cat is on the roof."
+    }  # an exact repeat is a duplicate
+    state = _apply(small_state(), OFFER, other_cat).state
     assert set(state.quest_offers) == {"find-the-cat", "find-the-cat-2"}
 
 

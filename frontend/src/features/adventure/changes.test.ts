@@ -43,5 +43,10 @@ describe('describeChange', () => {
     expect(describeChange(trust, t, hale, 'de')).toBe('Wachtmeister Hale: Vertrauen sinkt')
     const moved = { type: 'player_moved', location_id: 'old-mill', companion_ids: [] } as Change
     expect(describeChange(moved, t, nameOf, 'de')).toBe('Du wirst an einen anderen Ort gebracht')
+    const hurt = { type: 'damage', actor_id: 'player', severity: 'low', reason: 'Dornen' } as Change
+    expect(describeChange(hurt, t, nameOf, 'de')).toBe('Ash wird verletzt (leicht): Dornen')
+    expect(describeChange({ ...hurt, reason: '' } as Change, t, nameOf, 'de')).toBe('Ash wird verletzt (leicht)')
+    const door = { type: 'description', target_id: 'Tür', description: 'Sie hängt schief.' } as Change
+    expect(describeChange(door, t, nameOf, 'de')).toBe('Tür: Sie hängt schief.')
   })
 })

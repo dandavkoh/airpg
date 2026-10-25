@@ -132,6 +132,7 @@ function Adventure({ campaignId, name, scene, entries, calendar }: AdventureProp
 
   const names = new Map<string, string>([
     [scene.player.id, scene.player.name],
+    [scene.location.id, scene.location.name],
     ...scene.present.map((actor) => [actor.id, actor.name] as const),
     ...scene.things.map(({ thing }) => [thing.id, thing.name] as const),
   ])
