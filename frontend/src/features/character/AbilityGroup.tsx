@@ -1,8 +1,9 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Actor } from '../../api/queries/character'
+import { useForgetAbility, type Actor } from '../../api/queries/character'
 import { AbilityType } from '../../design/game/AbilityType'
 import { AbilityEditor } from './AbilityEditor'
+import { ConfirmAction } from './ConfirmAction'
 
 type Ability = Actor['abilities'][number]
 
@@ -40,10 +41,30 @@ export function AbilityGroup({ type, abilities, language, campaignId }: AbilityG
                 {ability.description}
               </p>
             )}
-            {campaignId && <AbilityEditor campaignId={campaignId} ability={ability} language={language} />}
+            {campaignId && (
+              <div className="flex flex-wrap gap-2">
+                <AbilityEditor campaignId={campaignId} ability={ability} language={language} />
+                <ForgetAbility campaignId={campaignId} name={ability.name} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
     </section>
+  )
+}
+
+function ForgetAbility({ campaignId, name }: { campaignId: string; name: string }) {
+  const { t } = useTranslation()
+  const forget = useForgetAbility(campaignId)
+  return (
+    <ConfirmAction
+      label={t('abilities.forget')}
+      ariaLabel={t('abilities.forgetOf', { name })}
+      title={t('abilities.forgetTitle', { name })}
+      description={t('abilities.forgetDescription')}
+      confirmLabel={t('abilities.forget')}
+      action={{ ...forget, mutate: (_, options) => forget.mutate(name, options) }}
+    />
   )
 }

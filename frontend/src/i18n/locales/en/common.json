@@ -610,7 +610,8 @@
     "ability_selection": "Choose your new abilities before you go on.",
     "noOffers": "No offers are open any more.",
     "accept": "Accept",
-    "decline": "Decline"
+    "decline": "Decline",
+    "spell_swap": "A new spell waits for room."
   },
   "quests": {
     "title": "Quests",
@@ -707,8 +708,20 @@
     },
     "editRefused": {
       "unknown_ability": "This ability does not exist any more.",
-      "duplicate": "You already know an ability with this name."
-    }
+      "duplicate": "You already know an ability with this name.",
+      "ability_limit": "You know as many abilities as the campaign allows."
+    },
+    "add": "Add ability",
+    "forget": "Forget",
+    "forgetOf": "Forget {{name}}",
+    "forgetTitle": "Forget {{name}}?",
+    "forgetDescription": "The ability is gone. Below the abilities your level brings, the next choice opens.",
+    "forgetIntro": "Level {{level}}: you know as many abilities as you can. Up to {{required}} new ones can take the place of ones you forget.",
+    "chooseUpTo": "Pick up to {{required}} of {{options}} and forget one known ability for each, or pick none to keep all you know.",
+    "forgetLegend": "Abilities to forget",
+    "forgetHint": "Forget exactly one known ability for each new one (at most {{required}}).",
+    "swapCount_one": "{{count}} new, {{forgotten}} to forget",
+    "swapCount_other": "{{count}} new, {{forgotten}} to forget"
   },
   "character": {
     "title": "Character",
@@ -829,8 +842,14 @@
       },
       "editRefused": {
         "already_known": "You already know a spell with this name.",
-        "unknown_reference": "This spell does not exist any more."
-      }
+        "unknown_reference": "This spell does not exist any more.",
+        "spell_limit": "You know as many spells as the campaign allows."
+      },
+      "add": "Add spell",
+      "forget": "Forget",
+      "forgetOf": "Forget {{name}}",
+      "forgetTitle": "Forget {{name}}?",
+      "forgetDescription": "The spell is gone; you can learn it again in the story."
     },
     "implants": {
       "title": "Implants",
@@ -867,6 +886,12 @@
       "actor_dead": "The dead have no status effects.",
       "not_enough_points": "No free points left.",
       "attribute_out_of_range": "This value is at its limit."
+    },
+    "limit": {
+      "abilities": "{{count}} of at most {{limit}} abilities.",
+      "spells": "{{count}} of at most {{limit}} spells.",
+      "full": "Nothing new comes until you forget one.",
+      "swap": "Something new comes only in place of one you forget."
     }
   },
   "slots": {
@@ -1460,7 +1485,10 @@
       "mystery_cleanup_interval": "Mystery cleanup every … turns",
       "max_mystery_threads": "Most mystery threads",
       "max_open_mysteries": "Most open mysteries per thread",
-      "while_away": "“While you were away” after (minutes)"
+      "while_away": "“While you were away” after (minutes)",
+      "max_abilities": "Most abilities (0 = no limit)",
+      "max_spells": "Most spells (0 = no limit)",
+      "forget_to_learn": "At the limit, forget one to learn a new one"
     }
   },
   "map": {
@@ -1883,5 +1911,15 @@
     "baseTo": "{{base}} → {{value}}",
     "toSheet": "To the character sheet",
     "noLimit": "no limit"
+  },
+  "spellSwap": {
+    "none": "No spell waits.",
+    "intro": "You learned a new spell, but you know as many as you can. Forget one for it, or let the new one go.",
+    "forgetLegend": "Spell to forget",
+    "learn": "Learn {{name}}",
+    "letGo": "Let {{name}} go",
+    "waiting_one": "A new spell waits for your answer.",
+    "waiting_other": "{{count}} new spells wait for your answer.",
+    "open": "Answer"
   }
 }

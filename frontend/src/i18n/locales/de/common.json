@@ -610,7 +610,8 @@
     "ability_selection": "Wähle deine neuen Fähigkeiten, bevor es weitergeht.",
     "noOffers": "Es sind keine Angebote mehr offen.",
     "accept": "Annehmen",
-    "decline": "Ablehnen"
+    "decline": "Ablehnen",
+    "spell_swap": "Ein neuer Zauber wartet auf Platz."
   },
   "quests": {
     "title": "Quests",
@@ -707,8 +708,20 @@
     },
     "editRefused": {
       "unknown_ability": "Diese Fähigkeit gibt es nicht mehr.",
-      "duplicate": "Du kennst schon eine Fähigkeit mit diesem Namen."
-    }
+      "duplicate": "Du kennst schon eine Fähigkeit mit diesem Namen.",
+      "ability_limit": "Du kennst so viele Fähigkeiten, wie die Kampagne erlaubt."
+    },
+    "add": "Fähigkeit hinzufügen",
+    "forget": "Vergessen",
+    "forgetOf": "{{name}} vergessen",
+    "forgetTitle": "{{name}} vergessen?",
+    "forgetDescription": "Die Fähigkeit ist weg. Unter der Zahl, die dein Level bringt, öffnet sich die nächste Wahl.",
+    "forgetIntro": "Level {{level}}: Du kennst so viele Fähigkeiten, wie du kannst. Bis zu {{required}} neue können an die Stelle von vergessenen treten.",
+    "chooseUpTo": "Wähle bis zu {{required}} von {{options}} und vergiss für jede eine bekannte Fähigkeit, oder wähle keine und behalte alle.",
+    "forgetLegend": "Fähigkeiten zum Vergessen",
+    "forgetHint": "Vergiss für jede neue genau eine bekannte Fähigkeit (höchstens {{required}}).",
+    "swapCount_one": "{{count}} neu, {{forgotten}} zu vergessen",
+    "swapCount_other": "{{count}} neu, {{forgotten}} zu vergessen"
   },
   "character": {
     "title": "Charakter",
@@ -829,8 +842,14 @@
       },
       "editRefused": {
         "already_known": "Du kennst schon einen Zauber mit diesem Namen.",
-        "unknown_reference": "Diesen Zauber gibt es nicht mehr."
-      }
+        "unknown_reference": "Diesen Zauber gibt es nicht mehr.",
+        "spell_limit": "Du kennst so viele Zauber, wie die Kampagne erlaubt."
+      },
+      "add": "Zauber hinzufügen",
+      "forget": "Vergessen",
+      "forgetOf": "{{name}} vergessen",
+      "forgetTitle": "{{name}} vergessen?",
+      "forgetDescription": "Der Zauber ist weg; in der Geschichte kannst du ihn wieder lernen."
     },
     "implants": {
       "title": "Implantate",
@@ -867,6 +886,12 @@
       "actor_dead": "Tote haben keine Statuseffekte.",
       "not_enough_points": "Keine freien Punkte mehr.",
       "attribute_out_of_range": "Dieser Wert ist an seiner Grenze."
+    },
+    "limit": {
+      "abilities": "{{count}} von höchstens {{limit}} Fähigkeiten.",
+      "spells": "{{count}} von höchstens {{limit}} Zaubern.",
+      "full": "Neues kommt erst, wenn du etwas vergisst.",
+      "swap": "Neues kommt nur an die Stelle von Vergessenem."
     }
   },
   "slots": {
@@ -1460,7 +1485,10 @@
       "mystery_cleanup_interval": "Mysterien aufräumen alle … Züge",
       "max_mystery_threads": "Höchstens Mysterienstränge",
       "max_open_mysteries": "Höchstens offene Mysterien pro Strang",
-      "while_away": "„Während du weg warst“ ab (Minuten)"
+      "while_away": "„Während du weg warst“ ab (Minuten)",
+      "max_abilities": "Höchstzahl Fähigkeiten (0 = keine Grenze)",
+      "max_spells": "Höchstzahl Zauber (0 = keine Grenze)",
+      "forget_to_learn": "An der Grenze eins vergessen, um Neues zu lernen"
     }
   },
   "map": {
@@ -1883,5 +1911,15 @@
     "baseTo": "{{base}} → {{value}}",
     "toSheet": "Zum Charakterbogen",
     "noLimit": "keine Grenze"
+  },
+  "spellSwap": {
+    "none": "Kein Zauber wartet.",
+    "intro": "Du hast einen neuen Zauber gelernt, kennst aber schon so viele, wie du kannst. Vergiss einen dafür oder lass den neuen ziehen.",
+    "forgetLegend": "Zauber zum Vergessen",
+    "learn": "{{name}} lernen",
+    "letGo": "{{name}} ziehen lassen",
+    "waiting_one": "Ein neuer Zauber wartet auf deine Antwort.",
+    "waiting_other": "{{count}} neue Zauber warten auf deine Antwort.",
+    "open": "Antworten"
   }
 }

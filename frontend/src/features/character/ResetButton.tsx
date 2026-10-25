@@ -7,14 +7,12 @@ export function ResetButton({ campaignId, kind }: { campaignId: string; kind: Re
   const { t } = useTranslation()
   const reset = useReset(campaignId, kind)
   return (
-    <div className="mt-3">
-      <ConfirmAction
-        label={t(`character.reset.${kind}.label`)}
-        title={t(`character.reset.${kind}.title`)}
-        description={t(`character.reset.${kind}.description`)}
-        confirmLabel={t('character.reset.confirm')}
-        action={reset}
-      />
-    </div>
+    <ConfirmAction
+      label={t(`character.reset.${kind}.label`)}
+      title={t(`character.reset.${kind}.title`)}
+      description={t(`character.reset.${kind}.description`)}
+      confirmLabel={t('character.reset.confirm')}
+      action={reset}
+    />
   )
 }

@@ -64,9 +64,10 @@ from app.domain.characters.actor import (
 )
 from app.domain.characters.skills import SkillRegistry
 from app.domain.characters.spec import CharacterSpec
-from app.domain.characters.spells import SpellText
+from app.domain.characters.spells import Spell, SpellText
 from app.domain.characters.status_effects import StatusEffect, StatusText
 from app.domain.commands import (
+    AddAbility,
     AddActor,
     AddExit,
     AddFaction,
@@ -82,14 +83,17 @@ from app.domain.commands import (
     EditStatusEffect,
     Equip,
     ForgetAbilities,
+    ForgetAbility,
     ForgetSpells,
     Holder,
     IncreaseAttribute,
     IncreaseSkill,
+    LearnSpell,
     MoveActor,
     RemoveExit,
     RemoveFaction,
     RemoveQuest,
+    RemoveSpell,
     RemoveStatusEffect,
     ResetAttributes,
     ResetSkills,
@@ -99,6 +103,7 @@ from app.domain.commands import (
     SetGuidance,
     SetPartyMember,
     SetQuestPaused,
+    SwapSpell,
     Unequip,
     UpdateFaction,
     VisitLocation,
@@ -345,12 +350,28 @@ def as_abilities(answer: AbilityOptions) -> list[Ability]:
     return [Ability(**a.model_dump()) for a in answer.abilities]
 
 
+def player_selection(player: Actor, rules: CampaignRules) -> abilities.Selection | None:
+    """FP-034: the player's pending ability selection under the campaign's limits."""
+    return abilities.selection(
+        player,
+        rules.abilities_per_level,
+        rules.ability_options_per_level,
+        rules.max_abilities,
+        rules.forget_to_learn,
+    )
+
+
 def pending_choice(state: GameState, rules: CampaignRules) -> None:
-    """FP-020: an open ability selection or quest offer blocks turns and moves (409)."""
+    """FP-020: an open ability selection, a spell waiting for one to forget or a quest offer
+    blocks turns and moves (409)."""
     player = state.actors[state.player_id]
-    if abilities.selection(player, rules.abilities_per_level, rules.ability_options_per_level):
+    if player_selection(player, rules):
         raise AppError(
             ErrorCode.PENDING_CHOICE, 409, "Choice pending", "ability_selection: choose abilities"
+        )
+    if player.pending_spells:
+        raise AppError(
+            ErrorCode.PENDING_CHOICE, 409, "Choice pending", "spell_swap: forget a spell or not"
         )
     if state.quest_offers:
         raise AppError(
@@ -728,9 +749,7 @@ class CampaignService:
     def ability_selection(self, campaign_id: str) -> abilities.Selection | None:
         state = self.state(campaign_id)
         player, rules = state.actors[state.player_id], self.rules_of(state)
-        return abilities.selection(
-            player, rules.abilities_per_level, rules.ability_options_per_level
-        )
+        return player_selection(player, rules)
 
     async def generate_ability_options(self, campaign_id: str) -> abilities.Selection:
         """One AI call for the pending level's missing options (legacy generated them while
@@ -738,9 +757,7 @@ class CampaignService:
 
         async def run(state: GameState) -> tuple[GameState, abilities.Selection]:
             player, rules = state.actors[state.player_id], self.rules_of(state)
-            pending = abilities.selection(
-                player, rules.abilities_per_level, rules.ability_options_per_level
-            )
+            pending = player_selection(player, rules)
             if pending is None:
                 raise RuleViolation("nothing_pending", "no ability selection is pending")
             if not pending.options_ready:
@@ -773,33 +790,75 @@ class CampaignService:
                     actor_id=player.id, level=pending.level, options=as_abilities(answer)
                 )
                 state = apply_all(state, [command], rules)
-            ready = abilities.selection(
-                state.actors[state.player_id],
-                rules.abilities_per_level,
-                rules.ability_options_per_level,
-            )
+            ready = player_selection(state.actors[state.player_id], rules)
             assert ready is not None
             return state, ready
 
         return await self._with_state(campaign_id, run)
 
     async def choose_abilities(
-        self, campaign_id: str, level: int, selected: list[str], declined: list[str]
+        self,
+        campaign_id: str,
+        level: int,
+        selected: list[str],
+        declined: list[str],
+        forgotten: Sequence[str] = (),
     ) -> Actor:
-        state = await self._change(
-            campaign_id,
-            lambda s: [
+        def commands(s: GameState) -> list[Command]:
+            rules = self.rules_of(s)
+            return [
                 ChooseAbilities(
                     actor_id=s.player_id,
                     level=level,
                     selected=selected,
                     declined=declined,
-                    required=self.rules_of(s).abilities_per_level,
-                    options_per_level=self.rules_of(s).ability_options_per_level,
+                    forgotten=list(forgotten),
+                    required=rules.abilities_per_level,
+                    options_per_level=rules.ability_options_per_level,
+                    limit=rules.max_abilities,
+                    forget=rules.forget_to_learn,
                 )
-            ],
+            ]
+
+        return self._player(await self._change(campaign_id, commands))
+
+    async def add_ability(self, campaign_id: str, ability: Ability) -> Actor:
+        """FP-034: an ability of the player's own, within the limit (422 `ability_limit`)."""
+        state = await self._change(
+            campaign_id, lambda s: [AddAbility(actor_id=s.player_id, ability=ability)]
         )
-        return state.actors[state.player_id]
+        return self._player(state)
+
+    async def forget_ability(self, campaign_id: str, name: str) -> Actor:
+        state = await self._change(
+            campaign_id, lambda s: [ForgetAbility(actor_id=s.player_id, name=name)]
+        )
+        return self._player(state)
+
+    async def add_spell(self, campaign_id: str, text: SpellText) -> Actor:
+        """FP-182: a spell of the player's own, within the limit (422 `spell_limit`)."""
+
+        def commands(s: GameState) -> list[Command]:
+            caster = s.actors[s.player_id]
+            taken = {x.id for x in [*caster.spells, *caster.pending_spells]}
+            spell = Spell(id=new_id(text.name, taken, "spell"), **text.model_dump())
+            return [LearnSpell(actor_id=s.player_id, spell=spell)]
+
+        return self._player(await self._change(campaign_id, commands))
+
+    async def remove_spell(self, campaign_id: str, spell_id: str) -> Actor:
+        state = await self._change(
+            campaign_id, lambda s: [RemoveSpell(actor_id=s.player_id, spell_id=spell_id)]
+        )
+        return self._player(state)
+
+    async def swap_spell(self, campaign_id: str, forget_spell_id: str | None) -> Actor:
+        """FP-182: the oldest waiting spell replaces `forget_spell_id`, or is let go (None)."""
+        state = await self._change(
+            campaign_id,
+            lambda s: [SwapSpell(actor_id=s.player_id, forget_spell_id=forget_spell_id)],
+        )
+        return self._player(state)
 
     async def edit_ability(self, campaign_id: str, name: str, ability: Ability) -> Actor:
         """FP-034: the player rewrites one of their abilities; validated like any change."""

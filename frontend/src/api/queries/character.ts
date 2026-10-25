@@ -152,3 +152,50 @@ export function useRemoveStatusEffect(id: string) {
     onSuccess: () => invalidate(),
   })
 }
+
+type Ability = Actor['abilities'][number]
+
+/** FP-034: an ability of the player's own; the backend refuses a known name or one beyond the limit. */
+export function useAddAbility(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (ability: Ability) => apiRequest<Actor>(`${path(id)}/abilities`, { method: 'POST', body: ability }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useForgetAbility(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (name: string) =>
+      apiRequest<Actor>(`${path(id)}/abilities?${new URLSearchParams({ name }).toString()}`, { method: 'DELETE' }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+/** FP-182: a spell of the player's own; the backend refuses a known name or one beyond the limit. */
+export function useAddSpell(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (text: components['schemas']['SpellText']) => apiRequest<Actor>(`${path(id)}/spells`, { method: 'POST', body: text }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useRemoveSpell(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (spellId: string) => apiRequest<Actor>(`${path(id)}/spells/${encodeURIComponent(spellId)}`, { method: 'DELETE' }),
+    onSuccess: () => invalidate(),
+  })
+}
+
+/** FP-182: the oldest spell waiting at the limit replaces `forgetSpellId`, or is let go (`null`). */
+export function useSwapSpell(id: string) {
+  const invalidate = useInvalidateCampaignState(id)
+  return useMutation({
+    mutationFn: (forgetSpellId: string | null) =>
+      apiRequest<Actor>(`${path(id)}/spell-swap`, { method: 'POST', body: { forget_spell_id: forgetSpellId } }),
+    onSuccess: () => invalidate(),
+  })
+}

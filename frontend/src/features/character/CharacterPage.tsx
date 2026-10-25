@@ -15,7 +15,9 @@ import { CHOICE_PARAM } from '../../lib/choice'
 import { Equipment } from './Equipment'
 import { whole } from '../../lib/numbers'
 import { About } from './About'
+import { AbilityEditor } from './AbilityEditor'
 import { AbilityGroup } from './AbilityGroup'
+import { LimitNote } from './LimitNote'
 import { groupByType } from '../../design/game/abilityGroups'
 import { Implants } from './Implants'
 import { ResetButton } from './ResetButton'
@@ -116,7 +118,14 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
         )}
         </div>
       </header>
-      {readOnly ? <About campaignId={campaignId} sheet={sheet} language={language} /> : <PendingAbilities campaignId={campaignId} />}
+      {readOnly ? (
+        <About campaignId={campaignId} sheet={sheet} language={language} />
+      ) : (
+        <>
+          <PendingAbilities campaignId={campaignId} />
+          <WaitingSpells count={player.pending_spells.length} />
+        </>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         <Panel heading={t('character.condition')}>
           <div className="flex flex-col gap-3">
@@ -159,7 +168,11 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
             )}
           />
           {raiseAttribute.isError && <ErrorState error={raiseAttribute.error} />}
-          {!readOnly && <ResetButton campaignId={campaignId} kind="points" />}
+          {!readOnly && (
+            <div className="mt-3">
+              <ResetButton campaignId={campaignId} kind="points" />
+            </div>
+          )}
         </Panel>
         <Panel heading={t('character.skills')}>
           {!readOnly && <p className="mb-2 font-ui text-sm">{t('character.freeSkillPoints', { count: free })}</p>}
@@ -182,6 +195,7 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
         </Panel>
       </div>
       <Panel heading={t('character.abilities')}>
+        {!readOnly && <LimitNote campaignId={campaignId} kind="abilities" count={player.abilities.length} />}
         {player.abilities.length === 0 ? (
           <p className="text-text-muted">{t('character.noAbilities')}</p>
         ) : (
@@ -197,7 +211,12 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
             ))}
           </div>
         )}
-        {!readOnly && player.abilities.length > 0 && <ResetButton campaignId={campaignId} kind="abilities" />}
+        {!readOnly && (
+          <div className="mt-3 flex flex-wrap items-start gap-3">
+            <AbilityEditor campaignId={campaignId} language={language} />
+            {player.abilities.length > 0 && <ResetButton campaignId={campaignId} kind="abilities" />}
+          </div>
+        )}
       </Panel>
       <Spells campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
       <Implants campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
@@ -216,6 +235,19 @@ function PendingAbilities({ campaignId }: { campaignId: string }) {
     <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent-action bg-surface-raised p-4">
       <p>{t('abilities.waiting', { level: selection.data.level })}</p>
       <Button onClick={() => setParams({ [CHOICE_PARAM]: 'ability_selection' })}>{t('abilities.open')}</Button>
+    </div>
+  )
+}
+
+/** FP-182: shown only while a spell learned at the limit waits; opens the choice dialog. */
+function WaitingSpells({ count }: { count: number }) {
+  const { t } = useTranslation()
+  const [, setParams] = useSearchParams()
+  if (count === 0) return null
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent-action bg-surface-raised p-4">
+      <p>{t('spellSwap.waiting', { count })}</p>
+      <Button onClick={() => setParams({ [CHOICE_PARAM]: 'spell_swap' })}>{t('spellSwap.open')}</Button>
     </div>
   )
 }

@@ -121,6 +121,7 @@ export const sheet = (overrides: Partial<Schemas['CharacterSheet']> = {}): Schem
         { id: 'blessed', name: 'Blessed', description: 'A warm glow.', remaining_minutes: 90, attributes: [], skills: [], need_bars: [] },
       ],
       abilities: [{ name: 'Trail Sense', description: 'Finds paths.', short_description: '', type: 'Passive' }],
+      pending_spells: [],
     },
     max_health: 30,
     xp_threshold: 100,

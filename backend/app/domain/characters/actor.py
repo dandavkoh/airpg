@@ -126,6 +126,9 @@ class Actor(BaseModel):
     declined_abilities: list[Name] = []
     pending_abilities: dict[int, list[Ability]] = {}  # level-up -> choices offered for it
     spells: list[Spell] = []  # FP-182
+    # learned at the spell limit with `forget_to_learn`: each waits for a spell to forget
+    pending_spells: list[Spell] = []
+    ability_swap_level: int = Field(0, ge=0)  # the last level-up whose choice was made
     party_member_ids: list[Id] = []
     was_ever_in_party: bool = False
     status_effects: list[StatusEffect] = []

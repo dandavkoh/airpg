@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useMatch, useParams, useSearchParams } from 'react-router'
 import { useQuestOffers, useScene, type SceneView } from '../api/queries/adventure'
-import { useAbilitySelection } from '../api/queries/character'
+import { useAbilitySelection, useSheet } from '../api/queries/character'
 import { useGameMaster } from '../api/queries/rules'
 import { useTheme } from '../design/theme/useTheme'
 import { CHOICE_PARAM } from '../lib/choice'
@@ -40,6 +40,7 @@ export function CampaignLayout() {
   const scene = useScene(campaignId)
   useCampaignTheme(campaignId, scene.data)
   useOpenPendingAbilities(campaignId)
+  useOpenWaitingSpells(campaignId)
   useOpenNewQuestOffers(campaignId)
   const gameMaster = useGameMaster(campaignId)
   const views = gameMaster ? [...VIEWS, GM_VIEW] : VIEWS
@@ -135,4 +136,27 @@ function useOpenPendingAbilities(campaignId: string) {
       { replace: true },
     )
   }, [pending, campaignId, setParams])
+}
+
+/**
+ * FP-182: a spell learned at the spell limit waits for the player's answer; the choice dialog opens by
+ * itself once per waiting spell. Closed, it is reopened from the sheet or by a blocked turn (409).
+ */
+function useOpenWaitingSpells(campaignId: string) {
+  const waiting = useSheet(campaignId).data?.player.pending_spells
+  const [, setParams] = useSearchParams()
+  const shown = useRef(new Set<string>())
+  useEffect(() => {
+    const fresh = (waiting ?? []).filter((spell) => !shown.current.has(spell.id))
+    if (fresh.length === 0) return
+    fresh.forEach((spell) => shown.current.add(spell.id))
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set(CHOICE_PARAM, 'spell_swap')
+        return next
+      },
+      { replace: true },
+    )
+  }, [waiting, setParams])
 }

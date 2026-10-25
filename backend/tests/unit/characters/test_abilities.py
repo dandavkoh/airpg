@@ -99,3 +99,79 @@ def test_an_edit_needs_a_known_ability_and_a_unique_name(
         abilities.edit(actor, name, Ability(name=new_name))
     assert raised.value.code == code
     assert [a.name for a in actor.abilities] == ["Iron Lungs", "Night Eyes"]
+
+
+# --- the ability limit and forgetting to learn ------------------------------------------
+
+NEW = ("Ash Skin", "Bird Call", "Cold Blood", "Dust Step", "Echo Sense", "Far Sight")
+
+
+@pytest.mark.feature("FP-034")
+def test_below_the_limit_only_the_room_left_is_owed() -> None:
+    pending = abilities.selection(player(2, *SIX[:3]), REQUIRED, OPTIONS, limit=4)
+    assert pending is not None and (pending.required, pending.forget) == (1, False)
+
+
+@pytest.mark.feature("FP-034")
+def test_at_the_limit_nothing_new_comes_without_forgetting_to_learn() -> None:
+    assert abilities.selection(player(3, *SIX[:4]), REQUIRED, OPTIONS, limit=4) is None
+
+
+@pytest.mark.feature("FP-034")
+def test_at_the_limit_a_level_up_offers_new_ones_for_forgotten_ones_once() -> None:
+    mara = player(3, *SIX[:4])
+    pending = abilities.selection(mara, REQUIRED, OPTIONS, limit=4, forget=True)
+    assert pending is not None
+    assert (pending.level, pending.required, pending.forget) == (3, 3, True)
+    mara.pending_abilities[3] = [Ability(name=n) for n in NEW]
+    abilities.choose(
+        mara, REQUIRED, OPTIONS, 3, ["Ash Skin"], [], ["Iron Lungs"], limit=4, forget=True
+    )
+    assert sorted(a.name for a in mara.abilities) == [
+        "Ash Skin",
+        "Night Eyes",
+        "Steady Hands",
+        "Wolf Tongue",
+    ]
+    assert abilities.selection(mara, REQUIRED, OPTIONS, limit=4, forget=True) is None
+    mara.level = 4  # the next level-up asks again
+    assert abilities.selection(mara, REQUIRED, OPTIONS, limit=4, forget=True) is not None
+
+
+@pytest.mark.feature("FP-034")
+def test_at_the_limit_keeping_every_ability_is_a_choice_too() -> None:
+    mara = player(3, *SIX[:4])
+    mara.pending_abilities[3] = [Ability(name=n) for n in NEW]
+    abilities.choose(mara, REQUIRED, OPTIONS, 3, [], [], [], limit=4, forget=True)
+    assert len(mara.abilities) == 4 and "Ash Skin" in mara.declined_abilities
+
+
+@pytest.mark.feature("FP-034")
+def test_each_new_ability_at_the_limit_needs_one_known_ability_forgotten() -> None:
+    mara = player(3, *SIX[:4])
+    mara.pending_abilities[3] = [Ability(name=n) for n in NEW]
+    with pytest.raises(RuleViolation) as count:
+        abilities.choose(mara, REQUIRED, OPTIONS, 3, ["Ash Skin"], [], [], limit=4, forget=True)
+    assert count.value.code == "wrong_count"
+    with pytest.raises(RuleViolation) as unknown:
+        args = (["Ash Skin"], [], ["Ghost Walk"])
+        abilities.choose(mara, REQUIRED, OPTIONS, 3, *args, limit=4, forget=True)
+    assert unknown.value.code == "unknown_ability"
+    assert len(mara.abilities) == 4
+
+
+@pytest.mark.feature("FP-034")
+def test_the_player_adds_and_forgets_abilities_within_the_limit() -> None:
+    mara = player(1, *SIX[:2])
+    abilities.add(mara, Ability(name="Ash Skin"), limit=3)
+    with pytest.raises(RuleViolation) as full:
+        abilities.add(mara, Ability(name="Bird Call"), limit=3)
+    assert full.value.code == "ability_limit"
+    with pytest.raises(RuleViolation) as twice:
+        abilities.add(mara, Ability(name="ash skin"))
+    assert twice.value.code == "duplicate"
+    abilities.forget_one(mara, "IRON LUNGS")
+    assert [a.name for a in mara.abilities] == ["Ash Skin", "Night Eyes"]
+    with pytest.raises(RuleViolation) as gone:
+        abilities.forget_one(mara, "Iron Lungs")
+    assert gone.value.code == "unknown_ability"

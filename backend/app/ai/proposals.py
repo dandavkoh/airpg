@@ -113,6 +113,7 @@ from app.domain.commands import (
     MoveActor,
     MoveThing,
     NoteMystery,
+    QueueSpell,
     RemoveImplant,
     RemoveModule,
     RemoveStatusEffect,
@@ -627,12 +628,17 @@ def to_commands(
         case SpellLearned():
             learner = _present(state, change.actor_id, at)
             spell = Spell(
-                id=new_id(change.name, {s.id for s in learner.spells}, "spell"),
+                id=new_id(
+                    change.name, {s.id for s in [*learner.spells, *learner.pending_spells]}, "spell"
+                ),
                 name=change.name,
                 description=change.description,
                 mana_usage=ManaUsage(change.mana_usage),
                 effect_summary=change.effect_summary,
             )
+            full = rules.max_spells and len(learner.spells) >= rules.max_spells
+            if learner.id == state.player_id and full and rules.forget_to_learn:
+                return [QueueSpell(actor_id=learner.id, spell=spell)]  # the player chooses
             return [LearnSpell(actor_id=learner.id, spell=spell)]
         case Party():
             npc = _npc(state, change.actor_id)

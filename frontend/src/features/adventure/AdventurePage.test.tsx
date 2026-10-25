@@ -513,6 +513,7 @@ describe('AdventurePage', () => {
       options,
       options_ready: true,
       options_to_generate: 3,
+      forget: false,
     }
     let blocked = true
     server.use(

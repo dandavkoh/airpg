@@ -23,6 +23,7 @@ const selection = (level: number, ready: boolean, overrides: Partial<Selection> 
   options_per_level: 6,
   options: ready ? NAMES.map((name) => option(`${name} ${level}`)) : [],
   options_ready: ready,
+  forget: false,
   options_to_generate: 6,
   ...overrides,
 })
@@ -84,8 +85,8 @@ describe('ability selection', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(chosen).toEqual([
-      { level: 2, selected: ['Iron Lungs 2', 'Night Eyes 2', 'Calm Mind 2'], declined: [] },
-      { level: 3, selected: ['Wolf Tongue 3', 'Long Stride 3', 'Steady Hands 3'], declined: [] },
+      { level: 2, selected: ['Iron Lungs 2', 'Night Eyes 2', 'Calm Mind 2'], declined: [], forgotten: [] },
+      { level: 3, selected: ['Wolf Tongue 3', 'Long Stride 3', 'Steady Hands 3'], declined: [], forgotten: [] },
     ])
     expect(generated).toBe(2)
     expect(screen.queryByText(/waits for its abilities/)).not.toBeInTheDocument()
@@ -179,7 +180,7 @@ describe('ability selection, complete (S37)', () => {
     await pick(dialog, 'Iron Lungs 2', 'Night Eyes 2', 'Calm Mind 2')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Learn these abilities' }))
     await waitFor(() => expect(chosen).toHaveLength(1))
-    expect(chosen[0]).toEqual({ level: 2, selected: ['Iron Lungs 2', 'Night Eyes 2', 'Calm Mind 2'], declined: ['Wolf Tongue 2'] })
+    expect(chosen[0]).toEqual({ level: 2, selected: ['Iron Lungs 2', 'Night Eyes 2', 'Calm Mind 2'], declined: ['Wolf Tongue 2'], forgotten: [] })
   })
 
   test('[FP-034] cards name their type with text and symbol and show short and long description', async () => {
@@ -212,5 +213,21 @@ describe('ability selection, complete (S37)', () => {
     await pick(dialog, 'Night Eyes 2', 'Calm Mind 2')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Learn these abilities' }))
     await waitFor(() => expect(within(dialog).getByRole('status')).toHaveTextContent('Learned. Your abilities grow with you.'))
+  })
+})
+
+describe('ability selection at the limit', () => {
+  test('[FP-034] each new ability forgets a known one; keeping them all is allowed too', async () => {
+    pending = [selection(4, true, { forget: true })]
+    const dialog = await openFromSheet()
+    expect(dialog).toHaveTextContent('Pick up to 3 of 6 and forget one known ability for each')
+    await pick(dialog, 'Iron Lungs 4')
+    const submit = within(dialog).getByRole('button', { name: 'Learn these abilities' })
+    expect(submit).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Forget Trail Sense' }))
+    expect(within(dialog).getByRole('status')).toHaveTextContent('1 new, 1 to forget')
+    await userEvent.click(submit)
+    await waitFor(() => expect(chosen).toHaveLength(1))
+    expect(chosen[0]).toEqual({ level: 4, selected: ['Iron Lungs 4'], declined: [], forgotten: ['Trail Sense'] })
   })
 })

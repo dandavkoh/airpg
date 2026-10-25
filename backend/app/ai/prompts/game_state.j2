@@ -86,6 +86,9 @@
 
 {% endfor %}
   </inventory>
+{% if spells_full %}
+  <spellLimit>The player knows as many spells as they can: they learn no new spell (no spell_learned for the player).</spellLimit>
+{% endif %}
 {% if player.spells %}
   <spells note="No level of their own: each works with the strength of a level {{ player.level }} caster, so they grow as the player levels up.">
 {% for sp in player.spells %}

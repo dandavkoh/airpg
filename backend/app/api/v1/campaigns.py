@@ -606,8 +606,22 @@ def get_quests(service: Service, campaign_id: CampaignId) -> list[Quest]:
 
 class AbilityChoice(BaseModel):
     level: int = Field(ge=1)
-    selected: list[str] = Field(max_length=12, description="Exact option names, exactly 3.")
+    selected: list[str] = Field(
+        max_length=12,
+        description="Exact option names: exactly `required`, or at the limit (`forget`) up to it.",
+    )
     declined: list[str] = Field(default=[], max_length=12)
+    forgotten: list[str] = Field(
+        default=[],
+        max_length=12,
+        description="At the limit: one known ability to forget for each one selected.",
+    )
+
+
+class SpellSwap(BaseModel):
+    forget_spell_id: Id | None = Field(
+        description="The spell the oldest waiting one replaces; null lets the waiting one go."
+    )
 
 
 class AbilityEdit(BaseModel):
@@ -651,8 +665,65 @@ async def choose_abilities(
     service: Service, campaign_id: CampaignId, choice: AbilityChoice
 ) -> Actor:
     return await service.choose_abilities(
-        campaign_id, choice.level, choice.selected, choice.declined
+        campaign_id, choice.level, choice.selected, choice.declined, choice.forgotten
     )
+
+
+@router.post(
+    "/{campaign_id}/player/abilities",
+    summary="Add an ability",
+    description="An ability of the player's own (FP-034). 422 `duplicate` or `ability_limit` "
+    "(`max_abilities` reached).",
+    responses=responses(404, 409, 422),
+)
+async def add_ability(service: Service, campaign_id: CampaignId, ability: Ability) -> Actor:
+    return await service.add_ability(campaign_id, ability)
+
+
+@router.delete(
+    "/{campaign_id}/player/abilities",
+    summary="Forget an ability",
+    description="FP-034; below the level's count the next selection opens (unless the limit is "
+    "reached). 422 `unknown_ability`.",
+    responses=responses(404, 409, 422),
+)
+async def forget_ability(
+    service: Service, campaign_id: CampaignId, name: Annotated[Name, Query()]
+) -> Actor:
+    return await service.forget_ability(campaign_id, name)
+
+
+@router.post(
+    "/{campaign_id}/player/spells",
+    summary="Add a spell",
+    description="A spell of the player's own (FP-182). 422 `already_known` or `spell_limit` "
+    "(`max_spells` reached).",
+    responses=responses(404, 409, 422),
+)
+async def add_spell(service: Service, campaign_id: CampaignId, text: SpellText) -> Actor:
+    return await service.add_spell(campaign_id, text)
+
+
+@router.delete(
+    "/{campaign_id}/player/spells/{spell_id}",
+    summary="Forget a spell",
+    description="FP-182. 422 `unknown_reference`.",
+    responses=responses(404, 409, 422),
+)
+async def remove_spell(service: Service, campaign_id: CampaignId, spell_id: EntityId) -> Actor:
+    return await service.remove_spell(campaign_id, spell_id)
+
+
+@router.post(
+    "/{campaign_id}/player/spell-swap",
+    summary="Answer a waiting spell",
+    description="A spell learned at the limit with `forget_to_learn` waits in `pending_spells` "
+    "and blocks turns (409 `pending_choice`, `spell_swap`). The oldest one replaces "
+    "`forget_spell_id` or is let go. 422 `nothing_pending` or `unknown_reference`.",
+    responses=responses(404, 409, 422),
+)
+async def swap_spell(service: Service, campaign_id: CampaignId, swap: SpellSwap) -> Actor:
+    return await service.swap_spell(campaign_id, swap.forget_spell_id)
 
 
 @router.put(

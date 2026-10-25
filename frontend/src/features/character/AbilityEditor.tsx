@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useEditAbility, type Actor } from '../../api/queries/character'
+import { useAddAbility, useEditAbility, type Actor } from '../../api/queries/character'
 import { SelectField } from '../../design/forms/SelectField'
 import { Button } from '../../design/primitives/Button'
 import { Dialog } from '../../design/primitives/Dialog'
@@ -12,50 +12,66 @@ type Ability = Actor['abilities'][number]
 
 const TYPES = ['Active', 'Passive', 'Triggered'] as const
 
+const EMPTY: Ability = { name: '', description: '', short_description: '', type: 'Active' }
+
 /**
- * FP-034: rewrite one known ability — name, short text, description, type. Abilities have no level, they
- * grow with the character; the backend checks that the name stays unique.
+ * FP-034: rewrite one known ability — name, short text, description, type — or, without `ability`, add a
+ * new one. Abilities have no level, they grow with the character; the backend checks that the name stays
+ * unique and the limit holds.
  */
-export function AbilityEditor({ campaignId, ability, language }: { campaignId: string; ability: Ability; language: string }) {
+export function AbilityEditor({ campaignId, ability, language }: { campaignId: string; ability?: Ability; language: string }) {
   const { t } = useTranslation()
-  const edit = useEditAbility(campaignId)
+  const update = useEditAbility(campaignId)
+  const create = useAddAbility(campaignId)
+  const edit = ability ? update : create
+  const initial = ability ?? EMPTY
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState(ability)
+  const [draft, setDraft] = useState(initial)
   const errors = fieldMessages(edit.error, t)
+  const nameError = errors['ability.name'] ?? errors.name
   // an older free-text type stays choosable until it is changed
-  const types: readonly string[] = TYPES.some((type) => type === ability.type) || !ability.type ? TYPES : [...TYPES, ability.type]
+  const types: readonly string[] = TYPES.some((type) => type === initial.type) || !initial.type ? TYPES : [...TYPES, initial.type]
+  const save = () => {
+    if (edit.isPending) return
+    const done = { onSuccess: () => setOpen(false) }
+    if (ability) update.mutate({ name: ability.name, ability: draft }, done)
+    else create.mutate(draft, done)
+  }
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (next) setDraft(ability)
+        if (next) setDraft(initial)
         edit.reset()
         setOpen(next)
       }}
       trigger={
-        <Button variant="ghost" className="self-start" aria-label={t('abilities.editOf', { name: ability.name })}>
-          {t('abilities.edit')}
-        </Button>
+        ability ? (
+          <Button variant="ghost" className="self-start" aria-label={t('abilities.editOf', { name: ability.name })}>
+            {t('abilities.edit')}
+          </Button>
+        ) : (
+          <Button variant="secondary" className="self-start">
+            {t('abilities.add')}
+          </Button>
+        )
       }
-      title={t('abilities.editTitle', { name: ability.name })}
+      title={ability ? t('abilities.editTitle', { name: ability.name }) : t('abilities.add')}
       description={t('abilities.editHint')}
       closeLabel={t('ui.cancel')}
       actions={
-        <Button
-          aria-disabled={edit.isPending}
-          onClick={() => !edit.isPending && edit.mutate({ name: ability.name, ability: draft }, { onSuccess: () => setOpen(false) })}
-        >
+        <Button aria-disabled={edit.isPending} onClick={save}>
           {t('abilities.save')}
         </Button>
       }
     >
       <div className="flex flex-col gap-3">
-        {edit.isError && !errors['ability.name'] && <RefusalError error={edit.error} prefix="abilities.editRefused" />}
+        {edit.isError && !nameError && <RefusalError error={edit.error} prefix="abilities.editRefused" />}
         <Field
           label={t('abilities.field.name')}
           value={draft.name}
           onChange={(name) => setDraft({ ...draft, name })}
-          error={errors['ability.name']}
+          error={nameError}
           lang={language}
           maxLength={200}
         />

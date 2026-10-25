@@ -4307,6 +4307,151 @@
       }
     },
     "/api/v1/campaigns/{campaign_id}/player/abilities": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Add an ability",
+        "description": "An ability of the player's own (FP-034). 422 `duplicate` or `ability_limit` (`max_abilities` reached).",
+        "operationId": "add_ability_api_v1_campaigns__campaign_id__player_abilities_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ability"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Forget an ability",
+        "description": "FP-034; below the level's count the next selection opens (unless the limit is reached). 422 `unknown_ability`.",
+        "operationId": "forget_ability_api_v1_campaigns__campaign_id__player_abilities_delete",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "tags": [
           "campaigns"
@@ -4380,7 +4525,153 @@
         }
       }
     },
+    "/api/v1/campaigns/{campaign_id}/player/spells": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Add a spell",
+        "description": "A spell of the player's own (FP-182). 422 `already_known` or `spell_limit` (`max_spells` reached).",
+        "operationId": "add_spell_api_v1_campaigns__campaign_id__player_spells_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpellText"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{campaign_id}/player/spells/{spell_id}": {
+      "delete": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Forget a spell",
+        "description": "FP-182. 422 `unknown_reference`.",
+        "operationId": "remove_spell_api_v1_campaigns__campaign_id__player_spells__spell_id__delete",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "spell_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Spell Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "tags": [
           "campaigns"
@@ -4416,6 +4707,80 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SpellText"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (`not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`conflict`): exists, busy, or read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/player/spell-swap": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Answer a waiting spell",
+        "description": "A spell learned at the limit with `forget_to_learn` waits in `pending_spells` and blocks turns (409 `pending_choice`, `spell_swap`). The oldest one replaces `forget_spell_id` or is let go. 422 `nothing_pending` or `unknown_reference`.",
+        "operationId": "swap_spell_api_v1_campaigns__campaign_id__player_spell_swap_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpellSwap"
               }
             }
           }
@@ -9100,7 +9465,7 @@
             "type": "array",
             "maxItems": 12,
             "title": "Selected",
-            "description": "Exact option names, exactly 3."
+            "description": "Exact option names: exactly `required`, or at the limit (`forget`) up to it."
           },
           "declined": {
             "items": {
@@ -9109,6 +9474,16 @@
             "type": "array",
             "maxItems": 12,
             "title": "Declined",
+            "default": []
+          },
+          "forgotten": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Forgotten",
+            "description": "At the limit: one known ability to forget for each one selected.",
             "default": []
           }
         },
@@ -9310,6 +9685,20 @@
             "type": "array",
             "title": "Spells",
             "default": []
+          },
+          "pending_spells": {
+            "items": {
+              "$ref": "#/components/schemas/Spell"
+            },
+            "type": "array",
+            "title": "Pending Spells",
+            "default": []
+          },
+          "ability_swap_level": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Ability Swap Level",
+            "default": 0
           },
           "party_member_ids": {
             "items": {
@@ -9847,6 +10236,32 @@
         "type": "object",
         "title": "ActorPatch",
         "description": "FP-050: only the fields sent change. Inventory and position have their own routes;\nlevel and health the tools `set_level` and `heal`."
+      },
+      "AddAbility": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "add_ability",
+            "title": "Type",
+            "default": "add_ability"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "ability": {
+            "$ref": "#/components/schemas/Ability"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "ability"
+        ],
+        "title": "AddAbility",
+        "description": "The player adds an ability of their own (FP-034), within `max_abilities`."
       },
       "AddActor": {
         "properties": {
@@ -10493,6 +10908,15 @@
                   "$ref": "#/components/schemas/EditSpell"
                 },
                 {
+                  "$ref": "#/components/schemas/QueueSpell"
+                },
+                {
+                  "$ref": "#/components/schemas/SwapSpell"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveSpell"
+                },
+                {
                   "$ref": "#/components/schemas/RemoveThing"
                 },
                 {
@@ -10718,6 +11142,12 @@
                   "$ref": "#/components/schemas/EditAbility"
                 },
                 {
+                  "$ref": "#/components/schemas/AddAbility"
+                },
+                {
+                  "$ref": "#/components/schemas/ForgetAbility"
+                },
+                {
                   "$ref": "#/components/schemas/SetRules"
                 },
                 {
@@ -10760,6 +11190,7 @@
               "discriminator": {
                 "propertyName": "type",
                 "mapping": {
+                  "add_ability": "#/components/schemas/AddAbility",
                   "add_actor": "#/components/schemas/AddActor",
                   "add_exit": "#/components/schemas/AddExit",
                   "add_faction": "#/components/schemas/AddFaction",
@@ -10798,6 +11229,7 @@
                   "end_barter_session": "#/components/schemas/EndBarterSession",
                   "equip": "#/components/schemas/Equip",
                   "forget_abilities": "#/components/schemas/ForgetAbilities",
+                  "forget_ability": "#/components/schemas/ForgetAbility",
                   "forget_spells": "#/components/schemas/ForgetSpells",
                   "grant_abilities": "#/components/schemas/GrantAbilities",
                   "increase_attribute": "#/components/schemas/IncreaseAttribute",
@@ -10811,6 +11243,7 @@
                   "move_thing": "#/components/schemas/MoveThing",
                   "note_mystery": "#/components/schemas/NoteMystery",
                   "offscreen_update": "#/components/schemas/OffscreenUpdate",
+                  "queue_spell": "#/components/schemas/QueueSpell",
                   "raise_attributes": "#/components/schemas/RaiseAttributes",
                   "remove_exit": "#/components/schemas/RemoveExit",
                   "remove_faction": "#/components/schemas/RemoveFaction",
@@ -10820,6 +11253,7 @@
                   "remove_module": "#/components/schemas/RemoveModule",
                   "remove_quest": "#/components/schemas/RemoveQuest",
                   "remove_region_stub": "#/components/schemas/RemoveRegionStub",
+                  "remove_spell": "#/components/schemas/RemoveSpell",
                   "remove_status_effect": "#/components/schemas/RemoveStatusEffect",
                   "remove_thing": "#/components/schemas/RemoveThing",
                   "remove_tracker": "#/components/schemas/RemoveTracker",
@@ -10850,6 +11284,7 @@
                   "settle_scheduled_event": "#/components/schemas/SettleScheduledEvent",
                   "spend_need": "#/components/schemas/SpendNeed",
                   "split_stack": "#/components/schemas/SplitStack",
+                  "swap_spell": "#/components/schemas/SwapSpell",
                   "try_to_hide": "#/components/schemas/TryToHide",
                   "unequip": "#/components/schemas/Unequip",
                   "update_actor": "#/components/schemas/UpdateActor",
@@ -11791,6 +12226,23 @@
             "title": "Ability Options Per Level",
             "default": 6
           },
+          "max_abilities": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Abilities",
+            "default": 0
+          },
+          "max_spells": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Spells",
+            "default": 0
+          },
+          "forget_to_learn": {
+            "type": "boolean",
+            "title": "Forget To Learn",
+            "default": false
+          },
           "game_master_mode": {
             "type": "boolean",
             "title": "Game Master Mode",
@@ -12611,6 +13063,14 @@
             "title": "Declined",
             "default": []
           },
+          "forgotten": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Forgotten",
+            "default": []
+          },
           "required": {
             "type": "integer",
             "minimum": 1.0,
@@ -12622,6 +13082,17 @@
             "minimum": 1.0,
             "title": "Options Per Level",
             "default": 6
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Limit",
+            "default": 0
+          },
+          "forget": {
+            "type": "boolean",
+            "title": "Forget",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -14296,6 +14767,34 @@
         "title": "ForgetAbilities",
         "description": "All abilities are dropped: for the player the selection (FP-034) opens again."
       },
+      "ForgetAbility": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "forget_ability",
+            "title": "Type",
+            "default": "forget_ability"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "name"
+        ],
+        "title": "ForgetAbility"
+      },
       "ForgetSpells": {
         "properties": {
           "type": {
@@ -14316,7 +14815,7 @@
           "actor_id"
         ],
         "title": "ForgetSpells",
-        "description": "All learned spells are dropped (FP-182); new ones come from the story again."
+        "description": "All learned and waiting spells are dropped (FP-182); new ones come from the story."
       },
       "GameTime": {
         "properties": {
@@ -18605,6 +19104,32 @@
         "type": "object",
         "title": "QuestRewards"
       },
+      "QueueSpell": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "queue_spell",
+            "title": "Type",
+            "default": "queue_spell"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "spell": {
+            "$ref": "#/components/schemas/Spell"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "spell"
+        ],
+        "title": "QueueSpell",
+        "description": "Learned at the player's spell limit with `forget_to_learn`: it waits until the player\nforgets a spell for it or lets it go (`SwapSpell`)."
+      },
       "Quote": {
         "properties": {
           "character": {
@@ -19745,6 +20270,33 @@
         "title": "RemoveRegionStub",
         "description": "The pending region was generated; the stub's id lives on as the region's id."
       },
+      "RemoveSpell": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "remove_spell",
+            "title": "Type",
+            "default": "remove_spell"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "spell_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Spell Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "spell_id"
+        ],
+        "title": "RemoveSpell"
+      },
       "RemoveStatusEffect": {
         "properties": {
           "type": {
@@ -20588,6 +21140,11 @@
           "options_to_generate": {
             "type": "integer",
             "title": "Options To Generate"
+          },
+          "forget": {
+            "type": "boolean",
+            "title": "Forget",
+            "default": false
           }
         },
         "type": "object",
@@ -21864,6 +22421,28 @@
         "title": "SpellRules",
         "description": "Legacy defaults of the spells mod (`manaUsageBaseCosts`, `manaCostFormula`)."
       },
+      "SpellSwap": {
+        "properties": {
+          "forget_spell_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forget Spell Id",
+            "description": "The spell the oldest waiting one replaces; null lets the waiting one go."
+          }
+        },
+        "type": "object",
+        "required": [
+          "forget_spell_id"
+        ],
+        "title": "SpellSwap"
+      },
       "SpellText": {
         "properties": {
           "name": {
@@ -22386,6 +22965,41 @@
           "actions"
         ],
         "title": "Suggestions"
+      },
+      "SwapSpell": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "swap_spell",
+            "title": "Type",
+            "default": "swap_spell"
+          },
+          "actor_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Actor Id"
+          },
+          "forget_spell_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forget Spell Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actor_id",
+          "forget_spell_id"
+        ],
+        "title": "SwapSpell",
+        "description": "Answers the oldest waiting spell: `forget_spell_id` makes room for it, None lets it go."
       },
       "TargetPlan": {
         "properties": {

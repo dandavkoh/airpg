@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useEditSpell, type CharacterSheet } from '../../api/queries/character'
+import { useAddSpell, useEditSpell, type CharacterSheet } from '../../api/queries/character'
 import { SelectField } from '../../design/forms/SelectField'
 import { Button } from '../../design/primitives/Button'
 import { Dialog } from '../../design/primitives/Dialog'
@@ -12,38 +12,51 @@ type Spell = CharacterSheet['spells'][number]['spell']
 
 const USAGES = ['low', 'medium', 'high'] as const
 
+const EMPTY: Spell = { id: '', name: '', description: '', effect_summary: '', mana_usage: 'low' }
+
 /**
- * FP-182: rewrite one learned spell — name, effect, description, mana usage. The backend keeps its id, checks
- * that the name stays unique and works out the new cost; spells have no level, they grow with the character.
+ * FP-182: rewrite one learned spell — name, effect, description, mana usage — or, without `spell`, add a new
+ * one. The backend keeps the id, checks that the name stays unique and the limit holds, and works out the
+ * cost; spells have no level, they grow with the character.
  */
-export function SpellEditor({ campaignId, spell, language }: { campaignId: string; spell: Spell; language: string }) {
+export function SpellEditor({ campaignId, spell, language }: { campaignId: string; spell?: Spell; language: string }) {
   const { t } = useTranslation()
-  const edit = useEditSpell(campaignId)
+  const update = useEditSpell(campaignId)
+  const create = useAddSpell(campaignId)
+  const edit = spell ? update : create
+  const initial = spell ?? EMPTY
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState(spell)
+  const [draft, setDraft] = useState(initial)
   const errors = fieldMessages(edit.error, t)
   const text = { name: draft.name, description: draft.description, effect_summary: draft.effect_summary, mana_usage: draft.mana_usage }
+  const save = () => {
+    if (edit.isPending) return
+    const done = { onSuccess: () => setOpen(false) }
+    if (spell) update.mutate({ spellId: spell.id, text }, done)
+    else create.mutate(text, done)
+  }
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (next) setDraft(spell)
+        if (next) setDraft(initial)
         edit.reset()
         setOpen(next)
       }}
       trigger={
-        <Button variant="ghost" aria-label={t('character.spells.editOf', { name: spell.name })}>
-          {t('character.spells.edit')}
-        </Button>
+        spell ? (
+          <Button variant="ghost" aria-label={t('character.spells.editOf', { name: spell.name })}>
+            {t('character.spells.edit')}
+          </Button>
+        ) : (
+          <Button variant="secondary">{t('character.spells.add')}</Button>
+        )
       }
-      title={t('character.spells.editTitle', { name: spell.name })}
+      title={spell ? t('character.spells.editTitle', { name: spell.name }) : t('character.spells.add')}
       description={t('character.spells.grows')}
       closeLabel={t('ui.cancel')}
       actions={
-        <Button
-          aria-disabled={edit.isPending}
-          onClick={() => !edit.isPending && edit.mutate({ spellId: spell.id, text }, { onSuccess: () => setOpen(false) })}
-        >
+        <Button aria-disabled={edit.isPending} onClick={save}>
           {t('character.spells.save')}
         </Button>
       }

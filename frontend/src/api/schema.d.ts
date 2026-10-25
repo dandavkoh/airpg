@@ -983,7 +983,35 @@ export interface paths {
          * @description Renames or rewrites one known ability (FP-034); abilities have no level, they grow with the character. 422 `unknown_ability` or `duplicate` (another known name).
          */
         put: operations["edit_ability_api_v1_campaigns__campaign_id__player_abilities_put"];
-        post?: never;
+        /**
+         * Add an ability
+         * @description An ability of the player's own (FP-034). 422 `duplicate` or `ability_limit` (`max_abilities` reached).
+         */
+        post: operations["add_ability_api_v1_campaigns__campaign_id__player_abilities_post"];
+        /**
+         * Forget an ability
+         * @description FP-034; below the level's count the next selection opens (unless the limit is reached). 422 `unknown_ability`.
+         */
+        delete: operations["forget_ability_api_v1_campaigns__campaign_id__player_abilities_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/player/spells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a spell
+         * @description A spell of the player's own (FP-182). 422 `already_known` or `spell_limit` (`max_spells` reached).
+         */
+        post: operations["add_spell_api_v1_campaigns__campaign_id__player_spells_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1004,6 +1032,30 @@ export interface paths {
          */
         put: operations["edit_spell_api_v1_campaigns__campaign_id__player_spells__spell_id__put"];
         post?: never;
+        /**
+         * Forget a spell
+         * @description FP-182. 422 `unknown_reference`.
+         */
+        delete: operations["remove_spell_api_v1_campaigns__campaign_id__player_spells__spell_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/player/spell-swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a waiting spell
+         * @description A spell learned at the limit with `forget_to_learn` waits in `pending_spells` and blocks turns (409 `pending_choice`, `spell_swap`). The oldest one replaces `forget_spell_id` or is let go. 422 `nothing_pending` or `unknown_reference`.
+         */
+        post: operations["swap_spell_api_v1_campaigns__campaign_id__player_spell_swap_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2101,7 +2153,7 @@ export interface components {
             level: number;
             /**
              * Selected
-             * @description Exact option names, exactly 3.
+             * @description Exact option names: exactly `required`, or at the limit (`forget`) up to it.
              */
             selected: string[];
             /**
@@ -2109,6 +2161,12 @@ export interface components {
              * @default []
              */
             declined: string[];
+            /**
+             * Forgotten
+             * @description At the limit: one known ability to forget for each one selected.
+             * @default []
+             */
+            forgotten: string[];
         };
         /** AbilityEdit */
         AbilityEdit: {
@@ -2231,6 +2289,16 @@ export interface components {
              * @default []
              */
             spells: components["schemas"]["Spell"][];
+            /**
+             * Pending Spells
+             * @default []
+             */
+            pending_spells: components["schemas"]["Spell"][];
+            /**
+             * Ability Swap Level
+             * @default 0
+             */
+            ability_swap_level: number;
             /**
              * Party Member Ids
              * @default []
@@ -2428,6 +2496,20 @@ export interface components {
             /** Important Memories */
             important_memories?: string[] | null;
             personality?: components["schemas"]["Personality"] | null;
+        };
+        /**
+         * AddAbility
+         * @description The player adds an ability of their own (FP-034), within `max_abilities`.
+         */
+        AddAbility: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "add_ability";
+            /** Actor Id */
+            actor_id: string;
+            ability: components["schemas"]["Ability"];
         };
         /** AddActor */
         AddActor: {
@@ -2644,7 +2726,7 @@ export interface components {
             /** Change */
             change: components["schemas"]["ItemAppear"] | components["schemas"]["PickUp"] | components["schemas"]["Drop"] | components["schemas"]["Transfer"] | components["schemas"]["Consume"] | components["schemas"]["Damage"] | components["schemas"]["Heal"] | components["schemas"]["StatusGained"] | components["schemas"]["StatusLost"] | components["schemas"]["NeedChange"] | components["schemas"]["Currency"] | components["schemas"]["Experience"] | components["schemas"]["ItemUsed"] | components["schemas"]["DefeatedEnemy"] | components["schemas"]["Condition"] | components["schemas"]["NewSkill"] | components["schemas"]["NpcAppear"] | components["schemas"]["NpcArrival"] | components["schemas"]["NpcDeparture"] | components["schemas"]["PlayerMoved"] | components["schemas"]["NewExit"] | components["schemas"]["QuestReceived"] | components["schemas"]["ObjectiveCompleted"] | components["schemas"]["Description"] | components["schemas"]["ScheduleEvent"] | components["schemas"]["Combat"] | components["schemas"]["DispositionChange"] | components["schemas"]["HostileToFriendly"] | components["schemas"]["Relationship"] | components["schemas"]["FactionReputation"] | components["schemas"]["Party"] | components["schemas"]["ModuleInstalled"] | components["schemas"]["ModuleRemoved"] | components["schemas"]["ImplantInstalled"] | components["schemas"]["ImplantRemoved"] | components["schemas"]["SpellLearned"] | components["schemas"]["TrackerChange"] | components["schemas"]["VehicleDeparts"] | components["schemas"]["DangerLevel"] | components["schemas"]["Hide"] | components["schemas"]["Mystery"] | components["schemas"]["TimePassed"];
             /** Commands */
-            commands: (components["schemas"]["AddThing"] | components["schemas"]["MoveThing"] | components["schemas"]["SplitStack"] | components["schemas"]["MergeStacks"] | components["schemas"]["InstallModule"] | components["schemas"]["RemoveModule"] | components["schemas"]["InstallImplant"] | components["schemas"]["RemoveImplant"] | components["schemas"]["SpendNeed"] | components["schemas"]["LearnSpell"] | components["schemas"]["EditSpell"] | components["schemas"]["RemoveThing"] | components["schemas"]["ChangeHealth"] | components["schemas"]["AddStatusEffect"] | components["schemas"]["EditStatusEffect"] | components["schemas"]["RemoveStatusEffect"] | components["schemas"]["ChangeNeed"] | components["schemas"]["ChangeCurrency"] | components["schemas"]["AwardXp"] | components["schemas"]["AddSkill"] | components["schemas"]["SetCondition"] | components["schemas"]["CountDownCorpses"] | components["schemas"]["Equip"] | components["schemas"]["Unequip"] | components["schemas"]["AddActor"] | components["schemas"]["MoveActor"] | components["schemas"]["AddLocation"] | components["schemas"]["AddExit"] | components["schemas"]["RemoveExit"] | components["schemas"]["UpdateLocation"] | components["schemas"]["AddRegion"] | components["schemas"]["AddRegionStub"] | components["schemas"]["RemoveRegionStub"] | components["schemas"]["RemoveLocation"] | components["schemas"]["VisitLocation"] | components["schemas"]["SetFavorite"] | components["schemas"]["SetCalendar"] | components["schemas"]["AddHistory"] | components["schemas"]["AdvanceTime"] | components["schemas"]["UpdateThing"] | components["schemas"]["AddScheduledEvent"] | components["schemas"]["SettleScheduledEvent"] | components["schemas"]["UseRandomEventSeed"] | components["schemas"]["SetCombat"] | components["schemas"]["ChangeDisposition"] | components["schemas"]["Befriend"] | components["schemas"]["SetRelationship"] | components["schemas"]["ChangeStanding"] | components["schemas"]["SetPartyMember"] | components["schemas"]["AddFaction"] | components["schemas"]["UpdateFaction"] | components["schemas"]["RemoveFaction"] | components["schemas"]["AddMemory"] | components["schemas"]["SetBarterSession"] | components["schemas"]["EndBarterSession"] | components["schemas"]["SetTradeState"] | components["schemas"]["OffscreenUpdate"] | components["schemas"]["CheckOffscreen"] | components["schemas"]["AddSceneSummary"] | components["schemas"]["SetGuidance"] | components["schemas"]["SetShortDescription"] | components["schemas"]["SetAbilityOptions"] | components["schemas"]["ChooseAbilities"] | components["schemas"]["GrantAbilities"] | components["schemas"]["IncreaseAttribute"] | components["schemas"]["IncreaseSkill"] | components["schemas"]["RaiseAttributes"] | components["schemas"]["AddQuest"] | components["schemas"]["AddQuestOffer"] | components["schemas"]["AnswerQuestOffer"] | components["schemas"]["ClaimQuestReward"] | components["schemas"]["AdjustDisposition"] | components["schemas"]["SetQuestPaused"] | components["schemas"]["RemoveQuest"] | components["schemas"]["SetTracker"] | components["schemas"]["RemoveTracker"] | components["schemas"]["CompleteObjective"] | components["schemas"]["Revive"] | components["schemas"]["SetLevel"] | components["schemas"]["SetNeed"] | components["schemas"]["SetLastSeen"] | components["schemas"]["ResetSkills"] | components["schemas"]["ResetAttributes"] | components["schemas"]["ForgetSpells"] | components["schemas"]["ForgetAbilities"] | components["schemas"]["EditAbility"] | components["schemas"]["SetRules"] | components["schemas"]["SetLorebook"] | components["schemas"]["RemoveLorebook"] | components["schemas"]["NoteMystery"] | components["schemas"]["SetPlot"] | components["schemas"]["MarkMysteriesChecked"] | components["schemas"]["UpdateRegion"] | components["schemas"]["SetImage"] | components["schemas"]["UpdateActor"] | components["schemas"]["DepartVehicle"] | components["schemas"]["SetHidden"] | components["schemas"]["CheckHidden"] | components["schemas"]["TryToHide"])[];
+            commands: (components["schemas"]["AddThing"] | components["schemas"]["MoveThing"] | components["schemas"]["SplitStack"] | components["schemas"]["MergeStacks"] | components["schemas"]["InstallModule"] | components["schemas"]["RemoveModule"] | components["schemas"]["InstallImplant"] | components["schemas"]["RemoveImplant"] | components["schemas"]["SpendNeed"] | components["schemas"]["LearnSpell"] | components["schemas"]["EditSpell"] | components["schemas"]["QueueSpell"] | components["schemas"]["SwapSpell"] | components["schemas"]["RemoveSpell"] | components["schemas"]["RemoveThing"] | components["schemas"]["ChangeHealth"] | components["schemas"]["AddStatusEffect"] | components["schemas"]["EditStatusEffect"] | components["schemas"]["RemoveStatusEffect"] | components["schemas"]["ChangeNeed"] | components["schemas"]["ChangeCurrency"] | components["schemas"]["AwardXp"] | components["schemas"]["AddSkill"] | components["schemas"]["SetCondition"] | components["schemas"]["CountDownCorpses"] | components["schemas"]["Equip"] | components["schemas"]["Unequip"] | components["schemas"]["AddActor"] | components["schemas"]["MoveActor"] | components["schemas"]["AddLocation"] | components["schemas"]["AddExit"] | components["schemas"]["RemoveExit"] | components["schemas"]["UpdateLocation"] | components["schemas"]["AddRegion"] | components["schemas"]["AddRegionStub"] | components["schemas"]["RemoveRegionStub"] | components["schemas"]["RemoveLocation"] | components["schemas"]["VisitLocation"] | components["schemas"]["SetFavorite"] | components["schemas"]["SetCalendar"] | components["schemas"]["AddHistory"] | components["schemas"]["AdvanceTime"] | components["schemas"]["UpdateThing"] | components["schemas"]["AddScheduledEvent"] | components["schemas"]["SettleScheduledEvent"] | components["schemas"]["UseRandomEventSeed"] | components["schemas"]["SetCombat"] | components["schemas"]["ChangeDisposition"] | components["schemas"]["Befriend"] | components["schemas"]["SetRelationship"] | components["schemas"]["ChangeStanding"] | components["schemas"]["SetPartyMember"] | components["schemas"]["AddFaction"] | components["schemas"]["UpdateFaction"] | components["schemas"]["RemoveFaction"] | components["schemas"]["AddMemory"] | components["schemas"]["SetBarterSession"] | components["schemas"]["EndBarterSession"] | components["schemas"]["SetTradeState"] | components["schemas"]["OffscreenUpdate"] | components["schemas"]["CheckOffscreen"] | components["schemas"]["AddSceneSummary"] | components["schemas"]["SetGuidance"] | components["schemas"]["SetShortDescription"] | components["schemas"]["SetAbilityOptions"] | components["schemas"]["ChooseAbilities"] | components["schemas"]["GrantAbilities"] | components["schemas"]["IncreaseAttribute"] | components["schemas"]["IncreaseSkill"] | components["schemas"]["RaiseAttributes"] | components["schemas"]["AddQuest"] | components["schemas"]["AddQuestOffer"] | components["schemas"]["AnswerQuestOffer"] | components["schemas"]["ClaimQuestReward"] | components["schemas"]["AdjustDisposition"] | components["schemas"]["SetQuestPaused"] | components["schemas"]["RemoveQuest"] | components["schemas"]["SetTracker"] | components["schemas"]["RemoveTracker"] | components["schemas"]["CompleteObjective"] | components["schemas"]["Revive"] | components["schemas"]["SetLevel"] | components["schemas"]["SetNeed"] | components["schemas"]["SetLastSeen"] | components["schemas"]["ResetSkills"] | components["schemas"]["ResetAttributes"] | components["schemas"]["ForgetSpells"] | components["schemas"]["ForgetAbilities"] | components["schemas"]["EditAbility"] | components["schemas"]["AddAbility"] | components["schemas"]["ForgetAbility"] | components["schemas"]["SetRules"] | components["schemas"]["SetLorebook"] | components["schemas"]["RemoveLorebook"] | components["schemas"]["NoteMystery"] | components["schemas"]["SetPlot"] | components["schemas"]["MarkMysteriesChecked"] | components["schemas"]["UpdateRegion"] | components["schemas"]["SetImage"] | components["schemas"]["UpdateActor"] | components["schemas"]["DepartVehicle"] | components["schemas"]["SetHidden"] | components["schemas"]["CheckHidden"] | components["schemas"]["TryToHide"])[];
         };
         /**
          * AreaPosition
@@ -3159,6 +3241,21 @@ export interface components {
              */
             ability_options_per_level: number;
             /**
+             * Max Abilities
+             * @default 0
+             */
+            max_abilities: number;
+            /**
+             * Max Spells
+             * @default 0
+             */
+            max_spells: number;
+            /**
+             * Forget To Learn
+             * @default false
+             */
+            forget_to_learn: boolean;
+            /**
              * Game Master Mode
              * @default false
              */
@@ -3655,6 +3752,11 @@ export interface components {
              */
             declined: string[];
             /**
+             * Forgotten
+             * @default []
+             */
+            forgotten: string[];
+            /**
              * Required
              * @default 3
              */
@@ -3664,6 +3766,16 @@ export interface components {
              * @default 6
              */
             options_per_level: number;
+            /**
+             * Limit
+             * @default 0
+             */
+            limit: number;
+            /**
+             * Forget
+             * @default false
+             */
+            forget: boolean;
         };
         /** CircumstanceModifier */
         CircumstanceModifier: {
@@ -4513,9 +4625,21 @@ export interface components {
             /** Actor Id */
             actor_id: string;
         };
+        /** ForgetAbility */
+        ForgetAbility: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "forget_ability";
+            /** Actor Id */
+            actor_id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * ForgetSpells
-         * @description All learned spells are dropped (FP-182); new ones come from the story again.
+         * @description All learned and waiting spells are dropped (FP-182); new ones come from the story.
          */
         ForgetSpells: {
             /**
@@ -6520,6 +6644,21 @@ export interface components {
              */
             dispositions: components["schemas"]["QuestDispositionReward"][];
         };
+        /**
+         * QueueSpell
+         * @description Learned at the player's spell limit with `forget_to_learn`: it waits until the player
+         *     forgets a spell for it or lets it go (`SwapSpell`).
+         */
+        QueueSpell: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "queue_spell";
+            /** Actor Id */
+            actor_id: string;
+            spell: components["schemas"]["Spell"];
+        };
         /** Quote */
         Quote: {
             /** Character */
@@ -6947,6 +7086,18 @@ export interface components {
             /** Stub Id */
             stub_id: string;
         };
+        /** RemoveSpell */
+        RemoveSpell: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "remove_spell";
+            /** Actor Id */
+            actor_id: string;
+            /** Spell Id */
+            spell_id: string;
+        };
         /** RemoveStatusEffect */
         RemoveStatusEffect: {
             /**
@@ -7329,6 +7480,11 @@ export interface components {
             options_ready: boolean;
             /** Options To Generate */
             options_to_generate: number;
+            /**
+             * Forget
+             * @default false
+             */
+            forget: boolean;
         };
         /** SessionView */
         SessionView: {
@@ -7918,6 +8074,14 @@ export interface components {
              */
             need_bar: string;
         };
+        /** SpellSwap */
+        SpellSwap: {
+            /**
+             * Forget Spell Id
+             * @description The spell the oldest waiting one replaces; null lets the waiting one go.
+             */
+            forget_spell_id: string | null;
+        };
         /**
          * SpellText
          * @description What the player may change on a learned spell (FP-182); its id stays.
@@ -8136,6 +8300,21 @@ export interface components {
         Suggestions: {
             /** Actions */
             actions: string[];
+        };
+        /**
+         * SwapSpell
+         * @description Answers the oldest waiting spell: `forget_spell_id` makes room for it, None lets it go.
+         */
+        SwapSpell: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "swap_spell";
+            /** Actor Id */
+            actor_id: string;
+            /** Forget Spell Id */
+            forget_spell_id: string | null;
         };
         /** TargetPlan */
         TargetPlan: {
@@ -12370,6 +12549,163 @@ export interface operations {
             };
         };
     };
+    add_ability_api_v1_campaigns__campaign_id__player_abilities_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ability"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forget_ability_api_v1_campaigns__campaign_id__player_abilities_delete: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_spell_api_v1_campaigns__campaign_id__player_spells_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpellText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     edit_spell_api_v1_campaigns__campaign_id__player_spells__spell_id__put: {
         parameters: {
             query?: never;
@@ -12383,6 +12719,109 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SpellText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_spell_api_v1_campaigns__campaign_id__player_spells__spell_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                spell_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actor"];
+                };
+            };
+            /** @description Not found (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict (`conflict`): exists, busy, or read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    swap_spell_api_v1_campaigns__campaign_id__player_spell_swap_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpellSwap"];
             };
         };
         responses: {

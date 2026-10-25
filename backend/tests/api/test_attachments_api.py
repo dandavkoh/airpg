@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from app.application.campaign_service import CampaignService
 from app.domain.characters.spells import ManaUsage, Spell
 from app.domain.items.thing import ModuleSlot, Thing
+from app.domain.rules.campaign import CampaignRules
 from tests import scripts
 from tests.api.test_turns import API, MakeApp, play, started, state
 
@@ -151,3 +152,62 @@ async def test_resets_free_points_and_forget_abilities_and_spells(make_app: Make
     assert (await http.post(f"{base}/abilities/reset")).json()["abilities"] == []
     selection = (await http.get(f"{base}/ability-selection")).json()
     assert selection["level"] == 1
+
+
+@pytest.mark.feature("FP-034")
+async def test_abilities_and_spells_are_added_and_forgotten(make_app: MakeApp) -> None:
+    app, http, cid, _ = await started(make_app)
+    base = f"{API}/campaigns/{cid}/player"
+    ability = {
+        "name": "Tin Ear",
+        "description": "Hears metal.",
+        "short_description": "",
+        "type": "Passive",
+    }
+    added = await http.post(f"{base}/abilities", json=ability)
+    assert added.status_code == 200, added.text
+    assert "Tin Ear" in [a["name"] for a in added.json()["abilities"]]
+    forgotten = await http.delete(f"{base}/abilities", params={"name": "tin ear"})
+    assert "Tin Ear" not in [a["name"] for a in forgotten.json()["abilities"]]
+    spell = {
+        "name": "Glimmer",
+        "description": "Light.",
+        "effect_summary": "Lights.",
+        "mana_usage": "low",
+    }
+    learned = await http.post(f"{base}/spells", json=spell)
+    [glimmer] = [s for s in learned.json()["spells"] if s["name"] == "Glimmer"]
+    removed = await http.delete(f"{base}/spells/{glimmer['id']}")
+    assert glimmer["id"] not in [s["id"] for s in removed.json()["spells"]]
+
+
+@pytest.mark.feature("FP-182")
+async def test_a_spell_waiting_at_the_limit_blocks_turns_until_it_is_answered(
+    make_app: MakeApp,
+) -> None:
+    app, http, cid, _ = await started(make_app)
+    equip_magic(app, cid, mana=20)
+    service: CampaignService = app.state.campaigns
+    campaign, s = service.repo.load(cid)
+    s.rules = (s.rules or CampaignRules()).model_copy(
+        update={"max_spells": 1, "forget_to_learn": True}
+    )
+    s.actors["player"].pending_spells = [
+        Spell(
+            id="glimmer",
+            name="Glimmer",
+            description="d",
+            mana_usage=ManaUsage.LOW,
+            effect_summary="e",
+        )
+    ]
+    service.repo.save(cid, s, campaign.version)
+    turn = await http.post(
+        f"{API}/campaigns/{cid}/turns", json={"client_turn_id": "t1", "text": "I wait."}
+    )
+    assert turn.status_code == 409 and turn.json()["detail"].startswith("spell_swap")
+    swapped = await http.post(
+        f"{API}/campaigns/{cid}/player/spell-swap", json={"forget_spell_id": "frost"}
+    )
+    assert [x["id"] for x in swapped.json()["spells"]] == ["glimmer"]
+    assert swapped.json()["pending_spells"] == []

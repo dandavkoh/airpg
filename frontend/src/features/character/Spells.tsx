@@ -1,10 +1,12 @@
 import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import type { CharacterSheet } from '../../api/queries/character'
+import { useRemoveSpell, type CharacterSheet } from '../../api/queries/character'
 import { Button } from '../../design/primitives/Button'
 import { Panel } from '../../design/primitives/Panel'
 import { ACTION_PARAM } from '../../lib/actionDraft'
+import { ConfirmAction } from './ConfirmAction'
+import { LimitNote } from './LimitNote'
 import { ResetButton } from './ResetButton'
 import { SpellEditor } from './SpellEditor'
 
@@ -29,6 +31,7 @@ export function Spells({ campaignId, sheet, language, readOnly }: SpellsProps) {
     void navigate(`/campaigns/${encodeURIComponent(campaignId)}?${new URLSearchParams({ [ACTION_PARAM]: t('character.spells.castText', { name }) }).toString()}`)
   return (
     <Panel heading={t('character.spells.title')}>
+      {!readOnly && <LimitNote campaignId={campaignId} kind="spells" count={spells.length} />}
       {spells.length === 0 ? (
         <p className="text-text-muted">{t('character.spells.none')}</p>
       ) : (
@@ -55,14 +58,20 @@ export function Spells({ campaignId, sheet, language, readOnly }: SpellsProps) {
                     </Button>
                     {!affordable && <span className="text-sm text-status-warning">{t('character.spells.noMana')}</span>}
                     <SpellEditor campaignId={campaignId} spell={spell} language={language} />
+                    <RemoveSpell campaignId={campaignId} spellId={spell.id} name={spell.name} />
                   </>
                 )
               }
             />
           ))}
         </ul>
-        {!readOnly && <ResetButton campaignId={campaignId} kind="spells" />}
         </>
+      )}
+      {!readOnly && (
+        <div className="mt-3 flex flex-wrap items-start gap-3">
+          <SpellEditor campaignId={campaignId} language={language} />
+          {spells.length > 0 && <ResetButton campaignId={campaignId} kind="spells" />}
+        </div>
       )}
     </Panel>
   )
@@ -89,5 +98,20 @@ function SpellItem({ name, meta, effect, language, action }: SpellItemProps) {
       </p>
       {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
     </li>
+  )
+}
+
+function RemoveSpell({ campaignId, spellId, name }: { campaignId: string; spellId: string; name: string }) {
+  const { t } = useTranslation()
+  const remove = useRemoveSpell(campaignId)
+  return (
+    <ConfirmAction
+      label={t('character.spells.forget')}
+      ariaLabel={t('character.spells.forgetOf', { name })}
+      title={t('character.spells.forgetTitle', { name })}
+      description={t('character.spells.forgetDescription')}
+      confirmLabel={t('character.spells.forget')}
+      action={{ ...remove, mutate: (_, options) => remove.mutate(spellId, options) }}
+    />
   )
 }

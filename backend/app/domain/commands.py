@@ -177,6 +177,29 @@ class LearnSpell(_Command):
     spell: Spell
 
 
+class QueueSpell(_Command):
+    """Learned at the player's spell limit with `forget_to_learn`: it waits until the player
+    forgets a spell for it or lets it go (`SwapSpell`)."""
+
+    type: Literal["queue_spell"] = "queue_spell"
+    actor_id: Id
+    spell: Spell
+
+
+class SwapSpell(_Command):
+    """Answers the oldest waiting spell: `forget_spell_id` makes room for it, None lets it go."""
+
+    type: Literal["swap_spell"] = "swap_spell"
+    actor_id: Id
+    forget_spell_id: Id | None
+
+
+class RemoveSpell(_Command):
+    type: Literal["remove_spell"] = "remove_spell"
+    actor_id: Id
+    spell_id: Id
+
+
 class EditSpell(_Command):
     """A learned spell gets a new name, texts or mana usage (FP-182); its id stays."""
 
@@ -573,8 +596,25 @@ class ChooseAbilities(_Command):
     level: int = Field(ge=1)
     selected: list[str]
     declined: list[str] = []
+    forgotten: list[str] = []  # at the limit: one known ability for each one picked
     required: int = Field(3, ge=1)
     options_per_level: int = Field(6, ge=1)
+    limit: int = Field(0, ge=0)
+    forget: bool = False
+
+
+class AddAbility(_Command):
+    """The player adds an ability of their own (FP-034), within `max_abilities`."""
+
+    type: Literal["add_ability"] = "add_ability"
+    actor_id: Id
+    ability: Ability
+
+
+class ForgetAbility(_Command):
+    type: Literal["forget_ability"] = "forget_ability"
+    actor_id: Id
+    name: Name
 
 
 class GrantAbilities(_Command):
@@ -706,7 +746,7 @@ class ResetAttributes(_Command):
 
 
 class ForgetSpells(_Command):
-    """All learned spells are dropped (FP-182); new ones come from the story again."""
+    """All learned and waiting spells are dropped (FP-182); new ones come from the story."""
 
     type: Literal["forget_spells"] = "forget_spells"
     actor_id: Id
@@ -836,6 +876,9 @@ Command = Annotated[
     | SpendNeed
     | LearnSpell
     | EditSpell
+    | QueueSpell
+    | SwapSpell
+    | RemoveSpell
     | RemoveThing
     | ChangeHealth
     | AddStatusEffect
@@ -911,6 +954,8 @@ Command = Annotated[
     | ForgetSpells
     | ForgetAbilities
     | EditAbility
+    | AddAbility
+    | ForgetAbility
     | SetRules
     | SetLorebook
     | RemoveLorebook
@@ -1106,6 +1151,14 @@ def _die(state: GameState, target: Actor) -> None:
         floor[item_id] = floor.get(item_id, 0) + count
 
 
+def _check_new_spell(learner: Actor, spell: Spell) -> None:
+    """A new spell's name and id are not known yet, nor waiting to be learned."""
+    known = [*learner.spells, *learner.pending_spells]
+    if any(normalize(s.name) == normalize(spell.name) for s in known):
+        raise RuleViolation("already_known", f"{learner.name} knows {spell.name!r}")
+    _new({s.id for s in known}, spell.id, "spell")
+
+
 def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
     """Apply one command in place; raises `RuleViolation` without a defined partial state
     (callers work on a copy)."""
@@ -1253,10 +1306,32 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
             target_actor.need_bars[bar_id] = current - amount
         case LearnSpell(actor_id=actor_id, spell=spell):
             learner = actor(state, actor_id)
-            if any(normalize(s.name) == normalize(spell.name) for s in learner.spells):
-                raise RuleViolation("already_known", f"{learner.name} knows {spell.name!r}")
-            _new({s.id for s in learner.spells}, spell.id, "spell")
+            _check_new_spell(learner, spell)
+            if actor_id == state.player_id and rules.max_spells:
+                if len(learner.spells) >= rules.max_spells:
+                    raise RuleViolation("spell_limit", f"at most {rules.max_spells} spells")
             learner.spells.append(spell)
+        case QueueSpell(actor_id=actor_id, spell=spell):
+            learner = actor(state, actor_id)
+            _check_new_spell(learner, spell)
+            learner.pending_spells.append(spell)
+        case SwapSpell(actor_id=actor_id, forget_spell_id=forget_id):
+            learner = actor(state, actor_id)
+            if not learner.pending_spells:
+                raise RuleViolation("nothing_pending", "no spell waits")
+            new, *rest = learner.pending_spells
+            learner.pending_spells = rest
+            if forget_id is not None:
+                spells_left = [s for s in learner.spells if s.id != forget_id]
+                if len(spells_left) == len(learner.spells):
+                    raise _missing("spell", forget_id)
+                learner.spells = [*spells_left, new]
+        case RemoveSpell(actor_id=actor_id, spell_id=spell_id):
+            caster = actor(state, actor_id)
+            spells_left = [s for s in caster.spells if s.id != spell_id]
+            if len(spells_left) == len(caster.spells):
+                raise _missing("spell", spell_id)
+            caster.spells = spells_left
         case EditSpell(actor_id=actor_id, spell_id=spell_id, text=text):
             caster = actor(state, actor_id)
             spot = next((i for i, s in enumerate(caster.spells) if s.id == spell_id), None)
@@ -1619,7 +1694,15 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                 level,
                 picked,
                 refused,
+                command.forgotten,
+                command.limit,
+                command.forget,
             )
+        case AddAbility(actor_id=actor_id, ability=added):
+            limit = rules.max_abilities if actor_id == state.player_id else 0
+            abilities.add(actor(state, actor_id), added, limit)
+        case ForgetAbility(actor_id=actor_id, name=name):
+            abilities.forget_one(actor(state, actor_id), name)
         case GrantAbilities(actor_id=actor_id, abilities=granted, required=required):
             owner = actor(state, actor_id)
             names = [normalize(a.name) for a in [*owner.abilities, *granted]]
@@ -1733,7 +1816,8 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                 max_health(target_actor, character, external_modifiers(state, target_actor)),
             )
         case ForgetSpells(actor_id=actor_id):
-            actor(state, actor_id).spells = []
+            caster = actor(state, actor_id)
+            caster.spells, caster.pending_spells = [], []
         case ForgetAbilities(actor_id=actor_id):
             target_actor = actor(state, actor_id)
             target_actor.abilities = []

@@ -54,6 +54,10 @@ class CampaignRules(BaseModel):
     max_quest_xp: int = Field(1000, ge=0)
     abilities_per_level: int = Field(3, ge=1)  # legacy player_abilities_per_level
     ability_options_per_level: int = Field(6, ge=1)  # legacy player_ability_options_per_level
+    max_abilities: int = Field(0, ge=0)  # the player's ability limit; 0 = none
+    max_spells: int = Field(0, ge=0)  # the player's spell limit; 0 = none
+    # at a limit: a new ability or spell is offered for one the player forgets (else none come)
+    forget_to_learn: bool = False
     game_master_mode: bool = False  # FP-005/FP-007/FP-008/FP-010/FP-162: the GM tools
     # FP-167 (legacy /rp): no event extraction, plausibility, random events, NPC turns, plot
     rp_mode: bool = False
