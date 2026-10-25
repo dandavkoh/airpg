@@ -150,6 +150,35 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
           </div>
         </Panel>
         <StatusEffects campaignId={readOnly ? undefined : campaignId} effects={player.status_effects} language={language} />
+      </div>
+      <Equipment campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
+      <Implants campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
+      <Panel heading={t('character.abilities')}>
+        {!readOnly && <LimitNote campaignId={campaignId} kind="abilities" count={player.abilities.length} />}
+        {player.abilities.length === 0 ? (
+          <p className="text-text-muted">{t('character.noAbilities')}</p>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {groupByType(player.abilities).map((group) => (
+              <AbilityGroup
+                key={group.type}
+                type={group.type}
+                abilities={group.abilities}
+                language={language}
+                campaignId={readOnly ? undefined : campaignId}
+              />
+            ))}
+          </div>
+        )}
+        {!readOnly && (
+          <div className="mt-3 flex flex-wrap items-start gap-3">
+            <AbilityEditor campaignId={campaignId} language={language} />
+            {player.abilities.length > 0 && <ResetButton campaignId={campaignId} kind="abilities" />}
+          </div>
+        )}
+      </Panel>
+      <Spells campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
+      <div className="grid gap-4 md:grid-cols-2">
         <Panel heading={t('character.attributes')}>
           {!readOnly && <p className="mb-2 font-ui text-sm">{t('character.freeAttributePoints', { count: freeAttributes })}</p>}
           <ValueTable
@@ -194,33 +223,6 @@ function Sheet({ campaignId, sheet, language, readOnly }: SheetProps) {
           {raise.isError && <ErrorState error={raise.error} />}
         </Panel>
       </div>
-      <Panel heading={t('character.abilities')}>
-        {!readOnly && <LimitNote campaignId={campaignId} kind="abilities" count={player.abilities.length} />}
-        {player.abilities.length === 0 ? (
-          <p className="text-text-muted">{t('character.noAbilities')}</p>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {groupByType(player.abilities).map((group) => (
-              <AbilityGroup
-                key={group.type}
-                type={group.type}
-                abilities={group.abilities}
-                language={language}
-                campaignId={readOnly ? undefined : campaignId}
-              />
-            ))}
-          </div>
-        )}
-        {!readOnly && (
-          <div className="mt-3 flex flex-wrap items-start gap-3">
-            <AbilityEditor campaignId={campaignId} language={language} />
-            {player.abilities.length > 0 && <ResetButton campaignId={campaignId} kind="abilities" />}
-          </div>
-        )}
-      </Panel>
-      <Spells campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
-      <Implants campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
-      <Equipment campaignId={campaignId} sheet={sheet} language={language} readOnly={readOnly} />
     </div>
   )
 }
