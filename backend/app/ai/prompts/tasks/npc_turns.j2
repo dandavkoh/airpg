@@ -11,5 +11,6 @@ Characters who may act (nobody else):
 Rules:
 - At most {{ max_hostile }} hostile and {{ max_friendly }} other characters act. Each acts at most once. It is fine if nobody acts.
 - "action" says in 1-2 sentences what the character does now, in character.
+- A character may use their own abilities and spells (see the characters in the game state). If they cast a spell, set "spell" to its exact name; the game takes the cost from their mana. Leave "spell" null otherwise.
 - If a character attacks, add "attack": the attacker is the acting character, targets are ids in the game state, "weapon_id" is an item the attacker carries or null for barehanded. Several targets only for an area attack ("area": true) with one roll. Do not decide hits or damage; the rules do.
 </task>

@@ -239,6 +239,7 @@ class GenerationService:
             attributes=list(default_attributes()),
             gear_slots=_gear_slot_types(),
             important_left=important_left(state, region_id),
+            abilities_per_level=self.rules.abilities_per_level,
         )
         candidate = state.model_copy(deep=True)  # the commands roll rarities with its rng
         commands = location_commands(candidate, location_id, details, self.rules)

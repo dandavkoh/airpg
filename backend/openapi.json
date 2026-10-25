@@ -17925,6 +17925,20 @@
             "title": "Action",
             "description": "What the character does now, 1-2 sentences."
           },
+          "spell": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spell",
+            "description": "Exact name of one of this character's own spells cast now, or null."
+          },
           "attack": {
             "anyOf": [
               {
@@ -18124,6 +18138,17 @@
             "type": "array",
             "title": "Attacks",
             "default": []
+          },
+          "spells": {
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9-]{0,63}$": {
+                "$ref": "#/components/schemas/SpellCast"
+              }
+            },
+            "type": "object",
+            "title": "Spells",
+            "description": "Actor id -> its spell (FP-182).",
+            "default": {}
           },
           "prose": {
             "type": "string",

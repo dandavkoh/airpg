@@ -12,6 +12,7 @@ from jinja2 import UndefinedError
 from app.ai.context import disposition_types, game_state, need_triggers
 from app.ai.prompts import render
 from app.ai.schemas.combat import NpcAction
+from app.application.spellcasting import SpellCast
 from app.domain.characters.actor import Ability
 from app.domain.combat import AttackOutcome
 from app.domain.rules.combat import AttackResult
@@ -67,6 +68,7 @@ TASKS |= {
         "attributes": ["strength", "wisdom"],
         "gear_slots": ["hands", "head"],
         "important_left": 1,
+        "abilities_per_level": 3,
     },
     "new_factions": {"new_factions": 2, "factions": list(_STATE.factions.values())},
     "start_region": {
@@ -131,7 +133,12 @@ TASKS |= {
     },
     "question": {"question": "Who owns the mill?"},
     "generic_prompt": {"instruction": "Make the green muddy."},
-    "hostile_arrival": {"location": _STATE.locations["square"], "count": 2, "faction": None},
+    "hostile_arrival": {
+        "location": _STATE.locations["square"],
+        "count": 2,
+        "faction": None,
+        "abilities_per_level": 3,
+    },
     "plot_analysis": {"entries": _STATE.history, "axes": {"grit": "Grit: How the world looks"}},
     "mystery_cleanup": {"boxes": list(_STATE.mystery_boxes.values()), "entries": _STATE.history},
     "image_prompt": {
@@ -140,7 +147,7 @@ TASKS |= {
         "description": "Pots and a hearth.",
         "season": "Use warm artificial light and heavier textiles.",
     },
-    "npc_details": {"npcs": [_STATE.actors["mira"]]},
+    "npc_details": {"npcs": [_STATE.actors["mira"]], "abilities_per_level": 3},
     "npc_progression": {
         "npc": _STATE.actors["mira"],
         "skills": list(_STATE.skills.values()),
@@ -209,6 +216,16 @@ TASKS |= {
                 ),
             )
         ],
+        "spells": {
+            "mira": SpellCast(
+                spell_id="warm-broth",
+                name="Warm Broth",
+                effect_summary="Heals a little.",
+                cost=10,
+                cast=True,
+            )
+        },
+        "mana_bar": "mana",
         "actors": _STATE.actors,
         "writing_style_notes": "",
     },

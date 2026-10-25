@@ -5,8 +5,10 @@ The below context is an account of the current game state, including the setting
 Location: The Rusty Anchor (tavern).
 </gameState>
 
-<task>These characters appeared in the story with only a name and a description. Give each of them class, race, gender, attribute ratings, goals, money and what they carry, fitting the description, the place and the world.</task>
-  - id "mira": Mira: 
+<task>These characters appeared in the story with only a name and a description. Give each of them class, race, gender, attribute ratings, goals, money, what they carry, abilities and spells, fitting the description, the place and the world.</task>
+  - id "mira": Mira (level 1): 
 
 - "attributes": attribute id (strength, dexterity, constitution, intelligence, wisdom, charisma) -> "terrible", "poor", "below_average", "average", "above_average", "excellent" or "legendary"; leave out average ones.
 - "items": at most 4 things they carry; "currency": coins they have.
+- "abilities": talents, techniques or traits that fit who the character is and their level: an ordinary farmer has none or one modest knack, a seasoned knight several martial ones, a great wizard several strong ones; at most 3 per level of the character. "type" is "Active", "Passive" or "Triggered". Abilities are narrative (no numbers) and never magic: magic is a spell.
+- "spells": only for characters who work magic in this world; most have none. A village healer may know one minor spell, a great wizard several powerful ones. "mana_usage" ("low", "medium", "high") follows the spell's power; "effect_summary" says briefly what it does. Each character's names are unique.

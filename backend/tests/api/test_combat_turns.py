@@ -11,6 +11,7 @@ from app.ai.budget import Budget
 from app.application.campaign_service import CampaignService
 from app.domain.characters.actor import new_actor
 from app.domain.characters.skills import SkillRegistry
+from app.domain.characters.spells import ManaUsage, Spell, spell_cost
 from app.domain.items.thing import Thing
 from app.domain.rules.campaign import CampaignRules
 from tests import scripts
@@ -156,6 +157,7 @@ async def test_combat3_an_area_attack_shares_one_roll_across_distinct_targets(
     assert turn["npc_turns"] == {
         "actions": [],
         "attacks": [],
+        "spells": {},
         "prose": "",
         "entry_id": None,
         "applied": [],
@@ -300,3 +302,55 @@ def max_health_of(s: Any, actor_id: str, rules: Any) -> int:
 
     actor = s.actors[actor_id]
     return max_health(actor, rules, external_modifiers(s, actor))
+
+
+def give_spell(app: FastAPI, cid: str, actor_id: str, mana: float) -> float:
+    """Teaches the NPC a fire spell and sets its mana; returns what the spell costs."""
+    service: CampaignService = app.state.campaigns
+    campaign, s = service.repo.load(cid)
+    npc = s.actors[actor_id]
+    npc.spells = [
+        Spell(
+            id="firebolt",
+            name="Firebolt",
+            description="A bolt of fire.",
+            mana_usage=ManaUsage.MEDIUM,
+            effect_summary="Burns one target.",
+        )
+    ]
+    npc.need_bars["mana"] = mana
+    service.repo.save(cid, s, campaign.version)
+    return spell_cost(npc.spells[0], CampaignRules().spells, npc.level)
+
+
+@pytest.mark.feature("FP-096")
+@pytest.mark.feature("FP-182")
+@pytest.mark.parametrize("enough", [True, False])
+async def test_an_npc_casts_its_own_spell_with_its_mana(make_app: MakeApp, enough: bool) -> None:
+    """The cost is paid from the caster's mana before its attack; without enough mana the
+    spell fails, its attack is dropped and the narration is told so."""
+    bolt = attack("grey-wolf", "player")
+    plan = [{"actor_id": "grey-wolf", "action": "Casts.", "spell": "firebolt", "attack": bolt}]
+    app, http, cid, fake = await started(
+        make_app,
+        scripts.turn(
+            "You raise your staff.",
+            scripts.intent(minutes=0),  # mana refills with time
+            scripts.changes({"type": "combat", "state": "started"}),
+        ),
+        {"npc_turns": [scripts.dumps({"actions": plan})]},
+        npc_prose("Fire flies."),
+    )
+    hostile(app, cid, "Grey Wolf")
+    cost = give_spell(app, cid, "grey-wolf", 100 if enough else 1)
+    turn, _ = await play(http, cid, "I wait.")
+    assert turn["status"] == "completed", turn["error"]
+    npc = turn["npc_turns"]
+    assert npc["spells"]["grey-wolf"]["name"] == "Firebolt"
+    assert npc["spells"]["grey-wolf"]["cast"] is enough
+    mana = state(app, cid).actors["grey-wolf"].need_bars["mana"]
+    assert mana == (100 - cost if enough else 1)
+    assert bool(npc["attacks"]) is enough
+    narration = fake.requests[-1].messages[-1].content
+    assert ("Casts Firebolt: Burns one target." in narration) is enough
+    assert ("the spell fails" in narration) is not enough

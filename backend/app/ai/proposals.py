@@ -61,16 +61,18 @@ from app.ai.schemas.changes import (
     VehicleDeparts,
 )
 from app.ai.schemas.generation import (
+    AbilityPlan,
     FactionPlan,
     LocationDetails,
     NpcPlan,
     RegionPlan,
+    SpellPlan,
     StandingPlan,
     ThingPlan,
     VehiclePlan,
     VehicleStop,
 )
-from app.domain.characters.actor import Actor, Routine, max_health, new_actor
+from app.domain.characters.actor import Ability, Actor, Routine, max_health, new_actor
 from app.domain.characters.attributes import Rating, default_attributes, rating_value
 from app.domain.characters.dispositions import dispositions
 from app.domain.characters.gear import default_gear_slots, equipped_items
@@ -947,7 +949,35 @@ def _new_npc(
     if schedule:
         npc.routine = Routine(schedule=schedule)
     init_need_bars(npc, default_need_bars())
+    _give_powers(npc, plan.abilities, plan.spells, rules)
     return npc
+
+
+def _give_powers(
+    npc: Actor, abilities: Sequence[AbilityPlan], spells: Sequence[SpellPlan], rules: CampaignRules
+) -> None:
+    """A new character's abilities (at most `abilities_per_level` per level, like the player)
+    and spells, each name once. Extra ones are dropped, not refused: the character stands."""
+    most = rules.abilities_per_level * npc.level
+    names = {normalize(a.name) for a in npc.abilities}
+    for ability in abilities:
+        if len(npc.abilities) < most and normalize(ability.name) not in names:
+            names.add(normalize(ability.name))
+            npc.abilities.append(Ability(**ability.model_dump()))
+    names = {normalize(s.name) for s in npc.spells}
+    for spell in spells:
+        if normalize(spell.name) in names:
+            continue
+        names.add(normalize(spell.name))
+        npc.spells.append(
+            Spell(
+                id=new_id(spell.name, {s.id for s in npc.spells}, "spell"),
+                name=spell.name,
+                description=spell.description,
+                mana_usage=ManaUsage(spell.mana_usage),
+                effect_summary=spell.effect_summary,
+            )
+        )
 
 
 def _region_places(state: GameState, region_id: str, here: str) -> dict[str, str]:
@@ -1656,6 +1686,7 @@ def detail_commands(
         filled.class_name, filled.race = detail.class_name, detail.race
         filled.gender, filled.currency = detail.gender, detail.currency
         filled.personality.goals = list(detail.goals)
+        _give_powers(filled, detail.abilities, detail.spells, rules)
         filled.sketch = False
         old_max = max_health(npc, rules.character)
         filled.health = npc.health / old_max * max_health(filled, rules.character)

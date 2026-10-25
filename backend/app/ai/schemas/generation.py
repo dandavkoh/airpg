@@ -45,6 +45,37 @@ class ThingPlan(_Plan):
     )
 
 
+class AbilityPlan(_Plan):
+    """A narrative ability (legacy ability cards): no mechanics and no level of its own; it grows
+    with its owner (FP-034)."""
+
+    name: Name
+    description: Text
+    short_description: Text = ""
+    type: Literal["Active", "Passive", "Triggered"]
+
+
+MAX_START_SPELLS = 3
+
+
+class SpellPlan(_Plan):
+    """A starting spell (FP-182): costs mana by its usage, no level of its own; it grows with
+    the caster."""
+
+    name: Name
+    description: Text = Field(min_length=1)
+    mana_usage: Literal["low", "medium", "high"]
+    effect_summary: Text = Field(min_length=1, description="What the spell does, briefly.")
+
+
+MAX_NPC_ABILITIES, MAX_NPC_SPELLS = 12, 6
+
+POWERS = (
+    "fitting who they are and their level: an ordinary person has none or one modest one, "
+    "a veteran or master several strong ones"
+)
+
+
 class NpcPlan(_Plan):
     """Items with a gear slot are worn automatically (FP-043)."""
 
@@ -72,6 +103,14 @@ class NpcPlan(_Plan):
         "region (this place included); empty for visitors and wanderers.",
     )
     items: list[ThingPlan] = Field(default=[], max_length=4, description="What they carry.")
+    abilities: list[AbilityPlan] = Field(
+        default=[], max_length=MAX_NPC_ABILITIES, description=f"Talents and techniques {POWERS}."
+    )
+    spells: list[SpellPlan] = Field(
+        default=[],
+        max_length=MAX_NPC_SPELLS,
+        description=f"Only for a character who works magic; spells {POWERS}.",
+    )
 
 
 class ExitPlan(_Plan):
@@ -220,29 +259,6 @@ class FactionPlan(_Plan):
 class StandingPlan(_Plan):
     faction: Name = Field(description="Exact faction name.")
     reputation: int = Field(description="The player's starting reputation with it.")
-
-
-class AbilityPlan(_Plan):
-    """A narrative ability (legacy ability cards): no mechanics and no level of its own; it grows
-    with its owner (FP-034)."""
-
-    name: Name
-    description: Text
-    short_description: Text = ""
-    type: Literal["Active", "Passive", "Triggered"]
-
-
-MAX_START_SPELLS = 3
-
-
-class SpellPlan(_Plan):
-    """A starting spell (FP-182): costs mana by its usage, no level of its own; it grows with
-    the caster."""
-
-    name: Name
-    description: Text = Field(min_length=1)
-    mana_usage: Literal["low", "medium", "high"]
-    effect_summary: Text = Field(min_length=1, description="What the spell does, briefly.")
 
 
 class AbilityOptions(_Plan):

@@ -80,7 +80,8 @@ def test_character_instructions_reach_the_prompts_that_create_characters(task: s
         },
         "hostile_arrival": {"location": state.locations["square"], "count": 1, "faction": None},
     }[task]
-    assert "Everyone owns a goat." in scene_prompt(task, state, None, **context)
+    prompt = scene_prompt(task, state, None, abilities_per_level=3, **context)
+    assert "Everyone owns a goat." in prompt
 
 
 def test_character_instructions_stay_out_of_other_prompts() -> None:

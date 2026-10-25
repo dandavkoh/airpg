@@ -102,7 +102,7 @@
 {% if player.spells %}
   <spells note="No level of their own: each works with the strength of a level {{ player.level }} caster, so they grow as the player levels up.">
 {% for sp in player.spells %}
-    - [{{ sp.id }}] {{ sp.name }} (costs {{ spell_costs[sp.id] | round | int }} {{ mana_bar }}): {{ sp.effect_summary }}
+    - [{{ sp.id }}] {{ sp.name }} (costs {{ spell_costs[player.id][sp.id] | round | int }} {{ mana_bar }}): {{ sp.effect_summary }}
 {% endfor %}
   </spells>
 {% endif %}
@@ -135,6 +135,19 @@
 {% endif %}
 {% if p.goals and not a.is_dead %}
     Goals: {{ a.personality.goals | join('; ') }}
+{% endif %}
+{% if a.spells and not a.is_dead %}
+    Spells (has {{ a.need_bars.get(mana_bar, 0) | round | int }} {{ mana_bar }}):
+{% for sp in a.spells %}
+      - {{ sp.name }} (costs {{ spell_costs[a.id][sp.id] | round | int }} {{ mana_bar }}): {{ sp.effect_summary }}
+{% endfor %}
+{% endif %}
+{% if a.abilities and not a.is_dead %}
+    Abilities:
+{% for ab in a.abilities %}
+{% set text = ab.short_description or ab.description %}
+      - {{ ab.name }}{% if ab.type %} ({{ ab.type }}){% endif %}{{ (': ' ~ (text | truncate(160))) if text else '' }}
+{% endfor %}
 {% endif %}
 {% for other, text in a.relationships.items() if other in state.actors %}
     About {{ state.actors[other].name }} [{{ other }}]: {{ text }}

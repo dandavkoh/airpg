@@ -48,13 +48,13 @@ from app.application.campaign_service import (
 from app.application.memories import Memories
 from app.application.npc_turns import NpcTurnRecord, NpcTurns
 from app.application.prose import deslop
+from app.application.spellcasting import SpellCast, cast
 from app.application.upkeep import Upkeep, UpkeepRecord
 from app.application.world_events import EventRecord, WorldEvents
 from app.core.errors import AppError, ErrorCode
 from app.domain.characters.actor import Actor, check_side
 from app.domain.characters.attributes import default_attributes
 from app.domain.characters.skills import SkillRegistry
-from app.domain.characters.spells import spell_cost
 from app.domain.combat import AttackOutcome, hostile_here, resolve
 from app.domain.commands import (
     CheckHidden,
@@ -62,7 +62,6 @@ from app.domain.commands import (
     CountDownCorpses,
     SetCombat,
     SetHidden,
-    SpendNeed,
 )
 from app.domain.errors import RuleViolation
 from app.domain.fields import LongText
@@ -146,16 +145,6 @@ class Roll(BaseModel):
     attribute: Id | None
     opponent_id: Id | None = None
     result: CheckResult
-
-
-class SpellCast(BaseModel):
-    """FP-182: the cost is paid before the narration; `cast` is false without the mana."""
-
-    spell_id: Id
-    name: str
-    effect_summary: str
-    cost: float
-    cast: bool
 
 
 class TravelSuggestion(BaseModel):
@@ -962,28 +951,7 @@ class TurnService:
     ) -> tuple[GameState, SpellCast | None]:
         if intent.spell is None:
             return state, None
-        player = state.actors[state.player_id]
-        known = [s for s in player.spells if normalize(s.name) == normalize(intent.spell)]
-        if len(known) != 1:
-            notes.append(f"spell {intent.spell!r} is not known")
-            return state, None
-        spell = known[0]
-        rules = self.campaigns.rules_of(state).spells
-        cost = spell_cost(spell, rules, player.level)
-        enough = player.need_bars.get(rules.need_bar, 0) >= cost
-        if not enough:
-            notes.append(f"not enough {rules.need_bar} for {spell.name!r} (costs {cost:g})")
-        else:
-            spend = SpendNeed(actor_id=player.id, bar_id=rules.need_bar, amount=cost)
-            state = apply_all(state, [spend], self.campaigns.rules_of(state))
-        cast = SpellCast(
-            spell_id=spell.id,
-            name=spell.name,
-            effect_summary=spell.effect_summary,
-            cost=cost,
-            cast=enough,
-        )
-        return state, cast
+        return cast(state, state.player_id, intent.spell, self.campaigns.rules_of(state), notes)
 
     def _attacks(
         self, state: GameState, intent: Intent, notes: list[str]

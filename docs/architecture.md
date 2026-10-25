@@ -88,7 +88,7 @@ backend/
     api/v1/            Router je Bereich; nur HTTP <-> Anwendungsdienst
     application/       Use-Cases und Transaktionsgrenze: Lock → laden → Domäne → KI → prüfen → anwenden → speichern
                        turn_service, campaign_service, generation_service, crafting_service, barter_service,
-                       background_jobs, npc_turns, upkeep, game_master, story_tools, world_news, images …
+                       background_jobs, npc_turns, spellcasting, upkeep, game_master, story_tools, world_news, images …
     domain/            reine Fachlogik, keine I/O
       state.py         GameState-Aggregat mit Invarianten
       commands.py      alle erlaubten Zustandsänderungen und apply()

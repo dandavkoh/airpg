@@ -24,6 +24,7 @@ from app.ai.proposals import (
 )
 from app.ai.schemas.combat import NpcAction, NpcTurnPlan
 from app.ai.schemas.events import NarratedChanges
+from app.application.spellcasting import SpellCast, cast
 from app.domain.characters.actor import Actor
 from app.domain.combat import AttackOutcome, can_act, is_hostile, resolve
 from app.domain.commands import SetCombat
@@ -41,6 +42,7 @@ PLAN, NARRATION = "npc_turns", "npc_narration"  # AI purposes
 class NpcTurnRecord(BaseModel):
     actions: list[NpcAction] = []
     attacks: list[AttackOutcome] = []
+    spells: dict[Id, SpellCast] = Field(default={}, description="Actor id -> its spell (FP-182).")
     prose: str = ""
     entry_id: str | None = Field(None, description="History entry with the prose (since S50).")
     applied: list[AppliedChange] = []
@@ -113,6 +115,18 @@ class NpcTurns:
             self.on_call(purpose, result.result, result.format_attempts)
         return result.value
 
+    def _cast(
+        self, state: GameState, action: NpcAction, record: NpcTurnRecord
+    ) -> tuple[GameState, SpellCast | None]:
+        if action.spell is None:
+            return state, None
+        notes: list[str] = []
+        state, spell = cast(state, action.actor_id, action.spell, self.rules, notes)
+        record.notes += [f"{action.actor_id!r}: {n}" for n in notes]
+        if spell is not None:
+            record.spells[action.actor_id] = spell
+        return state, spell
+
     async def run(
         self, state: GameState, acted: Collection[Id]
     ) -> tuple[GameState, NpcTurnRecord | None]:
@@ -146,8 +160,9 @@ class NpcTurns:
                 return candidate, record
             record.actions = actions
             for action in actions:
-                if action.attack is None:
-                    continue
+                candidate, spell = self._cast(candidate, action, record)
+                if action.attack is None or (spell is not None and not spell.cast):
+                    continue  # FP-182: no spell attack without the mana
                 try:
                     outcomes, commands = resolve(candidate, action.attack.spec(), self.rules, scene)
                     candidate = apply_all(
@@ -163,6 +178,8 @@ class NpcTurns:
                 candidate,
                 actions=actions,
                 attacks=record.attacks,
+                spells=record.spells,
+                mana_bar=self.rules.spells.need_bar,
                 actors=candidate.actors,
                 writing_style_notes=candidate.world.writing_style_notes,
             )

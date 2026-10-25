@@ -113,6 +113,8 @@ Umstandsmodifikatoren pro Eintrag höchstens ±5, Summe höchstens ±10, sonst `
 - Auf `max_level` sammelt sich XP weiter an, ohne weiteres Level.
 - **Gruppe:** Bekommt der Spieler XP, bekommt jedes Gruppenmitglied den ursprünglichen Betrag, skaliert mit dem eigenen Level. NPC-Vergaben werden nicht geteilt.
 - NPC-Level-ups bringen Fähigkeiten für die neuen Level (`abilities_per_level` je neuem Level, ältere Lücken werden nicht aufgefüllt) und verteilte Punkte (per KI vorgeschlagen, geprüft).
+- **NPC-Start:** Eine neu erzeugte Figur (Ortsausbau, feindliche Ankunft, nachgefüllte `npc_appear`-Skizze) bekommt Fähigkeiten und Zauber, die zu ihrer Art und Stufe passen: ein Bauer keine oder eine bescheidene, ein großer Zauberer mehrere starke. Höchstens `abilities_per_level` Fähigkeiten je Stufe und höchstens 6 Zauber, jeder Name einmal; Überzähliges wird verworfen, die Figur bleibt. Die Stärke folgt wie beim Spieler der Stufe.
+- Szene: Jeder Prompt zeigt bei den anwesenden lebenden Figuren deren Fähigkeiten und Zauber samt Kosten und vorhandenem Mana.
 
 ### 9.1 Fähigkeiten
 
@@ -129,6 +131,7 @@ Umstandsmodifikatoren pro Eintrag höchstens ±5, Summe höchstens ±10, sonst `
 - Ein Zauber hat Name, Beschreibung, Wirkung und Manaverbrauch (`low`/`medium`/`high`), aber **keine eigene Stufe**: Wie eine Fähigkeit wirkt er mit der Stärke einer Figur des aktuellen Levels; die KI bekommt das bei jedem Zug mit.
 - Kosten: `cost_formula` mit `baseCost` (Standard 10/25/50 nach Verbrauch), `level` (das Level des Zaubernden) und `usageRank` (1–3). Standard ist `baseCost`: Die Manaleiste (0–1000) wächst nicht mit, steigende Kosten würden starke Zauberer schwächer machen. Eine Kampagne kann sie mit `level` skalieren lassen.
 - Wirken: Das Backend zieht die Kosten vor der Erzählung ab; reicht das Mana nicht, misslingt der Zauber (`implausible_failure`).
+- NPCs wirken ihre eigenen Zauber im NPC-Zug (`spell` in der Aktion): Dieselbe Kostenregel zieht ihr Mana ab; reicht es nicht, misslingt der Zauber, sein Angriff entfällt und die Erzählung erfährt es. Unbekannte Zauber werden mit Notiz übergangen.
 - Der Spieler kann jeden gelernten Zauber bearbeiten (Name, Beschreibung, Wirkung, Manaverbrauch); die ID bleibt, der Name eindeutig (`already_known`), die Kosten folgen dem neuen Verbrauch. Szene und Charakterblatt zeigen dieselben Kosten (aus `spell_lines`).
 - Der Spieler kann alle Zauber vergessen (`POST …/player/spells/reset`), einzelne vergessen (`DELETE …/player/spells/{id}`) und eigene hinzufügen (`POST …/player/spells`).
 - **Grenze:** `max_spells` (0 = keine) begrenzt die Zauber des Spielers; Hinzufügen über die Grenze lehnt das Backend ab (`spell_limit`). An der Grenze mit `forget_to_learn` aus lernt er in der Geschichte keine neuen (der Vorschlag wird mit `spell_limit` verworfen, die KI erfährt die Grenze im Spielstand). Mit `forget_to_learn` an wartet ein neu gelernter Zauber in `pending_spells`, bis der Spieler einen bekannten dafür vergisst oder den neuen ziehen lässt (`POST …/player/spell-swap`); bis dahin ruhen Züge (409 `pending_choice`, `spell_swap`).

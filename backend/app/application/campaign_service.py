@@ -1268,6 +1268,7 @@ class CampaignService:
                         location=candidate.locations[target],
                         count=plan.count,
                         faction=faction,
+                        abilities_per_level=rules.abilities_per_level,
                     ),
                 )
             ],

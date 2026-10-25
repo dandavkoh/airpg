@@ -71,6 +71,9 @@ class AttackPlan(_Plan):
 class NpcAction(_Plan):
     actor_id: Id
     action: Text = Field(description="What the character does now, 1-2 sentences.")
+    spell: Name | None = Field(
+        None, description="Exact name of one of this character's own spells cast now, or null."
+    )
     attack: AttackPlan | None = None
 
 

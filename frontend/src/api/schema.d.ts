@@ -6023,6 +6023,11 @@ export interface components {
              * @description What the character does now, 1-2 sentences.
              */
             action: string;
+            /**
+             * Spell
+             * @description Exact name of one of this character's own spells cast now, or null.
+             */
+            spell?: string | null;
             attack?: components["schemas"]["AttackPlan"] | null;
         };
         /**
@@ -6116,6 +6121,14 @@ export interface components {
              * @default []
              */
             attacks: components["schemas"]["AttackOutcome"][];
+            /**
+             * Spells
+             * @description Actor id -> its spell (FP-182).
+             * @default {}
+             */
+            spells: {
+                [key: string]: components["schemas"]["SpellCast"];
+            };
             /**
              * Prose
              * @default

@@ -3,6 +3,12 @@
 <task>Narrate what these characters do now, in order, as a continuation of the story. Write 1-2 short paragraphs; do not narrate the player's actions or decisions.</task>
 {% for action in actions %}
 - {{ actors[action.actor_id].name }} [{{ action.actor_id }}]: {{ action.action }}
+{% set sp = spells.get(action.actor_id) %}
+{% if sp and sp.cast %}
+  Casts {{ sp.name }}: {{ sp.effect_summary }}
+{% elif sp %}
+  Tries to cast {{ sp.name }} but lacks the {{ mana_bar }}: the spell fails.
+{% endif %}
 {% endfor %}
 {% include "attacks.j2" %}
 {% if writing_style_notes %}

@@ -22,4 +22,7 @@ While the player was away, hostile characters came to the location they now retu
   <description>{{ faction.short_description or faction.description }}</description>
 </faction>
 {% endif %}
+
+For each character:
+{% include "npc_powers.j2" %}
 {% include "character_instructions.j2" %}

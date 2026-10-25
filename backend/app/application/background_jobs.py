@@ -278,7 +278,13 @@ class BackgroundJobs:
         sketches = [a for _, a in sorted(state.actors.items()) if a.sketch and not a.is_dead][:5]
         if not sketches:
             return None
-        answer = await self._ask(NpcDetails, "npc_details", state, npcs=sketches)
+        answer = await self._ask(
+            NpcDetails,
+            "npc_details",
+            state,
+            npcs=sketches,
+            abilities_per_level=self.rules(state).abilities_per_level,
+        )
         asked = {a.id for a in sketches}
         return self._apply_each(state, detail_commands(state, answer, asked, self.rules(state)))
 

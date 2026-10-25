@@ -163,7 +163,10 @@ def game_state(state: GameState, rules: CampaignRules | None = None, at: str | N
         equipped=equipped,
         installed={m for t in state.things.values() for m in t.installed_module_ids},
         implanted={i for ids in player.implants.values() for i in ids},
-        spell_costs={sp.id: spell_cost(sp, rules.spells, player.level) for sp in player.spells},
+        spell_costs={
+            a.id: {sp.id: spell_cost(sp, rules.spells, a.level) for sp in a.spells}
+            for a in [player, *present]
+        },
         mana_bar=rules.spells.need_bar,
         # the player's spell limit without `forget_to_learn`: the story teaches none (FP-182)
         spells_full=bool(rules.max_spells)

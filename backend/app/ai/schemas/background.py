@@ -5,7 +5,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ai.schemas.generation import ThingPlan
+from app.ai.schemas.generation import (
+    MAX_NPC_ABILITIES,
+    MAX_NPC_SPELLS,
+    POWERS,
+    AbilityPlan,
+    SpellPlan,
+    ThingPlan,
+)
 from app.domain.characters.attributes import Rating
 from app.domain.fields import Label, Name, Text
 from app.domain.ids import Id
@@ -66,6 +73,14 @@ class NpcDetail(_Schema):
     goals: list[Text] = Field(default=[], max_length=4)
     currency: int = Field(0, ge=0, le=10_000)
     items: list[ThingPlan] = Field(default=[], max_length=4, description="What they carry.")
+    abilities: list[AbilityPlan] = Field(
+        default=[], max_length=MAX_NPC_ABILITIES, description=f"Talents and techniques {POWERS}."
+    )
+    spells: list[SpellPlan] = Field(
+        default=[],
+        max_length=MAX_NPC_SPELLS,
+        description=f"Only for a character who works magic; spells {POWERS}.",
+    )
 
 
 class NpcDetails(_Schema):

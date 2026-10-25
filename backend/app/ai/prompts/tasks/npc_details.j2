@@ -1,10 +1,11 @@
 {# B8-09, after the legacy NPC generator (npc-generator-single): characters that appeared in
    the story get what a generated character has (app/ai/schemas/background.py NpcDetails). #}
-<task>These characters appeared in the story with only a name and a description. Give each of them class, race, gender, attribute ratings, goals, money and what they carry, fitting the description, the place and the world.</task>
+<task>These characters appeared in the story with only a name and a description. Give each of them class, race, gender, attribute ratings, goals, money, what they carry, abilities and spells, fitting the description, the place and the world.</task>
 {% for npc in npcs %}
-  - id "{{ npc.id }}": {{ npc.name }}: {{ npc.description }}
+  - id "{{ npc.id }}": {{ npc.name }} (level {{ npc.level }}): {{ npc.description }}
 {% endfor %}
 
 - "attributes": attribute id ({{ npcs[0].attributes | join(", ") }}) -> "terrible", "poor", "below_average", "average", "above_average", "excellent" or "legendary"; leave out average ones.
 - "items": at most 4 things they carry; "currency": coins they have.
+{% include "npc_powers.j2" %}
 {% include "character_instructions.j2" %}
