@@ -1,0 +1,30 @@
+{# World profile editor (FP-150): one section drafted from the user's wish
+   (app/ai/schemas/world_profile.py). The current values give the context to fit. #}
+{% if current %}
+The world profile so far:
+<profile>
+{% for key, value in current.items() %}
+  <{{ key }}>{{ value }}</{{ key }}>
+{% endfor %}
+</profile>
+{% endif %}
+
+<task>
+{% if section == "general" %}
+Describe the world: name, description, theme, genre, tone, difficulty, magic and tech level, the kind of place a game starts in, and its currency.
+{% elif section == "story" %}
+Write the narration guidance: writing style notes for the narrator, a context preamble with the background every scene needs, instructions for creating characters (appearance, names, how races and classes look in this world), instructions for the starting location, and overused words the narrator should avoid.
+{% elif section == "player" %}
+Suggest the player defaults: a default name and description, the classes and races a player can choose, and the skills a character in this world uses.
+{% elif section == "factions" %}
+Create the factions of this world. Each faction: name, a one-sentence short description, a description, a home region by name, goals, tags, a violence level from 0 peaceful to 5 brutal, and relations to the other factions by exact name.
+{% endif %}
+Fit everything to the profile above; write in the language of the setting.
+</task>
+{% if instructions %}
+
+The user's wishes come first:
+<wishes>
+{{ instructions }}
+</wishes>
+{% endif %}

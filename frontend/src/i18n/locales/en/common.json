@@ -1035,6 +1035,17 @@
       "tier": "tier {{n}}",
       "slotType": "slot type {{n}}"
     },
+    "draft": {
+      "open": "Fill in with the AI",
+      "title": "Fill in {{section}} with the AI",
+      "description": "The AI fills this section's fields to fit the rest of the profile. Numbers stay as they are; nothing is stored until you save.",
+      "factionsNote": "The generated factions replace the current ones.",
+      "instructions": "What should the AI keep in mind?",
+      "placeholder": "e.g. \"Create the 8 major factions of World of Warcraft\"",
+      "generate": "Generate",
+      "generating": "Generating…",
+      "done": "{{section}} was filled in."
+    },
     "calendar": {
       "gregorian": "Use the Gregorian calendar",
       "generate": "Generate with the AI",

@@ -108,6 +108,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/world-profiles/generate/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft a profile section
+         * @description One AI call (FP-150): the given profile with the fields of one editor section (`general`, `story`, `player`, `factions`) drafted after the free-text `instructions`; numbers and the other sections stay. Nothing is stored. Drafted factions replace `default_factions`.
+         */
+        post: operations["generate_section_api_v1_world_profiles_generate__section__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/world-profiles/{profile_id}": {
         parameters: {
             query?: never;
@@ -7466,6 +7486,15 @@ export interface components {
              */
             weather_types: components["schemas"]["WeatherType"][];
         };
+        /** SectionRequest */
+        SectionRequest: {
+            profile: components["schemas"]["WorldProfile"];
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+        };
         /**
          * Segment
          * @enum {string}
@@ -9582,6 +9611,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Calendar"];
+                };
+            };
+            /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Call budget or provider rate limit (`budget_exceeded`, `ai_rate_limited`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The AI answered with unusable output (`ai_invalid_output`). */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    generate_section_api_v1_world_profiles_generate__section__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section: "general" | "story" | "player" | "factions";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldProfile"];
                 };
             };
             /** @description Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`). */

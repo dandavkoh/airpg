@@ -1107,6 +1107,43 @@ def faction_commands(
     return commands
 
 
+def draft_faction_problems(factions: Sequence[FactionPlan]) -> list[str]:
+    """A world profile's drafted factions (FP-150): distinct names, relations among them."""
+    problems = []
+    known: set[str] = set()
+    for f in factions:
+        if normalize(f.name) in known:
+            problems.append(f"faction name {f.name!r} is used twice; choose a different name")
+        known.add(normalize(f.name))
+    for f in factions:
+        for r in f.relations:
+            if normalize(r.faction) not in known or normalize(r.faction) == normalize(f.name):
+                problems.append(f"faction {f.name!r}: unknown related faction {r.faction!r}")
+    return problems
+
+
+def draft_factions(factions: Sequence[FactionPlan]) -> list[Faction]:
+    """Drafted factions with fresh ids; relations by name become relations by id."""
+    ids = _Ids()
+    by_name = {normalize(f.name): ids(f.name, "faction") for f in factions}
+    return [
+        Faction(
+            id=by_name[normalize(f.name)],
+            name=f.name,
+            short_description=f.short_description,
+            description=f.description,
+            home_region=f.home_region,
+            violence_level=f.violence_level,
+            tags=list(f.tags),
+            goals=list(f.goals),
+            relations={
+                by_name[normalize(r.faction)]: FactionRelation(status=r.status) for r in f.relations
+            },
+        )
+        for f in factions
+    ]
+
+
 def region_problems(state: GameState, plan: RegionPlan, entrance_id: str | None) -> list[str]:
     """Content checks for the repair prompt (names resolve, no banned or duplicate names)."""
     names = [lp.name for lp in plan.locations]

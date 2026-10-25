@@ -215,6 +215,95 @@
         }
       }
     },
+    "/api/v1/world-profiles/generate/{section}": {
+      "post": {
+        "tags": [
+          "world profiles"
+        ],
+        "summary": "Draft a profile section",
+        "description": "One AI call (FP-150): the given profile with the fields of one editor section (`general`, `story`, `player`, `factions`) drafted after the free-text `instructions`; numbers and the other sections stay. Nothing is stored. Drafted factions replace `default_factions`.",
+        "operationId": "generate_section_api_v1_world_profiles_generate__section__post",
+        "parameters": [
+          {
+            "name": "section",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "general",
+                "story",
+                "player",
+                "factions"
+              ],
+              "type": "string",
+              "title": "Section"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorldProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (`validation_error`) or the action breaks a rule (`invalid_action`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Call budget or provider rate limit (`budget_exceeded`, `ai_rate_limited`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The AI answered with unusable output (`ai_invalid_output`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No AI provider configured or reachable (`ai_unavailable`), or no image provider (`images_disabled`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/world-profiles/{profile_id}": {
       "get": {
         "tags": [
@@ -21121,6 +21210,24 @@
           "season"
         ],
         "title": "SeasonWeather"
+      },
+      "SectionRequest": {
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/WorldProfile"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Instructions",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile"
+        ],
+        "title": "SectionRequest"
       },
       "Segment": {
         "type": "string",

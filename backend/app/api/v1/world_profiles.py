@@ -1,7 +1,9 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, status
+from pydantic import BaseModel
 
+from app.ai.schemas.world_profile import ProfileSection
 from app.api.v1.deps import campaigns, profiles
 from app.application import world_profiles as service
 from app.application.campaign_service import CampaignService
@@ -9,6 +11,7 @@ from app.application.world_profiles import CharacterCheck, WorldProfileEntry, Wo
 from app.core.errors import responses
 from app.domain.characters.spec import CharacterSpec
 from app.domain.content import default_calendar
+from app.domain.fields import Text
 from app.domain.ids import ID_PATTERN
 from app.domain.world.calendar import Calendar
 from app.domain.world.profile import StartProfile, WorldProfile
@@ -44,6 +47,28 @@ async def generate_calendar(
     service: Annotated[CampaignService, Depends(campaigns)], world: WorldProfile
 ) -> Calendar:
     return await service.generate_calendar(world)
+
+
+class SectionRequest(BaseModel):
+    profile: WorldProfile
+    instructions: Text = ""
+
+
+@router.post(
+    "/generate/{section}",
+    summary="Draft a profile section",
+    description="One AI call (FP-150): the given profile with the fields of one editor section "
+    "(`general`, `story`, `player`, `factions`) drafted after the free-text `instructions`; "
+    "numbers and the other sections stay. Nothing is stored. Drafted factions replace "
+    "`default_factions`.",
+    responses=responses(422, 429, 502, 503),
+)
+async def generate_section(
+    service: Annotated[CampaignService, Depends(campaigns)],
+    section: ProfileSection,
+    body: SectionRequest,
+) -> WorldProfile:
+    return await service.generate_profile_section(body.profile, section, body.instructions)
 
 
 @router.get("/{profile_id}", summary="Get a world profile", responses=responses(404))

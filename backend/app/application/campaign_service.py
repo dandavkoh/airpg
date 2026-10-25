@@ -27,6 +27,7 @@ from app.ai.proposals import (
 from app.ai.schemas.changes import ObjectiveCompleted, TrackerChange
 from app.ai.schemas.generation import AbilityOptions, HostileArrival
 from app.ai.schemas.intent import ActionSuggestions
+from app.ai.schemas.world_profile import ProfileSection
 from app.application.barter_service import Barter, SessionView, TradeResult
 from app.application.barter_service import view as barter_view
 from app.application.character_sheet import (
@@ -568,6 +569,12 @@ class CampaignService:
     async def generate_calendar(self, world: WorldProfile) -> Calendar:
         """A calendar that fits the world profile, by AI (FP-070)."""
         return await self.generation().calendar(world)
+
+    async def generate_profile_section(
+        self, world: WorldProfile, section: ProfileSection, instructions: str
+    ) -> WorldProfile:
+        """One section of a world profile, by AI after the user's wishes (FP-150)."""
+        return await self.generation().profile_section(world, section, instructions)
 
     # --- party and factions (FP-041, FP-046, FP-092) ----------------------------------
 

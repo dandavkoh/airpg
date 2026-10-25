@@ -16,6 +16,8 @@ from app.ai.gateway import AIGateway, AIInvalidOutput, Message, StructuredReques
 from app.ai.prompts import render
 from app.ai.proposals import (
     apply_all,
+    draft_faction_problems,
+    draft_factions,
     faction_commands,
     faction_problems,
     important_left,
@@ -35,6 +37,7 @@ from app.ai.schemas.generation import (
     StartKit,
     StartRegionPlan,
 )
+from app.ai.schemas.world_profile import DRAFTS, FactionsDraft, ProfileSection
 from app.core.progress import report
 from app.domain.characters.actor import Ability
 from app.domain.characters.attributes import default_attributes
@@ -52,6 +55,22 @@ from app.domain.world.profile import WorldProfile
 log = logging.getLogger(__name__)
 
 GENERATION = "generation"
+
+# the profile's text the AI fits a drafted section to (FP-150)
+_PROFILE_CONTEXT = {
+    "name",
+    "description",
+    "theme",
+    "genre",
+    "tone",
+    "magic_level",
+    "tech_level",
+    "starting_location_type",
+    "currency_name",
+    "available_classes",
+    "available_races",
+    "default_player_description",
+}
 
 
 def _gear_slot_types() -> list[str]:
@@ -269,6 +288,42 @@ class GenerationService:
             timeout=self.timeout,
         )
         return (await self.gateway.complete_structured(req)).value
+
+    async def profile_section(
+        self, world: WorldProfile, section: ProfileSection, instructions: str
+    ) -> WorldProfile:
+        """FP-150: one section of a world profile drafted by AI after the user's wishes; the
+        other fields stay. Nothing is stored."""
+        current = {
+            key: value for key, value in world.model_dump(include=_PROFILE_CONTEXT).items() if value
+        }
+        if world.default_factions:
+            current["factions"] = ", ".join(f.name for f in world.default_factions)
+        draft = DRAFTS[section]
+        req = StructuredRequest(
+            purpose=GENERATION,
+            system=system_prompt(world, world.language),
+            messages=[
+                Message(
+                    "user",
+                    render(
+                        "tasks/world_profile_section.j2",
+                        section=section,
+                        current=current,
+                        instructions=instructions.strip(),
+                    ),
+                )
+            ],
+            schema=draft,
+            check=lambda d: (
+                draft_faction_problems(d.factions) if isinstance(d, FactionsDraft) else []
+            ),
+            timeout=self.timeout,
+        )
+        value = (await self.gateway.complete_structured(req)).value
+        if isinstance(value, FactionsDraft):
+            return world.model_copy(update={"default_factions": draft_factions(value.factions)})
+        return world.model_copy(update=value.model_dump())
 
     async def intro(self, state: GameState) -> str:
         """Opening narration (FP-027)."""

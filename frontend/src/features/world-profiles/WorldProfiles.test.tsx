@@ -266,6 +266,33 @@ describe('World profiles', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  test('[FP-150] the AI fills a section after a free-text wish; the form keeps it until saved', async () => {
+    let asked: { section: string; body: { profile: Schemas['WorldProfile']; instructions: string } } | undefined
+    server.use(
+      http.post(api('/world-profiles/generate/:section'), async ({ request, params }) => {
+        const body = (await request.json()) as { profile: Schemas['WorldProfile']; instructions: string }
+        asked = { section: String(params.section), body }
+        return HttpResponse.json({
+          ...body.profile,
+          default_factions: [{ id: 'horde', name: 'Horde', short_description: 'Orcs.' }],
+        })
+      }),
+    )
+    renderApp('/world-profiles/green-vales')
+    await userEvent.click(await tab('Factions'))
+    await userEvent.click(screen.getByRole('button', { name: 'Fill in with the AI' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Fill in Factions with the AI' })
+    await userEvent.type(within(dialog).getByLabelText('What should the AI keep in mind?'), 'The factions of WoW')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Generate' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(asked?.section).toBe('factions')
+    expect(asked?.body).toMatchObject({ instructions: 'The factions of WoW', profile: { name: 'Green Vales' } })
+    expect(screen.getByLabelText('Name of faction 1')).toHaveValue('Horde')
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]?.body.profile).toMatchObject({ id: 'green-vales', default_factions: [{ id: 'horde', name: 'Horde' }] })
+  })
+
   test('[FP-150] factions with assets, relations and reputation tiers', LONG, async () => {
     renderApp('/world-profiles/green-vales')
     await userEvent.click(await tab('Factions'))

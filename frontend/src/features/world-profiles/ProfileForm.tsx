@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import {
   useCreateWorldProfile,
   useUpdateWorldProfile,
+  type DraftSection,
   type StartProfile,
   type WorldProfile,
 } from '../../api/queries/worldProfiles'
@@ -14,6 +15,7 @@ import { useToast } from '../../design/primitives/useToast'
 import { fieldMessages } from '../../lib/fieldErrors'
 import { profileIdOf } from '../../lib/ids'
 import { CalendarTab } from './CalendarTab'
+import { DraftDialog } from './DraftDialog'
 import { FactionsEditor } from './FactionsEditor'
 import { ModuleSlots } from './ModuleSlots'
 import { ProfileFields } from './ProfileFields'
@@ -56,22 +58,36 @@ export function ProfileForm({ initial, isNew, back }: ProfileFormProps) {
     })
   }
 
+  const drafting = (section: DraftSection) => (
+    <div className="mb-4">
+      <DraftDialog section={section} profile={profile} onDraft={setProfile} />
+    </div>
+  )
+
   const content: Record<Section, ReactNode> = {
     general: (
       <>
+        {drafting('general')}
         <ProfileFields fields={FIELDS.general} profile={profile} onChange={setProfile} errors={profileErrors} />
         <ThemeField value={profile.ui_theme ?? ''} onChange={(ui_theme) => setProfile({ ui_theme: ui_theme || null })} error={profileErrors.ui_theme} />
       </>
     ),
     story: (
       <>
+        {drafting('story')}
         <ProfileFields fields={FIELDS.story} profile={profile} onChange={setProfile} errors={profileErrors} />
         <TonalScale profile={profile} onChange={setProfile} errors={profileErrors} />
       </>
     ),
-    player: <ProfileFields fields={FIELDS.player} profile={profile} onChange={setProfile} errors={profileErrors} />,
+    player: (
+      <>
+        {drafting('player')}
+        <ProfileFields fields={FIELDS.player} profile={profile} onChange={setProfile} errors={profileErrors} />
+      </>
+    ),
     factions: (
       <div className="flex flex-col gap-4">
+        {drafting('factions')}
         <ProfileFields fields={FIELDS.factions} profile={profile} onChange={setProfile} errors={profileErrors} />
         <FactionsEditor
           factions={profile.default_factions ?? []}

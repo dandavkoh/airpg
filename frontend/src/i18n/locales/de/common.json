@@ -1035,6 +1035,17 @@
       "tier": "Stufe {{n}}",
       "slotType": "Platzart {{n}}"
     },
+    "draft": {
+      "open": "Mit der KI ausfüllen",
+      "title": "{{section}} mit der KI ausfüllen",
+      "description": "Die KI füllt die Felder dieses Abschnitts passend zum übrigen Profil. Zahlen bleiben, wie sie sind; gespeichert wird erst beim Speichern.",
+      "factionsNote": "Die erzeugten Fraktionen ersetzen die bisherigen.",
+      "instructions": "Was soll die KI beachten?",
+      "placeholder": "z. B. „Erstelle die 8 großen Fraktionen aus World of Warcraft“",
+      "generate": "Erzeugen",
+      "generating": "Wird erzeugt …",
+      "done": "{{section}} wurde ausgefüllt."
+    },
     "calendar": {
       "gregorian": "Gregorianischen Kalender verwenden",
       "generate": "Von der KI erzeugen",

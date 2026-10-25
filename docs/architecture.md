@@ -331,7 +331,7 @@ Alle Felder: Swagger unter `/api/v1/docs` oder `backend/openapi.json`.
 | Charaktere | `GET …/player`, `…/player/sheet`, `…/actors/{aid}`, `…/actors/{aid}/sheet`, Fertigkeiten, Fähigkeitswahl, Fähigkeit bearbeiten (`PUT …/player/abilities`), Fähigkeit hinzufügen und vergessen (`POST/DELETE …/player/abilities`), Zauber hinzufügen, bearbeiten und vergessen (`POST …/player/spells`, `PUT/DELETE …/player/spells/{id}`), wartenden Zauber beantworten (`POST …/player/spell-swap`), Statuseffekte (`POST …/player/status-effects`, `PUT/DELETE …/{id}`), Attributpunkt ausgeben (`POST …/player/attributes/{id}/increase`), Zurücksetzen (`POST …/player/{points,abilities,spells}/reset`), Gruppe, Fraktionen und Ruf, Prompt-Hinweise |
 | Gegenstände | `GET …/things/{tid}`, öffnen, bewegen, teilen, zusammenführen, Module, Implantate, `POST …/craft`, Handel (`…/npcs/{aid}/trade`, feilschen, abschließen), Währung |
 | Story | Quests und Angebote, Tracker, `…/story/{scenes,scheduled,mysteries,plot}`, Lorebooks, `…/relationships` |
-| Weltprofile | `GET/POST/PUT/DELETE /world-profiles…`, Kalender, `…/character-check` |
+| Weltprofile | `GET/POST/PUT/DELETE /world-profiles…`, Kalender, `…/character-check`, KI-Entwurf eines Abschnitts `POST /world-profiles/generate/{section}` |
 | Regeln und Spielleitung | `GET/PUT …/rules`, `POST …/admin/commands`, `GET …/admin/npcs`, Orte, Regionen und NPCs bearbeiten (nur im Spielleitermodus) |
 | Bilder | `GET /images/status`, `GET /images/{id}`, `POST …/images/requests` (202), `…/images/jobs`, `POST …/images/upload` |
 

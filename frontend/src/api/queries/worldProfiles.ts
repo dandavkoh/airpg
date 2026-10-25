@@ -90,3 +90,12 @@ export const useGenerateCalendar = () =>
     mutationFn: (profile: WorldProfile) =>
       apiRequest<Calendar>('/world-profiles/calendar/generate', { method: 'POST', body: profile }),
   })
+
+export type DraftSection = 'general' | 'story' | 'player' | 'factions'
+
+/** FP-150: the profile with one section drafted by AI after the user's wishes; nothing is stored. */
+export const useDraftSection = () =>
+  useMutation({
+    mutationFn: ({ section, profile, instructions }: { section: DraftSection; profile: WorldProfile; instructions: string }) =>
+      apiRequest<WorldProfile>(`/world-profiles/generate/${section}`, { method: 'POST', body: { profile, instructions } }),
+  })
