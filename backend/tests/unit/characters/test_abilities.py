@@ -175,3 +175,53 @@ def test_the_player_adds_and_forgets_abilities_within_the_limit() -> None:
     with pytest.raises(RuleViolation) as gone:
         abilities.forget_one(mara, "Iron Lungs")
     assert gone.value.code == "unknown_ability"
+
+
+# --- when abilities are learned: the schedule ---------------------------------------------
+
+
+@pytest.mark.feature("FP-034")
+@pytest.mark.parametrize(
+    ("schedule", "levels"),
+    [
+        (abilities.LearnSchedule(), [1, 2, 3, 4, 5]),
+        (abilities.LearnSchedule(every=2), [2, 4, 6, 8, 10]),
+        (abilities.LearnSchedule(every=3), [3, 6, 9, 12, 15]),
+        (abilities.LearnSchedule(kind="fibonacci"), [1, 2, 3, 5, 8]),
+    ],
+)
+def test_a_schedule_names_the_levels_that_bring_abilities(
+    schedule: abilities.LearnSchedule, levels: list[int]
+) -> None:
+    assert [schedule.level_of(n) for n in range(1, 6)] == levels
+    assert schedule.count(levels[-1]) == 5 and schedule.count(levels[-1] - 1) == 4
+    assert all(schedule.is_level(level) for level in levels)
+
+
+@pytest.mark.feature("FP-034")
+def test_between_scheduled_levels_nothing_is_owed() -> None:
+    every_second = abilities.LearnSchedule(every=2)
+    assert abilities.selection(player(1), REQUIRED, OPTIONS, schedule=every_second) is None
+    pending = abilities.selection(player(2), REQUIRED, OPTIONS, schedule=every_second)
+    assert pending is not None and pending.level == 2
+    third = abilities.selection(player(3, *SIX[:3]), REQUIRED, OPTIONS, schedule=every_second)
+    assert third is None
+    fourth = abilities.selection(player(4, *SIX[:3]), REQUIRED, OPTIONS, schedule=every_second)
+    assert fourth is not None and fourth.level == 4
+
+
+@pytest.mark.feature("FP-034")
+def test_a_fibonacci_schedule_skips_level_four() -> None:
+    fib = abilities.LearnSchedule(kind="fibonacci")
+    assert abilities.owed(player(4, *SIX[:3]), 1, fib) == 0  # levels 1, 2, 3 brought 3
+    assert abilities.owed(player(5, *SIX[:3]), 1, fib) == 1
+
+
+@pytest.mark.feature("FP-034")
+def test_at_the_limit_forgetting_to_learn_only_happens_on_scheduled_levels() -> None:
+    every_second = abilities.LearnSchedule(every=2)
+    mara = player(3, *SIX[:4])
+    args = (REQUIRED, OPTIONS)
+    assert abilities.selection(mara, *args, 4, True, every_second) is None
+    mara.level = 4
+    assert abilities.selection(mara, *args, 4, True, every_second) is not None

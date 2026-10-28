@@ -612,6 +612,7 @@ class ChooseAbilities(_Command):
     options_per_level: int = Field(6, ge=1)
     limit: int = Field(0, ge=0)
     forget: bool = False
+    schedule: abilities.LearnSchedule = abilities.EVERY_LEVEL
 
 
 class AddAbility(_Command):
@@ -1714,6 +1715,7 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
                 command.forgotten,
                 command.limit,
                 command.forget,
+                command.schedule,
             )
         case AddAbility(actor_id=actor_id, ability=added):
             limit = rules.max_abilities if actor_id == state.player_id else 0

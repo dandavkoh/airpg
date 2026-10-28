@@ -3315,6 +3315,13 @@ export interface components {
              */
             ability_options_per_level: number;
             /**
+             * @default {
+             *       "kind": "every",
+             *       "every": 1
+             *     }
+             */
+            ability_schedule: components["schemas"]["LearnSchedule"];
+            /**
              * Max Abilities
              * @default 0
              */
@@ -3862,6 +3869,13 @@ export interface components {
              * @default false
              */
             forget: boolean;
+            /**
+             * @default {
+             *       "kind": "every",
+             *       "every": 1
+             *     }
+             */
+            schedule: components["schemas"]["LearnSchedule"];
         };
         /** CircumstanceModifier */
         CircumstanceModifier: {
@@ -5382,6 +5396,24 @@ export interface components {
              * @enum {string}
              */
             type: "kill";
+        };
+        /**
+         * LearnSchedule
+         * @description Which levels bring abilities: `every` (each `every`-th level: 1 = each, 2 = each second ...)
+         *     or `fibonacci` (levels 1, 2, 3, 5, 8, 13 ...; `every` is ignored).
+         */
+        LearnSchedule: {
+            /**
+             * Kind
+             * @default every
+             * @enum {string}
+             */
+            kind: "every" | "fibonacci";
+            /**
+             * Every
+             * @default 1
+             */
+            every: number;
         };
         /** LearnSpell */
         LearnSpell: {

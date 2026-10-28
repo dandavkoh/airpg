@@ -9,18 +9,56 @@ the player picks what is still owed for it, at most `required`; the options not 
 remembered as declined. A known ability can be edited (name, descriptions, type), added or
 forgotten by the player.
 
+Only the levels of the campaign's `LearnSchedule` bring abilities (each level, each nth, the
+fibonacci levels 1, 2, 3, 5, 8, ...); on the others nothing is owed and nothing is offered.
+
 A limit (`max_abilities`, 0 = none) caps the player's abilities. At the limit nothing new is
 owed, unless `forget` (`forget_to_learn`) is on: then each level-up offers options once more,
 and every one picked replaces a known ability the player forgets.
 """
 
 from collections.abc import Sequence
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.characters.actor import Ability, Actor
 from app.domain.errors import RuleViolation
 from app.domain.naming import normalize
+
+
+class LearnSchedule(BaseModel):
+    """Which levels bring abilities: `every` (each `every`-th level: 1 = each, 2 = each second ...)
+    or `fibonacci` (levels 1, 2, 3, 5, 8, 13 ...; `every` is ignored)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Literal["every", "fibonacci"] = "every"
+    every: int = Field(1, ge=1)
+
+    def level_of(self, n: int) -> int:
+        """The level of the n-th (1-based) ability-bringing level-up."""
+        if self.kind == "every":
+            return n * self.every
+        low, high = 1, 2
+        for _ in range(n - 1):
+            low, high = high, low + high
+        return low
+
+    def count(self, level: int) -> int:
+        """How many level-ups up to and including `level` bring abilities."""
+        if self.kind == "every":
+            return level // self.every
+        count = 0
+        while self.level_of(count + 1) <= level:
+            count += 1
+        return count
+
+    def is_level(self, level: int) -> bool:
+        return self.count(level) > self.count(level - 1)
+
+
+EVERY_LEVEL = LearnSchedule()
 
 
 class Selection(BaseModel):
@@ -36,26 +74,36 @@ class Selection(BaseModel):
     forget: bool = False
 
 
-def owed(actor: Actor, required: int) -> int:
-    """Abilities still missing for the owner's level: `required` per level in all."""
-    return max(0, required * actor.level - len(actor.abilities))
+def owed(actor: Actor, required: int, schedule: LearnSchedule = EVERY_LEVEL) -> int:
+    """Abilities still missing for the owner's level: `required` per scheduled level in all."""
+    return max(0, required * schedule.count(actor.level) - len(actor.abilities))
 
 
 def selection(
-    actor: Actor, required: int, options_per_level: int, limit: int = 0, forget: bool = False
+    actor: Actor,
+    required: int,
+    options_per_level: int,
+    limit: int = 0,
+    forget: bool = False,
+    schedule: LearnSchedule = EVERY_LEVEL,
 ) -> Selection | None:
     """The pending selection, or None. NPCs never have one (PROG-9)."""
-    missing = owed(actor, required) if not actor.is_npc else 0
+    missing = owed(actor, required, schedule) if not actor.is_npc else 0
     if not missing:
         return None
     room = limit - len(actor.abilities) if limit else missing
     if room > 0:
         level, count, swap = (
-            len(actor.abilities) // required + 1,
+            schedule.level_of(len(actor.abilities) // required + 1),
             min(required, missing, room),
             False,
         )
-    elif forget and actor.level > actor.ability_swap_level and actor.abilities:
+    elif (
+        forget
+        and actor.level > actor.ability_swap_level
+        and schedule.is_level(actor.level)
+        and actor.abilities
+    ):
         level, count, swap = actor.level, min(required, len(actor.abilities)), True
     else:
         return None
@@ -103,10 +151,11 @@ def choose(
     forgotten: Sequence[str] = (),
     limit: int = 0,
     forget: bool = False,
+    schedule: LearnSchedule = EVERY_LEVEL,
 ) -> None:
     """Legacy `applyPlayerAbilitySelection`: atomic, raises before changing anything. At the
     limit (`Selection.forget`) up to `required` are picked, each for one ability in `forgotten`."""
-    pending = selection(actor, required, options_per_level, limit, forget)
+    pending = selection(actor, required, options_per_level, limit, forget, schedule)
     if pending is None:
         raise RuleViolation("nothing_pending", "no ability selection is pending")
     if not pending.options_ready:

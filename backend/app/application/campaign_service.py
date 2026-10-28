@@ -388,6 +388,7 @@ def player_selection(player: Actor, rules: CampaignRules) -> abilities.Selection
         rules.ability_options_per_level,
         rules.max_abilities,
         rules.forget_to_learn,
+        rules.ability_schedule,
     )
 
 
@@ -853,6 +854,7 @@ class CampaignService:
                     options_per_level=rules.ability_options_per_level,
                     limit=rules.max_abilities,
                     forget=rules.forget_to_learn,
+                    schedule=rules.ability_schedule,
                 )
             ]
 

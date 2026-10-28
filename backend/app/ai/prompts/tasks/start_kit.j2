@@ -12,7 +12,7 @@ The player character:
 
 The starting region: {{ region.name }}: {{ region.short_description or region.description }}
 
-Starting abilities ("player_abilities"): {{ abilities_per_level * player.level }} narrative abilities ("Active", "Passive" or "Triggered"), fitting the character's class and background; they have no numbers and no level of their own (they grow with the character). Abilities are never spells: no magical effects such as hurling fire, teleporting or healing wounds by magic (those are spells, which cost mana and are learned in the story); an ability is a talent, a trait, a technique or a knack.
+Starting abilities ("player_abilities"): {{ start_abilities }} narrative abilities ("Active", "Passive" or "Triggered"), fitting the character's class and background; they have no numbers and no level of their own (they grow with the character). Abilities are never spells: no magical effects such as hurling fire, teleporting or healing wounds by magic (those are spells, which cost mana and are learned in the story); an ability is a talent, a trait, a technique or a knack.
 
 Starting spells ("player_spells"): {% if magic %}magic in this world: {{ magic }}. {% endif %}If the character's class or background works magic, 1-{{ max_spells }} spells for exactly those powers (for a fire mage, say, a bolt of fire), each with "mana_usage" "low", "medium" or "high" and a short "effect_summary"; spells have no level of their own either (they grow with the character). Otherwise, or in a world without magic, an empty list.
 

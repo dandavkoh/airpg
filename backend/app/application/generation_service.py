@@ -163,12 +163,15 @@ class GenerationService:
         )
 
         report("kit")
+        start_abilities = self.rules.abilities_per_level * self.rules.ability_schedule.count(
+            player.level
+        )
 
         def check(kit: StartKit) -> list[str]:
             items = name_problems("item", [t.name for t in kit.player_items], [], state.language)
             names = [normalize(a.name) for a in kit.player_abilities]
             problems = [] if len(set(names)) == len(names) else ["ability names must be unique"]
-            most = self.rules.abilities_per_level * player.level
+            most = start_abilities
             if len(kit.player_abilities) > most:
                 problems.append(f"give at most {most} abilities in all")
             spells = [normalize(s.name) for s in kit.player_spells]
@@ -189,7 +192,7 @@ class GenerationService:
             gear_slots=_gear_slot_types(),
             factions=list(state.factions.values()),
             reputation_range=self.rules.starting_reputation,
-            abilities_per_level=self.rules.abilities_per_level,
+            start_abilities=start_abilities,
             magic=state.world.magic_level,
             max_spells=MAX_START_SPELLS,
         )

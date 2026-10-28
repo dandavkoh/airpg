@@ -6,6 +6,7 @@ These are the app defaults; a campaign keeps its own copy once they are edited (
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.characters.abilities import LearnSchedule
 from app.domain.characters.actor import CharacterRules
 from app.domain.characters.spells import SpellRules
 from app.domain.items.barter import BarterRules
@@ -54,6 +55,8 @@ class CampaignRules(BaseModel):
     max_quest_xp: int = Field(1000, ge=0)
     abilities_per_level: int = Field(3, ge=1)  # legacy player_abilities_per_level
     ability_options_per_level: int = Field(6, ge=1)  # legacy player_ability_options_per_level
+    # which levels bring the player abilities: each level, each nth or the fibonacci levels
+    ability_schedule: LearnSchedule = LearnSchedule()
     max_abilities: int = Field(0, ge=0)  # the player's ability limit; 0 = none
     max_spells: int = Field(0, ge=0)  # the player's spell limit; 0 = none
     # at a limit: a new ability or spell is offered for one the player forgets (else none come)

@@ -85,7 +85,7 @@ TASKS |= {
         "gear_slots": ["hands", "head"],
         "factions": list(_STATE.factions.values()),
         "reputation_range": (-80, 20),
-        "abilities_per_level": 3,
+        "start_abilities": 3,
         "magic": "rare, feared",
         "max_spells": 3,
     },

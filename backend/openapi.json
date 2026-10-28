@@ -12452,6 +12452,13 @@
             "title": "Ability Options Per Level",
             "default": 6
           },
+          "ability_schedule": {
+            "$ref": "#/components/schemas/LearnSchedule",
+            "default": {
+              "kind": "every",
+              "every": 1
+            }
+          },
           "max_abilities": {
             "type": "integer",
             "minimum": 0.0,
@@ -13335,6 +13342,13 @@
             "type": "boolean",
             "title": "Forget",
             "default": false
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/LearnSchedule",
+            "default": {
+              "kind": "every",
+              "every": 1
+            }
           }
         },
         "additionalProperties": false,
@@ -16428,6 +16442,29 @@
           "type"
         ],
         "title": "KillTool"
+      },
+      "LearnSchedule": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "every",
+              "fibonacci"
+            ],
+            "title": "Kind",
+            "default": "every"
+          },
+          "every": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Every",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LearnSchedule",
+        "description": "Which levels bring abilities: `every` (each `every`-th level: 1 = each, 2 = each second ...)\nor `fibonacci` (levels 1, 2, 3, 5, 8, 13 ...; `every` is ignored)."
       },
       "LearnSpell": {
         "properties": {
