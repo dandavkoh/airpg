@@ -72,7 +72,6 @@ OFFSCREEN_CHANGES = {
     "status_gained",
     "status_lost",
     "condition",
-    "relationship",
     "schedule_event",
     "description",
     "npc_appear",

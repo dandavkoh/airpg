@@ -9,6 +9,7 @@ import copy
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from app.domain.characters.actor import MAX_GOALS
 from app.domain.state import SCHEMA_VERSION
 
 Raw = dict[str, Any]
@@ -31,7 +32,31 @@ def _add_initiative(doc: Raw) -> Raw:
     return doc
 
 
-MIGRATIONS: dict[int, Migration] = {1: _drop_faction_count, 2: _add_initiative}
+def _memories_replace_relationships(doc: Raw) -> Raw:
+    """3 -> 4: NPC relationships become the newest memories ("Tom: trusts him"); every actor
+    keeps as many memories and goals as the prompt shows (the snapshot keeps the rest)."""
+    rules = doc.get("rules") if isinstance(doc.get("rules"), dict) else None
+    keep = 10
+    if rules is not None:
+        keep = max(1, min(rules.get("max_memories", 30), rules.get("max_memories_to_recall", 10)))
+        doc["rules"] = {k: v for k, v in rules.items() if k != "max_memories_to_recall"}
+        doc["rules"]["max_memories"] = keep
+    actors = doc.get("actors") or {}
+    for actor in actors.values():
+        about = actor.pop("relationships", None) or {}
+        names = [f"{actors[i].get('name', i) if i in actors else i}: {t}" for i, t in about.items()]
+        actor["important_memories"] = [*actor.get("important_memories", []), *names][-keep:]
+        personality = actor.get("personality")
+        if isinstance(personality, dict) and "goals" in personality:
+            personality["goals"] = personality["goals"][:MAX_GOALS]
+    return doc
+
+
+MIGRATIONS: dict[int, Migration] = {
+    1: _drop_faction_count,
+    2: _add_initiative,
+    3: _memories_replace_relationships,
+}
 
 
 class MigrationError(ValueError):

@@ -45,7 +45,6 @@ export const routes: RouteObject[] = [
               { path: 'party', lazy: () => import('../features/party/PartyPage').then((m) => ({ Component: m.PartyPage })) },
               { path: 'factions', lazy: () => import('../features/factions/FactionsPage').then((m) => ({ Component: m.FactionsPage })) },
               { path: 'quests', lazy: () => import('../features/quests/QuestsPage').then((m) => ({ Component: m.QuestsPage })) },
-              { path: 'relationships', lazy: () => import('../features/relationships/RelationshipsPage').then((m) => ({ Component: m.RelationshipsPage })) },
               { path: 'story', lazy: () => import('../features/story/StoryToolsPage').then((m) => ({ Component: m.StoryToolsPage })) },
               { path: 'lorebooks', lazy: () => import('../features/lorebooks/LorebooksPage').then((m) => ({ Component: m.LorebooksPage })) },
               { path: 'stats', lazy: () => import('../features/stats/StatsPage').then((m) => ({ Component: m.StatsPage })) },

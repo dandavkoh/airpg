@@ -54,6 +54,10 @@ async def test_stub_expansion_creates_npcs_and_things_with_the_location() -> Non
     assert {a.name for a in npcs} == {"Hedda Brook", "Old Tam"}
     hedda = state.actors["hedda-brook"]
     assert hedda.faction_id == "valley-wardens" and 15 <= hedda.attributes["wisdom"] <= 17
+    assert hedda.important_memories == [
+        "Hedda Brook grew up by the river.",
+        "The last winter was hard.",
+    ]
     assert state.locations["village-green"].things.keys() == {"rain-barrel", "apple"}
 
 

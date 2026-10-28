@@ -77,8 +77,7 @@ class CampaignRules(BaseModel):
     # legacy FACTION_REPUTATION_DELTA_SMALL / _LARGE
     faction_reputation_steps: dict[str, int] = {"small": 1, "large": 4}
     starting_reputation: tuple[int, int] = (-80, 20)  # legacy factions.starting_reputation
-    max_memories: int = Field(30, ge=1)  # stored per NPC; the prompt shows the newest
-    max_memories_to_recall: int = Field(10, ge=0)  # legacy config
+    max_memories: int = Field(10, ge=1)  # kept per NPC, all of them in the prompt
     party_memory_interval: int = Field(12, ge=1)  # legacy party_generate_memory_interval
     lore_tokens: int = Field(2000, ge=0)  # FP-075, legacy findMatchingEntries maxTokens
     plot_interval: int = Field(10, ge=1)  # FP-024, legacy plot_summary_prompt_frequency

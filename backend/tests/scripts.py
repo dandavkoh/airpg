@@ -106,6 +106,7 @@ def details(
                 "race": "Human",
                 "faction": "Valley Wardens",
                 "attributes": {"strength": "above_average", "wisdom": "excellent"},
+                "memories": [f"{n} grew up by the river.", "The last winter was hard."],
             }
             for n in npcs
         ],

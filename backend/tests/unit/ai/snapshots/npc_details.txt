@@ -5,7 +5,7 @@ The below context is an account of the current game state, including the setting
 Location: The Rusty Anchor (tavern).
 </gameState>
 
-<task>These characters appeared in the story with only a name and a description. Give each of them class, race, gender, attribute ratings, goals, money, what they carry, abilities and spells, fitting the description, the place and the world.</task>
+<task>These characters appeared in the story with only a name and a description. Give each of them class, race, gender, attribute ratings, goals, memories of their past, money, what they carry, abilities and spells, fitting the description, the place and the world.</task>
   - id "mira": Mira (level 1): 
 
 - "attributes": attribute id (strength, dexterity, constitution, intelligence, wisdom, charisma) -> "terrible", "poor", "below_average", "average", "above_average", "excellent" or "legendary"; leave out average ones.

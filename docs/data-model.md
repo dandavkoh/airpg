@@ -17,7 +17,7 @@
 
 | Feld | Typ | Inhalt |
 |---|---|---|
-| `schema_version` | int | Format des Zustands; aktuell 3 (1 → 2: die nie gelesene Regel `faction_count` entfällt, die Fraktionszahl setzt `world.default_faction_count`; 2 → 3: `combat` kommt dazu, `null`, ein laufender Kampf würfelt die Initiative beim nächsten Zug) |
+| `schema_version` | int | Format des Zustands; aktuell 4 (1 → 2: die nie gelesene Regel `faction_count` entfällt, die Fraktionszahl setzt `world.default_faction_count`; 2 → 3: `combat` kommt dazu, `null`, ein laufender Kampf würfelt die Initiative beim nächsten Zug; 3 → 4: NPC-Beziehungen `relationships` entfallen und werden als neueste Erinnerungen „Name: Text“ übernommen, die Regel `max_memories_to_recall` geht in `max_memories` auf, Erinnerungen und Ziele werden auf das gekürzt, was der Prompt zeigt) |
 | `language` | BCP-47 | Erzählsprache der Kampagne |
 | `world` | `WorldProfile` | Setting, Ton, Prompt-Bausteine, Startwerte, `ui_theme`, Modul- und Implantat-Begriffe |
 | `rules` | `CampaignRules` | Formeln, Grenzen, Intervalle, Spielleitermodus |
@@ -25,7 +25,7 @@
 | `time` | `GameTime` | aktuelle Spielzeit |
 | `rng` | `Rng` | SplitMix64-Zustand |
 | `player_id` | Id | der Spieler |
-| `actors` | Id → `Actor` | Spieler und NPCs: Werte, Fertigkeiten, Fähigkeiten, Gesundheit, Bedürfnisse, Inventar, Ausrüstung, Implantate, Zauber, Persönlichkeit, Erinnerungen, Dispositionen, Tagesablauf |
+| `actors` | Id → `Actor` | Spieler und NPCs: Werte, Fertigkeiten, Fähigkeiten, Gesundheit, Bedürfnisse, Inventar, Ausrüstung, Implantate, Zauber, Persönlichkeit (höchstens 4 Ziele), Erinnerungen (höchstens `rules.max_memories`, Standard 10; der Prompt zeigt alle, neue NPCs bekommen 3–5 aus ihrer Vergangenheit), Dispositionen, Tagesablauf |
 | `things` | Id → `Thing` | Gegenstände und Kulissen: Art, Seltenheit, Stufe, Wert, Gewicht, Slot, Boni, Wirkungen, Behälter, Module |
 | `locations` | Id → `Location` | Orte mit Region, Beschreibung, Gefahr, Wetterlage, Fahrzeug, Dingen |
 | `regions` | Id → `Region` | Regionen, verschachtelt, mit Wetter und Blueprints |

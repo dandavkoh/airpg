@@ -23,7 +23,6 @@ def _state() -> GameState:
                 "name": name.title(),
                 "is_hostile": True,
                 "dispositions": {},
-                "relationships": {},
                 "faction_id": None,
             }
         )

@@ -233,7 +233,8 @@ async def test_npcs_from_npc_appear_get_their_full_values_in_the_background(
     tmp_path: Path,
 ) -> None:
     """B8-09: a character the story let appear is a sketch; a background call fills in class,
-    race, attributes, goals and belongings like a generated one, once."""
+    race, attributes, goals, memories of their past and belongings like a generated one,
+    once."""
     state = small_state()
     mira = state.actors["mira"]
     mira.sketch, mira.class_name, mira.attributes["wisdom"] = True, "", 10
@@ -246,6 +247,7 @@ async def test_npcs_from_npc_appear_get_their_full_values_in_the_background(
                     "race": "Human",
                     "attributes": {"wisdom": "excellent", "luck": "excellent"},
                     "goals": ["Open an inn"],
+                    "memories": ["My mother taught me to cook."],
                     "currency": 12,
                     "items": [{"name": "Ladle", "description": "A big ladle."}],
                 },
@@ -261,6 +263,7 @@ async def test_npcs_from_npc_appear_get_their_full_values_in_the_background(
     assert (cook.sketch, cook.class_name, cook.race, cook.currency) == (False, "Cook", "Human", 12)
     assert cook.attributes["wisdom"] >= 15 and "luck" not in cook.attributes
     assert cook.personality.goals == ["Open an inn"]
+    assert cook.important_memories == ["My mother taught me to cook.", "The hero praised my soup."]
     assert any(after.things[i].name == "Ladle" for i in cook.inventory)
     assert after.actors["hero"].class_name == state.actors["hero"].class_name
     assert not [a for a in after.actors.values() if a.sketch]  # done once

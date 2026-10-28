@@ -57,7 +57,6 @@ function Tools({ campaignId }: { campaignId: string }) {
   const places = useRegionMap(campaignId, null).data?.nodes ?? []
   const language = scene?.language ?? 'en'
   const people = [...(scene ? [scene.player] : []), ...(npcs.data ?? [])]
-  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? id
   const placeOf = (id: string | null | undefined) => (id ? (places.find((p) => p.id === id)?.name ?? id) : t('gm.npcs.nowhere'))
   const editing = params.get(NPC_PARAM)
   return (
@@ -100,7 +99,7 @@ function Tools({ campaignId }: { campaignId: string }) {
         )}
       </Panel>
       {editing && (
-        <NpcEditDialog key={editing} campaignId={campaignId} actorId={editing} language={language} nameOf={nameOf} onClose={() => setParams({}, { replace: true })} />
+        <NpcEditDialog key={editing} campaignId={campaignId} actorId={editing} language={language} onClose={() => setParams({}, { replace: true })} />
       )}
     </>
   )

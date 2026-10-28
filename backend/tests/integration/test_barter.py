@@ -31,7 +31,6 @@ def _state() -> GameState:
             "id": "tom",
             "name": "Tom",
             "dispositions": {},
-            "relationships": {},
             "faction_id": None,
             "currency": 40,
             "inventory": {},

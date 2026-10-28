@@ -13,8 +13,6 @@ export interface GraphEdge {
   id: string
   source: string
   target: string
-  /** Drawn on the edge, e.g. a relationship. */
-  label?: string
 }
 
 export interface GraphAction {
@@ -27,8 +25,6 @@ interface GraphProps {
   edges: GraphEdge[]
   /** A node was clicked or tapped. */
   onSelect: (id: string) => void
-  /** Arrows from source to target (a relationship is one-sided). */
-  directed?: boolean
   /** Context menu of a node (right click, long press); the list next to the graph offers the same. */
   actions?: (id: string) => GraphAction[]
   /** Shift and drag from one node to another (legacy shift-drag), e.g. to add a way. */
@@ -47,11 +43,11 @@ const token = (name: string) => getComputedStyle(document.documentElement).getPr
 const fontToken = (name: string) => token(name).replaceAll("'", '"')
 
 /**
- * Cytoscape drawing (FP-146 maps, FP-145 relationships). Hidden from assistive technology: the list next
+ * Cytoscape drawing (FP-146 maps). Hidden from assistive technology: the list next
  * to it is the equivalent (frontend/AGENTS.md §8). Cytoscape is loaded on demand; where it cannot draw (no
  * canvas), the list alone remains. Context menu and shift-drag are pointer additions only.
  */
-export function Graph({ nodes, edges, onSelect, directed = false, actions, onConnect }: GraphProps) {
+export function Graph({ nodes, edges, onSelect, actions, onConnect }: GraphProps) {
   const { t } = useTranslation()
   const box = useRef<HTMLDivElement>(null)
   const handlers = useRef({ onSelect, actions, onConnect })
@@ -71,7 +67,7 @@ export function Graph({ nodes, edges, onSelect, directed = false, actions, onCon
           container: box.current,
           elements: [
             ...nodes.map((n) => ({ data: { id: n.id, label: n.label, kind: n.kind } })),
-            ...edges.map((e) => ({ data: { id: e.id, source: e.source, target: e.target, label: e.label ?? '' } })),
+            ...edges.map((e) => ({ data: { id: e.id, source: e.source, target: e.target } })),
           ],
           layout: { name: 'cose', animate: false },
           style: [
@@ -98,14 +94,6 @@ export function Graph({ nodes, edges, onSelect, directed = false, actions, onCon
                 width: 2,
                 'line-color': token('--border-strong'),
                 'curve-style': 'bezier',
-                label: 'data(label)',
-                color: token('--text-muted'),
-                'font-family': fontToken('--font-ui'),
-                'font-size': 10,
-                'text-background-color': token('--surface-sunken'),
-                'text-background-opacity': 1,
-                'target-arrow-shape': directed ? 'triangle' : 'none',
-                'target-arrow-color': token('--border-strong'),
               },
             },
           ],
@@ -150,7 +138,7 @@ export function Graph({ nodes, edges, onSelect, directed = false, actions, onCon
       destroyed = true
       destroy?.()
     }
-  }, [nodes, edges, directed])
+  }, [nodes, edges])
   return (
     <div className="relative">
       <div ref={box} data-testid="graph" aria-hidden="true" className="h-72 w-full rounded-lg border border-border-subtle bg-surface-sunken md:h-96" />

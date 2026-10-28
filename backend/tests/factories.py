@@ -128,7 +128,7 @@ def small_state() -> GameState:
                 location_id="square",
                 faction_id="hearth",
                 dispositions={"hero": {"trust": 16}},
-                relationships={"hero": "friendly cook"},
+                important_memories=["The hero praised my soup."],
                 abilities=[Ability(name="Stove Mastery", type="Passive")],
                 pending_abilities={4: [Ability(name="Cold Tolerance")]},
                 personality=Personality(goals=["Feed the village"]),

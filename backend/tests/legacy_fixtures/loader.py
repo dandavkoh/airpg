@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from app.domain.characters.actor import MAX_GOALS
 from app.domain.ids import slugify
 from app.domain.state import SCHEMA_VERSION, GameState
 
@@ -351,13 +352,12 @@ class _Loader:
                 for a, d in (p.get("dispositions") or {}).items()
             },
             "faction_standings": {nid(f): v for f, v in (p.get("factionStandings") or {}).items()},
-            "relationships": {nid(a): r for a, r in (p.get("relationships") or {}).items()},
             "important_memories": p.get("importantMemories") or [],
             "personality": {
                 "type": text(personality.get("type")),
                 "traits": text(personality.get("traits")),
                 "notes": text(personality.get("notes")),
-                "goals": personality.get("goals") or [],
+                "goals": (personality.get("goals") or [])[:MAX_GOALS],
                 "short_term_arc": text(arc.get("shortTerm")),
                 "long_term_arc": text(arc.get("longTerm")),
                 "ai_notes": text(personality.get("aiNotes")),

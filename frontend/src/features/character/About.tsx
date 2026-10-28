@@ -12,7 +12,7 @@ interface AboutProps {
 }
 
 /**
- * FP-142 (legacy NPC view): who another character is — description, faction, goals, memories — and how
+ * FP-142 (legacy NPC view): who another character is — description, faction, goals and memories (folded) — and how
  * they feel about the player (FP-040). Labels of the feelings come from the backend.
  */
 export function About({ campaignId, sheet, language }: AboutProps) {
@@ -38,24 +38,28 @@ export function About({ campaignId, sheet, language }: AboutProps) {
             </p>
           )}
           {goals.length > 0 && (
-            <section>
-              <h3 className="font-ui font-semibold">{t('character.about.goals')}</h3>
-              <ul lang={language} className="list-disc ps-5">
+            <details>
+              <summary className="cursor-pointer font-ui font-semibold">
+                {t('character.about.goals')} ({goals.length})
+              </summary>
+              <ul lang={language} className="mt-1 list-disc ps-5">
                 {goals.map((goal) => (
                   <li key={goal}>{goal}</li>
                 ))}
               </ul>
-            </section>
+            </details>
           )}
           {memories.length > 0 && (
-            <section>
-              <h3 className="font-ui font-semibold">{t('character.about.memories')}</h3>
-              <ul lang={language} className="list-disc ps-5">
+            <details>
+              <summary className="cursor-pointer font-ui font-semibold">
+                {t('character.about.memories')} ({memories.length})
+              </summary>
+              <ul lang={language} className="mt-1 list-disc ps-5">
                 {memories.map((memory) => (
                   <li key={memory}>{memory}</li>
                 ))}
               </ul>
-            </section>
+            </details>
           )}
         </div>
       </Panel>

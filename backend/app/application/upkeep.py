@@ -2,7 +2,7 @@
 `quest_checks.interval` (5), housekeeping prompt and `housekeeping.interval` (4).
 
 Optional steps at the end of a turn, each one AI call every N turns, with the turn's budget.
-Their answers are ordinary changes (objective completed, quest offer, tracker, relationship)
+Their answers are ordinary changes (objective completed, quest offer, tracker)
 validated like the turn's own; an AI or budget error skips the step.
 """
 

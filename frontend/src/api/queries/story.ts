@@ -9,7 +9,6 @@ export type MysteryView = Schemas['MysteryView']
 export type PlotNotes = Schemas['PlotNotes']
 export type LorebookSummary = Schemas['LorebookSummary']
 export type Lorebook = Schemas['Lorebook']
-export type RelationshipGraph = Schemas['RelationshipGraph']
 export type ExportFormat = 'json' | 'markdown'
 
 /** Page size of the searchable story lists; the backend allows up to 200. */
@@ -50,13 +49,6 @@ export const usePlot = (id: string, enabled: boolean) =>
     queryKey: storyKey(id, 'plot'),
     queryFn: ({ signal }) => apiRequest<PlotNotes>(`${path(id)}/story/plot`, { signal }),
     enabled,
-  })
-
-/** FP-145: who relates to whom among the characters the player may see. */
-export const useRelationships = (id: string) =>
-  useQuery({
-    queryKey: storyKey(id, 'relationships'),
-    queryFn: ({ signal }) => apiRequest<RelationshipGraph>(`${path(id)}/relationships`, { signal }),
   })
 
 /** FP-166: the download address; the browser saves the answer as a file. */

@@ -18,7 +18,6 @@ const VIEWS = [
   { to: 'party', key: 'campaignNav.party' },
   { to: 'factions', key: 'campaignNav.factions' },
   { to: 'quests', key: 'campaignNav.quests' },
-  { to: 'relationships', key: 'campaignNav.relationships' },
   { to: 'story', key: 'campaignNav.story' },
   { to: 'lorebooks', key: 'campaignNav.lorebooks' },
   { to: 'stats', key: 'campaignNav.stats' },

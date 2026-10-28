@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { createCampaign, expectFitsAt, WIDTHS } from './helpers'
 
 // S47/S48 against the real backend: story tools with search and export, lorebooks imported from a
-// SillyTavern file, the relationship graph with its list, the statistics page and entity tooltips.
+// SillyTavern file, the statistics page and entity tooltips.
 
 const LOREBOOK = { entries: { 0: { uid: 0, key: ['mill'], content: 'The mill was built by the first settlers.', comment: '', constant: false } } }
 
@@ -51,25 +51,9 @@ test('[FP-154] a lorebook is imported, read and switched off', async ({ page, re
   }
 })
 
-test('[FP-145] [FP-159] the relationship graph with its list; the statistics page', async ({ page, request }) => {
+test('[FP-159] the statistics page', async ({ page, request }) => {
   const id = await createCampaign(request, 'Tangled Ties')
-  const url = `/api/v1/campaigns/${id}`
-  const npc = ((await (await request.get(`${url}/scene`)).json()) as { present: { id: string; name: string }[] }).present[0]
-  expect(npc).toBeTruthy()
-  const rules = (await (await request.get(`${url}/rules`)).json()) as Record<string, unknown>
-  await request.put(`${url}/rules`, { data: { ...rules, game_master_mode: true } })
-  expect((await request.put(`${url}/npcs/${npc?.id}`, { data: { relationships: { player: 'owes a favour' } } })).status()).toBe(200)
-  await request.put(`${url}/rules`, { data: { ...rules, game_master_mode: false } })
-
-  await page.goto(`/campaigns/${id}/relationships`)
-  const person = page.getByRole('list', { name: 'Characters and their relationships' }).getByRole('listitem', { name: npc?.name })
-  await expect(person.getByRole('list', { name: `Relationships of ${npc?.name}` })).toContainText('→ Ash: owes a favour')
-  await expect(page.getByTestId('graph').locator('canvas').first()).toBeAttached()
-  for (const width of WIDTHS) {
-    await page.setViewportSize({ width, height: 900 })
-    await expectFitsAt(page, 'relationships', width)
-  }
-
+  await page.goto(`/campaigns/${id}`)
   await page.getByRole('navigation', { name: 'Campaign' }).getByRole('link', { name: 'Statistics' }).click()
   await expect(page.getByRole('table', { name: 'Points' })).toContainText('free of')
   for (const width of WIDTHS) {

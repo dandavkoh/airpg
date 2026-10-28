@@ -46,7 +46,6 @@ function routes({ id, npcId }: Campaign): Record<string, string> {
     party: `${c}/party`,
     factions: `${c}/factions`,
     quests: `${c}/quests`,
-    relationships: `${c}/relationships`,
     story: `${c}/story`,
     lorebooks: `${c}/lorebooks`,
     stats: `${c}/stats`,

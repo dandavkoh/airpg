@@ -173,13 +173,6 @@ VALID: dict[str, tuple[dict[str, Any], Check]] = {
         {"type": "hostile_to_friendly", "actor_id": "mira"},
         lambda b, a: not a.actors["mira"].is_hostile,
     ),
-    "relationship": (
-        {"type": "relationship", "actor_id": "mira", "target_id": "tom", "label": "trusts him"},
-        lambda b, a: (
-            a.actors["mira"].relationships["tom"] == "trusts him"
-            and "mira" not in a.actors["tom"].relationships
-        ),
-    ),
     "faction_reputation": (
         {
             "type": "faction_reputation",
@@ -338,12 +331,6 @@ INVALID_REFERENCE: dict[str, dict[str, Any]] = {
         "direction": "decrease",
     },
     "hostile_to_friendly": {"type": "hostile_to_friendly", "actor_id": "ghost"},
-    "relationship": {
-        "type": "relationship",
-        "actor_id": "mira",
-        "target_id": "ghost",
-        "label": "x",
-    },
     "faction_reputation": {
         "type": "faction_reputation",
         "faction_id": "ghost-faction",
@@ -432,7 +419,6 @@ BOUND_VIOLATION: dict[str, dict[str, Any]] = {
         "direction": "decrease",
     },
     "hostile_to_friendly": {"type": "hostile_to_friendly", "actor_id": "mira"},  # not hostile
-    "relationship": {"type": "relationship", "actor_id": "mira", "target_id": "hero", "label": "x"},
     "faction_reputation": {  # nobody of the guild saw it
         "type": "faction_reputation",
         "faction_id": "guild",
@@ -529,7 +515,6 @@ TYPE_ERRORS: dict[str, dict[str, Any]] = {
         "direction": "increase",
     },
     "hostile_to_friendly": {"type": "hostile_to_friendly", "actor_id": None},
-    "relationship": {"type": "relationship", "actor_id": "mira", "target_id": "tom"},
     "faction_reputation": {
         "type": "faction_reputation",
         "faction_id": "hearth",
@@ -616,11 +601,6 @@ def test_valid_change_is_applied(kind: str) -> None:
         state.actors["mira"].is_hostile = True
     if kind == "vehicle_departs":
         state = with_cart()
-    if kind == "relationship":
-        state = small_state()
-        state.actors["tom"] = state.actors["mira"].model_copy(
-            update={"id": "tom", "name": "Tom", "dispositions": {}, "relationships": {}}
-        )
     before, result = run(change, state=state)
     assert result.rejected == [] and len(result.applied) == 1
     assert check(before, result.state)

@@ -37,7 +37,7 @@ from app.domain.world.region import Region, RegionStub
 from app.domain.world.scheduled_events import ScheduledEvent
 from app.domain.world.time import GameTime
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 class GameState(BaseModel):
@@ -145,7 +145,7 @@ def _actors(state: GameState, problems: _Problems) -> None:
         )
         problems.missing(owner, "party member", a.party_member_ids, state.actors)
         problems.missing(owner, "faction", [a.faction_id, *a.faction_standings], state.factions)
-        problems.missing(owner, "actor", [*a.dispositions, *a.relationships], state.actors)
+        problems.missing(owner, "actor", list(a.dispositions), state.actors)
         problems.missing(owner, "skill", a.skills, state.skills)
         if a.routine:
             places = [*a.routine.schedule.values()]

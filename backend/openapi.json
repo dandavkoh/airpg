@@ -6083,60 +6083,6 @@
         }
       }
     },
-    "/api/v1/campaigns/{campaign_id}/relationships": {
-      "get": {
-        "tags": [
-          "campaigns"
-        ],
-        "summary": "Relationship graph",
-        "description": "FP-145: relationships in prose between the characters the player may see; hidden characters stay out.",
-        "operationId": "get_relationships_api_v1_campaigns__campaign_id__relationships_get",
-        "parameters": [
-          {
-            "name": "campaign_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-              "title": "Campaign Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RelationshipGraph"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found (`not_found`).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/campaigns/{campaign_id}/map/world": {
       "get": {
         "tags": [
@@ -9958,17 +9904,6 @@
             "title": "Faction Standings",
             "default": {}
           },
-          "relationships": {
-            "patternProperties": {
-              "^[a-z0-9][a-z0-9-]{0,63}$": {
-                "type": "string",
-                "maxLength": 10000
-              }
-            },
-            "type": "object",
-            "title": "Relationships",
-            "default": {}
-          },
           "important_memories": {
             "items": {
               "type": "string",
@@ -10277,23 +10212,6 @@
             ],
             "title": "Dispositions"
           },
-          "relationships": {
-            "anyOf": [
-              {
-                "patternProperties": {
-                  "^[a-z0-9][a-z0-9-]{0,63}$": {
-                    "type": "string",
-                    "maxLength": 10000
-                  }
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Relationships"
-          },
           "important_memories": {
             "anyOf": [
               {
@@ -10468,7 +10386,7 @@
             "type": "integer",
             "minimum": 1.0,
             "title": "Keep",
-            "default": 30
+            "default": 10
           }
         },
         "additionalProperties": false,
@@ -10899,9 +10817,6 @@
                 "$ref": "#/components/schemas/HostileToFriendly"
               },
               {
-                "$ref": "#/components/schemas/Relationship"
-              },
-              {
                 "$ref": "#/components/schemas/FactionReputation"
               },
               {
@@ -10977,7 +10892,6 @@
                 "pick_up": "#/components/schemas/PickUp",
                 "player_moved": "#/components/schemas/PlayerMoved",
                 "quest_received": "#/components/schemas/QuestReceived",
-                "relationship": "#/components/schemas/Relationship",
                 "schedule_event": "#/components/schemas/ScheduleEvent",
                 "spell_learned": "#/components/schemas/SpellLearned",
                 "status_gained": "#/components/schemas/StatusGained",
@@ -11142,9 +11056,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/Befriend"
-                },
-                {
-                  "$ref": "#/components/schemas/SetRelationship"
                 },
                 {
                   "$ref": "#/components/schemas/ChangeStanding"
@@ -11399,7 +11310,6 @@
                   "set_party_member": "#/components/schemas/SetPartyMember",
                   "set_plot": "#/components/schemas/SetPlot",
                   "set_quest_paused": "#/components/schemas/SetQuestPaused",
-                  "set_relationship": "#/components/schemas/SetRelationship",
                   "set_rules": "#/components/schemas/SetRules",
                   "set_short_description": "#/components/schemas/SetShortDescription",
                   "set_tracker": "#/components/schemas/SetTracker",
@@ -12578,12 +12488,6 @@
             "type": "integer",
             "minimum": 1.0,
             "title": "Max Memories",
-            "default": 30
-          },
-          "max_memories_to_recall": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Max Memories To Recall",
             "default": 10
           },
           "party_memory_interval": {
@@ -19107,6 +19011,7 @@
               "maxLength": 10000
             },
             "type": "array",
+            "maxItems": 4,
             "title": "Goals",
             "default": []
           },
@@ -20423,9 +20328,6 @@
                 "$ref": "#/components/schemas/HostileToFriendly"
               },
               {
-                "$ref": "#/components/schemas/Relationship"
-              },
-              {
                 "$ref": "#/components/schemas/FactionReputation"
               },
               {
@@ -20501,7 +20403,6 @@
                 "pick_up": "#/components/schemas/PickUp",
                 "player_moved": "#/components/schemas/PlayerMoved",
                 "quest_received": "#/components/schemas/QuestReceived",
-                "relationship": "#/components/schemas/Relationship",
                 "schedule_event": "#/components/schemas/ScheduleEvent",
                 "spell_learned": "#/components/schemas/SpellLearned",
                 "status_gained": "#/components/schemas/StatusGained",
@@ -20530,127 +20431,6 @@
           "reason"
         ],
         "title": "RejectedChange"
-      },
-      "Relation": {
-        "properties": {
-          "source": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "Source"
-          },
-          "target": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "Target"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          }
-        },
-        "type": "object",
-        "required": [
-          "source",
-          "target",
-          "label"
-        ],
-        "title": "Relation"
-      },
-      "RelationNode": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "image_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Image Id"
-          },
-          "is_player": {
-            "type": "boolean",
-            "title": "Is Player"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "image_id",
-          "is_player"
-        ],
-        "title": "RelationNode"
-      },
-      "Relationship": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "relationship",
-            "title": "Type"
-          },
-          "actor_id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "Actor Id"
-          },
-          "target_id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "Target Id"
-          },
-          "label": {
-            "type": "string",
-            "maxLength": 10000,
-            "title": "Label",
-            "description": "Short phrase in the campaign language, e.g. 'trusts him'."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "type",
-          "actor_id",
-          "target_id",
-          "label"
-        ],
-        "title": "Relationship",
-        "description": "How one NPC sees another NPC now (directed; the other side is unchanged)."
-      },
-      "RelationshipGraph": {
-        "properties": {
-          "nodes": {
-            "items": {
-              "$ref": "#/components/schemas/RelationNode"
-            },
-            "type": "array",
-            "title": "Nodes"
-          },
-          "edges": {
-            "items": {
-              "$ref": "#/components/schemas/Relation"
-            },
-            "type": "array",
-            "title": "Edges"
-          }
-        },
-        "type": "object",
-        "required": [
-          "nodes",
-          "edges"
-        ],
-        "title": "RelationshipGraph"
       },
       "RemoveExit": {
         "properties": {
@@ -22423,46 +22203,6 @@
           "paused"
         ],
         "title": "SetQuestPaused"
-      },
-      "SetRelationship": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "set_relationship",
-            "title": "Type",
-            "default": "set_relationship"
-          },
-          "actor_id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "Actor Id"
-          },
-          "target_id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-            "title": "Target Id"
-          },
-          "label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Label"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "actor_id",
-          "target_id",
-          "label"
-        ],
-        "title": "SetRelationship",
-        "description": "A directed NPC → NPC relationship label (FP-045); `None` removes it."
       },
       "SetRules": {
         "properties": {

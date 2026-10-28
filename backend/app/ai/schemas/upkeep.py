@@ -6,7 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ai.schemas.changes import QuestReceived, Relationship, TrackerChange
+from app.ai.schemas.changes import QuestReceived, TrackerChange
 from app.domain.ids import Id
 
 
@@ -25,7 +25,7 @@ class QuestCheck(_Schema):
     quests: list[QuestStatus] = Field(default=[], max_length=30)
 
 
-Upkeep = Annotated[QuestReceived | TrackerChange | Relationship, Field(discriminator="type")]
+Upkeep = Annotated[QuestReceived | TrackerChange, Field(discriminator="type")]
 
 
 class Housekeeping(_Schema):

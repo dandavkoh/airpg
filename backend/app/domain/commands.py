@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.domain.characters import abilities, dispositions
 from app.domain.characters.actor import (
     ATTRIBUTE_BASELINE,
+    MAX_GOALS,
     SKILL_BASELINE,
     Ability,
     Actor,
@@ -467,15 +468,6 @@ class Befriend(_Command):
     actor_id: Id
 
 
-class SetRelationship(_Command):
-    """A directed NPC → NPC relationship label (FP-045); `None` removes it."""
-
-    type: Literal["set_relationship"] = "set_relationship"
-    actor_id: Id
-    target_id: Id
-    label: str | None
-
-
 class ChangeStanding(_Command):
     """The player's standing with a faction (FP-046)."""
 
@@ -515,7 +507,7 @@ class AddMemory(_Command):
     type: Literal["add_memory"] = "add_memory"
     actor_id: Id
     memory: str
-    keep: int = Field(30, ge=1)
+    keep: int = Field(10, ge=1)
 
 
 class SetBarterSession(_Command):
@@ -927,7 +919,6 @@ Command = Annotated[
     | SetInitiative
     | ChangeDisposition
     | Befriend
-    | SetRelationship
     | ChangeStanding
     | SetPartyMember
     | AddFaction
@@ -1618,14 +1609,6 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
             dispositions.change(target_actor, target_id, kind, dispositions.Direction(d))
         case Befriend(actor_id=actor_id):
             dispositions.befriend(actor(state, actor_id), state.player_id)
-        case SetRelationship(actor_id=actor_id, target_id=target_id, label=text):
-            npc_from, npc_to = actor(state, actor_id), actor(state, target_id)
-            if not npc_from.is_npc or not npc_to.is_npc or npc_from.id == npc_to.id:
-                raise RuleViolation("invalid_action", "relationships are between two NPCs")
-            if text is None:
-                npc_from.relationships.pop(target_id, None)
-            else:
-                npc_from.relationships[target_id] = text
         case ChangeStanding(faction_id=faction_id, delta=delta):
             if faction_id not in state.factions:
                 raise _missing("faction", faction_id)
@@ -1673,7 +1656,7 @@ def apply(state: GameState, command: Command, rules: CampaignRules) -> None:
             if not npc.is_npc:
                 raise RuleViolation("not_an_npc", f"{actor_id!r} is the player")
             if goals is not None:
-                npc.personality.goals = list(goals)[:4]
+                npc.personality.goals = list(goals)[:MAX_GOALS]
             if errand is not None:
                 npc.journey = errand
             npc.last_offscreen = state.time

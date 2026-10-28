@@ -241,7 +241,6 @@ def _scout(state: GameState, hiding: int, **fields: object) -> Actor:
             "hidden_from_player": True,
             "party_member_ids": [],
             "dispositions": {},
-            "relationships": {},
             "skills": {"stealth": hiding},
         }
         | fields,

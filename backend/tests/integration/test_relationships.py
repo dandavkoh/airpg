@@ -1,8 +1,9 @@
-"""Dispositions, relationships, factions, party, aliases and memories (FP-040, FP-041,
-FP-044, FP-045, FP-046, FP-054, FP-092) with the legacy scenarios REL-1..REL-8
+"""Dispositions, factions, party, aliases and memories (FP-040, FP-041, FP-044, FP-046,
+FP-054, FP-092) with the legacy scenarios REL-1..REL-8
 (`legacy/tests/followup_api_playtest/scenarios/relationships-factions/`). The fixture: Mira
 (Hearth) is with the player at the square, Tom (Guild) as well, the cook Cinder in the kitchen."""
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ from app.domain.combat import is_hostile
 from app.domain.rules.campaign import CampaignRules
 from app.domain.state import GameState, actors_named
 from app.domain.story.history import HistoryEntry, Role
+from app.persistence.migrations import migrate
 from app.persistence.repository import JsonCampaignRepository
 from tests import scripts
 from tests.factories import small_state
@@ -39,7 +41,7 @@ NOW = datetime(2026, 10, 13, tzinfo=UTC)
 def _state() -> GameState:
     state = small_state()
     mira = state.actors["mira"]
-    mira.dispositions, mira.relationships = {}, {}
+    mira.dispositions = {}
     for id, name, location, faction in [
         ("tom", "Tom", "square", "guild"),
         ("cinder", "Cinder", "kitchen", None),
@@ -102,27 +104,6 @@ def test_hostile_to_friendly_lifts_negative_feelings_and_the_flag() -> None:
     tom = after.actors["tom"]
     assert not tom.is_hostile and tom.dispositions["hero"]["trust"] == 0
     assert tom.dispositions["hero"]["respect"] == 12
-
-
-# --- relationships (FP-045) ----------------------------------------------------------------
-
-
-@pytest.mark.feature("FP-045")
-def test_rel1_rel2_relationships_are_directed_and_updates_leave_the_other_side() -> None:
-    state = _state()
-    rel1 = _apply(
-        state,
-        {"type": "relationship", "actor_id": "mira", "target_id": "tom", "label": "trusts him"},
-    ).state
-    assert rel1.actors["mira"].relationships == {"tom": "trusts him"}
-    assert rel1.actors["tom"].relationships == {}  # no reverse edge
-    rel2 = _apply(
-        rel1,
-        {"type": "relationship", "actor_id": "tom", "target_id": "mira", "label": "owes her"},
-        {"type": "relationship", "actor_id": "mira", "target_id": "tom", "label": "doubts him"},
-    ).state
-    assert rel2.actors["mira"].relationships == {"tom": "doubts him"}
-    assert rel2.actors["tom"].relationships == {"mira": "owes her"}
 
 
 # --- faction reputation (FP-046) -----------------------------------------------------------
@@ -252,13 +233,31 @@ async def test_nothing_witnessed_means_no_call_and_memories_are_capped() -> None
     assert after.actors["mira"].important_memories == ["Second.", "Third."]
 
 
+@pytest.mark.feature("FP-044")
+def test_old_relationships_become_memories_and_memories_and_goals_shrink_to_the_prompt() -> None:
+    """Schema 3 -> 4: relationships are gone; what they said is kept as the newest memories,
+    and an NPC keeps only as many memories and goals as the prompt shows."""
+    raw = _state().model_dump(mode="json")
+    raw["schema_version"] = 3
+    raw["rules"] = CampaignRules().model_dump(mode="json") | {
+        "max_memories": 30,
+        "max_memories_to_recall": 2,
+    }
+    mira = raw["actors"]["mira"]
+    mira["relationships"] = {"tom": "trusts him"}
+    mira["important_memories"] = ["Old.", "Older news."]
+    mira["personality"]["goals"] = ["a", "b", "c", "d", "e"]
+    loaded = GameState.model_validate_json(json.dumps(migrate(raw)), strict=True)
+    assert loaded.rules is not None and loaded.rules.max_memories == 2
+    assert loaded.actors["mira"].important_memories == ["Older news.", "Tom: trusts him"]
+    assert loaded.actors["mira"].personality.goals == ["a", "b", "c", "d"]
+
+
 @pytest.mark.feature("FP-040")
-@pytest.mark.feature("FP-045")
 @pytest.mark.feature("FP-046")
 def test_rel8_social_state_survives_save_and_reload(tmp_path: Path) -> None:
     state = _apply(
         _state(),
-        {"type": "relationship", "actor_id": "mira", "target_id": "tom", "label": "trusts him"},
         {"type": "disposition", "actor_id": "tom", "kind": "trust", "direction": "decrease"},
         {
             "type": "faction_reputation",

@@ -11,8 +11,10 @@ from app.ai.schemas.generation import (
     POWERS,
     AbilityPlan,
     SpellPlan,
+    StartMemories,
     ThingPlan,
 )
+from app.domain.characters.actor import MAX_GOALS
 from app.domain.characters.attributes import Rating
 from app.domain.fields import Label, Name, Text
 from app.domain.ids import Id
@@ -70,7 +72,8 @@ class NpcDetail(_Schema):
     race: Label = ""
     gender: Label = ""
     attributes: dict[str, Rating] = Field(default={}, description="Attribute id -> rating.")
-    goals: list[Text] = Field(default=[], max_length=4)
+    goals: list[Text] = Field(default=[], max_length=MAX_GOALS)
+    memories: StartMemories = []
     currency: int = Field(0, ge=0, le=10_000)
     items: list[ThingPlan] = Field(default=[], max_length=4, description="What they carry.")
     abilities: list[AbilityPlan] = Field(

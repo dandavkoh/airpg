@@ -54,7 +54,7 @@
     Goals: Feed the village
     Abilities:
       - Stove Mastery (Passive)
-    About Hero [hero]: friendly cook
+    Remembers: The hero praised my soup.
 </characters>
 <quests>
   - [broth] Broth

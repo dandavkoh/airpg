@@ -43,7 +43,6 @@ const CATEGORY: Record<ChangeType, Category | null> = {
   objective_completed: 'quests',
   tracker: 'quests',
   disposition: 'relations',
-  relationship: 'relations',
   faction_reputation: 'relations',
   player_moved: 'world',
   new_exit: 'world',

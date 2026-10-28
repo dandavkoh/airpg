@@ -325,15 +325,6 @@ class HostileToFriendly(_Change):
     actor_id: Id
 
 
-class Relationship(_Change):
-    """How one NPC sees another NPC now (directed; the other side is unchanged)."""
-
-    type: Literal["relationship"]
-    actor_id: Id
-    target_id: Id
-    label: Text = Field(description="Short phrase in the campaign language, e.g. 'trusts him'.")
-
-
 class FactionReputation(_Change):
     """The player's reputation with a faction changes; only counts when the faction saw it."""
 
@@ -429,7 +420,6 @@ ProposedChange = Annotated[
     | Combat
     | DispositionChange
     | HostileToFriendly
-    | Relationship
     | FactionReputation
     | Party
     | ModuleInstalled

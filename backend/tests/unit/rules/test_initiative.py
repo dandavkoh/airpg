@@ -30,7 +30,7 @@ from app.domain.items.thing import Thing
 from app.domain.rules.campaign import CampaignRules
 from app.domain.rules.combat import CombatRules, Edge, InitiativeRules, roll_edge
 from app.domain.rules.dice import Rng
-from app.domain.state import GameState, invariant_violations
+from app.domain.state import SCHEMA_VERSION, GameState, invariant_violations
 from app.persistence.migrations import migrate
 from tests.factories import small_state
 
@@ -54,7 +54,6 @@ def _fight() -> GameState:
                 "name": name.title(),
                 "is_hostile": hostile,
                 "dispositions": {},
-                "relationships": {},
                 "faction_id": None,
             }
         )
@@ -326,4 +325,4 @@ def test_version_2_saves_in_a_fight_load_without_an_order_and_roll_it_later() ->
     raw = _fight().model_dump(mode="json") | {"schema_version": 2, "in_combat": True}
     del raw["combat"]
     loaded = GameState.model_validate_json(json.dumps(migrate(raw)), strict=True)
-    assert loaded.in_combat and loaded.combat is None and loaded.schema_version == 3
+    assert loaded.in_combat and loaded.combat is None and loaded.schema_version == SCHEMA_VERSION

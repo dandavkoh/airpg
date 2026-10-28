@@ -58,11 +58,14 @@ class Ability(BaseModel):
     type: Label = ""  # Passive, Active, ... (AI vocabulary)
 
 
+MAX_GOALS = 4  # kept per character, all of them in the prompt
+
+
 class Personality(BaseModel):
     type: Text = ""
     traits: Text = ""
     notes: Text = ""
-    goals: list[Text] = []
+    goals: list[Text] = Field([], max_length=MAX_GOALS)
     short_term_arc: Text = ""
     long_term_arc: Text = ""
     ai_notes: Text = ""
@@ -149,7 +152,6 @@ class Actor(BaseModel):
     last_seen: Sighting | None = None
     dispositions: dict[Id, dict[Id, int]] = {}  # other actor -> disposition type -> value
     faction_standings: dict[Id, int] = {}
-    relationships: dict[Id, Text] = {}  # other actor -> relationship in prose
     important_memories: list[Text] = []
     personality: Personality = Personality()
     resistances: Text = ""

@@ -196,7 +196,6 @@ class ActorPatch(BaseModel):
     willing_to_trade: bool | None = None
     need_bars: dict[Id, float] | None = None
     dispositions: dict[Id, dict[Id, int]] | None = None
-    relationships: dict[Id, Text] | None = None
     important_memories: list[Text] | None = Field(None, max_length=100)
     personality: Personality | None = None
 
@@ -473,6 +472,11 @@ class GameMaster:
                     k: min(bars[k].max, max(bars[k].min, v)) if k in bars else v
                     for k, v in changes["need_bars"].items()
                 }
+            keep = self.campaigns.rules_of(state).max_memories
+            if len(changes.get("important_memories") or []) > keep:
+                raise AppError(
+                    ErrorCode.INVALID_ACTION, 422, "Invalid action", f"at most {keep} memories"
+                )
             if changes.get("hidden_from_player") and npc.is_dead:
                 raise AppError(ErrorCode.INVALID_ACTION, 422, "Invalid action", "a corpse is seen")
             try:

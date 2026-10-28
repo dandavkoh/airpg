@@ -4,7 +4,7 @@ location, and every `party_generate_memory_interval` turns for the party),
 
 One AI call for all NPCs concerned (legacy: one per NPC): each may keep one memory of what it
 witnessed and change how it feels about the player, through the normal disposition proposal.
-Memories are kept newest-last; the prompt shows the newest `max_memories_to_recall` (legacy
+Memories are kept newest-last, at most `max_memories`, and the prompt shows all of them (legacy
 let a second prompt choose the important ones). Optional: an AI error skips the pass.
 """
 

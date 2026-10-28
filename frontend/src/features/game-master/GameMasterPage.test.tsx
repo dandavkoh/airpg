@@ -7,7 +7,7 @@ import { api, problem, renderApp, scene, server } from '../../test/renderApp'
 const PATH = '/campaigns/valley-days/game-master'
 const gameMaster = (on: boolean) => server.use(http.get(api('/campaigns/:id/rules'), () => HttpResponse.json({ game_master_mode: on })))
 const npc = { id: 'hedda-brook', name: 'Hedda Brook', aliases: [], short_description: 'A farmer.', location_id: 'village-green', is_dead: false, hidden_from_player: true }
-const hedda = { id: 'hedda-brook', name: 'Hedda Brook', health: 10, attributes: {}, currency: 3, is_hostile: false, important_memories: ['The lamb ran off.'], relationships: { player: 'wary' }, personality: { goals: ['Find the lamb'] } }
+const hedda = { id: 'hedda-brook', name: 'Hedda Brook', health: 10, attributes: {}, currency: 3, is_hostile: false, important_memories: ['The lamb ran off.'], personality: { goals: ['Find the lamb'] } }
 const withGm = () => {
   gameMaster(true)
   server.use(
@@ -92,7 +92,6 @@ describe('Game master', () => {
     await user.clear(money)
     await user.type(money, '12')
     await user.click(within(dialog).getByRole('checkbox', { name: 'Hostile' }))
-    expect(within(dialog).getByRole('textbox', { name: 'Towards Ash' })).toHaveValue('wary')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Hedda Brook saved.')).toBeInTheDocument()
     expect(patches).toEqual([{ currency: 12, is_hostile: true }])

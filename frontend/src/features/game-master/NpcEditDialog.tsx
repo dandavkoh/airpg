@@ -17,20 +17,18 @@ interface NpcEditDialogProps {
   campaignId: string
   actorId: string
   language: string
-  /** Names of other characters, for the relationship fields. */
-  nameOf: (id: string) => string
   onClose: () => void
 }
 
 /** FP-050 (legacy NPC modal): edit an NPC in game master mode; only changed fields go to the backend. */
-export function NpcEditDialog({ campaignId, actorId, language, nameOf, onClose }: NpcEditDialogProps) {
+export function NpcEditDialog({ campaignId, actorId, language, onClose }: NpcEditDialogProps) {
   const { t } = useTranslation()
   const actor = useActor(campaignId, actorId)
   return (
     <Dialog wide open onOpenChange={(open) => !open && onClose()} title={t('gm.npc.title', { name: actor.data?.name ?? '' })}>
       {actor.isPending && <Skeleton lines={6} />}
       {actor.isError && <ErrorState error={actor.error} onRetry={() => void actor.refetch()} />}
-      {actor.data && <NpcForm campaignId={campaignId} actor={actor.data} language={language} nameOf={nameOf} onDone={onClose} />}
+      {actor.data && <NpcForm campaignId={campaignId} actor={actor.data} language={language} onDone={onClose} />}
     </Dialog>
   )
 }
@@ -42,11 +40,10 @@ interface NpcFormProps {
   campaignId: string
   actor: Actor
   language: string
-  nameOf: (id: string) => string
   onDone: () => void
 }
 
-function NpcForm({ campaignId, actor, language, nameOf, onDone }: NpcFormProps) {
+function NpcForm({ campaignId, actor, language, onDone }: NpcFormProps) {
   const { t } = useTranslation()
   const toast = useToast()
   const edit = useEditNpc(campaignId)
@@ -57,7 +54,6 @@ function NpcForm({ campaignId, actor, language, nameOf, onDone }: NpcFormProps) 
   const set = (changes: ActorPatch) => setPatch((current) => ({ ...current, ...changes }))
   const personality = actor.personality ?? { goals: [] }
   const needs = (value('need_bars') ?? {}) as Record<string, number>
-  const relationships = (value('relationships') ?? {}) as Record<string, string>
   const save = () => {
     if (edit.isPending || Object.keys(patch).length === 0) return
     edit.mutate(
@@ -129,21 +125,6 @@ function NpcForm({ campaignId, actor, language, nameOf, onDone }: NpcFormProps) 
           <legend className="mb-1 font-ui font-semibold">{t('gm.npc.needs')}</legend>
           {Object.entries(needs).map(([bar, level]) => (
             <NumberField key={bar} label={bar} value={level} onChange={(n) => set({ need_bars: { ...needs, [bar]: n ?? 0 } })} error={errors[`need_bars.${bar}`]} />
-          ))}
-        </fieldset>
-      )}
-      {Object.keys(relationships).length > 0 && (
-        <fieldset className="flex flex-col gap-3">
-          <legend className="mb-1 font-ui font-semibold">{t('gm.npc.relationships')}</legend>
-          {Object.entries(relationships).map(([other, text]) => (
-            <Field
-              key={other}
-              label={t('gm.npc.towards', { name: nameOf(other) })}
-              value={text}
-              onChange={(next) => set({ relationships: { ...relationships, [other]: next } })}
-              lang={language}
-              error={errors[`relationships.${other}`]}
-            />
           ))}
         </fieldset>
       )}

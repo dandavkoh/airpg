@@ -208,11 +208,8 @@ async def test_quest_checks_run_every_fifth_turn_and_complete_through_validation
 
 
 @pytest.mark.feature("FP-014")
-async def test_housekeeping_offers_quests_keeps_trackers_and_relationships() -> None:
+async def test_housekeeping_offers_quests_and_keeps_trackers() -> None:
     state = _with_story(small_state())
-    state.actors["tom"] = state.actors["mira"].model_copy(
-        update={"id": "tom", "name": "Tom", "relationships": {}, "dispositions": {}}, deep=True
-    )
     answer = scripts.dumps(
         {
             "changes": [
@@ -225,21 +222,14 @@ async def test_housekeeping_offers_quests_keeps_trackers_and_relationships() -> 
                     "value": 50,
                     "hidden_from_player": True,
                 },
-                {
-                    "type": "relationship",
-                    "actor_id": "tom",
-                    "target_id": "mira",
-                    "label": "admires her",
-                },
                 {"type": "tracker", "action": "update", "tracker_id": "ghost", "value": 1},
             ]
         }
     )
     upkeep = Upkeep(FakeGateway({"housekeeping": [answer]}), RULES, turn_id=None)
     after, record = await upkeep.housekeeping(state, turn_number=8)
-    assert record is not None and len(record.applied) == 3 and len(record.rejected) == 1
+    assert record is not None and len(record.applied) == 2 and len(record.rejected) == 1
     assert "find-the-cat" in after.quest_offers and after.trackers["cat-hunt"].hidden_from_player
-    assert after.actors["tom"].relationships == {"mira": "admires her"}
 
 
 @pytest.mark.feature("FP-014")

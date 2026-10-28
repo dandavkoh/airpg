@@ -151,10 +151,7 @@
       - {{ ab.name }}{% if ab.type %} ({{ ab.type }}){% endif %}{{ (': ' ~ (text | truncate(160))) if text else '' }}
 {% endfor %}
 {% endif %}
-{% for other, text in a.relationships.items() if other in state.actors %}
-    About {{ state.actors[other].name }} [{{ other }}]: {{ text }}
-{% endfor %}
-{% for memory in a.important_memories[-recall:] if recall %}
+{% for memory in a.important_memories %}
     Remembers: {{ memory }}
 {% endfor %}
 {% endfor %}

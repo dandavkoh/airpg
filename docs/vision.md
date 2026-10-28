@@ -9,7 +9,7 @@ Welten sind frei wählbar: Weltprofile (Fantasy, Raumstation, Gegenwart …) leg
 ## 2. Zentrale Spielerfahrung
 
 1. **Freie Aktion, faire Auflösung.** Alles darf versucht werden. Unplausibles wird begründet abgelehnt. Riskantes wird mit einer echten W20-Probe aufgelöst: Fertigkeit, Attribut, Umstände, DC nach Schwierigkeit und Ortslevel.
-2. **Eine Welt, die sich erinnert.** Orte, Regionen, NPCs, Gegenstände, Fraktionen, Quests und Zeit bleiben bestehen. NPCs haben Erinnerungen, Ziele, mehrachsige Zuneigung und Beziehungen untereinander.
+2. **Eine Welt, die sich erinnert.** Orte, Regionen, NPCs, Gegenstände, Fraktionen, Quests und Zeit bleiben bestehen. NPCs haben Erinnerungen (von Anfang an eine eigene Vorgeschichte), Ziele und mehrachsige Zuneigung.
 3. **Eine Welt, die lebt.** Tageszeit, Kalender, Jahreszeiten und Wetter. Geplante und zufällige Ereignisse. NPCs haben Tagesabläufe, reisen selbst und handeln mit Konsequenzen, auch wenn der Spieler nicht dabei ist; was sie tun, erfährt der Spieler bei seiner Rückkehr.
 4. **Fortschritt.** Level, Fähigkeiten zur Auswahl, Ausrüstung mit Seltenheit, Crafting, Handel, Module, Implantate, Zauber, Quests mit Belohnungen, Ruf bei Fraktionen.
 5. **Erzählqualität.** Aktive Reduktion von Floskeln und Wiederholungen („Slop“), Kontextkompression nach Szenen, Lorebooks, Mysterien und Plotnotizen.
@@ -68,7 +68,7 @@ Sie entscheidet **nie** verbindlich:
 - **Welt:** Region- und Ortsgenerierung bei Bedarf, verschachtelte Regionen, Karten mit Listenalternative, Reise mit Reisezeit, Schnellreise, Favoriten, Fahrzeuge, Ortsgefahr.
 - **Charakter:** Attribute, Fertigkeiten, Fähigkeiten, Level, Gesundheit, Statuseffekte, Bedürfnisse, Ausrüstung, Inventar.
 - **Anpassung und Magie:** Item-Module mit Sockeln, Implantate, Zauber mit Mana.
-- **Soziales:** Dispositionen, Beziehungen, Fraktionen und Ruf, Gruppe, NPC-Erinnerungen.
+- **Soziales:** Dispositionen, Fraktionen und Ruf, Gruppe, NPC-Erinnerungen.
 - **Systeme:** Quests mit Angeboten und Fristen, Crafting, Handel mit Feilschen, Behälter, Kampf mit Flächenangriffen, NPC-Züge.
 - **Zeit:** Kalender, Wetter, geplante und zufällige Ereignisse, Countdown-Tracker.
 - **Erzählung:** Slop-Reduktion, Szenenzusammenfassungen, Plot-Hintergrundprompts, Mysterien, Lorebooks, Neuigkeiten.

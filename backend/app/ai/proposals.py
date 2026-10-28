@@ -50,7 +50,6 @@ from app.ai.schemas.changes import (
     PickUp,
     PlayerMoved,
     QuestReceived,
-    Relationship,
     ScheduleEvent,
     SpellLearned,
     StatusGained,
@@ -124,7 +123,6 @@ from app.domain.commands import (
     SetCombat,
     SetCondition,
     SetPartyMember,
-    SetRelationship,
     SetTracker,
     TryToHide,
     Unequip,
@@ -588,12 +586,6 @@ def to_commands(
             if not is_hostile(state, npc):
                 raise _reject("invalid_action", f"{npc.id!r} is not hostile")
             return [Befriend(actor_id=npc.id)]
-        case Relationship():
-            return [
-                SetRelationship(
-                    actor_id=change.actor_id, target_id=change.target_id, label=change.label
-                )
-            ]
         case FactionReputation():
             if change.faction_id not in state.factions:
                 raise _reject("unknown_reference", f"unknown faction {change.faction_id!r}")
@@ -939,6 +931,7 @@ def _new_npc(
     npc.faction_id, npc.is_hostile = _faction(state, plan.faction), plan.is_hostile
     npc.currency, npc.location_id = plan.currency, location_id
     npc.personality.goals = list(plan.goals)
+    npc.important_memories = list(plan.memories)[-rules.max_memories :]
     npc.important = plan.important
     places = _region_places(state, state.locations[location_id].region_id, location_id)
     schedule = {  # an invented place is dropped: routines are optional (NF-14, B8 smoke)
@@ -1686,6 +1679,9 @@ def detail_commands(
         filled.class_name, filled.race = detail.class_name, detail.race
         filled.gender, filled.currency = detail.gender, detail.currency
         filled.personality.goals = list(detail.goals)
+        filled.important_memories = [*detail.memories, *npc.important_memories][
+            -rules.max_memories :
+        ]
         _give_powers(filled, detail.abilities, detail.spells, rules)
         filled.sketch = False
         old_max = max_health(npc, rules.character)

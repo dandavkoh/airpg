@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 
+from app.domain.characters.actor import MAX_GOALS
 from app.domain.characters.attributes import Rating
 from app.domain.fields import Label, Minutes, Name, Text
 from app.domain.items.thing import ThingKind
@@ -70,6 +71,15 @@ class SpellPlan(_Plan):
 
 MAX_NPC_ABILITIES, MAX_NPC_SPELLS = 12, 6
 
+StartMemories = Annotated[
+    list[Text],
+    Field(
+        max_length=5,
+        description="3 to 5 memories from their past, each one sentence in their own view: "
+        "people they know and how they feel about them, what shaped them.",
+    ),
+]
+
 POWERS = (
     "fitting who they are and their level: an ordinary person has none or one modest one, "
     "a veteran or master several strong ones"
@@ -95,7 +105,8 @@ class NpcPlan(_Plan):
     attributes: dict[str, Rating] = Field(
         default={}, description="Attribute id -> rating; missing ones are average."
     )
-    goals: list[Text] = Field(default=[], max_length=4)
+    goals: list[Text] = Field(default=[], max_length=MAX_GOALS)
+    memories: StartMemories = []
     important: bool = Field(False, description="A character the story will come back to.")
     routine: dict[Literal["dawn", "day", "dusk", "night"], Name] = Field(
         default={},

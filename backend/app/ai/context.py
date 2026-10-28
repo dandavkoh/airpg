@@ -155,7 +155,6 @@ def game_state(state: GameState, rules: CampaignRules | None = None, at: str | N
         present=present,
         hostile={a.id for a in present if is_hostile(state, a)},
         feelings={a.id: _feelings(a, player.id) for a in present},
-        recall=rules.max_memories_to_recall,
         standing_labels={
             f.id: reached_tier(f.reputation_tiers, player.faction_standings.get(f.id, 0))
             for f in state.factions.values()
