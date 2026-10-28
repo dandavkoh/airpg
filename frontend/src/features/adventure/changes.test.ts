@@ -48,5 +48,9 @@ describe('describeChange', () => {
     expect(describeChange({ ...hurt, reason: '' } as Change, t, nameOf, 'de')).toBe('Ash wird verletzt (leicht)')
     const door = { type: 'description', target_id: 'Tür', description: 'Sie hängt schief.' } as Change
     expect(describeChange(door, t, nameOf, 'de')).toBe('Tür: Sie hängt schief.')
+    const done = { type: 'objective_completed', quest_id: 'q1', objective_id: 'o2' } as Change
+    const quests = [{ id: 'q1', name: 'Der Zaun', objectives: [{ id: 'o2', description: 'Holz holen' }] }] as never
+    expect(describeChange(done, t, nameOf, 'de', quests)).toBe('Questziel erfüllt: Holz holen (Der Zaun)')
+    expect(describeChange(done, t, nameOf, 'de')).toBe('Ein Questziel ist erfüllt')
   })
 })

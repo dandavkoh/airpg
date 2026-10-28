@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TurnRecord } from '../../api/sse'
+import { useQuests } from '../../api/queries/adventure'
 import { usePreference } from '../../design/preferences/usePreference'
 import { groupChanges } from './changes'
 import { describeChange, type NameOf } from './describeChange'
@@ -9,11 +10,11 @@ import { describeChange, type NameOf } from './describeChange'
  * FP-026: what the turn changed, grouped (items, health, needs, quests …). Rejected proposals show only
  * with the debug details switched on (settings).
  */
-export function ChangeSummary({ turn, nameOf }: { turn: TurnRecord; nameOf: NameOf }) {
+export function ChangeSummary({ campaignId, turn, nameOf }: { campaignId: string; turn: TurnRecord; nameOf: NameOf }) {
   const [debug] = usePreference('debug-details')
   return (
     <>
-      <Applied turn={turn} nameOf={nameOf} />
+      <Applied campaignId={campaignId} turn={turn} nameOf={nameOf} />
       {debug && <Rejected turn={turn} />}
     </>
   )
@@ -44,8 +45,9 @@ function Rejected({ turn }: { turn: TurnRecord }) {
   )
 }
 
-function Applied({ turn, nameOf }: { turn: TurnRecord; nameOf: NameOf }) {
+function Applied({ campaignId, turn, nameOf }: { campaignId: string; turn: TurnRecord; nameOf: NameOf }) {
   const { t, i18n } = useTranslation()
+  const quests = useQuests(campaignId).data
   const headingId = useId()
   const groups = groupChanges(turn)
   if (groups.length === 0) return null
@@ -60,7 +62,7 @@ function Applied({ turn, nameOf }: { turn: TurnRecord; nameOf: NameOf }) {
             <dt className="text-text-muted">{t(`adventure.changes.${group.category}`)}</dt>
             {group.changes.map((change, index) => (
               <dd key={index} className="ms-3">
-                {describeChange(change, t, nameOf, i18n.language)}
+                {describeChange(change, t, nameOf, i18n.language, quests)}
               </dd>
             ))}
           </div>

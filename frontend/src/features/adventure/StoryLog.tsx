@@ -129,7 +129,7 @@ export function StoryLog({ campaignId, entries, language, live, turns, nameOf, s
                 </StoryEntry>
                 {turn?.readied && <p className="font-ui text-sm text-text-muted">{t('adventure.initiative.readied', { trigger: turn.readied.trigger })}</p>}
                 {turn?.spell && <SpellLine spell={turn.spell} />}
-                {turn && <ChangeSummary turn={turn} nameOf={nameOf} />}
+                {turn && <ChangeSummary campaignId={campaignId} turn={turn} nameOf={nameOf} />}
               </li>
             )
           })}

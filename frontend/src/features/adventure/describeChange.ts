@@ -1,11 +1,12 @@
 import type { TFunction } from 'i18next'
+import type { Quest } from '../../api/queries/adventure'
 import type { Change } from './changes'
 
 /** Display names for ids from the scene; unknown ids (things already gone) are shown as they are. */
 export type NameOf = (id: string | null | undefined) => string
 
 /** One change as a translated line. Values come unchanged from the turn; only their wording is added. */
-export function describeChange(change: Change, t: TFunction, nameOf: NameOf, language: string): string {
+export function describeChange(change: Change, t: TFunction, nameOf: NameOf, language: string, quests: readonly Quest[] = []): string {
   const signed = (n: number) => new Intl.NumberFormat(language, { signDisplay: 'always' }).format(n)
   const key = `adventure.change.${change.type}`
   switch (change.type) {
@@ -51,6 +52,13 @@ export function describeChange(change: Change, t: TFunction, nameOf: NameOf, lan
     case 'new_exit':
     case 'quest_received':
       return t(key, { name: change.name, actor: nameOf('actor_id' in change ? change.actor_id : null) })
+    case 'objective_completed': {
+      const quest = quests.find((q) => q.id === change.quest_id)
+      const objective = quest?.objectives.find((o) => o.id === change.objective_id)
+      return objective && quest
+        ? t(`${key}_named`, { objective: objective.description, quest: quest.name })
+        : t(key)
+    }
     case 'tracker':
       return t(key, { name: change.name ?? change.tracker_id ?? '' })
     case 'disposition':

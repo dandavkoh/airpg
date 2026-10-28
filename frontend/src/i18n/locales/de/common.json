@@ -448,6 +448,7 @@
       "combat_ended": "Der Kampf endet",
       "quest_received": "Quest angeboten: {{name}}",
       "objective_completed": "Ein Questziel ist erfüllt",
+      "objective_completed_named": "Questziel erfüllt: {{objective}} ({{quest}})",
       "tracker": "Zähler: {{name}}",
       "disposition": "{{actor}}: {{kind}} {{direction}}",
       "relationship": "{{actor}} → {{target}}: {{label}}",
